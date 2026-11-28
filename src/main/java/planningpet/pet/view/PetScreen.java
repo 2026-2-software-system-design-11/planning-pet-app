@@ -90,6 +90,8 @@ public final class PetScreen extends JPanel {
     final JPanel slots = new JPanel(new GridLayout(1, 4, 8, 0));
     final JLabel stateText = new JLabel();
     final JLabel infoText = new JLabel();
+    /** 펫 패널 맨 아래 "{이름} 꾸미기"(굵은 12, 게임패드, D-83). */
+    final JButton dressButton = new JButton();
     /** 캐릭터 창을 꾸미기 탭으로 연다(D-83, D-93). S7k(#591)가 Main.open의 캐릭터 창 여는 함수로 채우고 테스트가 바꿔 끼운다. */
     public Runnable openCharacter = () -> { };
 
@@ -220,9 +222,14 @@ public final class PetScreen extends JPanel {
         tabBody.add(slots, "꾸미기");
         tabBody.add(infoText, "정보");
         tabCards.show(tabBody, "꾸미기");
+        dressButton.setFont(Theme.bold(12));
+        dressButton.setIcon(Icons.icon(Icons.Kind.GAMEPAD, 16, Theme.ICON));
+        dressButton.setBorder(BorderFactory.createEmptyBorder(6, 10, 8, 10));
+        dressButton.addActionListener(e -> openCharacter.run());
         JPanel lower = new JPanel(new BorderLayout(0, 8));
         lower.add(tabRow, BorderLayout.NORTH);
         lower.add(tabBody, BorderLayout.CENTER);
+        lower.add(dressButton, BorderLayout.SOUTH);
         return lower;
     }
 
@@ -328,6 +335,7 @@ public final class PetScreen extends JPanel {
         level.setText("Lv. " + lv.getLevel());
         expText.setText(lv.text());
         expBar.set(lv.ratio());
+        dressButton.setText(p.getName() + " 꾸미기");
         slots.removeAll();
         for (Slot slot : Slot.values()) {
             slots.add(slot(slot, p.getWear().get(slot)));

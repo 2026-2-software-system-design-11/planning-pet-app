@@ -325,12 +325,24 @@ class PetScreenTest {
                 Arrays.stream(screen.slots.getComponents()).map(c -> ((JComponent) c).getToolTipText()).toList());
     }
 
-    /** 장신구 칸을 누르면 캐릭터 창을 꾸미기 탭으로 여는 함수를 부른다. 데이터는 바꾸지 않는다. */
+    /** 장신구 칸과 "{이름} 꾸미기"(굵은 12, 게임패드 16)를 누르면 캐릭터 창을 꾸미기 탭으로 여는 함수를 부른다. 데이터는 바꾸지 않는다. */
     @Test
-    void ePanel7SlotOpens() {
+    void ePanel7Opens() {
         List<String> opened = new ArrayList<>();
         screen.openCharacter = () -> opened.add("꾸미기");
         ((JButton) screen.slots.getComponent(2)).doClick(0);
         assertEquals(List.of(List.of("꾸미기"), 0), List.of(opened, store.saves));
+        assertEquals(List.of("나비 꾸미기", Theme.bold(12), 16, new Insets(6, 10, 8, 10)), List.of(screen.dressButton.getText(),
+                screen.dressButton.getFont(), screen.dressButton.getIcon().getIconWidth(), screen.dressButton.getInsets()));
+        screen.dressButton.doClick(0);
+        assertEquals(List.of(List.of("꾸미기", "꾸미기"), 0), List.of(opened, store.saves));
+    }
+
+    /** 이름을 바꾸면(알림으로 다시 채움) 펫 탭, 이름 줄, "{이름} 꾸미기"가 바뀐다. */
+    @Test
+    void ePanel10Rename() {
+        new PetController(data, app).rename(PetKind.CAT, "치즈");
+        assertEquals(List.of("치즈", "치즈", "치즈 꾸미기"), List.of(tab(0).getText(), screen.name.getText(),
+                screen.dressButton.getText()));
     }
 }
