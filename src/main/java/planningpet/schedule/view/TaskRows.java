@@ -37,6 +37,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.Scrollable;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import planningpet.app.model.AppData;
 import planningpet.common.view.CircleButton;
@@ -473,8 +474,13 @@ public final class TaskRows extends JPanel implements Scrollable {
 
             @Override
             public void mouseClicked(MouseEvent e) {
-                // D-102: 한 번 누르면 아무 일도 없고 두 번 누르면 수정이다. 설정 "목록 누르기"(C3) 전에는 꺼진 것으로 둔다.
-                if (e.getClickCount() == 2) {
+                // D-102: 한 번 누르면 아무 일도 없고 두 번 누르면 수정이다. 설정 "목록 누르기"를 켜면 왼쪽 단추 한 번이 시각 단추를 누른 것과
+                // 같고(흐린 단추면 아무 일도 없다) 두 번째 누름은 아무 일도 하지 않는다(docs/porting/list-click.md C3a).
+                if (data.isListClickTime()) {
+                    if (e.getClickCount() == 1 && SwingUtilities.isLeftMouseButton(e)) {
+                        when.doClick(0);
+                    }
+                } else if (e.getClickCount() == 2) {
                     onEdit.accept(t);
                 }
             }
