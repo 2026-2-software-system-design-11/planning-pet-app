@@ -81,12 +81,12 @@ class ShopCardTest {
         assertTrue(off.getRGB(88, 13) != Theme.MINT_DEEP.getRGB(), "배지 없음");
     }
 
-    /** 마우스를 올리면 고르지 않은 카드는 바탕이 CARD_BOTTOM이고 테두리는 그대로다. 고른 카드는 MINT_PALE 그대로다. */
+    /** 마우스를 올리면 고르지 않은 카드는 바탕이 CARD_BOTTOM, 테두리가 MINT_LINE(잠정, O7)이다. 고른 카드는 MINT_PALE 그대로다. */
     @Test
     void eScard4Rollover() {
         BufferedImage hover = card(false, true);
         assertEquals(Theme.CARD_BOTTOM.getRGB(), hover.getRGB(6, 100));
-        assertEquals(Theme.CARD_EDGE.getRGB(), hover.getRGB(2, 60));
+        assertEquals(Theme.MINT_LINE.getRGB(), hover.getRGB(2, 60));
         assertEquals(Theme.MINT_PALE.getRGB(), card(true, true).getRGB(6, 100));
     }
 

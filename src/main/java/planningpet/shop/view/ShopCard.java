@@ -25,6 +25,11 @@ import planningpet.shop.model.Item;
 public final class ShopCard extends JToggleButton {
     static final int W = 104;
     static final int H = 150;
+    /**
+     * 마우스를 올린 고르지 않은 카드의 테두리(디자인 시스템 1절 MINT_LINE 줄). 프로토타입과 일부러 다름(프로토타입은 CARD_EDGE 그대로).
+     * 05, 06이 정하지 않음, 페르소나 투표 전 잠정(docs/pages/room.md O7).
+     */
+    static final Color HOVER_EDGE = Theme.MINT_LINE;
     private final Item item;
     private final boolean owned;
 
@@ -62,7 +67,7 @@ public final class ShopCard extends JToggleButton {
         Card.shadow(g, x, y, w, h, r);
         g.setColor(on ? Theme.MINT_PALE : getModel().isRollover() ? Theme.CARD_BOTTOM : Theme.CARD_TOP);
         g.fillRoundRect(x, y, w, h, r, r);
-        g.setColor(on ? Theme.MINT : Theme.CARD_EDGE);
+        g.setColor(on ? Theme.MINT : getModel().isRollover() ? HOVER_EDGE : Theme.CARD_EDGE);
         g.setStroke(new BasicStroke(on ? 2.2f : 1f));
         g.drawRoundRect(x, y, w, h, r, r);
         picture(g, Images.item(item.id()), x, y, w, h);
