@@ -10,7 +10,9 @@ import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
+import java.util.Map;
 import javax.swing.Icon;
+import planningpet.schedule.model.Category;
 
 /**
  * 통계 화면만 쓰는 그림. 아이콘은 common.view.Icons와 같이 24 칸 격자에 둥근 선으로 그리고 크기만큼 늘린다(디자인 시스템 9절).
@@ -26,7 +28,24 @@ public final class StatsArt {
      */
     enum Kind { TARGET, PIE, SWAP, HELP, LEFT, RIGHT, RING, BOOK, DUMBBELL, LAPTOP, CUP, TAG }
 
+    /** 일정 유형마다 아이콘, 아이콘 색, 막대의 왼쪽과 오른쪽 색(디자인 시스템 10절, 2026-11-23 통계 예시). */
+    record Look(Kind icon, Color ink, Color top, Color bottom) {
+    }
+
+    /** 기타는 연보라다. 회색은 흐림(끝냄, 못 누름)으로 읽혀 쓰지 않는다(D-97, 디자인 시스템 10절). */
+    private static final Map<Category, Look> LOOKS = Map.of(
+            Category.STUDY, new Look(Kind.BOOK, new Color(0x3A8EDB), new Color(0x62E2B6), new Color(0x2CC490)),
+            Category.EXERCISE, new Look(Kind.DUMBBELL, new Color(0xE55C64), new Color(0x6CBBFF), new Color(0x3A8EF0)),
+            Category.PROJECT, new Look(Kind.LAPTOP, new Color(0x8F55DD), new Color(0xC390FF), new Color(0x9B5DE5)),
+            Category.PERSONAL, new Look(Kind.CUP, new Color(0xEE9A1C), new Color(0xFFDA55), new Color(0xF6B921)),
+            Category.OTHER, new Look(Kind.TAG, new Color(0xA64DB8), new Color(0xE794F7), new Color(0xC760DB)));
+
     private StatsArt() {
+    }
+
+    /** 유형의 모양. 열쇠가 Category라 다섯 유형이 모두 표에 있다(docs/porting/stats-screen.md S9f). */
+    static Look look(Category category) {
+        return LOOKS.get(category);
     }
 
     /** Swing 부품에 붙이는 아이콘. */

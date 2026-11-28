@@ -18,6 +18,7 @@ import javax.swing.Icon;
 import org.junit.jupiter.api.Test;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
+import planningpet.schedule.model.Category;
 
 /** 통계 화면만 쓰는 그림. 번호는 docs/porting/stats-screen.md S9a 2절. 그림을 프로토타입과 견주지 않고 칠한 상자와 색을 본다. */
 class StatsArtTest {
@@ -95,6 +96,24 @@ class StatsArtTest {
             int[] got = box(img, 128);
             assertTrue(got[2] - got[0] > 200 && got[3] - got[1] > 200, k + " 크기만큼 늘림 " + Arrays.toString(got));
         }
+    }
+
+    /** 유형 모양 표(E-KIND-2). 값은 디자인 시스템 10절과 같다. */
+    @Test
+    void eKind2CategoryLooks() {
+        Map<Category, StatsArt.Look> want = Map.of(
+                Category.STUDY, look(StatsArt.Kind.BOOK, 0x3A8EDB, 0x62E2B6, 0x2CC490),
+                Category.EXERCISE, look(StatsArt.Kind.DUMBBELL, 0xE55C64, 0x6CBBFF, 0x3A8EF0),
+                Category.PROJECT, look(StatsArt.Kind.LAPTOP, 0x8F55DD, 0xC390FF, 0x9B5DE5),
+                Category.PERSONAL, look(StatsArt.Kind.CUP, 0xEE9A1C, 0xFFDA55, 0xF6B921),
+                Category.OTHER, look(StatsArt.Kind.TAG, 0xA64DB8, 0xE794F7, 0xC760DB));
+        for (Category c : Category.values()) {
+            assertEquals(want.get(c), StatsArt.look(c), c.label());
+        }
+    }
+
+    private static StatsArt.Look look(StatsArt.Kind icon, int ink, int top, int bottom) {
+        return new StatsArt.Look(icon, new Color(ink), new Color(top), new Color(bottom));
     }
 
     @Test
