@@ -5,9 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
 import org.junit.jupiter.api.Test;
+import planningpet.common.view.Snap;
+import planningpet.common.view.Theme;
 import planningpet.shop.model.Item;
 import planningpet.shop.model.ItemId;
 
@@ -15,6 +20,24 @@ import planningpet.shop.model.ItemId;
 class ShopCardTest {
     private static final Item BOOKSHELF = new Item(ItemId.BOOKSHELF, 200, "가구");
     private static final Item CUSHION = new Item(ItemId.CUSHION, 50, "기타");
+
+    /** 120x160 투명 그림에 카드 몸 (2, 8, w, 138)의 그림 칸을 그린 뒤 칠한 픽셀의 상자(왼쪽, 위, 오른쪽, 아래). only가 있으면 다 칠한 픽셀(알파 255)이 모두 그 색이다. */
+    private static String picture(BufferedImage im, int w, Color only) {
+        BufferedImage out = new BufferedImage(120, 160, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = out.createGraphics();
+        ShopCard.picture(g, im, 2, 8, w, 138);
+        g.dispose();
+        int[] box = {120, 160, -1, -1};
+        for (int y = 0; y < 160; y++) {
+            for (int x = 0; x < 120; x++) {
+                if (out.getRGB(x, y) >>> 24 != 0) {
+                    box = new int[] {Math.min(box[0], x), Math.min(box[1], y), Math.max(box[2], x), Math.max(box[3], y)};
+                    assertTrue(only == null || out.getRGB(x, y) >>> 24 != 255 || out.getRGB(x, y) == only.getRGB(), x + ", " + y);
+                }
+            }
+        }
+        return box[0] + " " + box[1] + " " + box[2] + " " + box[3];
+    }
 
     @Test
     void eScard1SizeAndText() {
@@ -43,5 +66,25 @@ class ShopCardTest {
         assertFalse(card.isFocusPainted());
         assertTrue(card.isRolloverEnabled());
         assertEquals(Cursor.HAND_CURSOR, card.getCursor().getType());
+    }
+
+    /** 그림 칸은 폭 - 24와 높이 - 66 가운데 작은 쪽이고 가로 가운데, 몸 위에서 10이다. 그림이 없으면 반 크기의 상자 아이콘이다. */
+    @Test
+    void eScard7Picture() {
+        BufferedImage tall = new BufferedImage(10, 20, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = tall.createGraphics();
+        g.setColor(Color.RED);
+        g.fillRect(0, 0, 10, 20);
+        g.dispose();
+        assertEquals("33 18 68 89", picture(tall, 99, null));
+        assertEquals("81 18 116 89", picture(tall, 195, null));
+        assertEquals("27 18 51 68", picture(tall, 75, null));
+        String box = picture(null, 99, Theme.ICON);
+        String[] edges = box.split(" ");
+        assertTrue(Integer.parseInt(edges[0]) >= 33 && Integer.parseInt(edges[1]) >= 36, box);
+        assertTrue(Integer.parseInt(edges[2]) <= 68 && Integer.parseInt(edges[3]) <= 71, box);
+        assertTrue(Integer.parseInt(edges[0]) < Integer.parseInt(edges[2]), "칠한 픽셀이 없다");
+        int card = Snap.paint(new ShopCard(BOOKSHELF, false, false), 104, 150).getRGB(51, 54);
+        assertTrue(card != Theme.CARD_TOP.getRGB(), "책장 그림 가운데 " + Integer.toHexString(card));
     }
 }
