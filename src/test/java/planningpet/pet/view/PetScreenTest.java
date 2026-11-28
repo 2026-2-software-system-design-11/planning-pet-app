@@ -13,8 +13,10 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JOptionPane;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import planningpet.app.controller.AppController;
@@ -34,7 +36,10 @@ import planningpet.pet.model.WearId;
 import planningpet.schedule.model.Tasks;
 import planningpet.shop.model.ItemId;
 
-/** 나의 방 화면 틀, 머리 카드, 펫 칩, 펫 패널. 번호는 docs/porting/room.md S7i 2절과 S7j 2절이다. 창은 띄우지 않는다. */
+/**
+ * 나의 방 화면 틀, 머리 카드, 펫 칩, 데려오기 잇기, 펫 패널. 번호는 docs/porting/room.md S7i, S7i2, S7j 2절이다. 창은 띄우지 않고 띄우는
+ * 함수를 바꿔 끼운다.
+ */
 @ExtendWith(ThemeOn.class)
 class PetScreenTest {
     private final AppData data = Apps.data("2026-11-16T10:00");
@@ -42,6 +47,8 @@ class PetScreenTest {
     private final MemoryStore store = new MemoryStore();
     private final AppController app = new AppController(data, store, errors::add);
     private final PetScreen screen = new PetScreen(data, app, new PetController(data, app));
+    /** 바꿔 끼운 띄우는 함수가 받은 창. */
+    private final List<AdoptDialog> shown = new ArrayList<>();
 
     PetScreenTest() {
         // Main이 화면을 넣을 때처럼 데이터 변경 알림에 다시 채우기를 건다(Main에 거는 일은 S7k).
@@ -344,5 +351,73 @@ class PetScreenTest {
         new PetController(data, app).rename(PetKind.CAT, "치즈");
         assertEquals(List.of("치즈", "치즈", "치즈 꾸미기"), List.of(tab(0).getText(), screen.name.getText(),
                 screen.dressButton.getText()));
+    }
+
+    /** "+"는 아직 없는 종류로 창을 띄우고 데려오기면 이름 칸의 글로 데려온다(T-PET-1의 화면 몫). 둘 다 있으면 띄우지 않는다. */
+    @Test
+    void eAdopt8Open() {
+        screen.showAdopt = (d, pane) -> {
+            shown.add(d);
+            d.name.setText(" ");
+            d.ok.doClick(0);
+        };
+        screen.adopt.doClick(0);
+        assertEquals(List.of(PetKind.DOG, "강아지 데려오기"), List.of(shown.get(0).kind, shown.get(0).head.getText()));
+        assertEquals(List.of(2, PetKind.DOG, "바둑이", 1), List.of(data.getPets().size(), data.getActiveKind(),
+                data.pet(PetKind.DOG).getName(), store.saves));
+        assertFalse(List.of(screen.chips.getComponents()).contains(screen.adopt));
+        screen.openAdopt();
+        assertEquals(1, shown.size());
+        data.clearPets();
+        data.addPet(new PetState(PetKind.DOG, "초코"));
+        screen.openAdopt();
+        assertEquals(PetKind.CAT, shown.get(1).kind);
+        assertEquals("나비", data.pet(PetKind.CAT).getName());
+    }
+
+    /** 취소, 창 닫기(값 null), 아무것도 누르지 않고 닫힘은 데려오지 않고 저장하지 않는다. */
+    @Test
+    void eAdopt9CancelAndClose() {
+        List<BiConsumer<AdoptDialog, JOptionPane>> answers = List.of(
+                (d, pane) -> d.cancel.doClick(0), (d, pane) -> pane.setValue(null), (d, pane) -> { });
+        for (var answer : answers) {
+            screen.showAdopt = answer;
+            screen.adopt.doClick(0);
+            assertEquals(List.of(1, 0), List.of(data.getPets().size(), store.saves));
+        }
+    }
+
+    /** 프로토타입과 일부러 다름(O6 잠정): 데려오기 저장에 실패하면 쓴 이름을 둔 채 같은 창을 다시 띄운다. */
+    @Test
+    void eAdopt10SaveFailed() {
+        store.failing = true;
+        List<String> names = new ArrayList<>();
+        screen.showAdopt = (d, pane) -> {
+            shown.add(d);
+            names.add(d.name.getText());
+            if (shown.size() == 1) {
+                d.name.setText("초코");
+            } else {
+                store.failing = false;
+            }
+            d.ok.doClick(0);
+        };
+        screen.adopt.doClick(0);
+        assertEquals(List.of("", "초코"), names);
+        assertTrue(shown.get(0) == shown.get(1));
+        assertEquals(List.of(2, "초코", 1), List.of(data.getPets().size(), data.pet(PetKind.DOG).getName(), store.saves));
+        assertEquals(List.of("펫 데려오기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
+    }
+
+    /** 다시 띄운 창의 취소는 아무것도 하지 않고 창을 더 띄우지 않는다. */
+    @Test
+    void eAdopt10CancelAfterFail() {
+        store.failing = true;
+        screen.showAdopt = (d, pane) -> {
+            shown.add(d);
+            (shown.size() == 1 ? d.ok : d.cancel).doClick(0);
+        };
+        screen.adopt.doClick(0);
+        assertEquals(List.of(2, 1, 0), List.of(shown.size(), data.getPets().size(), store.saves));
     }
 }

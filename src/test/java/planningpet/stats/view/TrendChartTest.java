@@ -14,6 +14,7 @@ import java.awt.Dimension;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
+import java.awt.event.MouseEvent;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.time.DayOfWeek;
@@ -23,6 +24,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
+import planningpet.common.view.Input;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.schedule.model.Category;
@@ -33,8 +35,8 @@ import planningpet.stats.model.Rate;
 import planningpet.stats.model.Stats;
 
 /**
- * 추이 칸. 번호는 docs/porting/stats-screen.md S9c, S9d 2절. 따로 적지 않으면 칸은 397x200이다.
- * 그림을 프로토타입과 견주지 않고, S9c는 적힌 값으로 그린 글과 자리를, S9d는 적힌 자리의 점 색을 본다.
+ * 추이 칸. 번호는 docs/porting/stats-screen.md S9c, S9d, S9e 2절. 따로 적지 않으면 칸은 397x200이다.
+ * 그림을 프로토타입과 견주지 않고, S9c는 적힌 값으로 그린 글과 자리를, S9d와 S9e는 적힌 자리의 점 색을 본다.
  */
 class TrendChartTest {
     private static final int W = 397;
@@ -278,6 +280,10 @@ class TrendChartTest {
 
     /** 11-16(월)부터 일곱 날 칸을 700x200에 그린다. rates는 칸마다 끝낸 수와 셀 일정 수이고 모자란 칸은 0 / 0이다. */
     private static BufferedImage bars(LocalDate today, int... rates) {
+        return Snap.paint(barChart(today, rates), 700, H);
+    }
+
+    private static TrendChart barChart(LocalDate today, int... rates) {
         List<Bucket> list = new ArrayList<>();
         for (int i = 0; i < 7; i++) {
             Rate r = 2 * i < rates.length ? new Rate(rates[2 * i], rates[2 * i + 1]) : new Rate(0, 0);
@@ -285,7 +291,7 @@ class TrendChartTest {
         }
         TrendChart c = new TrendChart();
         c.set(list, today, false);
-        return Snap.paint(c, 700, H);
+        return c;
     }
 
     /** 700 폭 칸 i의 가운데. 칸 폭은 92, 막대 폭은 44다. */
@@ -430,5 +436,139 @@ class TrendChartTest {
         for (int x = 0; x < 150; x++) {
             assertFalse(near(line, narrow.getRGB(x, 10)), "왼쪽으로 나간 점 " + x);
         }
+    }
+
+    /** 지난 주(오늘 11-25) 11-16이 든 주의 T-STAT-1 칸을 397x200에 둔다. */
+    private static TrendChart past() {
+        TrendChart c = chart("2026-11-25T12:00", THIS_WEEK, stat1());
+        c.setSize(W, H);
+        return c;
+    }
+
+    /** 칸의 (x, y)로 마우스를 움직인 뒤 올린 칸. */
+    private static int moveTo(TrendChart c, int x, int y) {
+        Input.mouse(c, MouseEvent.MOUSE_MOVED, x, y);
+        return c.hover();
+    }
+
+    @Test
+    void eTip3ColumnUnderMouse() {
+        TrendChart c = past();
+        for (int y : new int[] {0, 100, 199}) {
+            assertEquals(-1, moveTo(c, 45, y), "왼쪽 46 안 " + y);
+            assertEquals(0, moveTo(c, 46, y), "첫 칸 왼쪽 끝 " + y);
+            assertEquals(0, moveTo(c, 94, y), "첫 칸 오른쪽 끝 " + y);
+            assertEquals(1, moveTo(c, 95, y), "둘째 칸 " + y);
+            assertEquals(6, moveTo(c, 386, y), "끝 칸 " + y);
+            assertEquals(-1, moveTo(c, 387, y), "오른쪽 10 안 " + y);
+        }
+        TrendChart none = new TrendChart();
+        none.setSize(W, H);
+        assertEquals(-1, moveTo(none, 200, 100), "칸이 없을 때");
+    }
+
+    @Test
+    void eTip5ClearOnExitAndSet() {
+        TrendChart c = past();
+        assertEquals(2, moveTo(c, 167, 100));
+        Input.mouse(c, MouseEvent.MOUSE_EXITED, 400, 100);
+        assertEquals(-1, c.hover(), "나감");
+        assertEquals(2, moveTo(c, 167, 100));
+        c.set(new Stats(Apps.data("2026-11-25T12:00", stat1())).trend(THIS_WEEK), d(25), false);
+        assertEquals(-1, c.hover(), "set");
+    }
+
+    /** 700 폭 (1/1), (20/20)의 첫 칸 점은 (92, 44)이고 막대 위 끝은 152.3이다. */
+    @Test
+    void eTip6HoverPointAndDash() {
+        TrendChart c = barChart(d(22), 1, 1, 20, 20);
+        BufferedImage off = Snap.paint(c, 700, H);
+        c.setHover(0);
+        BufferedImage on = Snap.paint(c, 700, H);
+        assertEquals(Color.WHITE.getRGB(), on.getRGB(cx(0), 44), "흰 점");
+        assertTrue(near(new Color(0x22BE8E), on.getRGB(cx(0) - 7, 44)), "반지름 6.5의 굵은 테두리");
+        assertEquals(50, alpha(on, cx(0) - 10, 46), 3, "바깥 원");
+        assertEquals(0, alpha(off, cx(0) - 10, 46), "올리지 않으면 바깥 원 없음");
+        Rectangle text = new Rectangle(cx(0) - 16, 20, 32, 14);
+        assertTrue(has(off, text, Theme.INK.getRGB()), "올리지 않으면 백분율 글");
+        assertFalse(has(on, text, Theme.INK.getRGB()), "올린 점은 백분율 글 없음");
+        int dash = 0;
+        int gap = 0;
+        for (int y = 130; y < 151; y++) {
+            int argb = on.getRGB(cx(0), y);
+            dash += argb >>> 24 > 0 && near(Theme.MINT_LINE, argb | 0xFF000000) ? 1 : 0;
+            gap += argb == off.getRGB(cx(0), y) ? 1 : 0;
+            assertFalse(near(Theme.MINT_LINE, off.getRGB(cx(0), y) | 0xFF000000), "올리지 않으면 점선 없음 " + y);
+        }
+        assertTrue(dash > 0 && gap > 0, "점선 " + dash + ", " + gap);
+    }
+
+    @Test
+    void eTip1FirstLine() {
+        assertEquals("11/20 (금)", past().tip(4).get(0), "주간");
+        assertEquals("11/15 (일)", chart("2026-11-25T12:00", Period.week(d(16), DayOfWeek.SUNDAY)).tip(0).get(0), "일요일 시작");
+        TrendChart nov = chart("2026-12-05T12:00", Period.month(d(1)));
+        assertEquals("11/16 ~ 11/22", nov.tip(3).get(0), "월간");
+        assertEquals("11/1", nov.tip(0).get(0), "하루짜리 첫 칸");
+        assertEquals("11/30", nov.tip(5).get(0), "하루짜리 끝 칸");
+    }
+
+    @Test
+    void eTip2TextLines() {
+        TrendChart c = past();
+        assertEquals(List.of("11/16 (월)", "완료 1개 / 전체 2개", "완료율 50%"), c.tip(0));
+        assertEquals(List.of("11/17 (화)", "완료 0개 / 전체 1개", "완료율 0%"), c.tip(1));
+        assertEquals(List.of("11/19 (목)", "셀 일정이 없어요"), c.tip(3), "셀 일정이 없는 지난 칸");
+    }
+
+    /** 칸 i에 올려 w 폭에 그리면 r이 말풍선 상자다. 안쪽 네 끝은 흰색, 바깥은 흰색이 아니고 테두리는 0xCFE3EA와 흰색 사이다. */
+    private static void bubbleAt(TrendChart c, int i, int w, Rectangle r, String name) {
+        c.setHover(i);
+        BufferedImage img = Snap.paint(c, w, H);
+        int white = Color.WHITE.getRGB();
+        int x = r.x + r.width - 3;
+        int y = r.y + r.height / 2;
+        assertEquals(white, img.getRGB(r.x + 2, y), name + " 왼쪽 안");
+        assertEquals(white, img.getRGB(x, y), name + " 오른쪽 안");
+        assertEquals(white, img.getRGB(x, r.y + 3), name + " 위 안");
+        assertEquals(white, img.getRGB(x, r.y + r.height - 4), name + " 아래 안");
+        assertTrue(img.getRGB(r.x - 2, y) != white && img.getRGB(r.x + r.width + 1, y) != white, name + " 양옆 밖");
+        assertTrue(img.getRGB(x, r.y - 2) != white && img.getRGB(x, r.y + r.height + 1) != white, name + " 위아래 밖");
+        int edge = img.getRGB(r.x, y);
+        assertTrue(edge != white && (edge >> 16 & 0xFF) >= 0xCF && (edge >> 8 & 0xFF) >= 0xE3 && (edge & 0xFF) >= 0xEA, name + " 테두리");
+        assertTrue(has(img, new Rectangle(r.x + 12, r.y + 7, 20, 13), Theme.INK.getRGB()), name + " 첫 줄 글");
+    }
+
+    @Test
+    void eTip4BubblePlace() {
+        Graphics2D g = pen(blank());
+        FontMetrics fm = g.getFontMetrics(Theme.font(12));
+        g.dispose();
+        bubbleAt(barChart(d(22), 1, 2), 0, 700, new Rectangle(36, 21, 112, 59), "점 위");
+        bubbleAt(barChart(d(22), 1, 1), 0, 700, new Rectangle(37, 64, 110, 59), "점 아래");
+        TrendChart c = barChart(d(22), 9, 13);
+        c.setSize(700, H);
+        assertEquals(new Rectangle(32, 0, 119, 59), c.tipBox(fm, c.tip(0), 92, 79), "69% 점 79는 위");
+        assertEquals(new Rectangle(32, 98, 119, 59), c.tipBox(fm, c.tip(0), 92, 78), "70% 점 78은 아래");
+        TrendChart narrow = past();
+        bubbleAt(narrow, 0, 200, new Rectangle(2, 21, 112, 59), "왼쪽 끝 2");
+        bubbleAt(narrow, 6, 200, new Rectangle(98, 92, 100, 44), "오른쪽 끝 198, 바닥선 위");
+        narrow.setHover(-1);
+        assertFalse(has(Snap.paint(narrow, 200, H), new Rectangle(98, 92, 100, 44), Color.WHITE.getRGB()), "올리지 않으면 없음");
+    }
+
+    /** 프로토타입과 일부러 다름(05 통계): 오늘 뒤 칸과 셀 일정이 없는 기간에도 말풍선을 보인다. */
+    @Test
+    void eTip7LaterColumnsAndEmptyPeriod() {
+        TrendChart later = chart(NOW, THIS_WEEK, stat1());
+        later.setSize(W, H);
+        assertEquals(3, moveTo(later, 216, 100), "오늘 뒤 칸에 올림");
+        assertEquals(List.of("11/19 (목)", "셀 일정이 없어요"), later.tip(3));
+        bubbleAt(later, 3, W, new Rectangle(166, 92, 100, 44), "오늘 뒤 칸");
+        TrendChart none = chart(NOW, THIS_WEEK);
+        none.setSize(W, H);
+        assertEquals(0, moveTo(none, 60, 100), "빈 기간의 첫 칸에 올림");
+        assertEquals(List.of("11/16 (월)", "셀 일정이 없어요"), none.tip(0));
+        bubbleAt(none, 0, W, new Rectangle(20, 92, 100, 44), "빈 기간");
     }
 }
