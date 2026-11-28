@@ -1,6 +1,7 @@
 package planningpet.pet.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Insets;
@@ -15,8 +16,11 @@ import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
+import planningpet.common.view.Pill;
 import planningpet.common.view.Snap;
 import planningpet.common.view.ThemeOn;
+import planningpet.pet.model.PetKind;
+import planningpet.pet.model.PetState;
 import planningpet.shop.model.ItemId;
 
 /** 나의 방 화면 틀, 머리 카드, 펫 칩. 번호는 docs/porting/room.md S7i 2절이다. 창은 띄우지 않는다. */
@@ -31,6 +35,18 @@ class PetScreenTest {
     PetScreenTest() {
         // Main이 화면을 넣을 때처럼 데이터 변경 알림에 다시 채우기를 건다(Main에 거는 일은 S7k).
         data.onChange(screen::refresh);
+    }
+
+    /** 강아지를 이름 name, 경험치 exp로 더한다. 고른 펫은 그대로다. */
+    private void addDog(String name, int exp) {
+        PetState dog = new PetState(PetKind.DOG, name);
+        dog.setExp(exp);
+        data.addPet(dog);
+        screen.refresh();
+    }
+
+    private Pill chip(int i) {
+        return (Pill) screen.chips.getComponent(i);
     }
 
     /** 처음은 0P, 0%와 빈 막대, 0 / 13이다(T-SHOP-8의 머리 카드 몫). 카드는 포인트, 만족도와 막대, 배치 아이템 차례다. */
@@ -90,5 +106,29 @@ class PetScreenTest {
             assertEquals(new Rectangle(0, 464, w[0], 236), screen.shop.getBounds());
         }
         assertEquals(new Insets(12, 12, 14, 12), screen.side.getInsets());
+    }
+
+    /** 펫마다 칩 하나(고양이, 강아지 차례): 이름, 작은 종류, "Lv. n", 고른 펫의 칩만 눌림. 펫이 하나면 끝에 "+"다. */
+    @Test
+    void eChip1Chips() {
+        assertEquals(2, screen.chips.getComponentCount());
+        assertEquals(List.of("나비", "고양이", "Lv. 1", true), List.of(chip(0).getText(), chip(0).small(), chip(0).second(),
+                chip(0).isSelected()));
+        assertEquals(screen.adopt, screen.chips.getComponent(1));
+        addDog("바둑이", 130);
+        assertEquals(2, screen.chips.getComponentCount());
+        assertEquals(List.of("나비", true), List.of(chip(0).getText(), chip(0).isSelected()));
+        assertEquals(List.of("바둑이", "강아지", "Lv. 3", false), List.of(chip(1).getText(), chip(1).small(), chip(1).second(),
+                chip(1).isSelected()));
+    }
+
+    /** "+"는 원 40과 툴팁 "펫 데려오기"이고 펫이 둘이면 없다. */
+    @Test
+    void eChip3Adopt() {
+        assertEquals(List.of(40, 40, "펫 데려오기", "펫 데려오기"), List.of(screen.adopt.getPreferredSize().width,
+                screen.adopt.getPreferredSize().height, screen.adopt.getToolTipText(),
+                screen.adopt.getAccessibleContext().getAccessibleName()));
+        addDog("바둑이", 0);
+        assertFalse(List.of(screen.chips.getComponents()).contains(screen.adopt));
     }
 }

@@ -4,16 +4,23 @@ import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridBagLayout;
+import java.util.HashSet;
 import javax.swing.BorderFactory;
+import javax.swing.ButtonGroup;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.common.view.Bar;
 import planningpet.common.view.Card;
+import planningpet.common.view.CircleButton;
 import planningpet.common.view.Icons;
+import planningpet.common.view.Pill;
 import planningpet.common.view.StatCard;
 import planningpet.common.view.Theme;
+import planningpet.pet.model.PetKind;
+import planningpet.pet.model.PetState;
+import planningpet.reward.model.Level;
 import planningpet.shop.model.ItemId;
 import planningpet.shop.model.Shop;
 import planningpet.shop.view.ShopPanel;
@@ -39,12 +46,17 @@ public final class PetScreen extends JPanel {
     final StatCard.Value joyStat = new StatCard.Value();
     final StatCard.Value placedStat = new StatCard.Value();
     final Bar joyBar = new Bar(70, 10);
+    /** 방 위 펫 칩 줄(D-48). 펫마다 칩 하나이고 펫이 하나면 끝에 "+"다. "+"가 데려오기 창을 여는 일은 S7i2(#624)가 잇는다. */
+    final JPanel chips = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+    final CircleButton adopt = new CircleButton(Icons.Kind.PLUS, 40, "펫 데려오기", false);
 
     public PetScreen(AppData data, AppController app) {
         super(new BorderLayout(0, Theme.GAP));
         this.data = data;
         this.rules = new Shop(data);
         room = new RoomView(data, app.getBubble());
+        room.add(chips);
+        chips.setOpaque(false);
         roomCard = new Card(new BorderLayout(), Theme.CARD_RADIUS);
         roomCard.setBorder(BorderFactory.createEmptyBorder(5, 5, 7, 5));
         roomCard.add(room);
@@ -87,13 +99,32 @@ public final class PetScreen extends JPanel {
         return row;
     }
 
-    /** 지금 데이터로 머리 카드를 다시 채우고 방을 다시 그린다. */
+    /** 지금 데이터로 머리 카드와 펫 칩을 다시 채우고 방을 다시 그린다. */
     public void refresh() {
         pointStat.set("보유 포인트", String.format("%,dP", data.getPoints()));
         int joy = rules.satisfaction(data.getPlacedItems());
         joyStat.set("방 꾸미기 만족도", joy + "%");
         joyBar.set(joy / 100.0);
         placedStat.set("배치 아이템", data.getPlacedItems().size() + " / " + ItemId.values().length);
+        chips.removeAll();
+        ButtonGroup group = new ButtonGroup();
+        for (PetKind kind : PetKind.values()) {
+            PetState q = data.pet(kind);
+            if (q == null) {
+                continue;
+            }
+            // D-81: 지은 이름과 레벨, 종류는 이름 옆에 작게.
+            Pill chip = new Pill(q.getName(), null, 13).small(kind.label())
+                    .picture(PetArt.face(kind, new HashSet<>(q.getWear().values())))
+                    .second("Lv. " + Level.of(q.getExp()).getLevel());
+            chip.setSelected(q == data.activePet());
+            group.add(chip);
+            chips.add(chip);
+        }
+        if (data.getPets().size() < 2) {
+            chips.add(adopt);
+        }
+        chips.revalidate();
         room.repaint();
     }
 }
