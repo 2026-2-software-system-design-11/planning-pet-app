@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 import planningpet.pet.model.WearId;
 import planningpet.shop.model.ItemId;
 
-/** 방 그림과 아이템 그림, 장신구 그림, 상자에 맞춰 그리기. 번호는 docs/porting/character.md S8c2, S8d2. */
+/** 방 그림과 아이템 그림, 장신구 그림, 쇼핑백, 상자에 맞춰 그리기. 번호는 docs/porting/character.md S8c2, S8d2, room.md S7b. */
 class ImagesTest {
     private static String size(BufferedImage im) {
         return im.getWidth() + "x" + im.getHeight();
@@ -46,14 +46,13 @@ class ImagesTest {
         return box[0] + " " + box[1] + " " + box[2] + " " + box[3];
     }
 
-    /** 방 그림은 그대로, 러그와 털실 공은 투명한 가장자리를 잘라 읽고 다시 불러도 같은 그림이다. 그림 파일이 없는 아이템과 없는 파일은 null이다. */
+    /** 방 그림은 그대로, 러그와 털실 공은 투명한 가장자리를 잘라 읽고 다시 불러도 같은 그림이다. 없는 파일은 null이다. */
     @Test
     void eImg1Load() {
         assertEquals("1536x1024", size(Images.ROOM));
         assertEquals("922x538", size(Images.item(ItemId.RUG)));
         assertEquals("696x705", size(Images.item(ItemId.YARN_BALL)));
         assertSame(Images.item(ItemId.RUG), Images.item(ItemId.RUG));
-        assertNull(Images.item(ItemId.SOFA));
         assertNull(Images.load("items/none.png"));
     }
 
@@ -124,5 +123,32 @@ class ImagesTest {
             assertTrue(edge(im, 0, false) && edge(im, im.getHeight() - 1, false), w.label() + " 위와 아래 끝");
         }
         assertNull(Images.wear(null));
+    }
+
+    /** 열세 아이템 모두 그림이 있고, 잘라 담아 두며, 자른 그림의 가장자리 네 줄마다 칠한 픽셀이 있다. */
+    @Test
+    void eImg7Items() {
+        for (ItemId i : ItemId.values()) {
+            BufferedImage im = Images.item(i);
+            assertSame(im, Images.item(i), i.label());
+            assertTrue(edge(im, 0, true) && edge(im, im.getWidth() - 1, true), i.label() + " 왼쪽과 오른쪽 끝");
+            assertTrue(edge(im, 0, false) && edge(im, im.getHeight() - 1, false), i.label() + " 위와 아래 끝");
+        }
+        assertEquals("461x279", size(Images.item(ItemId.SOFA)));
+        assertEquals("98x82", size(Images.item(ItemId.WOOD_BED)));
+    }
+
+    /** 쇼핑백은 자르지 않고 읽는다. */
+    @Test
+    void eImg8ShopBag() {
+        assertEquals("152x97", size(Images.SHOP_BAG));
+    }
+
+    /** fitTop은 가로 가운데에 위로 붙인다. 맞춘 크기와 남는 몫은 버림한다. */
+    @Test
+    void eImg9FitTop() {
+        assertEquals("0 0 29 14", painted(g -> Images.fitTop(g, solid(20, 10), 0, 0, 30, 30)));
+        assertEquals("5 4 29 15", painted(g -> Images.fitTop(g, solid(20, 10), 5, 4, 25, 32)));
+        assertEquals("7 0 21 29", painted(g -> Images.fitTop(g, solid(10, 20), 0, 0, 30, 30)));
     }
 }
