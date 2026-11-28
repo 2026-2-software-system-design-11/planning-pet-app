@@ -101,6 +101,7 @@ public final class ShopPanel extends Card {
     final CircleButton close = new CircleButton(Icons.Kind.CLOSE, 24, "미리보기 닫기", true);
     final JLabel previewName = new JLabel();
     final JLabel previewPrice = new JLabel();
+    final JLabel lack = new JLabel(" ");
     final JButton cancel = new JButton("취소");
     /** 구매하기, 방에 놓기, 방에서 치우기 가운데 하나. */
     final JButton action = new JButton("구매하기");
@@ -293,7 +294,10 @@ public final class ShopPanel extends Card {
         return Math.max(2, (w + 10) / (ShopCard.W + 10));
     }
 
-    /** 오른쪽 미리보기 칸(폭 206, 모서리 16): 머리(제목과 닫기), 고른 아이템을 놓은 방, 이름과 가격, 취소와 동작 단추. */
+    /**
+     * 오른쪽 미리보기 칸(폭 206, 모서리 16): 머리(제목과 닫기), 고른 아이템을 놓은 방, 이름과 가격, 취소와 동작 단추, 그 아래 모자란
+     * 포인트.
+     */
     private JPanel preview() {
         Card c = new Card(new BorderLayout(0, 6), 16);
         c.setBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10));
@@ -324,9 +328,13 @@ public final class ShopPanel extends Card {
         JPanel buttons = new JPanel(new GridLayout(1, 2, 8, 0));
         buttons.add(cancel);
         buttons.add(action);
+        lack.setFont(Theme.bold(12));
+        lack.setForeground(Theme.SUNDAY);
+        lack.setHorizontalAlignment(SwingConstants.CENTER);
         JPanel bottom = new JPanel(new BorderLayout(0, 6));
         bottom.add(line, BorderLayout.NORTH);
         bottom.add(buttons, BorderLayout.CENTER);
+        bottom.add(lack, BorderLayout.SOUTH);
         c.add(bottom, BorderLayout.SOUTH);
         c.setPreferredSize(new Dimension(206, 0));
         return c;
@@ -383,7 +391,7 @@ public final class ShopPanel extends Card {
         cards.repaint();
     }
 
-    /** 미리보기 칸을 스위치, 고른 아이템, 보유와 배치대로 다시 채운다(05 나의 방 "상점 칸", D-53). */
+    /** 미리보기 칸을 스위치, 고른 아이템, 포인트, 보유와 배치대로 다시 채운다(05 나의 방 "상점 칸", D-85). */
     private void refreshPreview() {
         previewCard.setVisible(previewToggle.isSelected());
         previewRoom.setPreviewItem(selected);
@@ -393,10 +401,12 @@ public final class ShopPanel extends Card {
         previewName.setForeground(item == null ? Theme.INK_SUB : Theme.INK);
         previewPrice.setText(item == null ? "" : owned ? "보유 중" : item.price() + "P");
         previewPrice.setIcon(item == null || owned ? null : Icons.icon(Icons.Kind.COIN, 16, Theme.COIN));
+        int lackBy = item == null || owned ? 0 : item.price() - data.getPoints();
         action.setText(!owned ? "구매하기" : data.getPlacedItems().contains(selected) ? "방에서 치우기" : "방에 놓기");
         action.setIcon(Icons.icon(owned ? Icons.Kind.ROOM : Icons.Kind.CART, 16, Color.WHITE));
-        action.setEnabled(item != null);
+        action.setEnabled(item != null && lackBy <= 0);
         cancel.setEnabled(item != null);
+        lack.setText(lackBy > 0 ? lackBy + "P 모자라요" : " ");
     }
 
     /** 카드 자리에 가운데 맞춘 안내 글 하나를 둔다(13, {@code INK_SUB}). 맞는 아이템이 없을 때와 가진 아이템이 없을 때 쓴다. */

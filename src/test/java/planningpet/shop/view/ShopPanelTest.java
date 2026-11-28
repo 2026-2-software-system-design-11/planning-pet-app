@@ -400,6 +400,7 @@ class ShopPanelTest {
         assertEquals(null, shop.previewPrice.getIcon());
         assertEquals(List.of("취소", "구매하기", false, false),
                 List.of(shop.cancel.getText(), shop.action.getText(), shop.cancel.isEnabled(), shop.action.isEnabled()));
+        assertEquals(" ", shop.lack.getText());
     }
 
     @Test
@@ -415,14 +416,44 @@ class ShopPanelTest {
                         shop.action.getIconTextGap()));
         assertEquals(Boolean.TRUE, shop.action.getClientProperty(RoundButtonUI.PRIMARY));
         assertIcon(Icons.Kind.CART, 16, Color.WHITE, shop.action.getIcon());
+        assertEquals(" ", shop.lack.getText());
+    }
+
+    @Test
+    void T_SHOP_2_lackBy10() {
+        data.setPoints(40);
+        shop.select(ItemId.CUSHION);
+        assertEquals("10P 모자라요", shop.lack.getText());
+        assertFalse(shop.action.isEnabled());
+        assertTrue(shop.cancel.isEnabled());
+    }
+
+    @Test
+    void T_SHOP_3_lackBy70() {
+        data.setPoints(-20);
+        shop.select(ItemId.CUSHION);
+        assertEquals("70P 모자라요", shop.lack.getText());
+        assertFalse(shop.action.isEnabled());
+    }
+
+    @Test
+    void E_PREV_4_lackLooks() {
+        data.setPoints(49);
+        shop.select(ItemId.CUSHION);
+        assertEquals(List.of("1P 모자라요", Theme.bold(12), Theme.SUNDAY, SwingConstants.CENTER, true), List.of(shop.lack.getText(),
+                shop.lack.getFont(), shop.lack.getForeground(), shop.lack.getHorizontalAlignment(), shop.lack.isVisible()));
+        data.setPoints(50);
+        shop.refresh();
+        assertEquals(" ", shop.lack.getText());
+        assertTrue(shop.action.isEnabled());
     }
 
     @Test
     void E_PREV_5_owned() {
         data.setOwnedItems(Set.of(ItemId.CUSHION));
         shop.select(ItemId.CUSHION);
-        assertEquals(List.of("보유 중", "방에 놓기", true),
-                List.of(shop.previewPrice.getText(), shop.action.getText(), shop.action.isEnabled()));
+        assertEquals(List.of("보유 중", "방에 놓기", true, " "),
+                List.of(shop.previewPrice.getText(), shop.action.getText(), shop.action.isEnabled(), shop.lack.getText()));
         assertEquals(null, shop.previewPrice.getIcon());
         assertIcon(Icons.Kind.ROOM, 16, Color.WHITE, shop.action.getIcon());
         data.setPlacedItems(Set.of(ItemId.CUSHION));
