@@ -1,12 +1,18 @@
 package planningpet.shop.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.GridLayout;
 import java.awt.Insets;
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.JPanel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -57,5 +63,39 @@ class ShopPanelTest {
         assertEquals(List.of(3, 6, 2), per);
         width(340);
         assertEquals("털실 공 40P, 뼈다귀 40P, 쿠션 50P", shown());
+    }
+
+    @Test
+    void E_SHOP_17_arrowsPageByRow() {
+        width(340);
+        assertFalse(shop.prev.isEnabled());
+        assertTrue(shop.next.isEnabled());
+        for (int i = 0; i < 4; i++) {
+            shop.next.doClick();
+        }
+        assertEquals("우드 침대 400P", shown());
+        assertFalse(shop.next.isEnabled());
+        assertTrue(shop.prev.isEnabled());
+        shop.prev.doClick();
+        assertEquals("책상 250P, 소파 300P, 캣타워 350P", shown());
+        assertEquals("앞 아이템", shop.prev.getToolTipText());
+        assertEquals("다음 아이템", shop.next.getToolTipText());
+        assertEquals(new Dimension(30, 30), shop.next.getPreferredSize());
+    }
+
+    @Test
+    void E_SHOP_20_lastRowKeepsCardWidth() {
+        width(340);
+        int full = shop.cards.getComponent(0).getWidth();
+        for (int i = 0; i < 4; i++) {
+            shop.next.doClick();
+        }
+        shop.cards.doLayout();
+        assertEquals(3, shop.cards.getComponentCount());
+        assertEquals(3, ((GridLayout) shop.cards.getLayout()).getColumns());
+        assertSame(JPanel.class, shop.cards.getComponent(1).getClass());
+        assertSame(JPanel.class, shop.cards.getComponent(2).getClass());
+        assertEquals(106, full);
+        assertEquals(full, shop.cards.getComponent(0).getWidth());
     }
 }
