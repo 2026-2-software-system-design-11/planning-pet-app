@@ -9,7 +9,10 @@ import java.awt.RenderingHints;
 import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
+import java.awt.geom.RoundRectangle2D;
+import java.util.Map;
 import javax.swing.Icon;
+import planningpet.schedule.model.Category;
 
 /**
  * 통계 화면만 쓰는 그림. 아이콘은 common.view.Icons와 같이 24 칸 격자에 둥근 선으로 그리고 크기만큼 늘린다(디자인 시스템 9절).
@@ -19,10 +22,30 @@ public final class StatsArt {
     /** 셀 일정이 없을 때 카드에 쓰는 말(05 통계, D-55). */
     static final String NONE = "아직 셀 일정이 없어요";
 
-    /** 그림의 종류. 카드 제목의 과녁, 원 조각, 화살표 둘과 "?" 원, 기간 꺾쇠 둘, 미완료 일정 줄의 고리다. */
-    enum Kind { TARGET, PIE, SWAP, HELP, LEFT, RIGHT, RING }
+    /**
+     * 그림의 종류. 카드 제목의 과녁, 원 조각, 화살표 둘과 "?" 원, 기간 꺾쇠 둘, 미완료 일정 줄의 고리, 일정 유형(D-54)의 책, 아령, 노트북,
+     * 컵, 꼬리표다.
+     */
+    enum Kind { TARGET, PIE, SWAP, HELP, LEFT, RIGHT, RING, BOOK, DUMBBELL, LAPTOP, CUP, TAG }
+
+    /** 일정 유형마다 아이콘, 아이콘 색, 막대의 왼쪽과 오른쪽 색(디자인 시스템 10절, 2026-11-23 통계 예시). */
+    record Look(Kind icon, Color ink, Color top, Color bottom) {
+    }
+
+    /** 기타는 연보라다. 회색은 흐림(끝냄, 못 누름)으로 읽혀 쓰지 않는다(D-97, 디자인 시스템 10절). */
+    private static final Map<Category, Look> LOOKS = Map.of(
+            Category.STUDY, new Look(Kind.BOOK, new Color(0x3A8EDB), new Color(0x62E2B6), new Color(0x2CC490)),
+            Category.EXERCISE, new Look(Kind.DUMBBELL, new Color(0xE55C64), new Color(0x6CBBFF), new Color(0x3A8EF0)),
+            Category.PROJECT, new Look(Kind.LAPTOP, new Color(0x8F55DD), new Color(0xC390FF), new Color(0x9B5DE5)),
+            Category.PERSONAL, new Look(Kind.CUP, new Color(0xEE9A1C), new Color(0xFFDA55), new Color(0xF6B921)),
+            Category.OTHER, new Look(Kind.TAG, new Color(0xA64DB8), new Color(0xE794F7), new Color(0xC760DB)));
 
     private StatsArt() {
+    }
+
+    /** 유형의 모양. 열쇠가 Category라 다섯 유형이 모두 표에 있다(docs/porting/stats-screen.md S9f). */
+    static Look look(Category category) {
+        return LOOKS.get(category);
     }
 
     /** Swing 부품에 붙이는 아이콘. */
@@ -97,6 +120,60 @@ public final class StatsArt {
             case RING -> {
                 g.setStroke(new BasicStroke(2.4f));
                 g.draw(new Ellipse2D.Double(2.5, 2.5, 19, 19));
+            }
+            case BOOK -> {
+                Path2D left = new Path2D.Double();
+                left.moveTo(12, 6.5);
+                left.curveTo(9.5, 4.8, 6, 4.6, 2.5, 5.5);
+                left.lineTo(2.5, 18.5);
+                left.curveTo(6, 17.6, 9.5, 17.8, 12, 19.5);
+                left.closePath();
+                g.draw(left);
+                Path2D right = new Path2D.Double();
+                right.moveTo(12, 6.5);
+                right.curveTo(14.5, 4.8, 18, 4.6, 21.5, 5.5);
+                right.lineTo(21.5, 18.5);
+                right.curveTo(18, 17.6, 14.5, 17.8, 12, 19.5);
+                right.closePath();
+                g.draw(right);
+                g.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.draw(path(5, 9, 9.5, 9.6));
+                g.draw(path(5, 12.5, 9.5, 13.1));
+                g.draw(path(14.5, 9.6, 19, 9));
+                g.draw(path(14.5, 13.1, 19, 12.5));
+            }
+            case DUMBBELL -> {
+                g.fill(new RoundRectangle2D.Double(1.5, 9, 3, 6, 1.5, 1.5));
+                g.fill(new RoundRectangle2D.Double(4.5, 6, 3.6, 12, 2, 2));
+                g.fill(new RoundRectangle2D.Double(19.5, 9, 3, 6, 1.5, 1.5));
+                g.fill(new RoundRectangle2D.Double(15.9, 6, 3.6, 12, 2, 2));
+                g.setStroke(new BasicStroke(2.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.draw(path(8, 12, 16, 12));
+            }
+            case LAPTOP -> {
+                g.draw(new RoundRectangle2D.Double(4.5, 5, 15, 10.5, 2.5, 2.5));
+                g.draw(path(2, 18.5, 22, 18.5));
+                g.draw(path(4.5, 15.5, 2.5, 18.5));
+                g.draw(path(19.5, 15.5, 21.5, 18.5));
+            }
+            case CUP -> {
+                Path2D cup = new Path2D.Double();
+                cup.moveTo(4, 9);
+                cup.lineTo(16.5, 9);
+                cup.lineTo(16, 16);
+                cup.curveTo(15.8, 18.5, 14, 20, 11.5, 20);
+                cup.lineTo(9, 20);
+                cup.curveTo(6.5, 20, 4.7, 18.5, 4.5, 16);
+                cup.closePath();
+                g.draw(cup);
+                g.draw(new Arc2D.Double(13.5, 10, 7, 6, -90, 180, Arc2D.OPEN));
+                g.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.draw(path(8, 6.5, 8.6, 4.8, 8, 3));
+                g.draw(path(12, 6.5, 12.6, 4.8, 12, 3));
+            }
+            case TAG -> {
+                g.draw(path(3.5, 4.5, 11.5, 4.5, 20.5, 13.5, 13.5, 20.5, 3.5, 11.5, 3.5, 4.5));
+                g.fill(new Ellipse2D.Double(6.5, 7.5, 3, 3));
             }
         }
         g.dispose();

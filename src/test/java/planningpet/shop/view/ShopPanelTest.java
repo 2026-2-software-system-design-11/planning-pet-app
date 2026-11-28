@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Set;
 import javax.swing.Icon;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
@@ -40,17 +41,45 @@ import planningpet.shop.controller.ShopController;
 import planningpet.shop.model.ItemId;
 
 /**
- * 나의 방 상점 칸(분류 탭, 검색 칸, 카드 줄, 왼쪽 메뉴, 미리보기 칸, 포인트 얻는 법). 번호는 docs/porting/room.md S7e, S7e2, S7f의 2절.
+ * 나의 방 상점 칸(분류 탭, 검색 칸, 카드 줄, 왼쪽 메뉴, 미리보기 칸, 포인트 얻는 법, 단추가 하는 일). 번호는 docs/porting/room.md S7e,
+ * S7e2, S7f, S7f2, S7g의 2절.
  * 고양이 나비만 있고 포인트와 아이템은 없다.
  */
 @ExtendWith(ThemeOn.class)
 class ShopPanelTest {
     private final AppData data = Apps.data("2026-11-16T10:00");
+    private final MemoryStore store = new MemoryStore();
+    private final List<String> errors = new ArrayList<>();
+    private final AppController app = new AppController(data, store, errors::add);
     private ShopPanel shop;
+    /** 물음 창이 받은 제목과 글, 마지막 창 내용. */
+    private final List<String> asked = new ArrayList<>();
+    private JOptionPane pane;
 
     @BeforeEach
     void make() {
-        shop = new ShopPanel(data);
+        shop = new ShopPanel(data, new ShopController(data, app));
+    }
+
+    /** 물음 창을 띄우지 않고 단추 번호 answer를 고른 것으로 한다. */
+    private void answer(int answer) {
+        shop.ask = (title, p) -> {
+            asked.add(title + ": " + p.getMessage());
+            pane = p;
+            return answer;
+        };
+    }
+
+    /** points 포인트로 item을 고르고 동작 단추를 누른다. */
+    private void press(int points, ItemId item) {
+        data.setPoints(points);
+        shop.select(item);
+        shop.action.doClick();
+    }
+
+    /** 미리보기 칸의 이름, 가격, 동작 단추 글. */
+    private List<String> preview() {
+        return List.of(shop.previewName.getText(), shop.previewPrice.getText(), shop.action.getText());
     }
 
     /** 카드 줄을 폭 w로 두고 창 없이 배치한다. */
@@ -516,5 +545,122 @@ class ShopPanelTest {
                 guide.getText());
         guide.setBounds(0, 0, need, 30);
         assertEquals(text, guide.getText());
+    }
+
+    @Test
+    void T_SHOP_6_actionPlacesAndRemoves() {
+        data.setOwnedItems(Set.of(ItemId.CUSHION));
+        data.setPlacedItems(Set.of(ItemId.CUSHION));
+        answer(1);
+        press(0, ItemId.CUSHION);
+        assertEquals(List.of(Set.of(), "방에 놓기"), List.of(data.getPlacedItems(), shop.action.getText()));
+        shop.action.doClick();
+        assertEquals(List.of(Set.of(ItemId.CUSHION), "방에서 치우기"), List.of(data.getPlacedItems(), shop.action.getText()));
+        assertEquals(List.of(2, List.of()), List.of(store.saves, asked));
+    }
+
+    @Test
+    void E_BUY_6_toggleSaveFails() {
+        data.setOwnedItems(Set.of(ItemId.CUSHION));
+        data.setPlacedItems(Set.of(ItemId.CUSHION));
+        store.failing = true;
+        press(0, ItemId.CUSHION);
+        assertEquals(Set.of(ItemId.CUSHION), data.getPlacedItems());
+        assertEquals(List.of("아이템 놓기와 치우기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
+        assertEquals(List.of("쿠션", "보유 중", "방에서 치우기"), preview());
+    }
+
+    @Test
+    void E_BUY_1_question() {
+        assertEquals("액자를 120P에 살까요? 남는 포인트 0P", ShopPanel.buyPane(shop.item(ItemId.FRAME), 120).getMessage());
+        assertEquals("쿠션을 50P에 살까요? 남는 포인트 70P", ShopPanel.buyPane(shop.item(ItemId.CUSHION), 120).getMessage());
+        assertEquals("털실 공을 40P에 살까요? 남는 포인트 0P", ShopPanel.buyPane(shop.item(ItemId.YARN_BALL), 40).getMessage());
+        assertEquals("뼈다귀를 40P에 살까요? 남는 포인트 60P", ShopPanel.buyPane(shop.item(ItemId.BONE), 100).getMessage());
+    }
+
+    @Test
+    void E_BUY_2_paneLooks() {
+        JOptionPane p = ShopPanel.buyPane(shop.item(ItemId.FRAME), 120);
+        assertArrayEquals(new Object[] {"취소", "구매하기"}, p.getOptions());
+        assertEquals(List.of("구매하기", JOptionPane.QUESTION_MESSAGE, JOptionPane.DEFAULT_OPTION),
+                List.of(p.getInitialValue(), p.getMessageType(), p.getOptionType()));
+        assertEquals("아이템 사기", ShopPanel.BUY);
+    }
+
+    @Test
+    void E_BUY_3_onlyBuyButtonBuys() {
+        answer(0);
+        press(120, ItemId.FRAME);
+        answer(-1);
+        shop.action.doClick();
+        assertEquals(List.of(120, Set.of()), List.of(data.getPoints(), data.getOwnedItems()));
+        assertEquals(List.of("아이템 사기: 액자를 120P에 살까요? 남는 포인트 0P", "아이템 사기: 액자를 120P에 살까요? 남는 포인트 0P"), asked);
+        answer(1);
+        shop.action.doClick();
+        assertEquals(List.of(0, Set.of(ItemId.FRAME)), List.of(data.getPoints(), data.getOwnedItems()));
+        assertArrayEquals(new Object[] {"취소", "구매하기"}, pane.getOptions());
+    }
+
+    @Test
+    void E_BUY_4_cancelBuysNothing() {
+        int[] heard = {0};
+        data.onChange(() -> heard[0]++);
+        answer(0);
+        press(120, ItemId.CUSHION);
+        assertEquals(List.of(0, 0, 120, Set.of()), List.of(store.saves, heard[0], data.getPoints(), data.getOwnedItems()));
+        assertEquals(List.of("쿠션", "50P", "구매하기"), preview());
+    }
+
+    @Test
+    void T_SHOP_1_buyThroughQuestion() {
+        answer(1);
+        press(120, ItemId.CUSHION);
+        assertEquals(List.of(70, Set.of(ItemId.CUSHION), Set.of(ItemId.CUSHION), 1),
+                List.of(data.getPoints(), data.getOwnedItems(), data.getPlacedItems(), store.saves));
+        assertEquals("쿠션 고마워!", app.getBubble().getRoomLine());
+    }
+
+    @Test
+    void E_BUY_5_keptSelectedAfterBuying() {
+        answer(1);
+        press(120, ItemId.CUSHION);
+        assertEquals(List.of("쿠션", "보유 중", "방에서 치우기"), preview());
+        assertEquals("쿠션 보유 중 ✓", picked());
+        assertSame(ItemId.CUSHION, shop.previewRoom.getPreviewItem());
+    }
+
+    @Test
+    void T_SAVE_2_buySaveFails() {
+        store.failing = true;
+        answer(1);
+        press(120, ItemId.CUSHION);
+        assertEquals(List.of("아이템 사기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
+        assertEquals(List.of(120, Set.of(), Set.of()), List.of(data.getPoints(), data.getOwnedItems(), data.getPlacedItems()));
+        assertEquals(null, app.getBubble().getRoomLine());
+        assertEquals(List.of("쿠션", "50P", "구매하기"), preview());
+        assertEquals("쿠션 50P", picked());
+    }
+
+    @Test
+    void E_BUY_8_cancelButtonClears() {
+        shop.select(ItemId.CUSHION);
+        shop.cancel.doClick();
+        assertEquals(List.of("아이템을 골라 보세요", "", "구매하기"), preview());
+        assertEquals(List.of("", false), List.of(picked(), shop.cancel.isEnabled()));
+        assertEquals(null, shop.previewRoom.getPreviewItem());
+    }
+
+    @Test
+    void T_SHOP_11_sellButton() {
+        data.setOwnedItems(Set.of(ItemId.CUSHION));
+        data.setPlacedItems(Set.of(ItemId.CUSHION));
+        shop.ownedMode.doClick();
+        data.setPoints(100);
+        shop.select(ItemId.CUSHION);
+        shop.sell.doClick();
+        assertEquals(List.of(150, Set.of(), Set.of(), 1),
+                List.of(data.getPoints(), data.getOwnedItems(), data.getPlacedItems(), store.saves));
+        assertEquals(List.of("아이템을 골라 보세요", false), List.of(shop.previewName.getText(), shop.sell.isVisible()));
+        assertEquals("아직 가진 아이템이 없어요. 상점에서 사면 바로 방에 놓여요.", ((JLabel) shop.cards.getComponent(0)).getText());
     }
 }

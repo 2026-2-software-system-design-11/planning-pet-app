@@ -19,22 +19,26 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import planningpet.common.view.Icons;
 import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.RoundField;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
+import planningpet.pet.controller.PetController;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.Pose;
 import planningpet.pet.model.WearId;
 
 /**
- * 펫 데려오기 창의 내용(05 "펫 데려오기 창", UC-20, D-48). 나의 방의 "+"로 연다. 띄우기와 답은 S7i(docs/porting/room.md)다.
+ * 펫 데려오기 창(05 "펫 데려오기 창", UC-20, D-48). 나의 방의 "+"로 연다(PetScreen.openAdopt, docs/porting/room.md S7h, S7i2).
  * 모양은 2026-11-23 상점 예시의 "캐릭터 해금" 창을 옮겼다(디자인 시스템 10절 "펫 데려오기 창"): 위에 발자국과 제목의 하늘빛 머리 띠,
  * 흰 본문 가운데 큰 펫과 강조선, 굵은 물음, 예시의 가격 알약 자리에 이름 줄, 아래에 같은 높이의 취소와 데려오기 큰 알약.
  * 예시의 가격(1,000P)은 명세에 없어 넣지 않는다. 창은 05대로 `JOptionPane`이고 닫기와 Esc는 운영체제 창 틀과 `JOptionPane`이 맡는다.
@@ -84,6 +88,37 @@ public final class AdoptDialog {
         body.add(Box.createVerticalStrut(18));
         body.add(buttons());
         panel.add(body, BorderLayout.CENTER);
+        cancel.addActionListener(e -> choose(cancel));
+        ok.addActionListener(e -> choose(ok));
+    }
+
+    /** 누른 단추를 창 내용을 담은 `JOptionPane`의 값으로 둔다. 값이 바뀌면 띄운 창이 닫힌다(프로토타입 show와 같다). */
+    private void choose(JButton b) {
+        JOptionPane pane = (JOptionPane) SwingUtilities.getAncestorOfClass(JOptionPane.class, panel);
+        if (pane != null) {
+            pane.setValue(b);
+        }
+    }
+
+    /**
+     * owner 위에 pane을 담은 모달 창을 띄우고 닫힐 때까지 기다린다. 제목은 머리 띠 글, 이름 칸에 초점, Enter는 데려오기다(05). 창이 떠야
+     * 해서 검사하지 않는다.
+     */
+    void show(Component owner, JOptionPane pane) {
+        Ui.focusWhenShown(name);
+        JDialog d = pane.createDialog(owner, head.getText());
+        d.getRootPane().setDefaultButton(ok);
+        d.setVisible(true);
+        d.dispose();
+    }
+
+    /**
+     * 닫힌 창의 답(05 펫 데려오기 창 2번). 데려오기면 이름 칸의 글로 adopt를 부르고, 취소와 창 닫기(값 null)는 아무것도 하지 않는다. 돌려주는
+     * 값은 창을 다시 띄울지다. 프로토타입과 일부러 다름(O6, docs/porting.md 4절 S7i2): 저장에 실패해 데려오지 못했으면 참이라 쓴 이름을 둔 채
+     * 다시 띄운다(고르기 창과 같은 꼴). 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
+     */
+    boolean answer(JOptionPane pane, PetController pets) {
+        return pane.getValue() == ok && !pets.adopt(kind, name.getText());
     }
 
     /**
@@ -221,15 +256,19 @@ public final class AdoptDialog {
 
     /**
      * 큰 펫 자리: 데려올 펫이 앉기 자세와 기본 목걸이로 앉아 있고(05: 데려온 펫은 앉기 자세, 기본 목걸이) 왼쪽 위에 강조선, 발밑에 옅은 그림자다.
-     * 창이 뜰 때 한 번 튀고 보이는 동안 숨쉬는 시계는 S7i가 더한다(고르기 창 카드와 같은 PetArt 시간 값).
+     * 창이 뜰 때 한 번 튀고 보이는 동안 숨쉰다(고르기 창 카드와 같은 PetArt 시간 값, E-ADOPT-7).
      */
     static final class Stage extends JComponent {
         private final PetKind kind;
         /** 새 펫이 입은 장신구(기본 목걸이, D-51). */
         private final Set<WearId> wear;
-        /** 펫의 움직임 시각과 튄 뒤 시간. 튀지 않은 첫 모습(0, 99)이다. 움직이는 시계는 S7i(docs/porting/room.md S7h 3절)다. */
+        /** 만든 때. System.nanoTime 값이고 테스트가 tick(long)에 넘길 시각을 여기서 센다. */
+        final long start = System.nanoTime();
+        /** 펫의 움직임 시각과 튄 뒤 시간. 프로토타입은 둘 다 만든 뒤 지난 초라 처음 0.35초 동안 튄다. 처음 그림은 튀지 않은 99다. */
         double t;
         double since = 99;
+        /** 화면에 붙어 있는 동안 40밀리초마다 펫을 움직이는 시계. 처음 붙일 때 만든다. */
+        Timer clock;
 
         Stage(PetKind kind) {
             this.kind = kind;
@@ -238,6 +277,34 @@ public final class AdoptDialog {
             // 높이는 더 큰 고양이 앉기 그림(0.88)에 맞춰 강아지 창과 고양이 창의 크기가 같다. 위 18은 강조선, 아래 6은 그림자 자리다.
             setPreferredSize(new Dimension(W - 44, (int) Math.ceil(PET_BOX * PetArt.heightRatio(PetKind.CAT, Pose.SIT)) + 24));
             setMaximumSize(getPreferredSize());
+        }
+
+        @Override
+        public void addNotify() {
+            super.addNotify();
+            if (clock == null) {
+                clock = new Timer(40, e -> {
+                    if (isShowing()) {
+                        tick(System.nanoTime());
+                        repaint();
+                    }
+                });
+            }
+            clock.start();
+        }
+
+        @Override
+        public void removeNotify() {
+            if (clock != null) {
+                clock.stop();
+            }
+            super.removeNotify();
+        }
+
+        /** now(System.nanoTime 값) 때의 시각을 센다. 프로토타입처럼 움직임 시각과 튄 뒤 시간이 같다. */
+        void tick(long now) {
+            t = (now - start) / 1e9;
+            since = t;
         }
 
         @Override

@@ -6,9 +6,11 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridBagLayout;
 import java.util.HashSet;
+import java.util.function.BiConsumer;
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.JComponent;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
@@ -23,6 +25,7 @@ import planningpet.pet.controller.PetController;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.reward.model.Level;
+import planningpet.shop.controller.ShopController;
 import planningpet.shop.model.ItemId;
 import planningpet.shop.model.Shop;
 import planningpet.shop.view.ShopPanel;
@@ -49,9 +52,11 @@ public final class PetScreen extends JPanel {
     final StatCard.Value joyStat = new StatCard.Value();
     final StatCard.Value placedStat = new StatCard.Value();
     final Bar joyBar = new Bar(70, 10);
-    /** 방 위 펫 칩 줄(D-48). 펫마다 칩 하나이고 펫이 하나면 끝에 "+"다. "+"가 데려오기 창을 여는 일은 S7i2(#624)가 잇는다. */
+    /** 방 위 펫 칩 줄(D-48). 펫마다 칩 하나이고 펫이 하나면 끝에 "+"다. */
     final JPanel chips = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
     final CircleButton adopt = new CircleButton(Icons.Kind.PLUS, 40, "펫 데려오기", false);
+    /** 데려오기 창을 띄우고 닫힐 때까지 기다린다. 창은 headless 검사에서 만들 수 없어 검사가 바꿔 끼운다. */
+    public BiConsumer<AdoptDialog, JOptionPane> showAdopt = (d, pane) -> d.show(this, pane);
 
     public PetScreen(AppData data, AppController app, PetController pets) {
         super(new BorderLayout(0, Theme.GAP));
@@ -61,6 +66,7 @@ public final class PetScreen extends JPanel {
         room = new RoomView(data, app.getBubble());
         room.add(chips);
         chips.setOpaque(false);
+        adopt.addActionListener(e -> openAdopt());
         roomCard = new Card(new BorderLayout(), Theme.CARD_RADIUS) {
             @Override
             public void doLayout() {
@@ -91,7 +97,8 @@ public final class PetScreen extends JPanel {
         middle.add(roomCard);
         middle.add(side);
         add(middle, BorderLayout.CENTER);
-        shop = new ShopPanel(data);
+        // 상점 칸의 단추가 부르는 controller(docs/porting/room.md S7g).
+        shop = new ShopPanel(data, new ShopController(data, app));
         shop.setPreferredSize(new Dimension(0, 236));
         add(shop, BorderLayout.SOUTH);
         refresh();
@@ -123,6 +130,23 @@ public final class PetScreen extends JPanel {
         row.add(joyCard);
         row.add(placed);
         return row;
+    }
+
+    /**
+     * "+"(UC-20, 05 펫 데려오기 창). 아직 없는 종류 하나로 창을 띄우고 답을 넘긴다. 저장에 실패하면 같은 창을 다시 띄운다(O6 잠정,
+     * AdoptDialog.answer). 둘 다 있으면 아무것도 하지 않는다.
+     */
+    void openAdopt() {
+        PetKind kind = data.pet(PetKind.DOG) == null ? PetKind.DOG : data.pet(PetKind.CAT) == null ? PetKind.CAT : null;
+        if (kind == null) {
+            return;
+        }
+        AdoptDialog d = new AdoptDialog(kind);
+        JOptionPane pane;
+        do {
+            pane = d.pane();
+            showAdopt.accept(d, pane);
+        } while (d.answer(pane, pets));
     }
 
     /** 지금 데이터로 머리 카드와 펫 칩을 다시 채우고 방을 다시 그린다. */
