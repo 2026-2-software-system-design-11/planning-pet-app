@@ -218,8 +218,26 @@ class TrendChartTest {
     void eTrend6EmptyTextTStat6() {
         TrendChart none = chart(NOW, THIS_WEEK);
         assertTrue(none.empty());
+        BufferedImage want = blank();
+        Graphics2D g = pen(want);
+        scale(g);
+        g.dispose();
+        Rectangle middle = new Rectangle(140, 46, 160, 108);
         TrendChart some = chart(NOW, THIS_WEEK, stat1());
         assertFalse(some.empty());
+        same(want, Snap.paint(some, W, H), middle, "셀 일정이 있으면 글 없음");
+        g = pen(want);
+        g.setFont(Theme.font(14));
+        FontMetrics fm = g.getFontMetrics();
+        g.setColor(Theme.INK_SUB);
+        g.drawString("아직 셀 일정이 없어요", (46 + 387 - fm.stringWidth("아직 셀 일정이 없어요")) / 2, 100 + fm.getAscent() / 2);
+        pill(g, 119, 42);
+        week(g, 16, "월화수목금토일", 2);
+        g.dispose();
+        BufferedImage got = Snap.paint(none, W, H);
+        same(want, got, middle, "빈 글");
+        same(want, got, new Rectangle(0, 0, 57, Y1 + 2), "눈금 글");
+        same(want, got, BELOW, "날짜 글");
     }
 
     @Test

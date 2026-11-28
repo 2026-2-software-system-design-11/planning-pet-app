@@ -117,6 +117,13 @@ final class TrendChart extends JComponent {
             g.setColor(later ? fade(bottomInk) : bottomInk);
             g.drawString(bottom, cx - fm.stringWidth(bottom) / 2, y1 + 4 + fm.getAscent() * 2 + 5);
         }
+
+        if (empty()) {
+            g.setFont(Theme.font(14));
+            fm = g.getFontMetrics();
+            g.setColor(Theme.INK_SUB);
+            g.drawString(StatsArt.NONE, (x0 + x1 - fm.stringWidth(StatsArt.NONE)) / 2, (y0 + y1) / 2 + fm.getAscent() / 2);
+        }
         g.dispose();
     }
 
