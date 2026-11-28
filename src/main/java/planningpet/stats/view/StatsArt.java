@@ -1,0 +1,58 @@
+package planningpet.stats.view;
+
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.geom.Arc2D;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
+
+/**
+ * 통계 화면만 쓰는 그림. 아이콘은 common.view.Icons와 같이 24 칸 격자에 둥근 선으로 그리고 크기만큼 늘린다(디자인 시스템 9절).
+ * 디자인 시스템 9절 표에 없는 통계만의 그림이라 Icons에 넣지 않고 따로 둔다(docs/porting/stats-screen.md S9a).
+ */
+public final class StatsArt {
+    /** 그림의 종류. 카드 제목의 과녁과 원 조각이다. */
+    enum Kind { TARGET, PIE }
+
+    private StatsArt() {
+    }
+
+    /** (x, y)에서 size 크기로 그린다. 부르는 쪽의 그래픽 설정은 바꾸지 않는다. */
+    static void draw(Graphics2D graphics, Kind kind, int x, int y, int size, Color color) {
+        Graphics2D g = (Graphics2D) graphics.create();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        g.translate(x, y);
+        double k = size / 24.0;
+        g.scale(k, k);
+        g.setColor(color);
+        g.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        switch (kind) {
+            case TARGET -> {
+                g.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.draw(new Arc2D.Double(2.5, 3.5, 18, 18, 60, 300, Arc2D.OPEN));
+                g.draw(new Ellipse2D.Double(7, 8, 9, 9));
+                g.fill(new Ellipse2D.Double(10, 11, 3, 3));
+                g.draw(path(11.5, 12.5, 19.5, 4.5));
+                g.draw(path(17, 2.5, 17, 7, 21.5, 7));
+            }
+            case PIE -> {
+                g.draw(new Arc2D.Double(3, 4, 17, 17, 90, 270, Arc2D.PIE));
+                g.fill(new Arc2D.Double(5, 2, 17, 17, 0, 90, Arc2D.PIE));
+            }
+        }
+        g.dispose();
+    }
+
+    /** 점을 차례로 잇는 선. */
+    private static Path2D path(double... xy) {
+        Path2D p = new Path2D.Double();
+        p.moveTo(xy[0], xy[1]);
+        for (int i = 2; i < xy.length; i += 2) {
+            p.lineTo(xy[i], xy[i + 1]);
+        }
+        return p;
+    }
+}
