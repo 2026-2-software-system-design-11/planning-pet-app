@@ -4,8 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.Cursor;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
+import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,6 +18,7 @@ import planningpet.app.model.AppData;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
+import planningpet.common.view.Input;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.pet.controller.PetController;
@@ -24,13 +27,16 @@ import planningpet.pet.model.PetState;
 import planningpet.pet.model.Pose;
 import planningpet.pet.model.Slot;
 import planningpet.pet.model.WearId;
+import planningpet.reward.controller.RewardController;
+import planningpet.schedule.model.Tasks;
 import planningpet.shop.model.ItemId;
 
 /** 나의 방의 방 그림과 아이템, 펫. 번호는 docs/porting/room.md S7c, S7d 2절. 그림을 프로토타입과 견주지 않고 상자와 칠한 픽셀을 본다. */
 class RoomViewTest {
-    private final AppData data = Apps.data("2026-11-16T10:00");
+    private final AppData data = Apps.data("2026-11-16T10:00", Tasks.task("숙제", Tasks.d(16)).task());
     private final List<String> errors = new ArrayList<>();
-    private final AppController app = new AppController(data, new MemoryStore(), errors::add);
+    private final MemoryStore store = new MemoryStore();
+    private final AppController app = new AppController(data, store, errors::add);
     private final RoomView room = new RoomView(data, app.getBubble());
 
     /** placed를 가지고 놓은 방을 768x512(방 그림의 절반, 그림 상자가 칸과 같다)로 그린다. */
@@ -225,7 +231,10 @@ class RoomViewTest {
     /** 미리보기 방은 펫이 있어도 펫과 하트를 그리지 않는다(펫이 없는 방과 같은 그림). */
     @Test
     void ePat3PreviewHasNoPets() {
-        BufferedImage preview = Snap.paint(new RoomView(data), 768, 512);
+        RoomView previewRoom = new RoomView(data);
+        BufferedImage preview = Snap.paint(previewRoom, 768, 512);
+        assertEquals(List.of(0, 0), List.of(previewRoom.getMouseListeners().length,
+                previewRoom.getMouseMotionListeners().length));
         data.clearPets();
         assertNull(changed(preview, Snap.paint(room, 768, 512)));
     }
@@ -276,6 +285,20 @@ class RoomViewTest {
         assertEquals(Theme.CARD_TOP.getRGB(), im.getRGB(322 + 25, 338));
     }
 
+    /** 고른 고양이와 강아지. 강아지를 누르면 강아지 위 말풍선이 "멍멍, 좋아!"이고 고른 펫, 메인 말, 저장은 그대로다. 할 일을 끝내면 하트다. */
+    @Test
+    void tTalk22PatTheDog() {
+        addDog();
+        app.say("오늘 할 일 3개 남았어.", null);
+        room.setSize(768, 512);
+        Input.mouse(room, MouseEvent.MOUSE_CLICKED, 445, 400);
+        assertEquals(List.of("멍멍, 좋아!", PetKind.DOG, PetKind.CAT, "오늘 할 일 3개 남았어.", 0), List.of(room.line(),
+                room.talker().getKind(), data.activePet().getKind(), app.getBubble().getLine(), store.saves));
+        new RewardController(data, app).complete(data.getBook().getTasks().get(0));
+        assertNull(room.line());
+        assertEquals(PetKind.CAT, room.talker().getKind());
+    }
+
     /** 한 번 말이 있어도 누른 펫의 말이 먼저다. 다시 그려도 남고 다음 데이터 변경에 둘 다 비워져 하트로 돌아간다. */
     @Test
     void eRbub3PatLineLasts() {
@@ -286,6 +309,30 @@ class RoomViewTest {
         assertEquals("야옹, 좋아!", room.line());
         app.change("다음 변경", () -> { });
         assertNull(room.line());
+    }
+
+    /** 펫 상자는 발 아래부터 그린 높이, 폭은 상자의 5분의 4다(768x512의 고양이는 334, 340, 100x79). 빈 바닥은 펫이 없다. */
+    @Test
+    void ePat1PetAt() {
+        room.setSize(768, 512);
+        assertEquals(List.of(PetKind.CAT, PetKind.CAT, PetKind.CAT), List.of(room.petAt(384, 400), room.petAt(433, 400),
+                room.petAt(384, 340)));
+        for (int[] p : new int[][] {{333, 400}, {434, 400}, {384, 339}, {384, 419}, {100, 450}}) {
+            assertNull(room.petAt(p[0], p[1]), p[0] + ", " + p[1]);
+        }
+        room.setSize(400, 600);
+        assertEquals(PetKind.CAT, room.petAt(200, 470));
+        assertNull(room.petAt(173, 470));
+    }
+
+    /** 펫 위에서는 손 커서, 빈 곳에서는 기본 커서다. */
+    @Test
+    void ePat2HandCursor() {
+        room.setSize(768, 512);
+        Input.mouse(room, MouseEvent.MOUSE_MOVED, 384, 400);
+        assertEquals(Cursor.HAND_CURSOR, room.getCursor().getType());
+        Input.mouse(room, MouseEvent.MOUSE_MOVED, 100, 450);
+        assertEquals(Cursor.DEFAULT_CURSOR, room.getCursor().getType());
     }
 
     /** 없는 종류(강아지)를 누르면 아무것도 바뀌지 않아 말풍선은 고양이 위 하트다. */

@@ -19,10 +19,15 @@ public final class Input {
 
     /** 부품의 (5, 5)에 마우스 사건 하나를 보낸다. 누름, 뗌, 누름 끝은 왼쪽 단추 한 번이다. */
     public static void mouse(Component c, int id) {
+        mouse(c, id, 5, 5);
+    }
+
+    /** 부품의 (x, y)에 마우스 사건 하나를 보낸다. 누름, 뗌, 누름 끝은 왼쪽 단추 한 번이다. */
+    public static void mouse(Component c, int id, int x, int y) {
         boolean press = id == MouseEvent.MOUSE_PRESSED || id == MouseEvent.MOUSE_RELEASED
                 || id == MouseEvent.MOUSE_CLICKED;
         int mods = id == MouseEvent.MOUSE_PRESSED ? InputEvent.BUTTON1_DOWN_MASK : 0;
-        c.dispatchEvent(new MouseEvent(c, id, 0, mods, 5, 5, press ? 1 : 0, false,
+        c.dispatchEvent(new MouseEvent(c, id, 0, mods, x, y, press ? 1 : 0, false,
                 press ? MouseEvent.BUTTON1 : MouseEvent.NOBUTTON));
     }
 

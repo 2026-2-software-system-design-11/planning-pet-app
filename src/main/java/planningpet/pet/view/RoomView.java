@@ -1,12 +1,15 @@
 package planningpet.pet.view;
 
 import java.awt.Color;
+import java.awt.Cursor;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Polygon;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.LinkedHashMap;
@@ -27,8 +30,8 @@ import planningpet.shop.model.ItemId;
 /**
  * 나의 방의 방(D-13, D-52). 방 그림이 칸을 덮고 놓인 아이템을 아이템마다 정한 자리에 그린다. 미리보기 아이템(D-53)은 놓지 않았어도 그린다.
  * 함께 키우는 펫을 모두 그리고(D-48) 고른 펫 머리 위에 하트와 강조선, 말풍선을 둔다. 말풍선은 평소 하트 하나이고 한 번 말(Bubble의
- * roomLine)이 있으면 하트와 그 말이다(D-56). 누른 펫(pat)은 그 펫 위 말풍선에 하트와 한마디가 다음 데이터 변경까지 뜬다(D-80, 06
- * 16번 PETTED). 미리보기 방은 펫과 말풍선을 그리지 않는다.
+ * roomLine)이 있으면 하트와 그 말이다(D-56). 펫을 누르면 그 펫 위 말풍선에 하트와 한마디가 다음 데이터 변경까지 뜬다(D-80, 06 16번
+ * PETTED). 미리보기 방은 펫과 말풍선을 그리지 않고 마우스를 받지 않는다.
  */
 public final class RoomView extends JComponent {
     // 방 안 자리. 디자인 시스템 6절, 10절과 다름, 사용자 답 기다림(Q1, docs/pages/room.md). 프로토타입 값 그대로이고 고칠 때는 이 묶음만 고친다.
@@ -96,6 +99,23 @@ public final class RoomView extends JComponent {
         this.preview = preview;
         setLayout(null);
         if (!preview) {
+            MouseAdapter m = new MouseAdapter() {
+                @Override
+                public void mouseClicked(MouseEvent e) {
+                    PetKind kind = petAt(e.getX(), e.getY());
+                    if (kind != null) {
+                        pat(kind);
+                    }
+                }
+
+                @Override
+                public void mouseMoved(MouseEvent e) {
+                    setCursor(Cursor.getPredefinedCursor(petAt(e.getX(), e.getY()) != null ? Cursor.HAND_CURSOR
+                            : Cursor.DEFAULT_CURSOR));
+                }
+            };
+            addMouseListener(m);
+            addMouseMotionListener(m);
             // 화면 전환 같은 다시 그리기로는 지우지 않는다(프로토타입과 같다).
             data.onChange(() -> {
                 patted = null;
@@ -114,6 +134,22 @@ public final class RoomView extends JComponent {
         patted = kind;
         patLine = p.pat();
         repaint();
+    }
+
+    /** (x, y)에 그린 펫의 종류. 없으면 null. 펫 상자(발 아래부터 그린 높이까지, 폭은 상자의 5분의 4)로 잰다. */
+    PetKind petAt(int x, int y) {
+        Rectangle f = frame();
+        int n = data.getPets().size();
+        for (int i = 0; i < n; i++) {
+            PetState p = petOf(i, n);
+            Rectangle at = spot(i, n, f);
+            int drawn = CharacterScreen.drawnHeight(p, at.width);
+            Rectangle box = new Rectangle(f.x + at.x - at.width * 2 / 5, f.y + at.y - drawn, at.width * 4 / 5, drawn);
+            if (box.contains(x, y)) {
+                return p.getKind();
+            }
+        }
+        return null;
     }
 
     /** 놓지 않았어도 놓은 것처럼 그리는 아이템(미리보기 방, D-53). 없으면 null이다. */
