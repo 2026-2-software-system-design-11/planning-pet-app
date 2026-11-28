@@ -4,14 +4,19 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import javax.swing.JToggleButton;
+import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import planningpet.app.controller.AppController;
@@ -21,6 +26,7 @@ import planningpet.app.model.MemoryStore;
 import planningpet.common.view.Images;
 import planningpet.common.view.Pill;
 import planningpet.common.view.Snap;
+import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
 import planningpet.pet.controller.PetController;
 import planningpet.pet.model.PetKind;
@@ -28,17 +34,20 @@ import planningpet.pet.model.PetState;
 import planningpet.pet.model.Pose;
 import planningpet.pet.model.Slot;
 import planningpet.pet.model.WearId;
+import planningpet.schedule.model.Task;
+import planningpet.schedule.model.Tasks;
 
 /**
- * 캐릭터 창 왼쪽 열의 펫 탭, 화살표, 큰 펫 무대, 자세 칸. 번호는 docs/porting/character.md S8e, S8e2 2절. 고양이 나비(경험치 0)를 고른 앱
+ * 캐릭터 창의 왼쪽 열(펫 탭, 화살표, 큰 펫 무대, 자세 칸)과 오른쪽 카드. 번호는 docs/porting/character.md S8e, S8e2, S8f 2절. 고양이 나비(경험치 0)를 고른 앱
  * 데이터에서 시작한다.
  */
 @ExtendWith(ThemeOn.class)
 class CharacterScreenTest {
-    final AppData data = Apps.data("2026-11-18T10:00");
+    /** 일정이 든 데이터가 필요한 테스트는 screen() 전에 바꾼다. */
+    AppData data = Apps.data("2026-11-18T10:00");
     final MemoryStore store = new MemoryStore();
     final List<String> errors = new ArrayList<>();
-    final PetController pets = new PetController(data, new AppController(data, store, errors::add));
+    AppController app;
 
     /** 강아지 바둑이(경험치 0)를 더하고 창 안을 만들어 그린 상태로 돌려준다. */
     CharacterScreen withDog() {
@@ -47,7 +56,8 @@ class CharacterScreenTest {
     }
 
     CharacterScreen screen() {
-        CharacterScreen s = new CharacterScreen(data, pets);
+        app = new AppController(data, store, errors::add);
+        CharacterScreen s = new CharacterScreen(data, new PetController(data, app));
         s.refresh();
         return s;
     }
@@ -227,5 +237,160 @@ class CharacterScreenTest {
         assertEquals(new Rectangle(0, 0, 304, 58), two.petTabs.getBounds());
         assertEquals(List.of(new Rectangle(0, 0, 148, 58), new Rectangle(156, 0, 148, 58)),
                 tabs(two).stream().map(Pill::getBounds).toList());
+    }
+
+    /** 끝낸 할 일 하나. 그날 pet에게 10P와 경험치 10을 주었다. pet이 null이면 보상이 없다. */
+    static Task done(String id, int day, PetKind pet) {
+        Tasks.Spec t = Tasks.task(id, Tasks.d(day)).done(Tasks.d(day));
+        return (pet == null ? t : t.reward(10, 10, Tasks.d(day), pet)).task();
+    }
+
+    @Test
+    void eChr13NameRowAndLevel() {
+        CharacterScreen s = screen();
+        assertEquals(List.of("나비", "고양이", "이름 변경", "Lv. 1"),
+                List.of(s.name.getText(), s.kindTag.getText(), s.rename.getText(), s.level.getText()));
+        assertEquals(List.of(Theme.heavy(22), Theme.font(14), Theme.bold(13), Theme.heavy(30)),
+                List.of(s.name.getFont(), s.kindTag.getFont(), s.rename.getFont(), s.level.getFont()));
+        assertEquals(List.of(24, 8, 16), List.of(s.name.getIcon().getIconWidth(), s.name.getIconTextGap(),
+                s.rename.getIcon().getIconWidth()));
+        assertEquals(Theme.INK_SUB, s.kindTag.getForeground());
+        assertEquals(420, s.right.getPreferredSize().width);
+        PetState dog = new PetState(PetKind.DOG, "바둑이");
+        dog.setExp(130);
+        data.addPet(dog);
+        data.setActiveKind(PetKind.DOG);
+        s.refresh();
+        assertEquals(List.of("바둑이", "강아지", "Lv. 3"), List.of(s.name.getText(), s.kindTag.getText(), s.level.getText()));
+    }
+
+    @Test
+    void eChr14BondPill() {
+        assertEquals("친밀도 0%", screen().bond.getText());
+        data = Apps.data("2026-11-18T10:00", done("a", 17, PetKind.CAT), done("b", 18, PetKind.CAT), done("c", 18, PetKind.CAT),
+                done("d", 16, PetKind.DOG));
+        CharacterScreen s = screen();
+        assertEquals("친밀도 7%", s.bond.getText());
+        assertEquals(List.of(new Color(0xD8414E), 16, SwingConstants.LEFT), List.of(s.bond.getForeground(),
+                s.bond.getIcon().getIconWidth(), s.bond.getHorizontalTextPosition()));
+        assertEquals("경험치를 받은 날이 30일이면 100%예요. 쉬어도 줄지 않아요", s.bond.getToolTipText());
+        Snap.layOut(s.bondPill, 120, 30);
+        assertEquals(0xFFECEE, Snap.paint(s.bondPill).getRGB(60, 1) & 0xFFFFFF);
+        Task[] days = new Task[31];
+        for (int i = 0; i < days.length; i++) {
+            days[i] = done("t" + i, i - 12, PetKind.CAT);
+        }
+        data = Apps.data("2026-11-18T10:00", days);
+        assertEquals("친밀도 100%", screen().bond.getText());
+    }
+
+    @Test
+    void eChr15ExpTextAndBar() {
+        CharacterScreen s = screen();
+        assertEquals(List.of("경험치 0 / 50", 0.0, 12), List.of(s.expText.getText(), s.expBar.ratio(),
+                s.expBar.getPreferredSize().height));
+        data.activePet().setExp(80);
+        s.refresh();
+        assertEquals(List.of("경험치 30 / 80", 0.375), List.of(s.expText.getText(), s.expBar.ratio()));
+        data.activePet().setExp(1600);
+        s.refresh();
+        assertEquals(List.of("최고 레벨", 1.0), List.of(s.expText.getText(), s.expBar.ratio()));
+    }
+
+    /** 300x84 성장 단계 그림에서 칸마다 바탕 왼쪽 끝 안(칸 x + 13, 가운데 높이)이 연민트인지. 펫 그림과 화살표는 닿지 않는다. */
+    static List<Boolean> paleCells(CharacterScreen s) {
+        BufferedImage im = Snap.paint(s.stages, 300, 84);
+        List<Boolean> out = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            out.add(im.getRGB(i * 100 + 13, 42) == Theme.MINT_PALE.getRGB());
+        }
+        return out;
+    }
+
+    @Test
+    void eChr16GrowthStageNow() {
+        CharacterScreen s = screen();
+        assertEquals(List.of(true, false, false), paleCells(s));
+        data.activePet().setExp(240);
+        assertEquals(List.of(false, true, false), paleCells(s));
+        data.activePet().setExp(750);
+        assertEquals(List.of(false, false, true), paleCells(s));
+        assertEquals(new Dimension(0, 84), s.stages.getPreferredSize());
+        assertEquals("레벨 1~3, 4~6, 7~10에서 자라요", s.stages.getToolTipText());
+    }
+
+    @Test
+    void eChr17StateText() {
+        PetState cat = new PetState(PetKind.CAT, "나비");
+        cat.setExp(20);
+        data = Apps.data("2026-11-18T10:00", done("a", 18, PetKind.CAT), done("b", 18, PetKind.CAT), done("c", 18, PetKind.DOG),
+                Tasks.task("d", Tasks.d(18)).task(), done("e", 17, PetKind.CAT));
+        data.clearPets();
+        data.addPet(cat);
+        assertEquals("<html>오늘 끝낸 일 <b>3개</b><br><br>친밀도 <b>7%</b> (함께한 날 2일)<br><br>누적 경험치 <b>20</b></html>",
+                screen().stateText.getText());
+    }
+
+    @Test
+    void eChr18InfoText() {
+        PetState cat = data.activePet();
+        cat.setName("<b>콩</b>&");
+        cat.setPose(Pose.EAT);
+        cat.setWear(Map.of(Slot.HAT, WearId.STRAW_HAT, Slot.NECK, WearId.BASIC_NECKLACE));
+        CharacterScreen s = screen();
+        assertEquals("<html>종류 <b>고양이</b><br><br>이름 <b>&lt;b&gt;콩&lt;/b&gt;&amp;</b><br><br>자세 <b>밥 먹기</b><br><br>입은 장신구 "
+                + "<b>기본 목걸이, 밀짚모자</b></html>", s.infoText.getText());
+        cat.setWear(Map.of());
+        s.refresh();
+        assertTrue(s.infoText.getText().endsWith("입은 장신구 <b>없음</b></html>"));
+    }
+
+    /** 탭 글, 고른 탭, 보이는 내용 판(상태 글, 꾸미기 판, 정보 글 차례). */
+    static String tabs3(CharacterScreen s) {
+        return Arrays.stream(s.tabs).map(t -> t.getText() + (t.isSelected() ? "*" : "")).toList() + " " + s.tab() + " "
+                + List.of(s.stateText.isVisible(), s.dress.isVisible(), s.infoText.isVisible());
+    }
+
+    @Test
+    void eChr19SwitchTabs() {
+        CharacterScreen s = screen();
+        assertEquals("[상태*, 꾸미기, 정보] 상태 [true, false, false]", tabs3(s));
+        s.tabs[2].doClick(0);
+        assertEquals("[상태, 꾸미기, 정보*] 정보 [false, false, true]", tabs3(s));
+        s.tabs[1].doClick(0);
+        assertEquals("[상태, 꾸미기*, 정보] 꾸미기 [false, true, false]", tabs3(s));
+        s.tabs[0].doClick(0);
+        assertEquals("[상태*, 꾸미기, 정보] 상태 [true, false, false]", tabs3(s));
+    }
+
+    @Test
+    void eChr20Opened() {
+        CharacterScreen s = screen();
+        s.tabs[2].doClick(0);
+        s.draft.put(Slot.HAT, WearId.STRAW_HAT);
+        s.opened(false);
+        assertEquals("[상태*, 꾸미기, 정보] 상태 [true, false, false]", tabs3(s));
+        assertEquals(Map.of(Slot.NECK, WearId.BASIC_NECKLACE), s.draft);
+        s.draft.put(Slot.HAT, WearId.STRAW_HAT);
+        s.opened(true);
+        assertEquals("[상태, 꾸미기*, 정보] 꾸미기 [false, true, false]", tabs3(s));
+        assertEquals(Map.of(Slot.NECK, WearId.BASIC_NECKLACE), s.draft);
+    }
+
+    /** 이름이 단추 앞까지 들어가지 않으면 줄이고 툴팁에 전체 이름. 프로토타입과 일부러 다름(docs/porting.md 4절 S8f). 388은 오른쪽 카드 안 폭. */
+    @Test
+    void eChr21LongNameFits() {
+        data.activePet().setName("가나다라마바사아자차");
+        CharacterScreen s = screen();
+        Snap.layOut(s.nameLine, 388, 31);
+        assertEquals("가나다라마바사아자차", s.name.getText());
+        assertEquals(null, s.name.getToolTipText());
+        data.activePet().setName("WWWWWWWWWW");
+        s.refresh();
+        Snap.layOut(s.nameLine, 388, 31);
+        assertTrue(s.name.getText().endsWith("…"), s.name.getText());
+        assertEquals("WWWWWWWWWW", s.name.getToolTipText());
+        Rectangle tag = SwingUtilities.convertRectangle(s.kindTag.getParent(), s.kindTag.getBounds(), s.nameLine);
+        assertTrue(tag.x + tag.width <= s.rename.getX(), tag + " " + s.rename.getBounds());
     }
 }
