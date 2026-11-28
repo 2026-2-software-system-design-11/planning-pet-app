@@ -1,6 +1,7 @@
 package planningpet.shop.view;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Graphics;
@@ -15,6 +16,7 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
+import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -22,23 +24,46 @@ import planningpet.app.model.AppData;
 import planningpet.common.view.Card;
 import planningpet.common.view.CircleButton;
 import planningpet.common.view.Icons;
+import planningpet.common.view.Images;
 import planningpet.common.view.Pill;
+import planningpet.common.view.Switch;
 import planningpet.common.view.Theme;
+import planningpet.common.view.Ui;
+import planningpet.pet.view.RoomView;
 import planningpet.shop.model.Item;
 import planningpet.shop.model.ItemId;
 import planningpet.shop.model.Shop;
 
 /**
- * 나의 방 아래 칸의 상점(D-53, 05 나의 방 "상점 칸"). 가운데는 분류 탭과 검색 칸, 카드 줄과 양옆 화살표다. 왼쪽 메뉴와 오른쪽 미리보기
- * 칸은 #586(S7f)이 더한다(docs/porting/room.md S7e, S7e2).
+ * 나의 방 아래 칸의 상점(D-53, 05 나의 방 "상점 칸"). 왼쪽 메뉴(꾸미기 상점, 보유한 아이템, 미리보기 스위치, 쇼핑백), 가운데 분류 탭과
+ * 검색 칸, 카드 줄과 양옆 화살표, 포인트 얻는 법, 오른쪽 미리보기 칸(머리와 고른 아이템을 놓은 방)이다. 미리보기 칸의 이름, 가격,
+ * 단추는 #617(S7f2), 단추가 하는 일은 #587(S7g)이 더한다(docs/porting/room.md S7e, S7e2, S7f).
  */
 public final class ShopPanel extends Card {
     static final List<String> TABS = List.of("전체", "가구", "장식", "장난감", "기타");
     static final List<Icons.Kind> TAB_ICONS = List.of(Icons.Kind.GRID, Icons.Kind.SOFA, Icons.Kind.PLANT, Icons.Kind.BALL,
             Icons.Kind.DOTS);
+    /** 상점 칸 맨 아래 글(D-45, 05 나의 방 "상점 칸"). */
+    static final String POINT_GUIDE = "포인트 얻는 법: 할 일과 고정 일정 끝내기 +10P(하루 20번까지), 출석 +20P. 끝내면 경험치도 10 올라요";
 
     private final AppData data;
     private final Shop shop;
+    final JToggleButton shopMode = new JToggleButton("꾸미기 상점", true);
+    final JToggleButton ownedMode = new JToggleButton("보유한 아이템");
+    /** 미리보기 칸을 켜고 끈다. 위의 두 탭과 모양이 다른 스위치다(D-82). */
+    final Switch previewToggle = new Switch("미리보기", Icons.Kind.EYE, true);
+    /** 쇼핑백 그림. 왼쪽 메뉴의 남는 높이에 아래로 붙여 그린다. */
+    final JComponent bag = new JComponent() {
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            if (Images.SHOP_BAG != null) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+                Images.fitBottom(g, Images.SHOP_BAG, 0, 0, getWidth(), getHeight());
+                g.dispose();
+            }
+        }
+    };
     final Pill[] tabs = new Pill[TABS.size()];
     /** 아이템 검색 칸. 비었을 때만 흐린 "아이템 검색..."을 그린다(초점이 있어도 그린다, 프로토타입과 같다). */
     final JTextField search = new JTextField() {
@@ -69,6 +94,9 @@ public final class ShopPanel extends Card {
     private int shownPer;
     final CircleButton prev = new CircleButton(Icons.Kind.LEFT, 30, "앞 아이템", true);
     final CircleButton next = new CircleButton(Icons.Kind.RIGHT, 30, "다음 아이템", true);
+    final JPanel previewCard;
+    final RoomView previewRoom;
+    final CircleButton close = new CircleButton(Icons.Kind.CLOSE, 24, "미리보기 닫기", true);
     private String category = "전체";
     /** 고른 아이템. 없으면 null이다. */
     private ItemId selected;
@@ -80,11 +108,49 @@ public final class ShopPanel extends Card {
         this.data = data;
         this.shop = new Shop(data);
         setBorder(BorderFactory.createEmptyBorder(10, 12, 12, 12));
+        previewRoom = new RoomView(data);
+        add(menu(), BorderLayout.WEST);
         add(center(), BorderLayout.CENTER);
+        previewCard = preview();
+        add(previewCard, BorderLayout.EAST);
         data.onChange(this::refresh);
     }
 
-    /** 가운데: 위에 분류 탭과 검색 칸, 아래에 카드 줄과 양옆 화살표. 화살표는 한 줄만큼 넘긴다(05 나의 방 10번). */
+    /**
+     * 왼쪽 메뉴(폭 146): 하나만 눌리는 탭 둘(05 나의 방 입력 항목 6)과 그 아래 미리보기 스위치(입력 항목 7, D-82), 쇼핑백 그림. 탭을 바꾸면
+     * 카드 줄이 처음부터 보인다. 고른 탭의 아이콘은 흰색이다.
+     */
+    private JComponent menu() {
+        ButtonGroup modes = new ButtonGroup();
+        JPanel col = new JPanel(new GridLayout(0, 1, 0, 8));
+        for (JToggleButton b : List.of(shopMode, ownedMode)) {
+            Icons.Kind k = b == shopMode ? Icons.Kind.CART : Icons.Kind.BOX;
+            b.setFont(Theme.bold(13));
+            b.setHorizontalAlignment(SwingConstants.LEFT);
+            b.setIconTextGap(8);
+            b.setBorder(BorderFactory.createEmptyBorder(9, 14, 11, 12));
+            b.addChangeListener(e -> b.setIcon(Icons.icon(k, 20, b.isSelected() ? Color.WHITE : Theme.ICON)));
+            b.setIcon(Icons.icon(k, 20, b.isSelected() ? Color.WHITE : Theme.ICON));
+            b.addActionListener(e -> {
+                first = 0;
+                refresh();
+            });
+            modes.add(b);
+            col.add(b);
+        }
+        col.add(previewToggle);
+        previewToggle.addActionListener(e -> refresh());
+        bag.setPreferredSize(new Dimension(130, 40));
+        JPanel left = new JPanel(new BorderLayout(0, 8));
+        left.add(col, BorderLayout.NORTH);
+        left.add(bag, BorderLayout.CENTER);
+        left.setPreferredSize(new Dimension(146, 0));
+        return left;
+    }
+
+    /**
+     * 가운데: 위에 분류 탭과 검색 칸, 아래에 카드 줄과 양옆 화살표, 맨 아래 포인트 얻는 법. 화살표는 한 줄만큼 넘긴다(05 나의 방 10번).
+     */
     private JComponent center() {
         JPanel top = new JPanel(new BorderLayout(8, 0));
         top.add(tabRow(), BorderLayout.CENTER);
@@ -104,7 +170,30 @@ public final class ShopPanel extends Card {
         JPanel c = new JPanel(new BorderLayout(0, 6));
         c.add(top, BorderLayout.NORTH);
         c.add(row, BorderLayout.CENTER);
+        c.add(guide(), BorderLayout.SOUTH);
         return c;
+    }
+
+    /** 포인트 얻는 법(11, 안내 아이콘). 한 줄에 다 들어가지 않으면 "끝내면 경험치도..."를 둘째 줄로 내려 D-45 문장을 다 보인다. */
+    private JLabel guide() {
+        JLabel guide = new JLabel(POINT_GUIDE, Icons.icon(Icons.Kind.INFO, 14, Theme.ICON), SwingConstants.LEFT) {
+            @Override
+            public void setBounds(int x, int y, int w, int h) {
+                super.setBounds(x, y, w, h);
+                int need = getFontMetrics(getFont()).stringWidth(POINT_GUIDE) + 14 + 5;
+                int cut = POINT_GUIDE.indexOf(". ") + 1;
+                String text = w >= need ? POINT_GUIDE : "<html>" + Ui.esc(POINT_GUIDE.substring(0, cut)) + "<br>"
+                        + Ui.esc(POINT_GUIDE.substring(cut + 1)) + "</html>";
+                if (!text.equals(getText())) {
+                    setText(text);
+                }
+            }
+        };
+        guide.setFont(Theme.regular(11));
+        guide.setForeground(Theme.INK_SUB);
+        guide.setIconTextGap(5);
+        guide.setToolTipText(POINT_GUIDE);
+        return guide;
     }
 
     /** 분류 탭 다섯(05 나의 방 8번). 처음은 전체이고 바꾸면 카드 줄이 처음부터 보인다. */
@@ -197,15 +286,41 @@ public final class ShopPanel extends Card {
         return Math.max(2, (w + 10) / (ShopCard.W + 10));
     }
 
-    /** 고른다. 이미 고른 카드를 다시 누르면 고르기를 푼다(05 나의 방 10번). */
+    /** 오른쪽 미리보기 칸(폭 206, 모서리 16): 머리(방 아이콘과 제목, 닫기 원 버튼)와 고른 아이템을 놓은 방. */
+    private JPanel preview() {
+        Card c = new Card(new BorderLayout(0, 6), 16);
+        c.setBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10));
+        JLabel title = new JLabel("미리보기", Icons.icon(Icons.Kind.ROOM, 16, Theme.ICON), SwingConstants.LEFT);
+        title.setFont(Theme.bold(14));
+        title.setIconTextGap(6);
+        close.addActionListener(e -> {
+            previewToggle.setSelected(false);
+            refresh();
+        });
+        JPanel head = new JPanel(new BorderLayout());
+        head.add(title, BorderLayout.WEST);
+        head.add(close, BorderLayout.EAST);
+        c.add(head, BorderLayout.NORTH);
+        c.add(previewRoom, BorderLayout.CENTER);
+        c.setPreferredSize(new Dimension(206, 0));
+        return c;
+    }
+
+    /**
+     * 고른다. 이미 고른 카드를 다시 누르면 고르기를 푼다(05 나의 방 10번). 고르면 꺼 둔 미리보기 칸이 다시 켜진다(05 입력 항목 7).
+     */
     void select(ItemId item) {
         selected = item == null || item == selected ? null : item;
+        if (selected != null) {
+            previewToggle.setSelected(true);
+        }
         refresh();
     }
 
     /** 지금 데이터로 다시 채운다. 데이터가 바뀔 때도 부른다. */
     public void refresh() {
         refill();
+        refreshPreview();
     }
 
     /** 카드 줄을 지금 분류, 검색, 쪽으로 다시 채운다. */
@@ -213,8 +328,12 @@ public final class ShopPanel extends Card {
         for (int i = 0; i < tabs.length; i++) {
             tabs[i].setSelected(TABS.get(i).equals(category));
         }
-        List<Item> list = shop.find(category, search.getText(), false);
+        List<Item> list = shop.find(category, search.getText(), ownedMode.isSelected());
         int per = perPage();
+        // 되팔아 목록이 줄어 이 쪽이 목록 밖이면 마지막 쪽으로 간다. 목록이 비면 처음 쪽이다.
+        if (first >= list.size()) {
+            first = Math.max(0, (list.size() - 1) / per * per);
+        }
         cards.removeAll();
         cards.setLayout(new GridLayout(1, per, 10, 0));
         for (Item item : list.subList(first, Math.min(list.size(), first + per))) {
@@ -225,7 +344,8 @@ public final class ShopPanel extends Card {
             cards.add(card);
         }
         if (list.isEmpty()) {
-            showEmpty("맞는 아이템이 없어요.");
+            showEmpty(ownedMode.isSelected() && data.getOwnedItems().isEmpty()
+                    ? "아직 가진 아이템이 없어요. 상점에서 사면 바로 방에 놓여요." : "맞는 아이템이 없어요.");
         }
         // 마지막 쪽의 남는 자리를 빈 칸으로 채워 카드 폭을 다른 쪽과 같게 둔다.
         for (int i = cards.getComponentCount(); i < per && !list.isEmpty(); i++) {
@@ -237,10 +357,13 @@ public final class ShopPanel extends Card {
         cards.repaint();
     }
 
-    /**
-     * 카드 자리에 가운데 맞춘 안내 글 하나를 둔다(13, {@code INK_SUB}). 맞는 아이템이 없을 때 쓰고, S7f(#586)가 가진 아이템이 없을 때의
-     * 글(E-SHOP-23)에도 같이 쓴다.
-     */
+    /** 미리보기 칸을 스위치대로 보이고 숨기며, 방에 고른 아이템을 놓아 보인다(D-53, D-82). */
+    private void refreshPreview() {
+        previewCard.setVisible(previewToggle.isSelected());
+        previewRoom.setPreviewItem(selected);
+    }
+
+    /** 카드 자리에 가운데 맞춘 안내 글 하나를 둔다(13, {@code INK_SUB}). 맞는 아이템이 없을 때와 가진 아이템이 없을 때 쓴다. */
     private void showEmpty(String text) {
         JLabel empty = new JLabel(text, SwingConstants.CENTER);
         empty.setFont(Theme.font(13));
