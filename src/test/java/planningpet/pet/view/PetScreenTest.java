@@ -24,7 +24,7 @@ import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.shop.model.ItemId;
 
-/** 나의 방 화면 틀, 머리 카드, 펫 칩. 번호는 docs/porting/room.md S7i 2절이다. 창은 띄우지 않는다. */
+/** 나의 방 화면 틀, 머리 카드, 펫 칩, 펫 패널. 번호는 docs/porting/room.md S7i 2절과 S7j 2절이다. 창은 띄우지 않는다. */
 @ExtendWith(ThemeOn.class)
 class PetScreenTest {
     private final AppData data = Apps.data("2026-11-16T10:00");
@@ -48,6 +48,10 @@ class PetScreenTest {
 
     private Pill chip(int i) {
         return (Pill) screen.chips.getComponent(i);
+    }
+
+    private Pill tab(int i) {
+        return (Pill) screen.petTabs.getComponent(i);
     }
 
     /** 처음은 0P, 0%와 빈 막대, 0 / 13이다(T-SHOP-8의 머리 카드 몫). 카드는 포인트, 만족도와 막대, 배치 아이템 차례다. */
@@ -175,5 +179,23 @@ class PetScreenTest {
                 screen.chips.getWidth()));
         Snap.layOut(screen, 804, 700);
         assertEquals(234, chip(1).getWidth());
+    }
+
+    /** 펫 탭은 펫 칩과 같은 글이고 패널 안 폭 246을 똑같이 나눈다(사이 8). 누르면 그 펫을 고른다. */
+    @Test
+    void ePanel1PetTabs() {
+        Snap.layOut(screen, 804, 700);
+        assertEquals(new Rectangle(0, 0, 246, 49), tab(0).getBounds());
+        assertEquals(List.of("나비", "고양이", "Lv. 1", true), List.of(tab(0).getText(), tab(0).small(), tab(0).second(),
+                tab(0).isSelected()));
+        addDog("바둑이", 130);
+        Snap.layOut(screen, 804, 700);
+        assertEquals(List.of(new Rectangle(0, 0, 119, 49), new Rectangle(127, 0, 119, 49)),
+                List.of(tab(0).getBounds(), tab(1).getBounds()));
+        assertEquals(List.of("바둑이", "강아지", "Lv. 3", false), List.of(tab(1).getText(), tab(1).small(), tab(1).second(),
+                tab(1).isSelected()));
+        tab(1).doClick(0);
+        assertEquals(List.of(PetKind.DOG, 1, false, true), List.of(data.getActiveKind(), store.saves, tab(0).isSelected(),
+                tab(1).isSelected()));
     }
 }

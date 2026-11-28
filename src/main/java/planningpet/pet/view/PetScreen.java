@@ -5,6 +5,7 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridBagLayout;
+import java.awt.GridLayout;
 import java.util.HashSet;
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
@@ -31,7 +32,7 @@ import planningpet.shop.view.ShopPanel;
 /**
  * 나의 방(05 나의 방, UC-14, D-47, D-48, D-52, D-53). 배치는 2026-11-23 나의 방 예시를 따른다(디자인 시스템 10절). 가운데 줄은 방(왼쪽,
  * 위에 펫 칩과 "+")과 펫 패널(오른쪽), 아래 줄은 상점 칸이다. 방 화살표는 없다(D-80). 화면 머리 오른쪽에는 보유 포인트, 방 꾸미기 만족도,
- * 배치 아이템 카드를 둔다. 펫 패널 안은 S7j다(docs/porting/room.md S7i). 데이터 변경 알림에 refresh를 거는 일은 화면을 넣는 쪽(Main)이 한다.
+ * 배치 아이템 카드를 둔다. 펫 패널 안은 docs/porting/room.md S7j다. 데이터 변경 알림에 refresh를 거는 일은 화면을 넣는 쪽(Main)이 한다.
  */
 public final class PetScreen extends JPanel {
     /** 펫 패널 폭의 기준. 가운데 줄 폭의 4분의 1을 SIDE_W - 30부터 SIDE_W + 60 사이로 쓴다. */
@@ -41,7 +42,7 @@ public final class PetScreen extends JPanel {
     private final Shop rules;
     final RoomView room;
     final ShopPanel shop;
-    /** 방 카드(여백 5, 5, 7, 5)와 펫 패널 카드(여백 12, 12, 14, 12). 펫 패널 안은 S7j가 채운다. */
+    /** 방 카드(여백 5, 5, 7, 5)와 펫 패널 카드(여백 12, 12, 14, 12). */
     final Card roomCard;
     final Card side = new Card(new BorderLayout(0, 10), Theme.CARD_RADIUS);
     final JPanel middle;
@@ -53,6 +54,8 @@ public final class PetScreen extends JPanel {
     /** 방 위 펫 칩 줄(D-48). 펫마다 칩 하나이고 펫이 하나면 끝에 "+"다. "+"가 데려오기 창을 여는 일은 S7i2(#624)가 잇는다. */
     final JPanel chips = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
     final CircleButton adopt = new CircleButton(Icons.Kind.PLUS, 40, "펫 데려오기", false);
+    /** 펫 패널 맨 위 펫 탭(펫 칩과 같은 알약, D-81). 패널 안 폭을 똑같이 나눈다. */
+    final JPanel petTabs = new JPanel(new GridLayout(1, 0, 8, 0));
 
     public PetScreen(AppData data, AppController app, PetController pets) {
         super(new BorderLayout(0, Theme.GAP));
@@ -79,6 +82,7 @@ public final class PetScreen extends JPanel {
         roomCard.setBorder(BorderFactory.createEmptyBorder(5, 5, 7, 5));
         roomCard.add(room);
         side.setBorder(BorderFactory.createEmptyBorder(12, 12, 14, 12));
+        side.add(petTabs, BorderLayout.NORTH);
         middle = new JPanel(null) {
             @Override
             public void doLayout() {
@@ -127,7 +131,7 @@ public final class PetScreen extends JPanel {
         return row;
     }
 
-    /** 지금 데이터로 머리 카드와 펫 칩을 다시 채우고 방을 다시 그린다. */
+    /** 지금 데이터로 머리 카드, 펫 칩, 펫 패널을 다시 채우고 방을 다시 그린다. */
     public void refresh() {
         pointStat.set("보유 포인트", String.format("%,dP", data.getPoints()));
         int joy = rules.satisfaction(data.getPlacedItems());
@@ -135,26 +139,36 @@ public final class PetScreen extends JPanel {
         joyBar.set(joy / 100.0);
         placedStat.set("배치 아이템", data.getPlacedItems().size() + " / " + ItemId.values().length);
         chips.removeAll();
+        petTabs.removeAll();
         ButtonGroup group = new ButtonGroup();
+        ButtonGroup tabGroup = new ButtonGroup();
         for (PetKind kind : PetKind.values()) {
             PetState q = data.pet(kind);
             if (q == null) {
                 continue;
             }
-            // D-81: 지은 이름과 레벨, 종류는 이름 옆에 작게.
-            Pill chip = new Pill(q.getName(), null, 13).small(kind.label())
-                    .picture(PetArt.face(kind, new HashSet<>(q.getWear().values())))
-                    .second("Lv. " + Level.of(q.getExp()).getLevel());
-            chip.setSelected(q == data.activePet());
             // D-80: 펫 칩은 그 펫을 고르기만 한다. 캐릭터 창은 홈 펫 카드, 장신구 칸, "{이름} 꾸미기"로 연다.
-            chip.addActionListener(e -> pets.select(kind));
-            group.add(chip);
-            chips.add(chip);
+            chips.add(petPill(q, group));
+            // 05 나의 방: 펫 탭의 글은 펫 칩과 같고 누르면 고르기만 한다.
+            petTabs.add(petPill(q, tabGroup));
         }
         if (data.getPets().size() < 2) {
             chips.add(adopt);
         }
         chips.revalidate();
+        petTabs.revalidate();
         room.repaint();
+    }
+
+    /** 펫 칩과 펫 탭 하나(D-81: 지은 이름과 레벨, 종류는 이름 옆에 작게). 누르면 그 펫을 고른다. */
+    private Pill petPill(PetState q, ButtonGroup group) {
+        PetKind kind = q.getKind();
+        Pill pill = new Pill(q.getName(), null, 13).small(kind.label())
+                .picture(PetArt.face(kind, new HashSet<>(q.getWear().values())))
+                .second("Lv. " + Level.of(q.getExp()).getLevel());
+        pill.setSelected(q == data.activePet());
+        pill.addActionListener(e -> pets.select(kind));
+        group.add(pill);
+        return pill;
     }
 }
