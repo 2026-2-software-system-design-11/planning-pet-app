@@ -47,7 +47,7 @@ import planningpet.shop.model.ItemId;
 
 /**
  * 캐릭터 창 안(05 캐릭터 창, D-47~D-51, D-58). 큰 카드에 왼쪽 열(펫 탭, 방 속 큰 펫과 화살표, 자세 다섯 칸)과 오른쪽 카드(이름,
- * 레벨, 친밀도, 경험치)를 둔다. 데이터가 바뀌면 다시 그린다(docs/porting/character.md S8e, S8e2, S8f).
+ * 레벨, 친밀도, 경험치, 성장 단계)를 둔다. 데이터가 바뀌면 다시 그린다(docs/porting/character.md S8e, S8e2, S8f).
  */
 final class CharacterScreen extends JPanel {
     private final AppData data;
@@ -96,6 +96,8 @@ final class CharacterScreen extends JPanel {
     };
     final JLabel expText = new JLabel();
     final Bar expBar = new Bar(0, 12);
+    /** 성장 단계 그림(D-50). */
+    final JComponent stages = growth();
 
     CharacterScreen(AppData data, PetController pets) {
         super(new BorderLayout());
@@ -133,9 +135,47 @@ final class CharacterScreen extends JPanel {
         right.setBorder(BorderFactory.createEmptyBorder(12, 16, 14, 16));
         JPanel upper = new JPanel(new BorderLayout(0, 10));
         upper.add(head(), BorderLayout.NORTH);
+        Card growthCard = new Card(new BorderLayout(0, 4), 16);
+        growthCard.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
+        JLabel title = new JLabel("성장 단계");
+        title.setFont(Theme.bold(15));
+        growthCard.add(title, BorderLayout.NORTH);
+        growthCard.add(stages, BorderLayout.CENTER);
+        upper.add(growthCard, BorderLayout.CENTER);
         right.add(upper, BorderLayout.NORTH);
         right.setPreferredSize(new Dimension(420, 0));
         return right;
+    }
+
+    /** 성장 단계: 같은 앉은 그림의 세 크기를 화살표로 잇고 지금 단계에 연민트 바탕을 깐다(D-50). 저장된 장신구로 그린다. */
+    private JComponent growth() {
+        JComponent v = new JComponent() {
+            @Override
+            protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+                PetState p = data.activePet();
+                int now = Level.of(p.getExp()).getStage();
+                int cell = getWidth() / 3;
+                int size = Math.min(cell - 30, getHeight() - 8);
+                for (int i = 1; i <= 3; i++) {
+                    int cx = cell * (i - 1) + cell / 2;
+                    if (i == now) {
+                        g.setColor(Theme.MINT_PALE);
+                        g.fillRoundRect(cx - cell / 2 + 12, 0, cell - 24, getHeight(), 16, 16);
+                    }
+                    drawStage(g, p.getKind(), Pose.SIT, p.getWear(), i, cx, getHeight() - 6, size);
+                    if (i < 3) {
+                        Icons.draw(g, Icons.Kind.RIGHT, cell * i - 9, getHeight() / 2 - 9, 18, Theme.MINT_DEEP);
+                    }
+                }
+                g.dispose();
+            }
+        };
+        v.setPreferredSize(new Dimension(0, 84));
+        v.setToolTipText("레벨 1~3, 4~6, 7~10에서 자라요");
+        return v;
     }
 
     /** 이름 줄(이름, 작은 종류, "이름 변경"), "Lv. n"과 친밀도 알약, 경험치 글과 막대를 세 줄로 놓는다. */
@@ -343,5 +383,6 @@ final class CharacterScreen extends JPanel {
         expText.setText(lv.text());
         expBar.set(lv.ratio());
         stage.repaint();
+        stages.repaint();
     }
 }

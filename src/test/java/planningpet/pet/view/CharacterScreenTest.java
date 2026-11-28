@@ -8,6 +8,7 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -292,5 +293,27 @@ class CharacterScreenTest {
         data.activePet().setExp(1600);
         s.refresh();
         assertEquals(List.of("최고 레벨", 1.0), List.of(s.expText.getText(), s.expBar.ratio()));
+    }
+
+    /** 300x84 성장 단계 그림에서 칸마다 바탕 왼쪽 끝 안(칸 x + 13, 가운데 높이)이 연민트인지. 펫 그림과 화살표는 닿지 않는다. */
+    static List<Boolean> paleCells(CharacterScreen s) {
+        BufferedImage im = Snap.paint(s.stages, 300, 84);
+        List<Boolean> out = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            out.add(im.getRGB(i * 100 + 13, 42) == Theme.MINT_PALE.getRGB());
+        }
+        return out;
+    }
+
+    @Test
+    void eChr16GrowthStageNow() {
+        CharacterScreen s = screen();
+        assertEquals(List.of(true, false, false), paleCells(s));
+        data.activePet().setExp(240);
+        assertEquals(List.of(false, true, false), paleCells(s));
+        data.activePet().setExp(750);
+        assertEquals(List.of(false, false, true), paleCells(s));
+        assertEquals(new Dimension(0, 84), s.stages.getPreferredSize());
+        assertEquals("레벨 1~3, 4~6, 7~10에서 자라요", s.stages.getToolTipText());
     }
 }
