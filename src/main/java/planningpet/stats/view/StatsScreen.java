@@ -1,0 +1,181 @@
+package planningpet.stats.view;
+
+import java.awt.BorderLayout;
+import java.awt.CardLayout;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.GridLayout;
+import java.awt.Insets;
+import javax.swing.BorderFactory;
+import javax.swing.Icon;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.SwingConstants;
+import planningpet.common.view.Card;
+import planningpet.common.view.Icons;
+import planningpet.common.view.Theme;
+
+/**
+ * 통계(05 통계, UC-24, D-55). 배치는 2026-11-23 통계 예시를 따른다(디자인 시스템 10절). 위 줄은 계획 달성률과 날짜별 일정 완료 추이,
+ * 아래 줄은 일정 유형별 달성률(D-54)과 주간과 월간 요약이다. 값 채우기와 기간은 docs/porting/stats-screen.md S9i, 머리 오른쪽은 S9j다.
+ */
+public final class StatsScreen extends JPanel {
+    /** 제목 옆 "?"의 설명. 계획 달성률은 05 통계 글, 나머지는 프로토타입 글 그대로다. */
+    static final String HELP_RATE = "끝낸 수 / 셀 일정 수예요. 셀 일정은 고른 기간 안에서 오늘까지인 날의 할 일과 고정 일정이고, 앞날의 일정은 세지 않아요.";
+    static final String HELP_TREND = "주간이면 날마다, 월간이면 주마다 끝낸 수(막대)와 달성률(선)이에요. 오늘 뒤의 날은 세지 않아요.";
+    static final String HELP_KIND = "셀 일정이 있는 유형만 보여요. 유형마다 끝낸 수 / 셀 일정 수예요.";
+    static final String HELP_SUM = "이번 주(설정의 한 주 시작 요일부터 7일)와 이번 달의 달성률, 그 기간에 얻은 포인트(완료 보상과 출석)예요.";
+
+    final Donut donut = new Donut();
+    final StatRow doneRow = new StatRow(StatRow.DONE, "완료한 일정");
+    final StatRow leftRow = new StatRow(StatRow.LEFT, "미완료 일정");
+    final StatRow totalRow = new StatRow(StatRow.TOTAL, "총 일정");
+    /** 계획 달성률 카드 몸. 데이터 판("data")과 빈 글 판("empty")을 바꾼다. */
+    final CardLayout rateCards = new CardLayout();
+    final JPanel rateBody = new JPanel(rateCards);
+    final JPanel rateData = rateData();
+    final JLabel rateEmpty = empty();
+    final TrendChart trend = new TrendChart();
+    final KindBars kinds = new KindBars();
+    final SummaryBox weekBox = new SummaryBox(false);
+    final SummaryBox monthBox = new SummaryBox(true);
+    final Card rateCard = rateCard();
+    final Card trendCard = trendCard();
+    final Card kindCard = kindCard();
+    final Card summaryCard = summaryCard();
+
+    public StatsScreen() {
+        super(new GridBagLayout());
+        setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 12));
+        place(rateCard, 0, 0, 0.44, 0.55);
+        place(trendCard, 1, 0, 0.56, 0.55);
+        place(kindCard, 0, 1, 0.44, 0.45);
+        place(summaryCard, 1, 1, 0.56, 0.45);
+    }
+
+    private void place(JComponent c, int x, int y, double wx, double wy) {
+        GridBagConstraints k = new GridBagConstraints();
+        k.gridx = x;
+        k.gridy = y;
+        k.weightx = wx;
+        k.weighty = wy;
+        k.fill = GridBagConstraints.BOTH;
+        int g = Theme.GAP;
+        k.insets = new Insets(y == 0 ? 0 : g / 2, x == 0 ? 0 : g / 2, y == 0 ? g / 2 : 0, x == 0 ? g / 2 : 0);
+        c.setPreferredSize(new Dimension(100, 100));
+        c.setMinimumSize(new Dimension(100, 100));
+        add(c, k);
+    }
+
+    /**
+     * 카드 제목 줄: 그림 아이콘 30, 아주 굵은 21 제목, "?" 설명, 오른쪽 위 발자국(디자인 시스템 10절). 프로토타입은 추이 카드에 발자국을
+     * 두지 않았고 카드 넷에 두는 것은 프로토타입과 일부러 다름이다(docs/porting/stats-screen.md S9h).
+     */
+    private static JPanel title(Icon icon, String text, String help) {
+        JPanel row = new JPanel(new BorderLayout(10, 0));
+        JLabel label = new JLabel(text, icon, SwingConstants.LEFT);
+        label.setIconTextGap(10);
+        label.setFont(Theme.heavy(21));
+        JLabel q = new JLabel(StatsArt.icon(StatsArt.Kind.HELP, 20, Theme.ICON));
+        q.setToolTipText("<html><div style='width:250px'>" + help + "</div></html>");
+        q.getAccessibleContext().setAccessibleName(text + " 설명");
+        q.setBorder(BorderFactory.createEmptyBorder(3, 0, 0, 0));
+        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        left.add(label);
+        left.add(q);
+        row.add(left, BorderLayout.WEST);
+        row.add(paws(), BorderLayout.EAST);
+        return row;
+    }
+
+    /** 카드 오른쪽 위의 발자국 장식(46x34). */
+    private static JComponent paws() {
+        JComponent c = new JComponent() {
+            @Override
+            protected void paintComponent(Graphics graphics) {
+                StatsArt.paws((Graphics2D) graphics, getWidth() - 42, 0);
+            }
+        };
+        c.setPreferredSize(new Dimension(46, 34));
+        return c;
+    }
+
+    private static Card card() {
+        Card c = new Card(new BorderLayout(0, 10));
+        c.setBorder(BorderFactory.createEmptyBorder(14, 18, 18, 16));
+        return c;
+    }
+
+    private static Icon art(StatsArt.Kind kind) {
+        return StatsArt.icon(kind, 30, Theme.ICON);
+    }
+
+    private Card rateCard() {
+        Card c = card();
+        c.add(title(art(StatsArt.Kind.TARGET), "계획 달성률", HELP_RATE), BorderLayout.NORTH);
+        rateBody.add(rateData, "data");
+        rateBody.add(rateEmpty, "empty");
+        c.add(rateBody, BorderLayout.CENTER);
+        return c;
+    }
+
+    /** 왼쪽은 높이에 맞춘 정사각형 도넛, 오른쪽은 남은 폭의 세 줄을 세로 가운데에 둔다. */
+    private JPanel rateData() {
+        JPanel rows = new JPanel(new GridLayout(3, 1, 0, 10));
+        rows.add(doneRow);
+        rows.add(leftRow);
+        rows.add(totalRow);
+        JPanel data = new JPanel(null) {
+            @Override
+            public void doLayout() {
+                int w = getWidth();
+                int h = getHeight();
+                int s = Math.max(100, Math.min(h, (int) (w * 0.5)));
+                donut.setBounds(0, (h - s) / 2, s, s);
+                int rh = Math.min(rows.getPreferredSize().height, h);
+                rows.setBounds(s + 10, (h - rh) / 2, Math.max(0, w - s - 10), rh);
+            }
+        };
+        data.add(donut);
+        data.add(rows);
+        return data;
+    }
+
+    private Card trendCard() {
+        Card c = card();
+        c.add(title(Icons.icon(Icons.Kind.CALENDAR, 30, Theme.ICON), "날짜별 일정 완료 추이", HELP_TREND),
+                BorderLayout.NORTH);
+        c.add(trend, BorderLayout.CENTER);
+        return c;
+    }
+
+    private Card kindCard() {
+        Card c = card();
+        c.add(title(art(StatsArt.Kind.PIE), "일정 유형별 달성률", HELP_KIND), BorderLayout.NORTH);
+        c.add(kinds, BorderLayout.CENTER);
+        return c;
+    }
+
+    private Card summaryCard() {
+        Card c = card();
+        c.add(title(art(StatsArt.Kind.SWAP), "주간과 월간 요약", HELP_SUM), BorderLayout.NORTH);
+        JPanel two = new JPanel(new GridLayout(1, 2, 14, 0));
+        two.add(weekBox);
+        two.add(monthBox);
+        c.add(two, BorderLayout.CENTER);
+        return c;
+    }
+
+    /** 셀 일정이 없을 때 카드 자리의 글(디자인 시스템 10절 빈 상태). */
+    private static JLabel empty() {
+        JLabel l = new JLabel(StatsArt.NONE, SwingConstants.CENTER);
+        l.setFont(Theme.font(14));
+        l.setForeground(Theme.INK_SUB);
+        return l;
+    }
+}
