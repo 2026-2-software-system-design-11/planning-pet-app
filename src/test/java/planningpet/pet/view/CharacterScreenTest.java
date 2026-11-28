@@ -5,17 +5,20 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import javax.swing.JToggleButton;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
+import planningpet.common.view.Images;
 import planningpet.common.view.Pill;
 import planningpet.common.view.Snap;
 import planningpet.common.view.ThemeOn;
@@ -27,7 +30,7 @@ import planningpet.pet.model.Slot;
 import planningpet.pet.model.WearId;
 
 /**
- * 캐릭터 창 왼쪽 열의 펫 탭, 화살표, 큰 펫 무대. 번호는 docs/porting/character.md S8e 2절. 고양이 나비(경험치 0)를 고른 앱
+ * 캐릭터 창 왼쪽 열의 펫 탭, 화살표, 큰 펫 무대, 자세 칸. 번호는 docs/porting/character.md S8e, S8e2 2절. 고양이 나비(경험치 0)를 고른 앱
  * 데이터에서 시작한다.
  */
 @ExtendWith(ThemeOn.class)
@@ -135,6 +138,48 @@ class CharacterScreenTest {
         assertEquals(List.of(false, true), tabs(s).stream().map(Pill::isSelected).toList());
     }
 
+    static List<JToggleButton> poses(CharacterScreen s) {
+        List<JToggleButton> out = new ArrayList<>();
+        for (Component c : s.poses.getComponents()) {
+            out.add((JToggleButton) c);
+        }
+        return out;
+    }
+
+    @Test
+    void eChr6PoseOrderNamesTips() {
+        CharacterScreen s = screen();
+        List<JToggleButton> p = poses(s);
+        assertEquals(List.of("앉기", "자기", "기지개", "밥 먹기", "노래"), p.stream().map(JToggleButton::getText).toList());
+        assertEquals(List.of("앉기", "자기", "기지개", "밥 먹기", "노래"), p.stream().map(JToggleButton::getToolTipText).toList());
+        assertEquals(new Dimension(0, 100), s.poses.getPreferredSize());
+        // 다섯 칸을 그려도 멈추지 않고 첫 칸 가운데가 칠해진다(그림 비교는 하지 않는다).
+        Snap.layOut(s.poses, 500, 100);
+        assertTrue(Snap.paint(s.poses).getRGB(45, 50) >>> 24 > 0);
+    }
+
+    @Test
+    void eChr7SelectedPose() {
+        data.activePet().setPose(Pose.EAT);
+        assertEquals(List.of(false, false, false, true, false), poses(screen()).stream().map(JToggleButton::isSelected).toList());
+    }
+
+    @Test
+    void eChr8PressPose() {
+        CharacterScreen s = screen();
+        poses(s).get(1).doClick(0);
+        assertEquals(List.of(Pose.SLEEP, 1), List.of(data.activePet().getPose(), store.saves));
+        assertEquals(List.of(false, true, false, false, false), poses(s).stream().map(JToggleButton::isSelected).toList());
+        poses(s).get(1).doClick(0);
+        assertEquals(List.of(Pose.SLEEP, 2), List.of(data.activePet().getPose(), store.saves));
+        assertTrue(poses(s).get(1).isSelected());
+        store.failing = true;
+        poses(s).get(2).doClick(0);
+        assertEquals(List.of(Pose.SLEEP, 2), List.of(data.activePet().getPose(), store.saves));
+        assertEquals(List.of(false, true, false, false, false), poses(s).stream().map(JToggleButton::isSelected).toList());
+        assertEquals(List.of("자세 고르기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
+    }
+
     @Test
     void eChr9DraftFollowsPet() {
         PetState dog = new PetState(PetKind.DOG, "바둑이");
@@ -162,6 +207,13 @@ class CharacterScreenTest {
         assertEquals(113, CharacterScreen.drawnHeight(cat, 222));
         // 방 그림, 러그, 펫, 털실 공, 하트를 그려도 멈추지 않고 무대 가운데가 칠해진다(그림 비교는 하지 않는다).
         assertTrue(Snap.paint(screen().stage, 400, 300).getRGB(200, 150) >>> 24 > 0);
+    }
+
+    /** 방 그림은 넘치는 높이의 65%를 위에서 자른다. 프로토타입과 일부러 다름(docs/porting.md 4절 S8c2, 디자인 시스템 6절). */
+    @Test
+    void eChr12RoomCropsTop() {
+        assertEquals(new Rectangle(0, -65, 600, 400), Images.coverBox(Images.ROOM, 0, 0, 600, 300, CharacterScreen.ROOM_TOP));
+        assertEquals(new Rectangle(-25, 0, 450, 300), Images.coverBox(Images.ROOM, 0, 0, 400, 300, CharacterScreen.ROOM_TOP));
     }
 
     /** 펫 탭 줄이 왼쪽 열 폭을 나눈다. 프로토타입과 일부러 다름(docs/porting.md 4절 S8e). 304는 최소 창의 왼쪽 열 폭이다. */

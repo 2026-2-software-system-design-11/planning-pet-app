@@ -1,6 +1,7 @@
 package planningpet.common.view;
 
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.InputStream;
@@ -93,11 +94,25 @@ public final class Images {
 
     /** 비율을 지키며 상자를 빈틈없이 덮게 그리고 넘치는 몫은 상자 가운데를 기준으로 양쪽에 나눈다. 상자 밖은 부르는 쪽이 잘라 낸다. */
     public static void cover(Graphics2D g, BufferedImage im, int x, int y, int w, int h) {
+        cover(g, im, x, y, w, h, 0.5);
+    }
+
+    /** cover와 같되 넘치는 높이의 top 몫(0은 아래만, 1은 위만)을 위에서 자른다. 가로는 가운데다. */
+    public static void cover(Graphics2D g, BufferedImage im, int x, int y, int w, int h, double top) {
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        Rectangle r = coverBox(im, x, y, w, h, top);
+        g.drawImage(im, r.x, r.y, r.width, r.height, null);
+    }
+
+    /**
+     * 덮는 그림이 놓이는 상자. 덮는 가장 작은 배율로 올림한 크기이고, 넘치는 몫에 곱한 값은 0 쪽으로 버린다. 프로토타입 나의 방
+     * RoomView.frame과 같은 셈이다(디자인 시스템 6절).
+     */
+    public static Rectangle coverBox(BufferedImage im, int x, int y, int w, int h, double top) {
         double scale = Math.max((double) w / im.getWidth(), (double) h / im.getHeight());
         int dw = (int) Math.ceil(im.getWidth() * scale);
         int dh = (int) Math.ceil(im.getHeight() * scale);
-        g.drawImage(im, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh, null);
+        return new Rectangle(x + (w - dw) / 2, y + (int) ((h - dh) * top), dw, dh);
     }
 
     /** 비율을 지키며 상자 안 가운데에 맞춰 그린다. */
