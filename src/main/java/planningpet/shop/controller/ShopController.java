@@ -1,0 +1,43 @@
+package planningpet.shop.controller;
+
+import planningpet.app.controller.AppController;
+import planningpet.app.model.AppData;
+import planningpet.pet.model.PetTalk;
+import planningpet.pet.model.Situation;
+import planningpet.shop.model.BuyResult;
+import planningpet.shop.model.ItemId;
+import planningpet.shop.model.Shop;
+
+/**
+ * 상점 controller(06 20번, 07). 미리보기 칸의 구매하기, 방에 놓기와 방에서 치우기, 되팔기를 받아 22번 change로 감싼다
+ * (docs/porting/room.md S7a).
+ */
+public final class ShopController {
+    /** 저장 실패 창의 이름. buy는 UC-15 이름이다(docs/porting/pet-controller.md의 꼴). */
+    static final String BUY = "아이템 사기";
+
+    private final AppController app;
+    private final Shop shop;
+    private final PetTalk talk;
+
+    public ShopController(AppData data, AppController app) {
+        this.app = app;
+        this.shop = new Shop(data);
+        this.talk = new PetTalk(data);
+    }
+
+    /**
+     * UC-15. 사면 BOUGHT를 나의 방 말풍선에만 한 번 말한다(07 seq-uc15, D-56). 말을 change 안에서 하므로 저장에 실패하면 말도
+     * 되돌린다. 모자라거나 이미 가졌어도 change를 거쳐 저장하고 알린다(프로토타입과 같다).
+     */
+    public BuyResult buy(ItemId item) {
+        BuyResult[] result = new BuyResult[1];
+        app.change(BUY, () -> {
+            result[0] = shop.buy(item);
+            if (result[0].outcome() == BuyResult.Outcome.BOUGHT) {
+                app.sayInRoom(talk.say(Situation.BOUGHT, item));
+            }
+        });
+        return result[0]; // 저장에 실패해 되돌렸을 때 돌려줄 값은 S4 O1을 기다린다(docs/porting/room.md E-SHOPC-9)
+    }
+}
