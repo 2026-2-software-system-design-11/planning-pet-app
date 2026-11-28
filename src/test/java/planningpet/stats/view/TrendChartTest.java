@@ -556,4 +556,19 @@ class TrendChartTest {
         narrow.setHover(-1);
         assertFalse(has(Snap.paint(narrow, 200, H), new Rectangle(98, 92, 100, 44), Color.WHITE.getRGB()), "올리지 않으면 없음");
     }
+
+    /** 프로토타입과 일부러 다름(05 통계): 오늘 뒤 칸과 셀 일정이 없는 기간에도 말풍선을 보인다. */
+    @Test
+    void eTip7LaterColumnsAndEmptyPeriod() {
+        TrendChart later = chart(NOW, THIS_WEEK, stat1());
+        later.setSize(W, H);
+        assertEquals(3, moveTo(later, 216, 100), "오늘 뒤 칸에 올림");
+        assertEquals(List.of("11/19 (목)", "셀 일정이 없어요"), later.tip(3));
+        bubbleAt(later, 3, W, new Rectangle(166, 92, 100, 44), "오늘 뒤 칸");
+        TrendChart none = chart(NOW, THIS_WEEK);
+        none.setSize(W, H);
+        assertEquals(0, moveTo(none, 60, 100), "빈 기간의 첫 칸에 올림");
+        assertEquals(List.of("11/16 (월)", "셀 일정이 없어요"), none.tip(0));
+        bubbleAt(none, 0, W, new Rectangle(20, 92, 100, 44), "빈 기간");
+    }
 }

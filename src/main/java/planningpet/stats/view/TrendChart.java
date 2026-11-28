@@ -91,13 +91,14 @@ final class TrendChart extends JComponent {
         return buckets.stream().allMatch(b -> b.rate().total() == 0);
     }
 
+    /** 마우스 자리의 칸. 오늘 뒤 칸도 칸이다(05 통계, 프로토타입과 일부러 다름). 없으면 -1. */
     private int columnAt(Point p) {
         if (buckets.isEmpty() || p.x < LEFT || p.x >= getWidth() - RIGHT) {
             return -1;
         }
         double col = (double) (getWidth() - LEFT - RIGHT) / buckets.size();
         int i = (int) ((p.x - LEFT) / col);
-        return i >= 0 && i < buckets.size() && counted(buckets.get(i)) ? i : -1;
+        return i >= 0 && i < buckets.size() ? i : -1;
     }
 
     private boolean counted(Bucket b) {
@@ -198,6 +199,10 @@ final class TrendChart extends JComponent {
             fm = g.getFontMetrics();
             g.setColor(Theme.INK_SUB);
             g.drawString(StatsArt.NONE, (x0 + x1 - fm.stringWidth(StatsArt.NONE)) / 2, (y0 + y1) / 2 + fm.getAscent() / 2);
+            // 빈 기간에도 올린 칸의 말풍선을 바닥선 위에 띄운다(05 통계, 프로토타입과 일부러 다름).
+            if (hover >= 0 && hover < buckets.size()) {
+                bubble(g, tip(hover), x0 + col * (hover + 0.5), y1);
+            }
             g.dispose();
             return;
         }
