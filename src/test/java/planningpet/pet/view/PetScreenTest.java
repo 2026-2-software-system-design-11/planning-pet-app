@@ -159,4 +159,21 @@ class PetScreenTest {
         assertTrue(screen.chips.getPreferredSize().width > 484);
         assertEquals(new Rectangle(14, 12, 484, 49), screen.chips.getBounds());
     }
+
+    /**
+     * 프로토타입과 일부러 다름(O3 잠정): 둘째 칩이 줄에 들지 않으면 칩 모두 얼굴 그림을 빼 둘째 칩이 첫 줄에 남는다. 가운데 줄 804는 앱 창 안
+     * 1000, 788은 창 안 984(창 틀 양옆 8의 짐작)다.
+     */
+    @Test
+    void eChip5NarrowFaces() {
+        data.getPets().get(0).setName("WWWWWWWWWW");
+        addDog("WWWWWWWWWW", 0);
+        Snap.layOut(screen, 804, 700);
+        assertEquals(List.of(234, 250, 0), List.of(chip(0).getWidth(), chip(1).getX(), chip(1).getY()));
+        Snap.layOut(screen, 788, 700);
+        assertEquals(List.of(194, 210, 0, 412), List.of(chip(0).getWidth(), chip(1).getX(), chip(1).getY(),
+                screen.chips.getWidth()));
+        Snap.layOut(screen, 804, 700);
+        assertEquals(234, chip(1).getWidth());
+    }
 }

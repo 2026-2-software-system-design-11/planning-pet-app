@@ -1,6 +1,7 @@
 package planningpet.pet.view;
 
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridBagLayout;
@@ -64,8 +65,14 @@ public final class PetScreen extends JPanel {
             @Override
             public void doLayout() {
                 super.doLayout();
+                int row = room.getWidth() - 28;
+                // 프로토타입과 일부러 다름(O3, docs/porting.md 4절 S7i): 둘째 칩이 줄에 들지 않으면 FlowLayout이 그 칩을 보이지 않는 둘째
+                // 줄로 내렸다. 그때는 칩 모두 얼굴 그림을 뺀다(분류 탭이 아이콘을 빼는 꼴). FlowLayout은 끝의 사이 8이 줄 밖이어도 한 줄에
+                // 둔다. 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
+                faces(true);
+                faces(chips.getPreferredSize().width - 8 <= row);
                 Dimension c = chips.getPreferredSize();
-                chips.setBounds(14, 12, Math.min(c.width, room.getWidth() - 28), c.height);
+                chips.setBounds(14, 12, Math.min(c.width, row), c.height);
             }
         };
         roomCard.setBorder(BorderFactory.createEmptyBorder(5, 5, 7, 5));
@@ -88,6 +95,15 @@ public final class PetScreen extends JPanel {
         shop.setPreferredSize(new Dimension(0, 236));
         add(shop, BorderLayout.SOUTH);
         refresh();
+    }
+
+    /** 칩의 얼굴 그림을 보이거나 뺀다(O3 잠정). */
+    private void faces(boolean on) {
+        for (Component k : chips.getComponents()) {
+            if (k instanceof Pill p) {
+                p.showIcon(on);
+            }
+        }
     }
 
     /** 화면 머리 오른쪽의 수치 카드 셋(D-47, D-52): 보유 포인트, 만족도와 막대(아이콘 없음), 배치 아이템. */
