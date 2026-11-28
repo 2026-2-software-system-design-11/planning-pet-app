@@ -31,11 +31,42 @@ class TypedTest {
             assertEquals(new Read(null, Typed.MINUTES_BAD), read, text);
         }
         assertEquals(new Read(30, null), Typed.minutes("30분"));
+        assertEquals(new Read(30, "30분으로 읽었어요"), Typed.minutes("반시간"));
+    }
+
+    @Test
+    void T_TYPE_4_hours() {
+        assertEquals(new Read(60, null), Typed.minutes("1시간"));
+        assertEquals(new Read(90, null), Typed.minutes("1시간 30분"));
+        assertEquals(new Read(90, null), Typed.minutes("1시간 반"));
+        assertEquals(new Read(90, null), Typed.minutes("1.5시간"));
+        assertEquals(new Read(150, null), Typed.minutes("2시간 반"));
     }
 
     @Test
     void E_TYPE_1_moreThanSixDigits() {
         assertEquals(new Read(720, MOST), Typed.minutes("1234567"));
         assertEquals(new Read(720, MOST), Typed.minutes("999999"));
+    }
+
+    @Test
+    void E_TYPE_2_fractionalHoursRound() {
+        assertEquals(new Read(75, "5분 단위로 맞췄어요(75분)"), Typed.minutes("1.234시간"));
+        assertEquals(new Read(10, LEAST), Typed.minutes("0.1시간"));
+        assertEquals(new Read(720, "5분 단위로 맞췄어요(720분)"), Typed.minutes("11.99시간"));
+    }
+
+    @Test
+    void E_TYPE_3_spaces() {
+        assertEquals(new Read(90, null), Typed.minutes(" 1 시간  반 "));
+        assertEquals(new Read(90, null), Typed.minutes("90 분"));
+        assertEquals(new Read(30, "30분으로 읽었어요"), Typed.minutes("반 시간"));
+    }
+
+    @Test
+    void E_TYPE_4_fourDigitHours() {
+        assertEquals(new Read(null, Typed.MINUTES_BAD), Typed.minutes("1000시간"));
+        assertEquals(new Read(720, MOST), Typed.minutes("999시간"));
+        assertEquals(new Read(null, Typed.MINUTES_BAD), Typed.minutes("1.2345시간"));
     }
 }
