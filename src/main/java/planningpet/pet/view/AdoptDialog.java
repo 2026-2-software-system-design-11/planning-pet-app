@@ -102,9 +102,9 @@ public final class AdoptDialog {
 
     /**
      * owner 위에 pane을 담은 모달 창을 띄우고 닫힐 때까지 기다린다. 제목은 머리 띠 글, 이름 칸에 초점, Enter는 데려오기다(05). 창이 떠야
-     * 해서 검사하지 않는다.
+     * 해서 검사하지 않는다. 앱 창 위에 띄우는 Main의 Shell이 부른다.
      */
-    void show(Component owner, JOptionPane pane) {
+    public void show(Component owner, JOptionPane pane) {
         Ui.focusWhenShown(name);
         JDialog d = pane.createDialog(owner, head.getText());
         d.getRootPane().setDefaultButton(ok);
