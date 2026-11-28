@@ -23,6 +23,7 @@ import planningpet.pet.controller.PetController;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.reward.model.Level;
+import planningpet.shop.controller.ShopController;
 import planningpet.shop.model.ItemId;
 import planningpet.shop.model.Shop;
 import planningpet.shop.view.ShopPanel;
@@ -91,7 +92,8 @@ public final class PetScreen extends JPanel {
         middle.add(roomCard);
         middle.add(side);
         add(middle, BorderLayout.CENTER);
-        shop = new ShopPanel(data);
+        // 상점 칸의 단추가 부르는 controller(docs/porting/room.md S7g).
+        shop = new ShopPanel(data, new ShopController(data, app));
         shop.setPreferredSize(new Dimension(0, 236));
         add(shop, BorderLayout.SOUTH);
         refresh();
