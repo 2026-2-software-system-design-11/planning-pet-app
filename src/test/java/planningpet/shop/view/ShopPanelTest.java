@@ -483,6 +483,18 @@ class ShopPanelTest {
         assertEquals(null, shop.previewRoom.getPreviewItem());
     }
 
+    @Test
+    void E_PREV_8_selectionKeptOffRow() {
+        shop.select(ItemId.SOFA);
+        shop.tabs[3].doClick();
+        shop.search.setText("공");
+        shop.ownedMode.doClick();
+        assertEquals("아직 가진 아이템이 없어요. 상점에서 사면 바로 방에 놓여요.", ((JLabel) shop.cards.getComponent(0)).getText());
+        assertEquals(List.of("소파", "300P", "구매하기", true),
+                List.of(shop.previewName.getText(), shop.previewPrice.getText(), shop.action.getText(), shop.cancel.isEnabled()));
+        assertSame(ItemId.SOFA, shop.previewRoom.getPreviewItem());
+    }
+
     /** 포인트 얻는 법 줄. */
     private JLabel guide() {
         JPanel center = (JPanel) ((BorderLayout) shop.getLayout()).getLayoutComponent(BorderLayout.CENTER);
