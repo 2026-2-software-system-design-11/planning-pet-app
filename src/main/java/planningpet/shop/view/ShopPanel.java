@@ -344,11 +344,16 @@ public final class ShopPanel extends Card {
             b.setFont(Theme.bold(13));
             b.setBorder(BorderFactory.createEmptyBorder(8, 8, 10, 8));
         }
+        cancel.addActionListener(e -> {
+            selected = null;
+            refresh();
+        });
         action.putClientProperty(RoundButtonUI.PRIMARY, Boolean.TRUE);
         action.setIconTextGap(5);
         action.addActionListener(e -> act());
         sell.setFont(Theme.bold(12));
         sell.setBorder(BorderFactory.createEmptyBorder(5, 8, 7, 8));
+        sell.addActionListener(e -> sellSelected());
         JPanel buttons = new JPanel(new GridLayout(1, 2, 8, 0));
         buttons.add(cancel);
         buttons.add(action);
@@ -402,6 +407,22 @@ public final class ShopPanel extends Card {
                 + "P";
         String[] options = {"취소", "구매하기"};
         return new JOptionPane(message, JOptionPane.QUESTION_MESSAGE, JOptionPane.DEFAULT_OPTION, null, options, options[1]);
+    }
+
+    /**
+     * 되팔기(05 나의 방 입력 항목 13, D-85): 고른 가진 아이템을 산 값 그대로 되팔고 고르기를 푼다. sell이 -1이면 고른 채 둔다(프로토타입과
+     * 같다). 저장에 실패했을 때 sell이 무엇을 돌려줄지와 그때의 고르기는 S4 O1을 기다린다(docs/pages/room.md O4).
+     */
+    private void sellSelected() {
+        ItemId item = selected;
+        if (item == null || !data.getOwnedItems().contains(item)) {
+            return;
+        }
+        selected = null;
+        if (controller.sell(item) < 0) {
+            selected = item;
+        }
+        refresh();
     }
 
     /** 아이템 하나. 07의 Shop에 하나를 찾는 함수가 없어 전체 목록에서 찾는다(docs/porting/room.md S7f2). 없으면 null이다. */

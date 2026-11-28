@@ -640,4 +640,27 @@ class ShopPanelTest {
         assertEquals(List.of("쿠션", "50P", "구매하기"), preview());
         assertEquals("쿠션 50P", picked());
     }
+
+    @Test
+    void E_BUY_8_cancelButtonClears() {
+        shop.select(ItemId.CUSHION);
+        shop.cancel.doClick();
+        assertEquals(List.of("아이템을 골라 보세요", "", "구매하기"), preview());
+        assertEquals(List.of("", false), List.of(picked(), shop.cancel.isEnabled()));
+        assertEquals(null, shop.previewRoom.getPreviewItem());
+    }
+
+    @Test
+    void T_SHOP_11_sellButton() {
+        data.setOwnedItems(Set.of(ItemId.CUSHION));
+        data.setPlacedItems(Set.of(ItemId.CUSHION));
+        shop.ownedMode.doClick();
+        data.setPoints(100);
+        shop.select(ItemId.CUSHION);
+        shop.sell.doClick();
+        assertEquals(List.of(150, Set.of(), Set.of(), 1),
+                List.of(data.getPoints(), data.getOwnedItems(), data.getPlacedItems(), store.saves));
+        assertEquals(List.of("아이템을 골라 보세요", false), List.of(shop.previewName.getText(), shop.sell.isVisible()));
+        assertEquals("아직 가진 아이템이 없어요. 상점에서 사면 바로 방에 놓여요.", ((JLabel) shop.cards.getComponent(0)).getText());
+    }
 }
