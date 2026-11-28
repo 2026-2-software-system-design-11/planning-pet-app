@@ -102,7 +102,11 @@ class TypedFieldTest {
         assertFalse(type(minutes, "30abc"));
         assertTrue(type(minutes, ""));
         assertEquals(25, minutes.getValue());
-        assertNotice(typedMinutes, Typed.MINUTES_BAD, Theme.SUNDAY);
+        assertEquals(null, shown(typedMinutes));
+        assertFalse(type(start, "abc"));
+        assertTrue(type(start, ""));
+        assertEquals(List.of("04:00", 0), List.of(start.getValue(), typedStart.days("04:00")));
+        assertEquals(null, shown(typedStart));
     }
 
     @Test

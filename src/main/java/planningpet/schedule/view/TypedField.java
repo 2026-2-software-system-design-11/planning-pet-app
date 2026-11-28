@@ -110,7 +110,9 @@ final class TypedField {
     /** 칸의 글이나 값이 글이 말하는 값과 다르면(쳐 넣기 시작, 화살표) 글을 지운다. 다른 칸을 고칠 때는 남는다. */
     private void edited(Object now, boolean typing) {
         if (about != null && !about.toString().equals(now.toString())) {
-            if (typing) {
+            // 빨간 글은 비운 채 벗어나도 되돌리지 않는다(D-98, typed.md C1c 3절). 프로토타입과 일부러 다름(빨간 글도 되돌렸다).
+            // 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
+            if (typing && !Theme.SUNDAY.equals(notice.getForeground())) {
                 String text = plain;
                 Color color = notice.getForeground();
                 Object was = about;
