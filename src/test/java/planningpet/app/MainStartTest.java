@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
@@ -25,6 +26,8 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import javax.swing.AbstractButton;
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -41,6 +44,7 @@ import org.junit.jupiter.api.io.TempDir;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.DataStore;
+import planningpet.app.model.Examples;
 import planningpet.app.model.LoadResult;
 import planningpet.app.model.LoadResult.Reason;
 import planningpet.app.store.SqliteDataStore;
@@ -327,11 +331,44 @@ class MainStartTest {
     }
 
     @Test
-    void eMain17FirstRunExamples() throws IOException {
+    void eMain17FirstRunExamples() {
         run();
         pick.examples.doClick();
-        assertEquals(List.of("고르기 창"), calls);
-        assertEquals(0, files());
+        assertEquals(List.of("고르기 창", "Cmd+Q", "트레이", "메인 창", "앞으로", "타이머"), calls);
+        AppData read = new SqliteDataStore(folder, CLOCK).load().data();
+        assertEquals(List.of("CAT 나비"), read.getPets().stream().map(p -> p.getKind() + " " + p.getName()).toList());
+        assertEquals(List.of(21, 21), List.of(read.getBook().getTasks().size(), read.getSampleIds().size()));
+    }
+
+    /** 앱 창의 "예시 지우기"들. 홈의 것이 보이는지, 설정의 것이 켜졌는지와 옆 글(docs/porting/examples.md C5b). */
+    private String samplesShown() {
+        JButton home = parts(parts(root, MainScreen.class).get(0), JButton.class).stream()
+                .filter(b -> b.getText().equals("예시 지우기")).findFirst().orElseThrow();
+        SettingsScreen settings = parts(root, SettingsScreen.class).get(0);
+        JButton clear = parts(settings, JButton.class).stream().filter(b -> b.getText().equals("예시 지우기")).findFirst().orElseThrow();
+        return home.isVisible() + " " + clear.isEnabled() + " " + parts(settings, JLabel.class).stream().map(JLabel::getText)
+                .filter(t -> t != null && t.startsWith("예시 일정")).toList();
+    }
+
+    @Test
+    void T_EX_1_examplesInWindow() {
+        run();
+        pick.name.setText("콩");
+        pick.examples.doClick();
+        String card = parts(root, PetCard.class).get(0).getAccessibleContext().getAccessibleDescription();
+        assertTrue(card.endsWith(", 처음 만났네! 나는 콩이야. 예시 일정을 넣어 뒀어."), card);
+        assertEquals("true true [예시 일정 21개가 남아 있어요]", samplesShown());
+    }
+
+    @Test
+    void eMain33SamplesInWindow() {
+        AppData data = saved();
+        Examples.fill(data);
+        Main.start(store(LoadResult.loaded(data), false), folder, CLOCK, shell, false);
+        assertEquals("true true [예시 일정 21개가 남아 있어요]", samplesShown());
+        data.setSamples(Set.of(), Map.of());
+        data.changed();
+        assertEquals("false false [예시 일정이 없어요]", samplesShown());
     }
 
     @Test

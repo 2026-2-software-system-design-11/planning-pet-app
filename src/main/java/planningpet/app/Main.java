@@ -17,6 +17,7 @@ import planningpet.app.controller.AppController;
 import planningpet.app.controller.DayWatcher;
 import planningpet.app.model.AppData;
 import planningpet.app.model.DataStore;
+import planningpet.app.model.Examples;
 import planningpet.app.model.LoadResult;
 import planningpet.app.model.LoadResult.Reason;
 import planningpet.app.store.SqliteDataStore;
@@ -190,6 +191,8 @@ public final class Main {
         AppWindow window = new AppWindow(data, app);
         RewardController reward = new RewardController(data, app);
         MainScreen home = new MainScreen(data, app, new HomeController(data, app), reward);
+        // 남은 예시(06 31번)는 데이터만 읽어 센다. "예시 지우기"를 누르는 clearSamples는 C5c(#646)다(docs/porting/examples.md).
+        home.samples = () -> !Examples.samples(data).isEmpty();
         window.watch(home::refresh);
         window.addScreen("홈", "오늘도 계획을 세우고, 조금씩 성장해요!", home);
         // 캐릭터 창(D-58)의 화면은 데이터 변경에 스스로 다시 그린다(docs/porting/character.md S8e). 홈 펫 카드는 상태 탭으로 열고
@@ -214,6 +217,7 @@ public final class Main {
         OsAutostart os = OsAutostart.here();
         SettingsScreen settings = new SettingsScreen(data, new SettingsController(data, app, os), os, folder);
         settings.shown = () -> window.current().equals("설정");
+        settings.samples = () -> Examples.samples(data).size();
         window.watch(settings::refresh);
         window.addScreen("설정", "플래닝펫을 내게 맞게 바꿔요.", settings);
         window.watch(() -> Theme.clear(window.root()));

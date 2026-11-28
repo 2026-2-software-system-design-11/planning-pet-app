@@ -43,7 +43,7 @@ public final class MainScreen extends JPanel {
     final JButton sampleButton = new JButton("예시 지우기");
     /** 예시 안내 띠(D-74). 예시 일정이 없으면 숨는다. */
     final JPanel sampleBar = new JPanel(new BorderLayout(8, 0));
-    /** 예시 일정이 남았는가(D-74). 남은 예시를 세는 일은 C5가 넣는다. */
+    /** 예시 일정이 남았는가(D-74). Main.open이 Examples.samples로 넣는다(C5b). */
     public BooleanSupplier samples = () -> false;
     /** "일정 추가"를 누르면 고른 날을 받는다. 일정 입력 창은 S4가 넣는다. */
     public Consumer<LocalDate> openAdd = day -> { };

@@ -109,17 +109,20 @@ public final class PickDialog {
     }
 
     /**
-     * 바로 시작(Enter도 같다, 05 입력 항목 2, 3). 고른 카드의 종류와 이름 칸의 글로 06 30번 choose를 부른다(프로토타입 apply).
-     * 펫이 생겼으면 창을 닫고 picked를 부르고, 저장에 실패해 되돌렸으면 창을 그대로 둔다(seq-uc17 4a). 예시로 둘러보기는 C5가 잇는다.
+     * 바로 시작(Enter도 같다, 05 입력 항목 2, 3)과 예시로 둘러보기(D-74). 고른 카드의 종류와 이름 칸의 글로 06 30번 choose를 부른다
+     * (프로토타입 apply). 펫이 생겼으면 창을 닫고 picked를 부르고, 저장에 실패해 되돌렸으면 창을 그대로 둔다(seq-uc17 4a).
      */
     public void onStart(PetController pets, AppData data, Runnable picked) {
-        start.addActionListener(e -> {
-            pets.choose(dog.isSelected() ? PetKind.DOG : PetKind.CAT, name.getText());
-            if (data.activePet() != null) {
-                close.run();
-                picked.run();
-            }
-        });
+        start.addActionListener(e -> pick(pets, data, picked, false));
+        examples.addActionListener(e -> pick(pets, data, picked, true));
+    }
+
+    private void pick(PetController pets, AppData data, Runnable picked, boolean withExamples) {
+        pets.choose(dog.isSelected() ? PetKind.DOG : PetKind.CAT, name.getText(), withExamples);
+        if (data.activePet() != null) {
+            close.run();
+            picked.run();
+        }
     }
 
     /**
