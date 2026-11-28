@@ -20,7 +20,7 @@
 이 단위가 옮기지 않는 것:
 
 - 칸에 쳐 넣기(C1): 시각 고치기 창의 쳐 넣는 칸(`TypedField`), 칸 아래 흐린 글과 빨간 글, "밤 4시"의 날 수. 두 칸은 일정 입력 창(S4)처럼 Swing 기본 편집기다.
-- 끌어 놓기(C2): 목록 줄의 `draggable`, `lifted`, 시간표의 끄는 상자, 흐린 날, 굴리기, 놓은 뒤 글 상자와 "되돌리기"(`DropNote`, `DragReturn`, `DragCursors`). 06 T-EDIT-17~21, 23~28, 40, 50~53은 C2다.
+- 끌어 놓기(C2, [drag.md](drag.md)): 목록 줄의 `draggable`, `lifted`, 시간표의 끄는 상자, 흐린 날, 굴리기, 놓은 뒤 글 상자와 "되돌리기"(`DropNote`, `DragReturn`, `DragCursors`). 06 T-EDIT-17~21, 23~28, 40, 50~53은 C2다.
 - 설정 "목록 누르기"(C3): 목록 줄의 `listClickTime` 갈래. C3 전에는 꺼진 것으로 본다. T-EDIT-44와 T-EDIT-16, 42의 켠 상태는 C3이다.
 - 일정 입력 창과 삭제 확인을 여는 일(S4), 그 창이 부르는 `TaskController.add`, `update`, `delete`(#507, #508). 목록 줄과 블록은 누름을 함수로 넘긴다(task-rows.md "07 안에서 정한 것").
 - 펫 자세와 단계 크기(`PetArt`의 자세 인자, `stageScale`)는 S8b(#541)가 옮긴다. 일정관리 펫 자리(S5d)가 그것을 쓴다.
