@@ -173,7 +173,9 @@ public final class AdoptDialog {
         cancel.setPreferredSize(new Dimension((int) ((inner - 12) * 0.4), 50));
         ok.setPreferredSize(new Dimension((int) ((inner - 12) * 0.6), 50));
         buttons.setAlignmentX(0.5f);
-        buttons.setMaximumSize(new Dimension(inner, 50));
+        // 프로토타입과 일부러 다름: 최대 폭을 inner로 두면 가운데 맞춤이 줄을 311로 놓아 GridBag이 가장 작은 크기(높이 48)로
+        // 떨어진다. 폭은 본문에 맡겨 줄이 본문 안 폭 312를 다 쓰고 단추가 알맞은 크기 120x50, 180x50이 된다(디자인 시스템 10절).
+        buttons.setMaximumSize(new Dimension(Integer.MAX_VALUE, 50));
         return buttons;
     }
 

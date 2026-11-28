@@ -64,9 +64,9 @@ class AdoptDialogTest {
         assertEquals(Boolean.TRUE, d.ok.getClientProperty(RoundButtonUI.PRIMARY));
         assertEquals(null, d.cancel.getClientProperty(RoundButtonUI.PRIMARY));
         Snap.layOut(d.panel, AdoptDialog.W, d.panel.getPreferredSize().height);
-        // 프로토타입 결과: 본문 안 폭 312에 줄이 311로 놓여 GridBag이 가장 작은 높이 48로 줄인다.
-        assertEquals(List.of(311, 50), List.of(row.getWidth(), row.getHeight()));
-        assertEquals(List.of(new Rectangle(0, 1, 121, 48), new Rectangle(133, 1, 177, 48)), List.of(d.cancel.getBounds(),
+        // 프로토타입과 일부러 다름: 프로토타입은 줄이 311로 놓여 취소 121x48, 데려오기 177x48이었다.
+        assertEquals(List.of(312, 50), List.of(row.getWidth(), row.getHeight()));
+        assertEquals(List.of(new Rectangle(0, 0, 120, 50), new Rectangle(132, 0, 180, 50)), List.of(d.cancel.getBounds(),
                 d.ok.getBounds()));
     }
 
