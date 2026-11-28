@@ -9,9 +9,13 @@ import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.awt.geom.Ellipse2D;
+import java.util.HashSet;
+import java.util.Set;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
@@ -20,6 +24,9 @@ import planningpet.common.view.RoundField;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.pet.model.PetKind;
+import planningpet.pet.model.PetState;
+import planningpet.pet.model.Pose;
+import planningpet.pet.model.WearId;
 
 /**
  * 펫 데려오기 창의 내용(05 "펫 데려오기 창", UC-20, D-48). 나의 방의 "+"로 연다. 띄우기와 답은 S7i(docs/porting/room.md)다.
@@ -31,6 +38,7 @@ public final class AdoptDialog {
     /** 창 안 폭. 예시 창(470)을 앱 글자 크기에 맞춰 줄이되, 글자와 펫이 창에서 차지하는 몫은 예시와 비슷하게 둔다. */
     static final int W = 356;
     static final int HEAD = 52;
+    static final int PET_BOX = 156;
     /** 본문 아래 색: 흰색에 `DAY`를 0.75 섞은 아주 옅은 하늘빛. */
     static final Color BOTTOM = PickScene.mix(Theme.CARD_TOP, Theme.DAY, 0.75);
 
@@ -42,6 +50,7 @@ public final class AdoptDialog {
     /** 이름 칸. 고르기 창의 이름 줄과 같은 부품이다(07 `AdoptDialog *-- RoundField`). */
     public final RoundField name = new RoundField(null, null);
     final JLabel hint;
+    final Stage stage;
 
     public AdoptDialog(PetKind kind) {
         this.kind = kind;
@@ -53,6 +62,8 @@ public final class AdoptDialog {
         body.setOpaque(false);
         body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
         body.setBorder(BorderFactory.createEmptyBorder(6, 22, 22, 22));
+        stage = new Stage(kind);
+        body.add(stage);
         body.add(Box.createVerticalStrut(6));
         ask = new JLabel(kind.label() + "를 데려올까요?", SwingConstants.CENTER);
         ask.setFont(Theme.heavy(22));
@@ -136,6 +147,42 @@ public final class AdoptDialog {
             g.dispose();
             PickScene.hints((Graphics2D) graphics);
             super.paintComponent(graphics);
+        }
+    }
+
+    /**
+     * 큰 펫 자리: 데려올 펫이 앉기 자세와 기본 목걸이로 앉아 있고(05: 데려온 펫은 앉기 자세, 기본 목걸이) 왼쪽 위에 강조선, 발밑에 옅은 그림자다.
+     * 창이 뜰 때 한 번 튀고 보이는 동안 숨쉬는 시계는 S7i가 더한다(고르기 창 카드와 같은 PetArt 시간 값).
+     */
+    static final class Stage extends JComponent {
+        private final PetKind kind;
+        /** 새 펫이 입은 장신구(기본 목걸이, D-51). */
+        private final Set<WearId> wear;
+        /** 펫의 움직임 시각과 튄 뒤 시간. 튀지 않은 첫 모습(0, 99)이다. 움직이는 시계는 S7i(docs/porting/room.md S7h 3절)다. */
+        double t;
+        double since = 99;
+
+        Stage(PetKind kind) {
+            this.kind = kind;
+            this.wear = new HashSet<>(new PetState(kind, "").getWear().values());
+            setAlignmentX(0.5f);
+            // 높이는 더 큰 고양이 앉기 그림(0.88)에 맞춰 강아지 창과 고양이 창의 크기가 같다. 위 18은 강조선, 아래 6은 그림자 자리다.
+            setPreferredSize(new Dimension(W - 44, (int) Math.ceil(PET_BOX * PetArt.heightRatio(PetKind.CAT, Pose.SIT)) + 24));
+            setMaximumSize(getPreferredSize());
+        }
+
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            PickScene.hints(g);
+            double cx = getWidth() / 2.0;
+            double ground = getHeight() - 6;
+            g.setColor(PickScene.alpha(Theme.CARD_SHADOW, 40));
+            g.fill(new Ellipse2D.Double(cx - PET_BOX * 0.36, ground - 7, PET_BOX * 0.72, 12));
+            PetArt.drawAt(g, kind, Pose.SIT, wear, t, since, cx, ground, PET_BOX);
+            double petTop = ground - PET_BOX * PetArt.heightRatio(kind, Pose.SIT);
+            Icons.draw(g, Icons.Kind.SPARK, (int) (cx - PET_BOX * 0.72), (int) (petTop - 8), 40, Theme.SPARK);
+            g.dispose();
         }
     }
 }

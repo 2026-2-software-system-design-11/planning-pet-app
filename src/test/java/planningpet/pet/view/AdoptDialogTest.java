@@ -1,12 +1,16 @@
 package planningpet.pet.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
+import java.awt.Dimension;
+import java.awt.image.BufferedImage;
 import java.util.List;
 import javax.swing.JLabel;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
 import planningpet.pet.model.PetKind;
@@ -37,6 +41,22 @@ class AdoptDialogTest {
         assertEquals("비워 두면 바둑이로 불러요", d.hint.getText());
         assertEquals("비워 두면 나비로 불러요", new AdoptDialog(PetKind.CAT).hint.getText());
         assertSame(d.hint, d.name.getParent().getComponent(2));
+    }
+
+    @Test
+    void eAdopt5Stage() {
+        AdoptDialog dog = new AdoptDialog(PetKind.DOG);
+        AdoptDialog cat = new AdoptDialog(PetKind.CAT);
+        assertEquals(List.of(new Dimension(312, 162), new Dimension(312, 162)), List.of(dog.stage.getPreferredSize(),
+                cat.stage.getPreferredSize()));
+        assertSame(dog.stage, dog.stage.getParent().getComponent(0));
+        BufferedImage d = Snap.paint(dog.stage, 312, 162);
+        BufferedImage c = Snap.paint(cat.stage, 312, 162);
+        assertNotEquals(0, d.getRGB(156, 120) >>> 24);
+        assertNotEquals(0, c.getRGB(156, 120) >>> 24);
+        assertNotEquals(d.getRGB(156, 120), c.getRGB(156, 120));
+        assertEquals(0, d.getRGB(2, 2) >>> 24);
+        assertEquals(0, d.getRGB(309, 159) >>> 24);
     }
 
 }
