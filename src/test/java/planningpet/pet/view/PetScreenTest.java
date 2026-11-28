@@ -214,4 +214,38 @@ class PetScreenTest {
             assertEquals(List.of(1, 0), List.of(data.getPets().size(), store.saves));
         }
     }
+
+    /** 프로토타입과 일부러 다름(O6 잠정): 데려오기 저장에 실패하면 쓴 이름을 둔 채 같은 창을 다시 띄운다. */
+    @Test
+    void eAdopt10SaveFailed() {
+        store.failing = true;
+        List<String> names = new ArrayList<>();
+        screen.showAdopt = (d, pane) -> {
+            shown.add(d);
+            names.add(d.name.getText());
+            if (shown.size() == 1) {
+                d.name.setText("초코");
+            } else {
+                store.failing = false;
+            }
+            d.ok.doClick(0);
+        };
+        screen.adopt.doClick(0);
+        assertEquals(List.of("", "초코"), names);
+        assertTrue(shown.get(0) == shown.get(1));
+        assertEquals(List.of(2, "초코", 1), List.of(data.getPets().size(), data.pet(PetKind.DOG).getName(), store.saves));
+        assertEquals(List.of("펫 데려오기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
+    }
+
+    /** 다시 띄운 창의 취소는 아무것도 하지 않고 창을 더 띄우지 않는다. */
+    @Test
+    void eAdopt10CancelAfterFail() {
+        store.failing = true;
+        screen.showAdopt = (d, pane) -> {
+            shown.add(d);
+            (shown.size() == 1 ? d.ok : d.cancel).doClick(0);
+        };
+        screen.adopt.doClick(0);
+        assertEquals(List.of(2, 1, 0), List.of(shown.size(), data.getPets().size(), store.saves));
+    }
 }

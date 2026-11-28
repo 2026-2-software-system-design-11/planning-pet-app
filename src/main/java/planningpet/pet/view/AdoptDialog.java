@@ -112,11 +112,13 @@ public final class AdoptDialog {
         d.dispose();
     }
 
-    /** 닫힌 창의 답(05 펫 데려오기 창 2번). 데려오기면 이름 칸의 글로 adopt를 부르고, 취소와 창 닫기(값 null)는 아무것도 하지 않는다. */
-    void answer(JOptionPane pane, PetController pets) {
-        if (pane.getValue() == ok) {
-            pets.adopt(kind, name.getText());
-        }
+    /**
+     * 닫힌 창의 답(05 펫 데려오기 창 2번). 데려오기면 이름 칸의 글로 adopt를 부르고, 취소와 창 닫기(값 null)는 아무것도 하지 않는다. 돌려주는
+     * 값은 창을 다시 띄울지다. 프로토타입과 일부러 다름(O6, docs/porting.md 4절 S7i2): 저장에 실패해 데려오지 못했으면 참이라 쓴 이름을 둔 채
+     * 다시 띄운다(고르기 창과 같은 꼴). 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
+     */
+    boolean answer(JOptionPane pane, PetController pets) {
+        return pane.getValue() == ok && !pets.adopt(kind, name.getText());
     }
 
     /**
