@@ -86,6 +86,7 @@ abstract class PetPaintWear extends PetPaintBase {
                 default -> filled(crown(0, py + 14, 30, 22), GOLD);
             }
         }
+        // O5 잠정: 고리를 머리보다 먼저 그려 턱에 가린다(프로토타입대로, docs/porting/character.md S8g). 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
         if (has(WearId.CAPE)) {
             filled(ell(0, -2, 9, 9), GOLD);
         }
@@ -118,6 +119,7 @@ abstract class PetPaintWear extends PetPaintBase {
         if (has(WearId.RIBBON_PIN)) {
             bow(cat ? -56 : -54, cat ? -58 : -60, 1.3, PINK);
         }
+        // O4 잠정: 모자를 핀 위에 그려 핀을 덮는다(프로토타입대로, docs/porting/character.md S8g). 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
         if (has(WearId.STRAW_HAT)) {
             push(0, -62, -4);
             filled(ell(0, 0, 96, 22), STRAW);
