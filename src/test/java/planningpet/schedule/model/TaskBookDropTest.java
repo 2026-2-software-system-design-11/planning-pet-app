@@ -1,6 +1,8 @@
 package planningpet.schedule.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
@@ -113,5 +115,38 @@ class TaskBookDropTest {
             assertEquals(d(16 + i), week[i].getDate());
             assertEquals(i < 2 ? null : LocalTime.of(7, 0), week[i].getStartTime());
         }
+    }
+
+    @Test
+    void eDrop4NextDayStart() {
+        Task hw = task("과제", d(17)).at("14:00").task();
+        TaskBook b = book(hw);
+        b.placeAt(hw, d(19), 25 * 60 + 30, EditScope.ONLY_THIS);
+        assertEquals(d(19), hw.getDate());
+        assertEquals(LocalTime.of(1, 30), hw.getStartTime());
+        assertTrue(hw.isNextDay());
+        assertEquals("01:30~02:00(다음 날)", b.timeText(hw));
+        b.placeAt(hw, d(20), 9 * 60, EditScope.ONLY_THIS);
+        assertEquals(d(20), hw.getDate());
+        assertEquals(LocalTime.of(9, 0), hw.getStartTime());
+        assertFalse(hw.isNextDay());
+    }
+
+    @Test
+    void eDrop5ThisAndAfterKeeps() {
+        Task[] week = {copy(16).task(), copy(17).at("06:00").task(), copy(18).task(), copy(19).done(d(19)).task(),
+                copy(20).task(), copy(21).minutes(60).memo("다리").task(), copy(22).task()};
+        book(week).placeAt(week[2], d(20), 7 * 60, EditScope.THIS_AND_AFTER);
+        assertEquals(d(20), week[2].getDate());
+        for (int i = 4; i < 7; i++) {
+            assertEquals(d(16 + i), week[i].getDate());
+            assertEquals(LocalTime.of(7, 0), week[i].getStartTime());
+            assertEquals(30, week[i].getDurationMinutes());
+        }
+        assertEquals("다리", week[5].getMemo());
+        assertNull(week[0].getStartTime());
+        assertEquals(LocalTime.of(6, 0), week[1].getStartTime());
+        assertNull(week[3].getStartTime());
+        assertEquals(d(19), week[3].getDate());
     }
 }
