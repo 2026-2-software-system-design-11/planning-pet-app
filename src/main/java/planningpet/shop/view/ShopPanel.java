@@ -28,13 +28,15 @@ import planningpet.common.view.Images;
 import planningpet.common.view.Pill;
 import planningpet.common.view.Switch;
 import planningpet.common.view.Theme;
+import planningpet.pet.view.RoomView;
 import planningpet.shop.model.Item;
 import planningpet.shop.model.ItemId;
 import planningpet.shop.model.Shop;
 
 /**
  * 나의 방 아래 칸의 상점(D-53, 05 나의 방 "상점 칸"). 왼쪽 메뉴(꾸미기 상점, 보유한 아이템, 미리보기 스위치, 쇼핑백), 가운데 분류 탭과
- * 검색 칸, 카드 줄과 양옆 화살표다. 미리보기 칸은 #586(S7f)과 #617(S7f2)이 더한다(docs/porting/room.md S7e, S7e2, S7f).
+ * 검색 칸, 카드 줄과 양옆 화살표, 오른쪽 미리보기 칸(머리와 고른 아이템을 놓은 방)이다. 미리보기 칸의 이름, 가격,
+ * 단추는 #617(S7f2), 단추가 하는 일은 #587(S7g)이 더한다(docs/porting/room.md S7e, S7e2, S7f).
  */
 public final class ShopPanel extends Card {
     static final List<String> TABS = List.of("전체", "가구", "장식", "장난감", "기타");
@@ -89,6 +91,9 @@ public final class ShopPanel extends Card {
     private int shownPer;
     final CircleButton prev = new CircleButton(Icons.Kind.LEFT, 30, "앞 아이템", true);
     final CircleButton next = new CircleButton(Icons.Kind.RIGHT, 30, "다음 아이템", true);
+    final JPanel previewCard;
+    final RoomView previewRoom;
+    final CircleButton close = new CircleButton(Icons.Kind.CLOSE, 24, "미리보기 닫기", true);
     private String category = "전체";
     /** 고른 아이템. 없으면 null이다. */
     private ItemId selected;
@@ -100,8 +105,11 @@ public final class ShopPanel extends Card {
         this.data = data;
         this.shop = new Shop(data);
         setBorder(BorderFactory.createEmptyBorder(10, 12, 12, 12));
+        previewRoom = new RoomView(data);
         add(menu(), BorderLayout.WEST);
         add(center(), BorderLayout.CENTER);
+        previewCard = preview();
+        add(previewCard, BorderLayout.EAST);
         data.onChange(this::refresh);
     }
 
@@ -128,6 +136,7 @@ public final class ShopPanel extends Card {
             col.add(b);
         }
         col.add(previewToggle);
+        previewToggle.addActionListener(e -> refresh());
         bag.setPreferredSize(new Dimension(130, 40));
         JPanel left = new JPanel(new BorderLayout(0, 8));
         left.add(col, BorderLayout.NORTH);
@@ -249,15 +258,41 @@ public final class ShopPanel extends Card {
         return Math.max(2, (w + 10) / (ShopCard.W + 10));
     }
 
-    /** 고른다. 이미 고른 카드를 다시 누르면 고르기를 푼다(05 나의 방 10번). */
+    /** 오른쪽 미리보기 칸(폭 206, 모서리 16): 머리(방 아이콘과 제목, 닫기 원 버튼)와 고른 아이템을 놓은 방. */
+    private JPanel preview() {
+        Card c = new Card(new BorderLayout(0, 6), 16);
+        c.setBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10));
+        JLabel title = new JLabel("미리보기", Icons.icon(Icons.Kind.ROOM, 16, Theme.ICON), SwingConstants.LEFT);
+        title.setFont(Theme.bold(14));
+        title.setIconTextGap(6);
+        close.addActionListener(e -> {
+            previewToggle.setSelected(false);
+            refresh();
+        });
+        JPanel head = new JPanel(new BorderLayout());
+        head.add(title, BorderLayout.WEST);
+        head.add(close, BorderLayout.EAST);
+        c.add(head, BorderLayout.NORTH);
+        c.add(previewRoom, BorderLayout.CENTER);
+        c.setPreferredSize(new Dimension(206, 0));
+        return c;
+    }
+
+    /**
+     * 고른다. 이미 고른 카드를 다시 누르면 고르기를 푼다(05 나의 방 10번). 고르면 꺼 둔 미리보기 칸이 다시 켜진다(05 입력 항목 7).
+     */
     void select(ItemId item) {
         selected = item == null || item == selected ? null : item;
+        if (selected != null) {
+            previewToggle.setSelected(true);
+        }
         refresh();
     }
 
     /** 지금 데이터로 다시 채운다. 데이터가 바뀔 때도 부른다. */
     public void refresh() {
         refill();
+        refreshPreview();
     }
 
     /** 카드 줄을 지금 분류, 검색, 쪽으로 다시 채운다. */
@@ -292,6 +327,12 @@ public final class ShopPanel extends Card {
         next.setEnabled(first + per < list.size());
         cards.revalidate();
         cards.repaint();
+    }
+
+    /** 미리보기 칸을 스위치대로 보이고 숨기며, 방에 고른 아이템을 놓아 보인다(D-53, D-82). */
+    private void refreshPreview() {
+        previewCard.setVisible(previewToggle.isSelected());
+        previewRoom.setPreviewItem(selected);
     }
 
     /** 카드 자리에 가운데 맞춘 안내 글 하나를 둔다(13, {@code INK_SUB}). 맞는 아이템이 없을 때와 가진 아이템이 없을 때 쓴다. */

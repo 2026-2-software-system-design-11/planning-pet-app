@@ -363,4 +363,40 @@ class ShopPanelTest {
         assertEquals(0, im.getRGB(73, 100) >>> 24);
         assertTrue(Images.SHOP_BAG != null && (im.getRGB(73, 190) >>> 24) > 0);
     }
+
+    @Test
+    void E_PREV_1_switchAndCloseHide() {
+        assertEquals(List.of(206, new Insets(8, 10, 10, 10)),
+                List.of(shop.previewCard.getPreferredSize().width, shop.previewCard.getInsets()));
+        assertEquals(List.of("미리보기 닫기", new Dimension(24, 24)), List.of(shop.close.getToolTipText(), shop.close.getPreferredSize()));
+        JPanel head = (JPanel) ((BorderLayout) shop.previewCard.getLayout()).getLayoutComponent(BorderLayout.NORTH);
+        JLabel title = (JLabel) ((BorderLayout) head.getLayout()).getLayoutComponent(BorderLayout.WEST);
+        assertEquals(List.of("미리보기", Theme.bold(14), 6), List.of(title.getText(), title.getFont(), title.getIconTextGap()));
+        assertIcon(Icons.Kind.ROOM, 16, Theme.ICON, title.getIcon());
+        assertSame(shop.close, ((BorderLayout) head.getLayout()).getLayoutComponent(BorderLayout.EAST));
+        assertTrue(shop.previewToggle.isSelected());
+        assertTrue(shop.previewCard.isVisible());
+        shop.previewToggle.doClick();
+        assertFalse(shop.previewCard.isVisible());
+        shop.previewToggle.doClick();
+        shop.close.doClick();
+        assertFalse(shop.previewToggle.isSelected());
+        assertFalse(shop.previewCard.isVisible());
+        shop.select(ItemId.CUSHION);
+        assertTrue(shop.previewToggle.isSelected());
+        assertTrue(shop.previewCard.isVisible());
+        shop.close.doClick();
+        shop.select(ItemId.CUSHION);
+        assertFalse(shop.previewCard.isVisible());
+    }
+
+    @Test
+    void E_PREV_7_previewRoomHoldsSelected() {
+        assertSame(shop.previewRoom, ((BorderLayout) shop.previewCard.getLayout()).getLayoutComponent(BorderLayout.CENTER));
+        shop.select(ItemId.SOFA);
+        assertSame(ItemId.SOFA, shop.previewRoom.getPreviewItem());
+        assertTrue(data.getPlacedItems().isEmpty());
+        shop.select(ItemId.SOFA);
+        assertEquals(null, shop.previewRoom.getPreviewItem());
+    }
 }
