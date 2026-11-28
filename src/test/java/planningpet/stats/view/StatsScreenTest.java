@@ -3,13 +3,16 @@ package planningpet.stats.view;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import org.junit.jupiter.api.Test;
@@ -36,6 +39,10 @@ class StatsScreenTest {
     /** 카드의 제목 줄(BorderLayout 위). */
     private static JPanel title(Card c) {
         return (JPanel) ((BorderLayout) c.getLayout()).getLayoutComponent(BorderLayout.NORTH);
+    }
+
+    private static Component east(Card c) {
+        return ((BorderLayout) title(c).getLayout()).getLayoutComponent(BorderLayout.EAST);
     }
 
     /** 제목 줄 왼쪽 묶음의 제목 글(0)과 "?"(1). */
@@ -81,6 +88,29 @@ class StatsScreenTest {
         }
         assertEquals("끝낸 수 / 셀 일정 수예요. 셀 일정은 고른 기간 안에서 오늘까지인 날의 할 일과 고정 일정이고, 앞날의 일정은 세지 않아요.",
                 StatsScreen.HELP_RATE);
+    }
+
+    @Test
+    void E_SBOARD_3_pawsOnThreeCards() {
+        StatsScreen s = screen(784, 540);
+        for (Card c : new Card[] {s.rateCard, s.kindCard, s.summaryCard}) {
+            assertEquals(new Dimension(46, 34), east(c).getSize());
+            assertEquals(34, title(c).getHeight());
+        }
+        assertNull(east(s.trendCard));
+        assertEquals(30, title(s.trendCard).getHeight());
+        BufferedImage img = Snap.paint((JComponent) east(s.rateCard));
+        int[] b = KindBarsTest.box(img, Theme.MINT_SELECTED, 0);
+        assertTrue(b[0] >= 4 && b[1] >= 0 && b[2] <= 40 && b[3] <= 32);
+        assertTrue(KindBarsTest.box(img.getSubimage(4, 14, 18, 18), Theme.MINT_SELECTED, 0)[2] > 0);
+        assertTrue(KindBarsTest.box(img.getSubimage(26, 0, 14, 10), Theme.MINT_SELECTED, 0)[2] > 0);
+        int alpha = 0;
+        for (int y = 0; y < img.getHeight(); y++) {
+            for (int x = 0; x < img.getWidth(); x++) {
+                alpha = Math.max(alpha, img.getRGB(x, y) >>> 24);
+            }
+        }
+        assertEquals(150, alpha);
     }
 
     @Test

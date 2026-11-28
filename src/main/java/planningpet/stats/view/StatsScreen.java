@@ -4,6 +4,8 @@ import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
@@ -70,8 +72,8 @@ public final class StatsScreen extends JPanel {
         add(c, k);
     }
 
-    /** 카드 제목 줄: 그림 아이콘 30, 아주 굵은 21 제목, "?" 설명(디자인 시스템 10절). */
-    private static JPanel title(Icon icon, String text, String help) {
+    /** 카드 제목 줄: 그림 아이콘 30, 아주 굵은 21 제목, "?" 설명, 오른쪽 장식(디자인 시스템 10절). */
+    private static JPanel title(Icon icon, String text, String help, JComponent east) {
         JPanel row = new JPanel(new BorderLayout(10, 0));
         JLabel label = new JLabel(text, icon, SwingConstants.LEFT);
         label.setIconTextGap(10);
@@ -84,7 +86,22 @@ public final class StatsScreen extends JPanel {
         left.add(label);
         left.add(q);
         row.add(left, BorderLayout.WEST);
+        if (east != null) {
+            row.add(east, BorderLayout.EAST);
+        }
         return row;
+    }
+
+    /** 카드 오른쪽 위의 발자국 장식(46x34). */
+    private static JComponent paws() {
+        JComponent c = new JComponent() {
+            @Override
+            protected void paintComponent(Graphics graphics) {
+                StatsArt.paws((Graphics2D) graphics, getWidth() - 42, 0);
+            }
+        };
+        c.setPreferredSize(new Dimension(46, 34));
+        return c;
     }
 
     private static Card card() {
@@ -99,7 +116,7 @@ public final class StatsScreen extends JPanel {
 
     private Card rateCard() {
         Card c = card();
-        c.add(title(art(StatsArt.Kind.TARGET), "계획 달성률", HELP_RATE), BorderLayout.NORTH);
+        c.add(title(art(StatsArt.Kind.TARGET), "계획 달성률", HELP_RATE, paws()), BorderLayout.NORTH);
         rateBody.add(rateData, "data");
         rateBody.add(rateEmpty, "empty");
         c.add(rateBody, BorderLayout.CENTER);
@@ -130,7 +147,7 @@ public final class StatsScreen extends JPanel {
 
     private Card trendCard() {
         Card c = card();
-        c.add(title(Icons.icon(Icons.Kind.CALENDAR, 30, Theme.ICON), "날짜별 일정 완료 추이", HELP_TREND),
+        c.add(title(Icons.icon(Icons.Kind.CALENDAR, 30, Theme.ICON), "날짜별 일정 완료 추이", HELP_TREND, null),
                 BorderLayout.NORTH);
         c.add(trend, BorderLayout.CENTER);
         return c;
@@ -138,14 +155,14 @@ public final class StatsScreen extends JPanel {
 
     private Card kindCard() {
         Card c = card();
-        c.add(title(art(StatsArt.Kind.PIE), "일정 유형별 달성률", HELP_KIND), BorderLayout.NORTH);
+        c.add(title(art(StatsArt.Kind.PIE), "일정 유형별 달성률", HELP_KIND, paws()), BorderLayout.NORTH);
         c.add(kinds, BorderLayout.CENTER);
         return c;
     }
 
     private Card summaryCard() {
         Card c = card();
-        c.add(title(art(StatsArt.Kind.SWAP), "주간과 월간 요약", HELP_SUM), BorderLayout.NORTH);
+        c.add(title(art(StatsArt.Kind.SWAP), "주간과 월간 요약", HELP_SUM, paws()), BorderLayout.NORTH);
         JPanel two = new JPanel(new GridLayout(1, 2, 14, 0));
         two.add(weekBox);
         two.add(monthBox);
