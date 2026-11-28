@@ -152,8 +152,35 @@ final class TrendChart extends JComponent {
                         : new GradientPaint(0, (float) (y1 - bh), BAR_TOP, 0, y1, BAR_BOTTOM));
                 g.fill(bar);
             }
+            if (done == 0) {
+                continue;
+            }
+            g.setFont(Theme.bold(14));
+            fm = g.getFontMetrics();
+            String s = String.valueOf(done);
+            boolean inside = bh >= fm.getAscent() + 10;
+            g.setColor(inside && mark ? Color.WHITE : Theme.INK);
+            int ty = inside ? (int) (countMiddle(bh, y1, yOf(b.rate().percent(), y0, y1)) + fm.getAscent() / 2.0 - 1)
+                    : (int) (y1 - bh - 5);
+            g.drawString(s, cx - fm.stringWidth(s) / 2, ty);
         }
         g.dispose();
+    }
+
+    /** 막대 안 숫자의 세로 가운데. 아래쪽에 두되 완료율 점과 겹치면 막대 위쪽이나 바닥 쪽으로 비킨다. */
+    static double countMiddle(double bh, int y1, int pointY) {
+        double[] tries = bh >= 40 ? new double[] {y1 - Math.min(bh * 0.42, 20), y1 - bh + 14, y1 - 10}
+                : new double[] {y1 - Math.min(bh * 0.42, 20), y1 - 10};
+        double best = tries[0];
+        for (double t : tries) {
+            if (Math.abs(t - pointY) >= 16) {
+                return t;
+            }
+            if (Math.abs(t - pointY) > Math.abs(best - pointY)) {
+                best = t;
+            }
+        }
+        return best;
     }
 
     private static int yOf(int percent, int y0, int y1) {

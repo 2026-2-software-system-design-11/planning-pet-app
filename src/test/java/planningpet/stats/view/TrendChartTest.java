@@ -293,12 +293,30 @@ class TrendChartTest {
         return 92 + 92 * i;
     }
 
+    /** 점이 c와 채널마다 3 안으로 같고 불투명하다. */
+    private static boolean near(Color c, int argb) {
+        return argb >>> 24 == 255 && Math.abs((argb >> 16 & 0xFF) - c.getRed()) <= 3
+                && Math.abs((argb >> 8 & 0xFF) - c.getGreen()) <= 3 && Math.abs((argb & 0xFF) - c.getBlue()) <= 3;
+    }
+
     /** 옅은 막대 채움(0xCDF3E6에서 0xB4ECDA) 사이의 불투명한 색이다. */
     private static boolean bar(BufferedImage img, int x, int y) {
         int c = img.getRGB(x, y);
         int r = c >> 16 & 0xFF;
         int gr = c >> 8 & 0xFF;
         return c >>> 24 == 255 && r >= 0xB2 && r <= 0xCF && gr >= 0xEA && gr <= 0xF5;
+    }
+
+    /** r 안에 argb와 똑같은 점이 있다. */
+    private static boolean has(BufferedImage img, Rectangle r, int argb) {
+        for (int y = r.y; y < r.y + r.height; y++) {
+            for (int x = r.x; x < r.x + r.width; x++) {
+                if (img.getRGB(x, y) == argb) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static int alpha(BufferedImage img, int x, int y) {
@@ -319,5 +337,39 @@ class TrendChartTest {
                 assertFalse(bar(none, x, y), "끝낸 수가 모두 0 (" + x + ", " + y + ")");
             }
         }
+    }
+
+    @Test
+    void eTrend10BarColors() {
+        BufferedImage img = bars(d(17), 2, 2, 2, 2);
+        assertTrue(near(new Color(0xB4ECDA), img.getRGB(cx(0) - 11, 155)), "다른 칸 아래");
+        assertTrue(near(new Color(0xCDF3E6), img.getRGB(cx(0) - 11, 84)), "다른 칸 위");
+        assertTrue(near(Theme.MINT_DEEP, img.getRGB(cx(1) - 11, 155)), "오늘 칸 아래");
+        assertTrue(near(Theme.MINT_TOP, img.getRGB(cx(1) - 11, 84)), "오늘 칸 위");
+    }
+
+    @Test
+    void eTrend11CountText() {
+        int ink = Theme.INK.getRGB();
+        BufferedImage low = bars(d(22), 1, 1, 2, 4, 4, 4, 0, 4);
+        assertTrue(has(low, new Rectangle(cx(0) - 6, 118, 13, 15), ink), "낮은 막대 위");
+        assertFalse(has(low, new Rectangle(cx(0) - 6, 139, 13, 17), ink), "낮은 막대 안");
+        assertTrue(has(low, new Rectangle(cx(1) - 6, 134, 13, 13), ink), "36.96 막대 안");
+        assertTrue(has(low, new Rectangle(cx(2) - 6, 128, 13, 15), ink), "높은 막대 안");
+        assertTrue(has(bars(d(22), 1, 2, 3, 3), new Rectangle(cx(0) - 6, 139, 13, 14), ink), "24.64 막대 안");
+        BufferedImage today = bars(d(17), 2, 2, 2, 2);
+        assertTrue(has(today, new Rectangle(cx(0) - 6, 128, 13, 15), ink), "다른 칸 막대 안");
+        assertTrue(has(today, new Rectangle(cx(1) - 6, 128, 13, 15), Color.WHITE.getRGB()), "오늘 칸 막대 안의 흰 글");
+        assertFalse(has(today, new Rectangle(cx(1) - 6, 128, 13, 15), ink), "오늘 칸 막대 안에 INK 없음");
+    }
+
+    @Test
+    void eTrend12CountMovesOffPoint() {
+        assertEquals(136, TrendChart.countMiddle(60, 156, 44), 1e-9, "점과 멀면 아래쪽");
+        assertEquals(110, TrendChart.countMiddle(60, 156, 136), 1e-9, "막대 위쪽으로");
+        assertEquals(146, TrendChart.countMiddle(60, 156, 123), 1e-9, "바닥 쪽으로");
+        assertEquals(146, TrendChart.countMiddle(40, 156, 137), 1e-9, "모두 가까우면 가장 먼 자리");
+        assertEquals(143.4, TrendChart.countMiddle(30, 156, 100), 1e-9, "낮은 막대 아래쪽");
+        assertEquals(146, TrendChart.countMiddle(30, 156, 130), 1e-9, "낮은 막대는 위쪽 자리가 없음");
     }
 }
