@@ -1,15 +1,18 @@
 package planningpet.shop.view;
 
 import java.awt.BorderLayout;
+import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.util.List;
 import javax.swing.BorderFactory;
+import javax.swing.ButtonGroup;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 import planningpet.app.model.AppData;
 import planningpet.common.view.Card;
 import planningpet.common.view.CircleButton;
 import planningpet.common.view.Icons;
+import planningpet.common.view.Pill;
 import planningpet.common.view.Theme;
 import planningpet.shop.model.Item;
 import planningpet.shop.model.ItemId;
@@ -20,8 +23,13 @@ import planningpet.shop.model.Shop;
  * 오른쪽 미리보기 칸은 #586(S7f)이 더한다(docs/porting/room.md S7e).
  */
 public final class ShopPanel extends Card {
+    static final List<String> TABS = List.of("전체", "가구", "장식", "장난감", "기타");
+    static final List<Icons.Kind> TAB_ICONS = List.of(Icons.Kind.GRID, Icons.Kind.SOFA, Icons.Kind.PLANT, Icons.Kind.BALL,
+            Icons.Kind.DOTS);
+
     private final AppData data;
     private final Shop shop;
+    final Pill[] tabs = new Pill[TABS.size()];
     /** 카드 줄. 폭이 바뀌어 한 줄에 들어가는 카드 수가 달라지면 다시 채운다. */
     final JPanel cards = new JPanel(new GridLayout(1, 0, 10, 0)) {
         @Override
@@ -36,6 +44,7 @@ public final class ShopPanel extends Card {
     private int shownPer;
     final CircleButton prev = new CircleButton(Icons.Kind.LEFT, 30, "앞 아이템", true);
     final CircleButton next = new CircleButton(Icons.Kind.RIGHT, 30, "다음 아이템", true);
+    private String category = "전체";
     /** 고른 아이템. 없으면 null이다. */
     private ItemId selected;
     /** 카드 줄 맨 앞 아이템의 차례. */
@@ -50,8 +59,10 @@ public final class ShopPanel extends Card {
         data.onChange(this::refresh);
     }
 
-    /** 가운데: 카드 줄과 양옆 화살표. 화살표는 한 줄만큼 넘긴다(05 나의 방 10번). */
+    /** 가운데: 위에 분류 탭, 아래에 카드 줄과 양옆 화살표. 화살표는 한 줄만큼 넘긴다(05 나의 방 10번). */
     private JComponent center() {
+        JPanel top = new JPanel(new BorderLayout(8, 0));
+        top.add(tabRow(), BorderLayout.CENTER);
         prev.addActionListener(e -> {
             first = Math.max(0, first - perPage());
             refresh();
@@ -65,8 +76,29 @@ public final class ShopPanel extends Card {
         row.add(cards, BorderLayout.CENTER);
         row.add(next, BorderLayout.EAST);
         JPanel c = new JPanel(new BorderLayout(0, 6));
+        c.add(top, BorderLayout.NORTH);
         c.add(row, BorderLayout.CENTER);
         return c;
+    }
+
+    /** 분류 탭 다섯(05 나의 방 8번). 처음은 전체이고 바꾸면 카드 줄이 처음부터 보인다. */
+    private JPanel tabRow() {
+        JPanel tabRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 0));
+        ButtonGroup group = new ButtonGroup();
+        for (int i = 0; i < TABS.size(); i++) {
+            String name = TABS.get(i);
+            Pill p = new Pill(name, TAB_ICONS.get(i), 12);
+            p.setSelected(i == 0);
+            p.addActionListener(e -> {
+                category = name;
+                first = 0;
+                refresh();
+            });
+            group.add(p);
+            tabs[i] = p;
+            tabRow.add(p);
+        }
+        return tabRow;
     }
 
     /** 카드 줄에 들어가는 카드 수. 적어도 둘이고, 아직 배치 전이면 여섯이다. */
@@ -86,9 +118,12 @@ public final class ShopPanel extends Card {
         refill();
     }
 
-    /** 카드 줄을 지금 쪽으로 다시 채운다. */
+    /** 카드 줄을 지금 분류와 쪽으로 다시 채운다. */
     private void refill() {
-        List<Item> list = shop.find("전체", "", false);
+        for (int i = 0; i < tabs.length; i++) {
+            tabs[i].setSelected(TABS.get(i).equals(category));
+        }
+        List<Item> list = shop.find(category, "", false);
         int per = perPage();
         cards.removeAll();
         cards.setLayout(new GridLayout(1, per, 10, 0));
@@ -108,4 +143,5 @@ public final class ShopPanel extends Card {
         cards.revalidate();
         cards.repaint();
     }
+
 }

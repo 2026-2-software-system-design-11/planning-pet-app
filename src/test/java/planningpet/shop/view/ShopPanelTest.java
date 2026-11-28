@@ -20,12 +20,14 @@ import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
+import planningpet.common.view.Icons;
+import planningpet.common.view.Pill;
 import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
 import planningpet.shop.controller.ShopController;
 import planningpet.shop.model.ItemId;
 
-/** 나의 방 상점 칸 가운데의 카드 줄. 번호는 docs/porting/room.md S7e 2절. 고양이 나비만 있고 포인트와 아이템은 없다. */
+/** 나의 방 상점 칸 가운데(분류 탭, 카드 줄). 번호는 docs/porting/room.md S7e와 S7e2의 2절. 고양이 나비만 있고 포인트와 아이템은 없다. */
 @ExtendWith(ThemeOn.class)
 class ShopPanelTest {
     private final AppData data = Apps.data("2026-11-16T10:00");
@@ -126,5 +128,33 @@ class ShopPanelTest {
         new ShopController(data, new AppController(data, new MemoryStore(), e -> { })).buy(ItemId.CUSHION);
         assertEquals("털실 공 40P, 뼈다귀 40P, 쿠션 보유 중 ✓", shown());
         assertEquals("쿠션 보유 중 ✓", picked());
+    }
+
+    @Test
+    void E_SHOP_12_tabs() {
+        List<String> text = new ArrayList<>();
+        List<Boolean> on = new ArrayList<>();
+        for (Pill p : shop.tabs) {
+            text.add(p.getText());
+            on.add(p.isSelected());
+        }
+        assertEquals(List.of("전체", "가구", "장식", "장난감", "기타"), text);
+        assertEquals(List.of(true, false, false, false, false), on);
+        assertEquals(List.of(Icons.Kind.GRID, Icons.Kind.SOFA, Icons.Kind.PLANT, Icons.Kind.BALL, Icons.Kind.DOTS),
+                ShopPanel.TAB_ICONS);
+        // 아이콘(12 + 4)과 글자 사이(8)만큼 아이콘 없는 같은 글의 탭보다 넓다.
+        assertEquals(new Pill("전체", null, 12).getPreferredSize().width + 24, shop.tabs[0].getPreferredSize().width);
+    }
+
+    @Test
+    void E_SHOP_14_categoryStartsFromFirst() {
+        width(340);
+        shop.next.doClick();
+        assertEquals("화분 80P, 러그 100P, 액자 120P", shown());
+        shop.tabs[1].doClick();
+        assertEquals("책장 200P, 책상 250P, 소파 300P", shown());
+        assertFalse(shop.prev.isEnabled());
+        assertTrue(shop.tabs[1].isSelected());
+        assertFalse(shop.tabs[0].isSelected());
     }
 }
