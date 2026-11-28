@@ -200,6 +200,8 @@ class CharacterScreenTest {
         s.draft.put(Slot.HAT, WearId.STRAW_HAT);
         s.refresh();
         assertEquals(Map.of(Slot.NECK, WearId.BASIC_NECKLACE, Slot.HAT, WearId.STRAW_HAT), s.draft);
+        // 입혀 본 것이 있어 화살표가 먼저 묻는다(S8g2 E-LEAVE-6). 버리기를 고른다.
+        s.ask = (title, pane) -> 1;
         s.nextPet.doClick(0);
         assertEquals(Map.of(Slot.HAT, WearId.BERET), s.draft);
         s.prevPet.doClick(0);
