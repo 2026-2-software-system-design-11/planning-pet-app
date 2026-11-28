@@ -407,4 +407,28 @@ class TrendChartTest {
             }
         }
     }
+
+    /** 오른쪽 끝이 right인 범례의 점은 (right - 153, 5)에서 10x10이다(글 폭 49와 56, Pretendard). */
+    @Test
+    void eTrend16Legend() {
+        Color line = new Color(0x22BE8E);
+        for (TrendChart c : new TrendChart[] {chart(NOW, THIS_WEEK, stat1()), chart(NOW, THIS_WEEK)}) {
+            BufferedImage img = Snap.paint(c, W, H);
+            assertTrue(near(line, img.getRGB(235, 10)), "점");
+            assertEquals(Color.WHITE.getRGB(), img.getRGB(239, 10), "점 안의 흰 점");
+            assertEquals(0, alpha(img, 233, 10), "점 왼쪽");
+            assertTrue(bar(img, 319, 10), "막대 네모");
+            int right = -1;
+            for (int y = 0; y < 20; y++) {
+                for (int x = 0; x < W; x++) {
+                    right = alpha(img, x, y) > 0 ? Math.max(right, x) : right;
+                }
+            }
+            assertTrue(right > 380 && right < 387, "글 오른쪽 끝 " + right);
+        }
+        BufferedImage narrow = Snap.paint(chart(NOW, THIS_WEEK), 150, H);
+        for (int x = 0; x < 150; x++) {
+            assertFalse(near(line, narrow.getRGB(x, 10)), "왼쪽으로 나간 점 " + x);
+        }
+    }
 }
