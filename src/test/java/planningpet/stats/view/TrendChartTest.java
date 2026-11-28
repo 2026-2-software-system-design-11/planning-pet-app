@@ -14,6 +14,7 @@ import java.awt.Dimension;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
+import java.awt.event.MouseEvent;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.time.DayOfWeek;
@@ -23,6 +24,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
+import planningpet.common.view.Input;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.schedule.model.Category;
@@ -33,8 +35,8 @@ import planningpet.stats.model.Rate;
 import planningpet.stats.model.Stats;
 
 /**
- * 추이 칸. 번호는 docs/porting/stats-screen.md S9c, S9d 2절. 따로 적지 않으면 칸은 397x200이다.
- * 그림을 프로토타입과 견주지 않고, S9c는 적힌 값으로 그린 글과 자리를, S9d는 적힌 자리의 점 색을 본다.
+ * 추이 칸. 번호는 docs/porting/stats-screen.md S9c, S9d, S9e 2절. 따로 적지 않으면 칸은 397x200이다.
+ * 그림을 프로토타입과 견주지 않고, S9c는 적힌 값으로 그린 글과 자리를, S9d와 S9e는 적힌 자리의 점 색을 본다.
  */
 class TrendChartTest {
     private static final int W = 397;
@@ -430,5 +432,45 @@ class TrendChartTest {
         for (int x = 0; x < 150; x++) {
             assertFalse(near(line, narrow.getRGB(x, 10)), "왼쪽으로 나간 점 " + x);
         }
+    }
+
+    /** 지난 주(오늘 11-25) 11-16이 든 주의 T-STAT-1 칸을 397x200에 둔다. */
+    private static TrendChart past() {
+        TrendChart c = chart("2026-11-25T12:00", THIS_WEEK, stat1());
+        c.setSize(W, H);
+        return c;
+    }
+
+    /** 칸의 (x, y)로 마우스를 움직인 뒤 올린 칸. */
+    private static int moveTo(TrendChart c, int x, int y) {
+        Input.mouse(c, MouseEvent.MOUSE_MOVED, x, y);
+        return c.hover();
+    }
+
+    @Test
+    void eTip3ColumnUnderMouse() {
+        TrendChart c = past();
+        for (int y : new int[] {0, 100, 199}) {
+            assertEquals(-1, moveTo(c, 45, y), "왼쪽 46 안 " + y);
+            assertEquals(0, moveTo(c, 46, y), "첫 칸 왼쪽 끝 " + y);
+            assertEquals(0, moveTo(c, 94, y), "첫 칸 오른쪽 끝 " + y);
+            assertEquals(1, moveTo(c, 95, y), "둘째 칸 " + y);
+            assertEquals(6, moveTo(c, 386, y), "끝 칸 " + y);
+            assertEquals(-1, moveTo(c, 387, y), "오른쪽 10 안 " + y);
+        }
+        TrendChart none = new TrendChart();
+        none.setSize(W, H);
+        assertEquals(-1, moveTo(none, 200, 100), "칸이 없을 때");
+    }
+
+    @Test
+    void eTip5ClearOnExitAndSet() {
+        TrendChart c = past();
+        assertEquals(2, moveTo(c, 167, 100));
+        Input.mouse(c, MouseEvent.MOUSE_EXITED, 400, 100);
+        assertEquals(-1, c.hover(), "나감");
+        assertEquals(2, moveTo(c, 167, 100));
+        c.set(new Stats(Apps.data("2026-11-25T12:00", stat1())).trend(THIS_WEEK), d(25), false);
+        assertEquals(-1, c.hover(), "set");
     }
 }
