@@ -143,6 +143,9 @@ public final class ShopPanel extends Card {
         previewCard = preview();
         add(previewCard, BorderLayout.EAST);
         data.onChange(this::refresh);
+        // 생성자 끝에서 한 번 채운다(PetScreen과 같은 꼴). 앱 창은 화면을 바꿀 때 이 칸을 다시 채우지 않아, 채우지 않으면 첫 데이터 변경까지
+        // 미리보기 칸이 고른 것 없이 취소와 구매하기가 켜지고 되팔기가 보였다(docs/porting/room.md S7k 화면 비교).
+        refresh();
     }
 
     /**
@@ -460,9 +463,12 @@ public final class ShopPanel extends Card {
             showEmpty(ownedMode.isSelected() && data.getOwnedItems().isEmpty()
                     ? "아직 가진 아이템이 없어요. 상점에서 사면 바로 방에 놓여요." : "맞는 아이템이 없어요.");
         }
-        // 마지막 쪽의 남는 자리를 빈 칸으로 채워 카드 폭을 다른 쪽과 같게 둔다.
+        // 마지막 쪽의 남는 자리를 빈 칸으로 채워 카드 폭을 다른 쪽과 같게 둔다. 빈 칸은 투명하다. 프로토타입은 다시 그릴 때마다 Theme.clear가
+        // 돌았고, 본 구현의 화살표, 탭, 메뉴는 이 칸만 다시 채워 불투명한 판이 남았다(docs/porting/room.md S7k 화면 비교).
         for (int i = cards.getComponentCount(); i < per && !list.isEmpty(); i++) {
-            cards.add(new JPanel());
+            JPanel gap = new JPanel();
+            gap.setOpaque(false);
+            cards.add(gap);
         }
         prev.setEnabled(first > 0);
         next.setEnabled(first + per < list.size());

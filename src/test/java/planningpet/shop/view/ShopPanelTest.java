@@ -156,6 +156,7 @@ class ShopPanelTest {
         assertEquals(3, ((GridLayout) shop.cards.getLayout()).getColumns());
         assertSame(JPanel.class, shop.cards.getComponent(1).getClass());
         assertSame(JPanel.class, shop.cards.getComponent(2).getClass());
+        assertEquals(List.of(false, false), List.of(shop.cards.getComponent(1).isOpaque(), shop.cards.getComponent(2).isOpaque()));
         assertEquals(106, full);
         assertEquals(full, shop.cards.getComponent(0).getWidth());
     }
@@ -422,14 +423,13 @@ class ShopPanelTest {
 
     @Test
     void E_PREV_2_nothingSelected() {
-        shop.refresh();
         assertEquals(List.of("아이템을 골라 보세요", Theme.INK_SUB, Theme.bold(14)),
                 List.of(shop.previewName.getText(), shop.previewName.getForeground(), shop.previewName.getFont()));
         assertEquals("", shop.previewPrice.getText());
         assertEquals(null, shop.previewPrice.getIcon());
         assertEquals(List.of("취소", "구매하기", false, false),
                 List.of(shop.cancel.getText(), shop.action.getText(), shop.cancel.isEnabled(), shop.action.isEnabled()));
-        assertEquals(" ", shop.lack.getText());
+        assertEquals(List.of(" ", false), List.of(shop.lack.getText(), shop.sell.isVisible()));
     }
 
     @Test

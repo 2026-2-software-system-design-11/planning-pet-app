@@ -26,8 +26,10 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.AbstractButton;
+import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
@@ -45,13 +47,17 @@ import planningpet.app.store.SqliteDataStore;
 import planningpet.app.view.Tray;
 import planningpet.common.view.Card;
 import planningpet.common.view.Input;
+import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.Snap;
+import planningpet.common.view.StatCard;
 import planningpet.common.view.Theme;
 import planningpet.home.view.MainScreen;
 import planningpet.home.view.PetCard;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
+import planningpet.pet.view.AdoptDialog;
 import planningpet.pet.view.CharacterDialog;
+import planningpet.pet.view.PetScreen;
 import planningpet.pet.view.PickDialog;
 import planningpet.schedule.model.Category;
 import planningpet.schedule.model.Kind;
@@ -117,6 +123,10 @@ class MainStartTest {
         public void character(CharacterDialog c, boolean dress) {
             character = c;
             calls.add("캐릭터 창 " + dress);
+        }
+
+        public void adopt(AdoptDialog d, JOptionPane pane) {
+            calls.add("데려오기 창 " + parts(pane, JLabel.class).get(0).getText());
         }
 
         public void saveFailed(String text) { calls.add(text); }
@@ -357,8 +367,8 @@ class MainStartTest {
         data.changed();
         Snap.layOut(root, 1000, 680);
         MainScreen home = parts(root, MainScreen.class).get(0);
-        assertEquals("[홈, 일정관리, 설정] 174,92 804x564 [오늘도 계획을 세우고, 조금씩 성장해요!] 0",
-                parts(root, JToggleButton.class).stream().filter(b -> b.getClass() == JToggleButton.class).map(AbstractButton::getText).toList() + " "
+        assertEquals("[홈, 일정관리, 나의 방, 설정] 174,92 804x564 [오늘도 계획을 세우고, 조금씩 성장해요!] 0",
+                menu().stream().map(AbstractButton::getText).toList() + " "
                         + at(SwingUtilities.convertRectangle(home.getParent(), home.getBounds(), root)) + " "
                         + parts(root, JLabel.class).stream().map(JLabel::getText).filter(t -> t != null && t.startsWith("오늘도")).toList() + " "
                         + panels(parts(home, TaskRows.class).get(0), new ArrayList<>()).stream().filter(JPanel::isOpaque).count());
@@ -427,7 +437,7 @@ class MainStartTest {
 
     /** 창의 메뉴 단추 이름과 단추. */
     private List<JToggleButton> menu() {
-        return parts(root, JToggleButton.class).stream().filter(b -> b.getClass() == JToggleButton.class).toList();
+        return parts(root, JToggleButton.class).stream().filter(b -> b.getClientProperty(RoundButtonUI.NAV) != null).toList();
     }
 
     /**
@@ -442,7 +452,7 @@ class MainStartTest {
         TaskRows rows = parts(schedule, TaskRows.class).get(0);
         menu().get(1).doClick();
         schedule.move(schedule.weekStart());
-        assertEquals("[홈, 일정관리, 설정] [내 일정을 한눈에 확인하고, 체계적으로 관리해요!] 1 "
+        assertEquals("[홈, 일정관리, 나의 방, 설정] [내 일정을 한눈에 확인하고, 체계적으로 관리해요!] 1 "
                 + "[<html><div style='width:150px'>이번 주 남은 날의 시각 없는 할 일이 1개 있어. 자동 배치를 눌러 볼래?</div></html>] 0",
                 menu().stream().map(AbstractButton::getText).toList() + " "
                         + parts(root, JLabel.class).stream().map(JLabel::getText).filter(t -> t != null && t.startsWith("내 일정")).toList() + " "
@@ -470,5 +480,60 @@ class MainStartTest {
         }
         assertEquals(List.of("11/18 지원서 ~11/20까지 56 true", "11/18 발표 오늘 마감 56 true", "11/19 토익 ~10/20까지 56 true",
                 "11/20 지원서 마감 56 true"), got);
+    }
+
+    /** 앱 창 안에서 보이는지(카드 넘기기로 숨긴 화면과 머리 오른쪽 카드는 조상이 보이지 않는다). */
+    private boolean seen(Component c) {
+        return c == root || c.isVisible() && seen(c.getParent());
+    }
+
+    /** 앱 창 안에서 보이는 머리 카드 글. */
+    private List<String> stats() {
+        return parts(root, StatCard.Value.class).stream().filter(this::seen).map(v -> v.getText().replaceAll("<[^>]+>", "")).toList();
+    }
+
+    /** 나의 방이 메뉴 "일정관리"와 "설정" 사이에 붙고, 고르면 머리 오른쪽이 나의 방 카드 셋이다(docs/porting/room.md S7k E-MAIN-25). */
+    @Test
+    void eMain25RoomAttached() {
+        Main.start(store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, false);
+        menu().get(2).doClick();
+        assertEquals("[홈, 일정관리, 나의 방, 설정] [나만의 공간을 꾸미고, 반려동물과 함께 시간을 보내요!] [보유 포인트 0P, 방 꾸미기 만족도 0%, "
+                + "배치 아이템 0 / 13] true", menu().stream().map(AbstractButton::getText).toList() + " "
+                        + parts(root, JLabel.class).stream().map(JLabel::getText).filter(t -> t != null && t.startsWith("나만의")).toList() + " "
+                        + stats() + " " + seen(parts(root, PetScreen.class).get(0)));
+    }
+
+    /** 장신구 칸과 "{이름} 꾸미기"는 캐릭터 창을 꾸미기 탭으로 연다(docs/porting/room.md S7k E-MAIN-26, D-83, D-93). */
+    @Test
+    void eMain26RoomOpensDressTab() {
+        Main.start(store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, false);
+        PetScreen room = parts(root, PetScreen.class).get(0);
+        parts(room, JButton.class).stream().filter(b -> "모자: 안 입었어요".equals(b.getToolTipText())).findFirst().orElseThrow().doClick(0);
+        parts(room, JButton.class).stream().filter(b -> "나비 꾸미기".equals(b.getText())).findFirst().orElseThrow().doClick(0);
+        assertEquals(List.of("캐릭터 창 true", "캐릭터 창 true"), calls.subList(calls.size() - 2, calls.size()));
+    }
+
+    /** 데이터가 바뀌면 나의 방도 다시 그리고 Theme.clear가 그 뒤에 돈다(docs/porting/room.md S7k E-MAIN-27). */
+    @Test
+    void eMain27RoomRefreshes() {
+        AppData data = saved();
+        Main.start(store(LoadResult.loaded(data), false), folder, CLOCK, shell, false);
+        menu().get(2).doClick();
+        data.setPoints(1250);
+        data.activePet().setName("보리");
+        data.changed();
+        PetScreen room = parts(root, PetScreen.class).get(0);
+        assertEquals("보유 포인트 1,250P [보리 꾸미기] 0", stats().get(0) + " "
+                + parts(room, JButton.class).stream().map(JButton::getText).filter(t -> t != null && t.endsWith("꾸미기")).toList() + " "
+                + panels(room, new ArrayList<>()).stream().filter(JPanel::isOpaque).count());
+    }
+
+    /** "+"는 데려오기 창을 앱 창 위에 띄운다. 값 없이 닫히면 데려오지 않는다(docs/porting/room.md S7k E-MAIN-28). */
+    @Test
+    void eMain28AdoptOverWindow() {
+        AppData data = saved();
+        Main.start(store(LoadResult.loaded(data), false), folder, CLOCK, shell, false);
+        parts(root, JButton.class).stream().filter(b -> "펫 데려오기".equals(b.getToolTipText())).findFirst().orElseThrow().doClick(0);
+        assertEquals("데려오기 창 강아지 데려오기 1", calls.get(calls.size() - 1) + " " + data.getPets().size());
     }
 }

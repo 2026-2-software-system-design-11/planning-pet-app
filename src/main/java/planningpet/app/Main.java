@@ -11,6 +11,7 @@ import java.util.function.Consumer;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
+import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import planningpet.app.controller.AppController;
 import planningpet.app.controller.DayWatcher;
@@ -26,7 +27,9 @@ import planningpet.common.view.Theme;
 import planningpet.home.controller.HomeController;
 import planningpet.home.view.MainScreen;
 import planningpet.pet.controller.PetController;
+import planningpet.pet.view.AdoptDialog;
 import planningpet.pet.view.CharacterDialog;
+import planningpet.pet.view.PetScreen;
 import planningpet.pet.view.PickDialog;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.view.ScheduleScreen;
@@ -87,6 +90,9 @@ public final class Main {
         /** 캐릭터 창을 앱 창 위에 띄운다. dress면 꾸미기 탭으로 연다(D-58, D-93). */
         void character(CharacterDialog character, boolean dress);
 
+        /** 펫 데려오기 창을 앱 창 위에 띄우고 닫힐 때까지 기다린다(05 펫 데려오기 창, 프로토타입 AdoptDialog.show). */
+        void adopt(AdoptDialog adopt, JOptionPane pane);
+
         /** 저장 실패 창을 띄운다(AppController의 errors). */
         void saveFailed(String text);
 
@@ -104,6 +110,8 @@ public final class Main {
     private static final class Swing implements Shell {
         /** 지금 떠 있는 창(고르기 창이나 메인 창). */
         private Window front;
+        /** 메인 창의 내용. 데려오기 창을 그 가운데에 띄운다(프로토타입 app.root). */
+        private JComponent root;
         private Runnable shown = () -> { };
 
         public void unreadable(Reason reason, Path file) { UnreadableDialog.show(null, reason, file); }
@@ -116,6 +124,7 @@ public final class Main {
         }
 
         public void main(JComponent root, Runnable closing) {
+            this.root = root;
             front = AppWindow.frame(root, closing);
         }
 
@@ -146,6 +155,7 @@ public final class Main {
         public boolean tray(Tray tray) { return tray.install(); }
         public void timer(Tray tray) { tray.start(); }
         public void character(CharacterDialog character, boolean dress) { character.open(front, dress); }
+        public void adopt(AdoptDialog adopt, JOptionPane pane) { adopt.show(root, pane); }
         public void saveFailed(String text) { AppWindow.saveFailed(text); }
         public void exit(int code) { System.exit(code); }
     }
@@ -193,6 +203,13 @@ public final class Main {
         schedule.redraw = window::redraw;
         window.watch(schedule::refresh);
         window.addScreen("일정관리", "내 일정을 한눈에 확인하고, 체계적으로 관리해요!", schedule);
+        // 나의 방(docs/porting/room.md S7k). 장신구 칸과 "{이름} 꾸미기"는 캐릭터 창을 꾸미기 탭으로 열고, "+"는 데려오기 창을 앱 창 위에
+        // 띄운다. 머리 오른쪽에는 공통 카드 대신 나의 방 카드 셋을 둔다(D-47, D-52).
+        PetScreen room = new PetScreen(data, app, new PetController(data, app));
+        room.openCharacter = () -> openCharacter.accept(true);
+        room.showAdopt = shell::adopt;
+        window.watch(room::refresh);
+        window.addScreen("나의 방", "나만의 공간을 꾸미고, 반려동물과 함께 시간을 보내요!", room, room.headRight());
         DayWatcher watcher = new DayWatcher(data, app);
         OsAutostart os = OsAutostart.here();
         SettingsScreen settings = new SettingsScreen(data, new SettingsController(data, app, os), os, folder);
