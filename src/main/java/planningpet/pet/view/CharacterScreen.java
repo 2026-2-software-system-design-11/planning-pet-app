@@ -8,6 +8,7 @@ import java.awt.FlowLayout;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.RenderingHints;
@@ -25,7 +26,9 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JToggleButton;
+import javax.swing.SwingConstants;
 import planningpet.app.model.AppData;
+import planningpet.common.view.Bar;
 import planningpet.common.view.Card;
 import planningpet.common.view.CircleButton;
 import planningpet.common.view.Icons;
@@ -33,6 +36,7 @@ import planningpet.common.view.Images;
 import planningpet.common.view.Pill;
 import planningpet.common.view.Theme;
 import planningpet.pet.controller.PetController;
+import planningpet.pet.model.Bond;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.Pose;
@@ -43,7 +47,7 @@ import planningpet.shop.model.ItemId;
 
 /**
  * 캐릭터 창 안(05 캐릭터 창, D-47~D-51, D-58). 큰 카드에 왼쪽 열(펫 탭, 방 속 큰 펫과 화살표, 자세 다섯 칸)과 오른쪽 카드(이름,
- * 레벨)를 둔다. 데이터가 바뀌면 다시 그린다(docs/porting/character.md S8e, S8e2, S8f).
+ * 레벨, 친밀도, 경험치)를 둔다. 데이터가 바뀌면 다시 그린다(docs/porting/character.md S8e, S8e2, S8f).
  */
 final class CharacterScreen extends JPanel {
     private final AppData data;
@@ -78,6 +82,20 @@ final class CharacterScreen extends JPanel {
     final JLabel kindTag = new JLabel();
     final JButton rename = new JButton("이름 변경");
     final JLabel level = new JLabel();
+    /** 친밀도 알약의 글(06 27번)과 그 분홍 바탕. */
+    final JLabel bond = new JLabel();
+    final JPanel bondPill = new JPanel(new BorderLayout()) {
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setColor(new Color(0xFFECEE));
+            g.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, getHeight(), getHeight());
+            g.dispose();
+        }
+    };
+    final JLabel expText = new JLabel();
+    final Bar expBar = new Bar(0, 12);
 
     CharacterScreen(AppData data, PetController pets) {
         super(new BorderLayout());
@@ -120,7 +138,7 @@ final class CharacterScreen extends JPanel {
         return right;
     }
 
-    /** 이름 줄(이름, 작은 종류, "이름 변경")과 "Lv. n"을 줄로 놓는다. */
+    /** 이름 줄(이름, 작은 종류, "이름 변경"), "Lv. n"과 친밀도 알약, 경험치 글과 막대를 세 줄로 놓는다. */
     private JComponent head() {
         name.setFont(Theme.heavy(22));
         name.setIcon(Icons.icon(Icons.Kind.PAW, 24, Theme.ICON));
@@ -141,11 +159,32 @@ final class CharacterScreen extends JPanel {
         top.add(nameWrap, BorderLayout.WEST);
         top.add(rename, BorderLayout.EAST);
         level.setFont(Theme.heavy(30));
+        bond.setFont(Theme.bold(14));
+        bond.setForeground(new Color(0xD8414E));
+        bond.setIcon(Icons.icon(Icons.Kind.HEART, 16, Theme.HEART));
+        bond.setHorizontalTextPosition(SwingConstants.LEFT);
+        bond.setIconTextGap(6);
+        bond.setToolTipText("경험치를 받은 날이 30일이면 100%예요. 쉬어도 줄지 않아요");
+        bondPill.setBorder(BorderFactory.createEmptyBorder(4, 14, 6, 14));
+        bondPill.add(bond);
         JPanel lv = new JPanel(new BorderLayout());
         lv.add(level, BorderLayout.WEST);
+        JPanel pillWrap = new JPanel(new GridBagLayout());
+        pillWrap.add(bondPill);
+        lv.add(pillWrap, BorderLayout.EAST);
+        expText.setFont(Theme.bold(13));
+        JPanel exp = new JPanel(new BorderLayout(12, 0));
+        exp.add(expText, BorderLayout.WEST);
+        JPanel barWrap = new JPanel(new GridBagLayout());
+        GridBagConstraints k = new GridBagConstraints();
+        k.weightx = 1;
+        k.fill = GridBagConstraints.HORIZONTAL;
+        barWrap.add(expBar, k);
+        exp.add(barWrap, BorderLayout.CENTER);
         JPanel head = new JPanel(new GridLayout(0, 1, 0, 2));
         head.add(top);
         head.add(lv);
+        head.add(exp);
         return head;
     }
 
@@ -300,6 +339,9 @@ final class CharacterScreen extends JPanel {
         name.setText(p.getName());
         kindTag.setText(p.getKind().label());
         level.setText("Lv. " + lv.getLevel());
+        bond.setText("친밀도 " + Bond.percent(data.getBook().rewardHistory(), p.getKind()) + "%");
+        expText.setText(lv.text());
+        expBar.set(lv.ratio());
         stage.repaint();
     }
 }

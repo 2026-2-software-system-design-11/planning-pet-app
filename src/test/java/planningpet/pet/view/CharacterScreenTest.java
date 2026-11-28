@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Rectangle;
@@ -12,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import javax.swing.JToggleButton;
+import javax.swing.SwingConstants;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import planningpet.app.controller.AppController;
@@ -29,6 +31,8 @@ import planningpet.pet.model.PetState;
 import planningpet.pet.model.Pose;
 import planningpet.pet.model.Slot;
 import planningpet.pet.model.WearId;
+import planningpet.schedule.model.Task;
+import planningpet.schedule.model.Tasks;
 
 /**
  * 캐릭터 창의 왼쪽 열(펫 탭, 화살표, 큰 펫 무대, 자세 칸)과 오른쪽 카드. 번호는 docs/porting/character.md S8e, S8e2, S8f 2절. 고양이 나비(경험치 0)를 고른 앱
@@ -232,6 +236,12 @@ class CharacterScreenTest {
                 tabs(two).stream().map(Pill::getBounds).toList());
     }
 
+    /** 끝낸 할 일 하나. 그날 pet에게 10P와 경험치 10을 주었다. pet이 null이면 보상이 없다. */
+    static Task done(String id, int day, PetKind pet) {
+        Tasks.Spec t = Tasks.task(id, Tasks.d(day)).done(Tasks.d(day));
+        return (pet == null ? t : t.reward(10, 10, Tasks.d(day), pet)).task();
+    }
+
     @Test
     void eChr13NameRowAndLevel() {
         CharacterScreen s = screen();
@@ -249,5 +259,38 @@ class CharacterScreenTest {
         data.setActiveKind(PetKind.DOG);
         s.refresh();
         assertEquals(List.of("바둑이", "강아지", "Lv. 3"), List.of(s.name.getText(), s.kindTag.getText(), s.level.getText()));
+    }
+
+    @Test
+    void eChr14BondPill() {
+        assertEquals("친밀도 0%", screen().bond.getText());
+        data = Apps.data("2026-11-18T10:00", done("a", 17, PetKind.CAT), done("b", 18, PetKind.CAT), done("c", 18, PetKind.CAT),
+                done("d", 16, PetKind.DOG));
+        CharacterScreen s = screen();
+        assertEquals("친밀도 7%", s.bond.getText());
+        assertEquals(List.of(new Color(0xD8414E), 16, SwingConstants.LEFT), List.of(s.bond.getForeground(),
+                s.bond.getIcon().getIconWidth(), s.bond.getHorizontalTextPosition()));
+        assertEquals("경험치를 받은 날이 30일이면 100%예요. 쉬어도 줄지 않아요", s.bond.getToolTipText());
+        Snap.layOut(s.bondPill, 120, 30);
+        assertEquals(0xFFECEE, Snap.paint(s.bondPill).getRGB(60, 1) & 0xFFFFFF);
+        Task[] days = new Task[31];
+        for (int i = 0; i < days.length; i++) {
+            days[i] = done("t" + i, i - 12, PetKind.CAT);
+        }
+        data = Apps.data("2026-11-18T10:00", days);
+        assertEquals("친밀도 100%", screen().bond.getText());
+    }
+
+    @Test
+    void eChr15ExpTextAndBar() {
+        CharacterScreen s = screen();
+        assertEquals(List.of("경험치 0 / 50", 0.0, 12), List.of(s.expText.getText(), s.expBar.ratio(),
+                s.expBar.getPreferredSize().height));
+        data.activePet().setExp(80);
+        s.refresh();
+        assertEquals(List.of("경험치 30 / 80", 0.375), List.of(s.expText.getText(), s.expBar.ratio()));
+        data.activePet().setExp(1600);
+        s.refresh();
+        assertEquals(List.of("최고 레벨", 1.0), List.of(s.expText.getText(), s.expBar.ratio()));
     }
 }
