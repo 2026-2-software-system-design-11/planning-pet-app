@@ -58,6 +58,16 @@ class ShopControllerTest {
     }
 
     @Test
+    void T_SHOP_11_sell() {
+        cushion(100);
+        assertEquals(50, shop.sell(ItemId.CUSHION));
+        assertEquals(150, data.getPoints());
+        assertEquals(Set.of(), data.getOwnedItems());
+        assertEquals(Set.of(), data.getPlacedItems());
+        assertEquals(1, store.saves);
+    }
+
+    @Test
     void T_SAVE_2_buySaveFails() {
         store.failing = true;
         data.setPoints(120);
@@ -116,6 +126,26 @@ class ShopControllerTest {
         assertEquals(0, store.saves);
         assertEquals(1, heard);
         assertEquals(List.of(), errors);
+    }
+
+    @Test
+    void E_SHOPC_6_sellNotOwned() {
+        cushion(100);
+        assertEquals(-1, shop.sell(ItemId.SOFA));
+        assertEquals(100, data.getPoints());
+        assertEquals(Set.of(ItemId.CUSHION), data.getOwnedItems());
+        assertEquals(1, store.saves);
+    }
+
+    @Test
+    void E_SHOPC_7_sellSaveFails() {
+        cushion(100);
+        store.failing = true;
+        shop.sell(ItemId.CUSHION);
+        assertEquals(100, data.getPoints());
+        assertEquals(Set.of(ItemId.CUSHION), data.getOwnedItems());
+        assertEquals(Set.of(ItemId.CUSHION), data.getPlacedItems());
+        assertEquals(List.of("되팔기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
     }
 
     @Test

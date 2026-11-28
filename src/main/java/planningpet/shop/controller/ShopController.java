@@ -18,6 +18,7 @@ public final class ShopController {
     static final String BUY = "아이템 사기";
     /** toggle과 sell은 둘 다 UC-16이라 함수마다 나눈다. 05, 06이 정하지 않음, 페르소나 투표 전 잠정(docs/pages/room.md O1). */
     static final String TOGGLE = "아이템 놓기와 치우기";
+    static final String SELL = "되팔기";
 
     private final AppController app;
     private final Shop shop;
@@ -44,6 +45,13 @@ public final class ShopController {
             }
         });
         return result[0]; // 저장에 실패해 되돌렸을 때 돌려줄 값은 S4 O1을 기다린다(docs/porting/room.md E-SHOPC-9)
+    }
+
+    /** UC-16 3a(D-85). 돌려준 포인트, 가지지 않았으면 -1이다. */
+    public int sell(ItemId item) {
+        int[] got = new int[1];
+        app.change(SELL, () -> got[0] = shop.sell(item));
+        return got[0]; // 저장에 실패해 되돌렸을 때 돌려줄 값은 S4 O1을 기다린다(docs/porting/room.md E-SHOPC-7)
     }
 
     /** UC-16. 사지 않은 아이템이면 Room.toggle의 IllegalStateException을 change가 되돌린 뒤 다시 던진다(E-ROOM-1). */
