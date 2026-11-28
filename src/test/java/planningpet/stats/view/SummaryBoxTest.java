@@ -1,6 +1,7 @@
 package planningpet.stats.view;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -8,9 +9,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.awt.Color;
 import java.awt.FontMetrics;
 import java.awt.image.BufferedImage;
+import java.text.DecimalFormatSymbols;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
+import planningpet.pet.model.PetKind;
+import planningpet.schedule.model.Task;
+import planningpet.schedule.model.Tasks;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.stats.model.Period;
@@ -128,5 +134,54 @@ class SummaryBoxTest {
         assertFalse(has(img, 2, 52, 92, 160, Theme.INK, 40), "달성률 글 없음");
         int[] none = inside(img, 2, 52, 92, 160, Theme.INK_SUB, 12);
         assertTrue(none[3] - none[1] > 20, "빈 글 두 줄 " + none[1] + "~" + none[3]);
+    }
+
+    @Test
+    void eSum6Divider() {
+        BufferedImage img = small(false, new Rate(1, 2), 0);
+        for (int y : new int[] {80, 108, 136}) {
+            int[] line = inside(img, 93, y, 94, y + 1, Theme.CARD_EDGE, 12);
+            assertTrue(line[2] > 93, "세로 선 (93, " + y + ")");
+        }
+        assertEquals(Color.WHITE.getRGB(), img.getRGB(93, 76), "선 위 끝 79 위");
+        assertEquals(Color.WHITE.getRGB(), img.getRGB(93, 140), "선 아래 끝 137 아래");
+    }
+
+    /** 날짜 day(11월)에 끝내고 10P를 받은 할 일. */
+    private static Task rewarded(String title, int day) {
+        return Tasks.task(title, Tasks.d(day)).done(Tasks.d(day)).reward(10, 10, Tasks.d(day), PetKind.CAT).task();
+    }
+
+    @Test
+    void T_STAT_5_weekPoints() {
+        AppData data = Apps.data("2026-11-17T12:00", rewarded("a", 16), rewarded("b", 17), rewarded("c", 17));
+        data.setAttendDays(Set.of(Tasks.d(16), Tasks.d(17)));
+        Period week = Period.week(data.today(), data.getWeekStart());
+        int points = new Stats(data).points(week);
+        assertEquals("+70P", SummaryBox.pointText(points));
+        BufferedImage img = small(false, new Stats(data).rate(week), points);
+        int[] p = inside(img, 95, 100, 184, 140, Theme.INK, 40);
+        assertEquals(138.5, (p[0] + p[2]) / 2.0, 3, "+70P 가운데 " + p[0] + "~" + p[2]);
+    }
+
+    @Test
+    void eSum5PointWords() {
+        assertEquals("+0P", SummaryBox.pointText(0));
+        char comma = DecimalFormatSymbols.getInstance().getGroupingSeparator();
+        assertEquals("+1" + comma + "234P", SummaryBox.pointText(1234));
+        BufferedImage img = wide(false, new Rate(0, 0), 70);
+        assertTrue(has(img, 131, 100, 254, 140, Theme.INK, 40), "셀 일정이 없어도 포인트 글");
+        int[] coin = inside(small(false, new Rate(1, 2), 0), 95, 52, 184, 108, Theme.COIN, 12);
+        assertEquals(138.5, (coin[0] + coin[2]) / 2.0, 2, "동전 가운데 " + coin[0] + "~" + coin[2]);
+        assertTrue(coin[1] >= 76 && coin[3] <= 106, "동전 30은 cy - 32부터 " + coin[1] + "~" + coin[3]);
+    }
+
+    @Test
+    void eSum7SmallBox() {
+        assertEquals(42, SummaryBox.bandHeight(166));
+        assertEquals(20, SummaryBox.bandHeight(60));
+        assertEquals(0, SummaryBox.bandHeight(2));
+        assertDoesNotThrow(() -> painted(false, WEEK, new Rate(0, 0), 0, 0, 0));
+        assertDoesNotThrow(() -> painted(true, MONTH, new Rate(1, 2), 1234, 30, 20));
     }
 }

@@ -1,5 +1,6 @@
 package planningpet.stats.view;
 
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
@@ -47,6 +48,11 @@ final class SummaryBox extends JComponent {
         return fm.stringWidth(StatsArt.NONE) <= half - 16 ? new String[] {StatsArt.NONE} : new String[] {"아직 셀 일정이", "없어요"};
     }
 
+    /** 얻은 포인트 글. 천 단위 쉼표는 운영체제 지역 설정을 따른다(프로토타입 그대로). */
+    static String pointText(int points) {
+        return String.format("+%,dP", points);
+    }
+
     @Override
     protected void paintComponent(Graphics graphics) {
         Graphics2D g = (Graphics2D) graphics.create();
@@ -85,12 +91,15 @@ final class SummaryBox extends JComponent {
         g.drawString(range, x, base);
     }
 
-    /** 아래 몸: 왼쪽 반의 달성률이나 빈 글. */
+    /** 아래 몸: 가운데 세로 선, 왼쪽 반의 달성률이나 빈 글, 오른쪽 반의 동전과 얻은 포인트. */
     private void body(Graphics2D g, int w, int h, int bandH) {
         int top = 8 + bandH;
         int bodyH = h - top;
         int half = w / 2;
         int cy = top + bodyH / 2;
+        g.setColor(Theme.CARD_EDGE);
+        g.setStroke(new BasicStroke(1.4f));
+        g.drawLine(2 + half, cy - bodyH / 4, 2 + half, cy + bodyH / 4);
         if (rate.total() == 0) {
             g.setFont(Theme.font(12));
             FontMetrics fm = g.getFontMetrics();
@@ -113,5 +122,13 @@ final class SummaryBox extends JComponent {
             g.setColor(Theme.INK_SUB);
             g.drawString(count, 2 + (half - fs.stringWidth(count)) / 2, cy + 4 + fs.getHeight() + 2);
         }
+        int coin = 30;
+        int rx = 2 + half;
+        Icons.draw(g, Icons.Kind.COIN, rx + (half - coin) / 2, cy - coin - 2, coin, Theme.COIN);
+        g.setFont(Theme.heavy(22));
+        FontMetrics fp = g.getFontMetrics();
+        String p = pointText(points);
+        g.setColor(Theme.INK);
+        g.drawString(p, rx + (half - fp.stringWidth(p)) / 2, cy + fp.getAscent() - 2);
     }
 }
