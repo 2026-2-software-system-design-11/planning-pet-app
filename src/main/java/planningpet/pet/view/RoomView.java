@@ -235,7 +235,9 @@ public final class RoomView extends JComponent {
         FontMetrics fm = g.getFontMetrics();
         String line = line();
         int heart = line != null ? 14 : 22;
-        Rectangle b = bubbleBox(line != null ? fm.stringWidth(line) : -1, tipX, tipY, 0, f.width);
+        // 프로토타입과 일부러 다름: 프로토타입은 그림 폭(0~f.width) 안으로 맞춰 칸이 그림보다 위아래로 길면 말이 칸 밖으로 잘렸다.
+        // 보이는 칸(-f.x~-f.x + 칸 폭) 안으로 맞춘다(docs/porting/room.md E-RBUB-4).
+        Rectangle b = bubbleBox(line != null ? fm.stringWidth(line) : -1, tipX, tipY, -f.x, -f.x + getWidth());
         int r = line != null ? Theme.BUBBLE_RADIUS : b.height;
         Card.shadow(g, b.x, b.y, b.width, b.height, r);
         Polygon tail = new Polygon(new int[] {tipX - 7, tipX + 7, tipX}, new int[] {b.y + b.height - 3, b.y + b.height - 3, tipY}, 3);

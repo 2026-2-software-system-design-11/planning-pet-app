@@ -342,4 +342,24 @@ class RoomViewTest {
         assertNull(room.line());
         assertEquals(PetKind.CAT, room.talker().getKind());
     }
+
+    /**
+     * 방 512x674는 그림 상자 x가 -249다. 10자 이름 인사 말풍선을 보이는 칸 안 10부터 폭 - 10까지로 맞춘다. 프로토타입은 그림 폭 안으로만
+     * 맞춰 고양이 쪽 왼쪽 끝이 -7, 강아지 쪽 오른쪽 끝이 551이었다(프로토타입과 일부러 다름).
+     */
+    @Test
+    void eRbub4BubbleInsideVisibleRoom() {
+        addDog();
+        data.setActiveKind(PetKind.CAT);
+        app.change("펫 데려오기", () -> app.sayInRoom("안녕, 나는 가나다라마바사아자차야. 이제 경험치는 내가 받을게!"));
+        BufferedImage cat = Snap.paint(room, 512, 674);
+        assertEquals(Theme.CARD_TOP.getRGB(), cat.getRGB(12, 473));
+        assertTrue(cat.getRGB(5, 473) != Theme.CARD_TOP.getRGB(), "말풍선 왼쪽 밖");
+        data.clearPets();
+        data.addPet(new PetState(PetKind.CAT, "나비"));
+        new PetController(data, app).adopt(PetKind.DOG, "가나다라마바사아자차");
+        BufferedImage dog = Snap.paint(room, 512, 674);
+        assertEquals(Theme.CARD_TOP.getRGB(), dog.getRGB(500, 479));
+        assertTrue(dog.getRGB(505, 479) != Theme.CARD_TOP.getRGB(), "말풍선 오른쪽 밖");
+    }
 }
