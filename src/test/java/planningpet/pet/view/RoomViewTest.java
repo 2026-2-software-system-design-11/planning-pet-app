@@ -223,4 +223,23 @@ class RoomViewTest {
         data.clearPets();
         assertNull(changed(preview, Snap.paint(room, 768, 512)));
     }
+
+    /** 고양이만 있으면 말풍선은 하트 하나다. 고양이 꼬리 위 (401, 294) 44x40 흰 바탕 가운데에 하트가 있다. */
+    @Test
+    void tTalk12HeartOnly() {
+        BufferedImage im = paint(Set.of(), Set.of());
+        assertEquals(new Rectangle(401, 294, 44, 40), RoomView.bubbleBox(-1, 384 + 25, 348 - 4, 0, 768));
+        assertEquals(Theme.CARD_TOP.getRGB(), im.getRGB(404, 314));
+        assertTrue(count(im, 412, 304, 22, 22, Theme.HEART.getRGB()) > 0, "하트");
+    }
+
+    /** 말이 있으면 글 폭 + 54 x 36이고 꼬리 위 가운데, 하트 하나면 44x40이고 꼬리에서 8 왼쪽이다. 왼쪽 끝은 10부터 폭 - 상자 - 10까지다. */
+    @Test
+    void eRbub2BubbleBox() {
+        assertEquals(new Rectangle(332, 298, 154, 36), RoomView.bubbleBox(100, 409, 344, 0, 768));
+        assertEquals(new Rectangle(10, 298, 154, 36), RoomView.bubbleBox(100, 20, 344, 0, 768));
+        assertEquals(new Rectangle(604, 298, 154, 36), RoomView.bubbleBox(100, 760, 344, 0, 768));
+        assertEquals(new Rectangle(10, 60, 44, 40), RoomView.bubbleBox(-1, 5, 110, 0, 768));
+        assertEquals(new Rectangle(714, 60, 44, 40), RoomView.bubbleBox(-1, 765, 110, 0, 768));
+    }
 }

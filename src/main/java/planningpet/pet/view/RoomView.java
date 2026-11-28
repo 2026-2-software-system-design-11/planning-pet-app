@@ -3,6 +3,7 @@ package planningpet.pet.view;
 import java.awt.Color;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Polygon;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.geom.RoundRectangle2D;
@@ -12,6 +13,7 @@ import java.util.Map;
 import java.util.Set;
 import javax.swing.JComponent;
 import planningpet.app.model.AppData;
+import planningpet.common.view.Card;
 import planningpet.common.view.Icons;
 import planningpet.common.view.Images;
 import planningpet.common.view.Theme;
@@ -22,7 +24,8 @@ import planningpet.shop.model.ItemId;
 
 /**
  * 나의 방의 방(D-13, D-52). 방 그림이 칸을 덮고 놓인 아이템을 아이템마다 정한 자리에 그린다. 미리보기 아이템(D-53)은 놓지 않았어도 그린다.
- * 함께 키우는 펫을 모두 그리고(D-48) 고른 펫 머리 위에 하트와 강조선을 둔다. 미리보기 방은 펫을 그리지 않는다.
+ * 함께 키우는 펫을 모두 그리고(D-48) 고른 펫 머리 위에 하트와 강조선, 하트 하나 말풍선을 둔다(D-56). 미리보기 방은 펫과 말풍선을
+ * 그리지 않는다.
  */
 public final class RoomView extends JComponent {
     // 방 안 자리. 디자인 시스템 6절, 10절과 다름, 사용자 답 기다림(Q1, docs/pages/room.md). 프로토타입 값 그대로이고 고칠 때는 이 묶음만 고친다.
@@ -65,11 +68,11 @@ public final class RoomView extends JComponent {
     /** 펫 발밑 그림자. 프로토타입이 Theme 밖에 적은 색이다. */
     static final Color SHADOW = new Color(0x9A, 0x6A, 0x45, 40);
     private final AppData data;
-    /** 미리보기 방(D-53)이면 펫을 그리지 않는다. */
+    /** 미리보기 방(D-53)이면 펫과 말풍선을 그리지 않는다. */
     private final boolean preview;
     private ItemId previewItem;
 
-    /** 미리보기 방. 펫을 그리지 않는다. */
+    /** 미리보기 방. 펫과 말풍선을 그리지 않는다. */
     public RoomView(AppData data) {
         this(data, true);
     }
@@ -138,8 +141,36 @@ public final class RoomView extends JComponent {
                 Icons.draw(g, Icons.Kind.HEART, px - size * 11 / 20, top + size / 14, size / 6, Theme.HEART);
                 Icons.draw(g, Icons.Kind.HEART, px - size * 7 / 16, top - size / 20, size / 9, Theme.HEART);
                 Icons.draw(g, Icons.Kind.SPARK, px + size * 3 / 10, top - size / 30, size / 5, Theme.SPARK);
+                bubble(g, px + size / 5, top - 4, f);
             }
         }
+    }
+
+    /** 말풍선(디자인 시스템 5절): 흰 바탕, 옅은 그림자, 꼬리가 아래 (tipX, tipY)의 펫을 가리킨다. */
+    private void bubble(Graphics2D g, int tipX, int tipY, Rectangle f) {
+        int heart = 22;
+        Rectangle b = bubbleBox(-1, tipX, tipY, 0, f.width);
+        int r = b.height;
+        Card.shadow(g, b.x, b.y, b.width, b.height, r);
+        Polygon tail = new Polygon(new int[] {tipX - 7, tipX + 7, tipX}, new int[] {b.y + b.height - 3, b.y + b.height - 3, tipY}, 3);
+        g.setColor(Theme.CARD_TOP);
+        g.fillRoundRect(b.x, b.y, b.width, b.height, r, r);
+        g.fill(tail);
+        g.setColor(Theme.CARD_EDGE);
+        g.drawRoundRect(b.x, b.y, b.width, b.height, r, r);
+        Icons.draw(g, Icons.Kind.HEART, b.x + (b.width - heart) / 2, b.y + (b.height - heart) / 2 + 1, heart, Theme.HEART);
+    }
+
+    /**
+     * 말풍선 상자. 말이 있으면(textW가 0 이상) 글 폭 + 54 x 36이고 꼬리 위 가운데에, 하트 하나면 44 x 40이고 꼬리에서 8 왼쪽에 둔다.
+     * 왼쪽 끝은 left + 10과 right - 폭 - 10 사이로 맞추고 아래 끝은 tipY에서 10 위다.
+     */
+    static Rectangle bubbleBox(int textW, int tipX, int tipY, int left, int right) {
+        boolean words = textW >= 0;
+        int bw = words ? textW + 14 + 8 + 32 : 44;
+        int bh = words ? 36 : 40;
+        int bx = Math.max(left + 10, Math.min(right - bw - 10, tipX - (words ? bw / 2 : 8)));
+        return new Rectangle(bx, tipY - 10 - bh, bw, bh);
     }
 
     /** n마리 가운데 i번째 펫. 둘이면 고양이가 먼저다. */
