@@ -1,0 +1,274 @@
+package planningpet.stats.view;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static planningpet.schedule.model.Tasks.d;
+import static planningpet.schedule.model.Tasks.task;
+
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.FontMetrics;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import org.junit.jupiter.api.Test;
+import planningpet.app.model.AppData;
+import planningpet.app.model.Apps;
+import planningpet.common.view.Snap;
+import planningpet.common.view.Theme;
+import planningpet.schedule.model.Category;
+import planningpet.schedule.model.Task;
+import planningpet.stats.model.Period;
+import planningpet.stats.model.Stats;
+
+/**
+ * 추이 칸 틀. 번호는 docs/porting/stats-screen.md S9c 2절. 따로 적지 않으면 칸은 397x200이다.
+ * 그림을 프로토타입과 견주지 않고, 적힌 값으로 그린 글과 자리를 칸이 그린 픽셀과 맞춘다.
+ */
+class TrendChartTest {
+    private static final int W = 397;
+    private static final int H = 200;
+    /** 바닥선. */
+    private static final int Y1 = H - 44;
+    /** 바닥선 아래 "0%" 글 오른쪽, 날짜 글과 오늘 칸 알약만 그리는 자리. */
+    private static final Rectangle BELOW = new Rectangle(40, Y1 + 2, W - 36, H + 2 - Y1);
+    private static final String NOW = "2026-11-17T12:00";
+    private static final Period THIS_WEEK = Period.week(d(16), DayOfWeek.MONDAY);
+    private static final int[] WEEK_CX = {70, 119, 167, 216, 265, 313, 362};
+    private static final int[] MONTH_CX = {74, 131, 188, 244, 301, 358};
+    private static final String[] NOV_TOP = {"11/1", "11/2", "11/9", "11/16", "11/23", "11/30"};
+    private static final String[] NOV_BOTTOM = {"", "~ 11/8", "~ 11/15", "~ 11/22", "~ 11/29", ""};
+
+    /** now에 멈춘 앱 데이터에서 기간 p의 추이를 넣은 칸. 오늘은 그 앱 데이터의 오늘이다. */
+    private static TrendChart chart(String now, Period p, Task... tasks) {
+        AppData data = Apps.data(now, tasks);
+        TrendChart c = new TrendChart();
+        c.set(new Stats(data).trend(p), data.today(), p.monthly());
+        return c;
+    }
+
+    /** 06 29번 T-STAT-1의 일정: 11-16 끝낸 운동 할 일, 11-16 할 일, 11-17 할 일, 11-18 할 일. */
+    private static Task[] stat1() {
+        return new Task[] {task("a", d(16)).category(Category.EXERCISE).done(d(16)).task(), task("b", d(16)).task(),
+            task("c", d(17)).task(), task("d", d(18)).task()};
+    }
+
+    private static BufferedImage blank() {
+        return new BufferedImage(W + 4, H + 4, BufferedImage.TYPE_INT_ARGB);
+    }
+
+    /** 칸처럼 매끄럽게 그리고 칸 안으로 자르는 그래픽. */
+    private static Graphics2D pen(BufferedImage img) {
+        Graphics2D g = img.createGraphics();
+        g.clipRect(0, 0, W, H);
+        StatsArt.smooth(g);
+        return g;
+    }
+
+    /** 두 그림이 r 안에서 픽셀이 모두 같다. */
+    private static void same(BufferedImage want, BufferedImage got, Rectangle r, String name) {
+        assertArrayEquals(want.getRGB(r.x, r.y, r.width, r.height, null, 0, r.width),
+                got.getRGB(r.x, r.y, r.width, r.height, null, 0, r.width), name);
+    }
+
+    /** 칸 가운데 cx에 날짜 글 두 줄(12). 첫 줄 기준선은 바닥선 + 4 + 글 위 끝 + 2, 둘째 줄은 글 위 끝 두 배 + 5다. */
+    private static void date(Graphics2D g, int cx, String top, Color topInk, String bottom, Color bottomInk) {
+        g.setFont(Theme.font(12));
+        FontMetrics fm = g.getFontMetrics();
+        g.setColor(topInk);
+        g.drawString(top, cx - fm.stringWidth(top) / 2, Y1 + 4 + fm.getAscent() + 2);
+        g.setColor(bottomInk);
+        g.drawString(bottom, cx - fm.stringWidth(bottom) / 2, Y1 + 4 + fm.getAscent() * 2 + 5);
+    }
+
+    private static Color fade(Color c) {
+        return new Color(c.getRed(), c.getGreen(), c.getBlue(), 102);
+    }
+
+    /** 11월 first일부터 일곱 날의 주간 날짜 글. 요일 글은 days 차례이고 dimFrom번째 칸부터 흐리다. */
+    private static void week(Graphics2D g, int first, String days, int dimFrom) {
+        for (int i = 0; i < 7; i++) {
+            char day = days.charAt(i);
+            Color ink = day == '토' ? Theme.SATURDAY : day == '일' ? Theme.SUNDAY : Theme.INK;
+            boolean dim = i >= dimFrom;
+            date(g, WEEK_CX[i], "11/" + (first + i), dim ? Theme.INK_DIM : Theme.INK, "(" + day + ")", dim ? fade(ink) : ink);
+        }
+    }
+
+    /** 칸 가운데 cx[i]에 월간 날짜 글 top[i]와 bottom[i]. dimFrom번째 칸부터 흐리다. */
+    private static void month(Graphics2D g, int[] cx, String[] top, String[] bottom, int dimFrom) {
+        for (int i = 0; i < cx.length; i++) {
+            boolean dim = i >= dimFrom;
+            date(g, cx[i], top[i], dim ? Theme.INK_DIM : Theme.INK, bottom[i], dim ? Theme.INK_DIM : Theme.INK);
+        }
+    }
+
+    /** 칸 가운데 cx에 깐 폭 pw의 오늘 칸 알약(위 바닥선 + 4, 높이 38, 모서리 14). */
+    private static void pill(Graphics2D g, int cx, int pw) {
+        g.setColor(Theme.NAV_PILL);
+        g.fill(new RoundRectangle2D.Double(cx - pw / 2.0, Y1 + 4, pw, 38, 14, 14));
+    }
+
+    /** 알약 세로 가운데 줄에서 left부터 right 앞까지의 끝 픽셀은 NAV_PILL이고 그 바깥 픽셀은 비었다. */
+    private static void pillAt(BufferedImage img, int left, int right, String name) {
+        int y = Y1 + 23;
+        assertEquals(Theme.NAV_PILL.getRGB(), img.getRGB(left, y), name + " 왼쪽 끝");
+        assertEquals(Theme.NAV_PILL.getRGB(), img.getRGB(right - 1, y), name + " 오른쪽 끝");
+        assertEquals(0, img.getRGB(left - 1, y) >>> 24, name + " 왼쪽 밖");
+        assertEquals(0, img.getRGB(right, y) >>> 24, name + " 오른쪽 밖");
+    }
+
+    /** 왼쪽 백분율 눈금(11, INK_SUB, 오른쪽 끝 36), 0xEEF5F8 눈금선 다섯, TRACK 1.4 세로선과 바닥선. */
+    private static void scale(Graphics2D g) {
+        g.setFont(Theme.font(11));
+        FontMetrics fm = g.getFontMetrics();
+        int[] ys = {156, 134, 111, 89, 66, 44};
+        for (int k = 0; k < ys.length; k++) {
+            String s = k * 20 + "%";
+            g.setColor(Theme.INK_SUB);
+            g.drawString(s, 36 - fm.stringWidth(s), ys[k] + fm.getAscent() / 2 - 1);
+            if (k > 0) {
+                g.setColor(new Color(0xEEF5F8));
+                g.drawLine(47, ys[k], 387, ys[k]);
+            }
+        }
+        g.setColor(Theme.TRACK);
+        g.setStroke(new BasicStroke(1.4f));
+        g.drawLine(46, 38, 46, 156);
+        g.drawLine(46, 156, 387, 156);
+    }
+
+    @Test
+    void eTrend1WeekDatesAndDayColors() {
+        BufferedImage want = blank();
+        Graphics2D g = pen(want);
+        week(g, 16, "월화수목금토일", 7);
+        g.dispose();
+        same(want, Snap.paint(chart("2026-11-25T12:00", THIS_WEEK), W, H), BELOW, "월요일 시작");
+        want = blank();
+        g = pen(want);
+        week(g, 15, "일월화수목금토", 7);
+        g.dispose();
+        same(want, Snap.paint(chart("2026-11-25T12:00", Period.week(d(16), DayOfWeek.SUNDAY)), W, H), BELOW, "일요일 시작");
+    }
+
+    @Test
+    void eTrend2MonthDatesTStat4() {
+        BufferedImage want = blank();
+        Graphics2D g = pen(want);
+        month(g, MONTH_CX, NOV_TOP, NOV_BOTTOM, 6);
+        g.dispose();
+        same(want, Snap.paint(chart("2026-12-05T12:00", Period.month(d(1))), W, H), BELOW, "2026년 11월");
+        want = blank();
+        g = pen(want);
+        month(g, new int[] {88, 173, 259, 344}, new String[] {"2/1", "2/8", "2/15", "2/22"},
+                new String[] {"~ 2/7", "~ 2/14", "~ 2/21", "~ 2/28"}, 4);
+        g.dispose();
+        same(want, Snap.paint(chart("2027-03-05T12:00", Period.month(LocalDate.of(2027, 2, 1))), W, H), BELOW, "2027년 2월");
+    }
+
+    @Test
+    void eTrend3LaterColumnsDimTStat3() {
+        BufferedImage want = blank();
+        Graphics2D g = pen(want);
+        pill(g, 119, 42);
+        week(g, 16, "월화수목금토일", 2);
+        g.dispose();
+        same(want, Snap.paint(chart(NOW, THIS_WEEK, stat1()), W, H), BELOW, "주간");
+        want = blank();
+        g = pen(want);
+        pill(g, 244, 50);
+        month(g, MONTH_CX, NOV_TOP, NOV_BOTTOM, 4);
+        g.dispose();
+        same(want, Snap.paint(chart(NOW, Period.month(d(1)), stat1()), W, H), BELOW, "월간");
+    }
+
+    @Test
+    void eTrend4TodayPill() {
+        pillAt(Snap.paint(chart(NOW, THIS_WEEK), W, H), 98, 140, "주간");
+        pillAt(Snap.paint(chart(NOW, Period.month(d(1))), W, H), 219, 269, "월간");
+        pillAt(Snap.paint(chart(NOW, THIS_WEEK), 600, H), 133, 191, "넓은 칸");
+        BufferedImage img = Snap.paint(chart("2026-11-25T12:00", THIS_WEEK), W, H);
+        for (int y = BELOW.y; y < H; y++) {
+            for (int x = 0; x < W; x++) {
+                assertTrue(img.getRGB(x, y) != Theme.NAV_PILL.getRGB(), "기간 밖 오늘 (" + x + ", " + y + ")");
+            }
+        }
+    }
+
+    @Test
+    void eTrend5ScaleAndBaseline() {
+        BufferedImage want = blank();
+        Graphics2D g = pen(want);
+        scale(g);
+        g.dispose();
+        BufferedImage got = Snap.paint(chart(NOW, THIS_WEEK, stat1()), W, H);
+        same(want, got, new Rectangle(0, 0, 57, Y1 + 2), "눈금 글과 왼쪽 끝");
+        same(want, got, new Rectangle(376, 42, W + 4 - 376, Y1 + 2 - 42), "오른쪽 끝");
+    }
+
+    @Test
+    void eTrend6EmptyTextTStat6() {
+        TrendChart none = chart(NOW, THIS_WEEK);
+        assertTrue(none.empty());
+        BufferedImage want = blank();
+        Graphics2D g = pen(want);
+        scale(g);
+        g.dispose();
+        Rectangle middle = new Rectangle(140, 46, 160, 108);
+        TrendChart some = chart(NOW, THIS_WEEK, stat1());
+        assertFalse(some.empty());
+        same(want, Snap.paint(some, W, H), middle, "셀 일정이 있으면 글 없음");
+        g = pen(want);
+        g.setFont(Theme.font(14));
+        FontMetrics fm = g.getFontMetrics();
+        g.setColor(Theme.INK_SUB);
+        g.drawString("아직 셀 일정이 없어요", (46 + 387 - fm.stringWidth("아직 셀 일정이 없어요")) / 2, 100 + fm.getAscent() / 2);
+        pill(g, 119, 42);
+        week(g, 16, "월화수목금토일", 2);
+        g.dispose();
+        BufferedImage got = Snap.paint(none, W, H);
+        same(want, got, middle, "빈 글");
+        same(want, got, new Rectangle(0, 0, 57, Y1 + 2), "눈금 글");
+        same(want, got, BELOW, "날짜 글");
+    }
+
+    @Test
+    void eTrend7SmallSizes() {
+        TrendChart c = chart(NOW, THIS_WEEK, stat1());
+        assertEquals(new Dimension(320, 200), c.getPreferredSize());
+        assertEquals(new Dimension(200, 150), c.getMinimumSize());
+        assertDoesNotThrow(() -> Snap.paint(c, 40, 60));
+        assertDoesNotThrow(() -> Snap.paint(c, 0, 0));
+    }
+
+    /** 칸 i의 날짜 글이 칸 폭 안에 있고 칠한 가로 범위의 가운데가 cx[i]다. */
+    @Test
+    void eTrend8ColumnWidth() {
+        for (Period p : new Period[] {THIS_WEEK, Period.month(d(1))}) {
+            int[] cx = p.monthly() ? MONTH_CX : WEEK_CX;
+            BufferedImage img = Snap.paint(chart("2026-12-05T12:00", p), W, H);
+            double col = (W - 56.0) / cx.length;
+            for (int i = 0; i < cx.length; i++) {
+                int left = Integer.MAX_VALUE;
+                int right = -1;
+                for (int y = BELOW.y; y < H; y++) {
+                    for (int x = (int) (46 + col * i); x < 46 + col * (i + 1); x++) {
+                        if (img.getRGB(x, y) >>> 24 > 0) {
+                            left = Math.min(left, x);
+                            right = Math.max(right, x + 1);
+                        }
+                    }
+                }
+                assertEquals(cx[i], (left + right) / 2.0, 1.5, (p.monthly() ? "월간 " : "주간 ") + i);
+            }
+        }
+    }
+}

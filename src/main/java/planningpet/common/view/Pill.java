@@ -23,7 +23,7 @@ public class Pill extends JToggleButton {
     /** 첫 줄 글자 옆의 작은 글("고양이"). null이면 없다(D-81). */
     private String small;
     private final int size;
-    /** 좁은 자리에서 아이콘을 빼고 글자만 보인다. */
+    /** 좁은 자리에서 아이콘이나 그림을 빼고 글자만 보인다(그림은 나의 방 펫 칩, docs/porting/room.md S7i O3). */
     private boolean showIcon = true;
 
     public Pill(String text, Icons.Kind kind, int size) {
@@ -88,7 +88,7 @@ public class Pill extends JToggleButton {
 
     /** 글자 앞 표시(그림이나 아이콘)의 폭. 그림이 아이콘보다 앞선다. */
     private int mark() {
-        return picture != null ? size * 2 + 6 : kind != null && showIcon ? size + 4 : 0;
+        return !showIcon ? 0 : picture != null ? size * 2 + 6 : kind != null ? size + 4 : 0;
     }
 
     /**
@@ -155,7 +155,7 @@ public class Pill extends JToggleButton {
         }
         int gap = mark() > 0 ? 8 : 0;
         int x = (w - (mark() + gap + textW)) / 2;
-        if (picture != null) {
+        if (picture != null && showIcon) {
             Images.fit(g, picture, x, 4, mark(), h - 8);
         } else if (kind != null && showIcon) {
             // 비활성 아이콘은 INK_DIM(디자인 시스템 9절). 프로토타입과 일부러 다름(흐리지 않았다, docs/porting.md 4절).
