@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
+import java.awt.BasicStroke;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
@@ -68,7 +70,7 @@ class TrendChartTest {
                 got.getRGB(r.x, r.y, r.width, r.height, null, 0, r.width), name);
     }
 
-    /** 왼쪽 백분율 눈금(11, INK_SUB, 오른쪽 끝 36). */
+    /** 왼쪽 백분율 눈금(11, INK_SUB, 오른쪽 끝 36), 0xEEF5F8 눈금선 다섯, TRACK 1.4 세로선과 바닥선. */
     private static void scale(Graphics2D g) {
         g.setFont(Theme.font(11));
         FontMetrics fm = g.getFontMetrics();
@@ -77,7 +79,15 @@ class TrendChartTest {
             String s = k * 20 + "%";
             g.setColor(Theme.INK_SUB);
             g.drawString(s, 36 - fm.stringWidth(s), ys[k] + fm.getAscent() / 2 - 1);
+            if (k > 0) {
+                g.setColor(new Color(0xEEF5F8));
+                g.drawLine(47, ys[k], 387, ys[k]);
+            }
         }
+        g.setColor(Theme.TRACK);
+        g.setStroke(new BasicStroke(1.4f));
+        g.drawLine(46, 38, 46, 156);
+        g.drawLine(46, 156, 387, 156);
     }
 
     @Test
@@ -88,6 +98,7 @@ class TrendChartTest {
         g.dispose();
         BufferedImage got = Snap.paint(chart(NOW, THIS_WEEK, stat1()), W, H);
         same(want, got, new Rectangle(0, 0, 57, Y1 + 2), "눈금 글과 왼쪽 끝");
+        same(want, got, new Rectangle(376, 42, W + 4 - 376, Y1 + 2 - 42), "오른쪽 끝");
     }
 
     @Test

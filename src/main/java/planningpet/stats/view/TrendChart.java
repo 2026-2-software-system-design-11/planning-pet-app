@@ -1,5 +1,7 @@
 package planningpet.stats.view;
 
+import java.awt.BasicStroke;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
@@ -16,6 +18,7 @@ import planningpet.stats.model.Bucket;
  */
 final class TrendChart extends JComponent {
     private static final int LEFT = 46;
+    private static final int RIGHT = 10;
     private static final int TOP = 44;
     private static final int BOTTOM = 44;
 
@@ -47,10 +50,11 @@ final class TrendChart extends JComponent {
         int w = getWidth();
         int h = getHeight();
         int x0 = LEFT;
+        int x1 = w - RIGHT;
         int y0 = TOP;
         int y1 = h - BOTTOM;
 
-        // 왼쪽 백분율 눈금.
+        // 왼쪽 백분율 눈금과 아래 바닥선.
         g.setFont(Theme.font(11));
         FontMetrics fm = g.getFontMetrics();
         for (int p = 0; p <= 100; p += 20) {
@@ -58,7 +62,15 @@ final class TrendChart extends JComponent {
             String s = p + "%";
             g.setColor(Theme.INK_SUB);
             g.drawString(s, x0 - 10 - fm.stringWidth(s), y + fm.getAscent() / 2 - 1);
+            if (p > 0) {
+                g.setColor(new Color(0xEEF5F8));
+                g.drawLine(x0 + 1, y, x1, y);
+            }
         }
+        g.setColor(Theme.TRACK);
+        g.setStroke(new BasicStroke(1.4f));
+        g.drawLine(x0, y0 - 6, x0, y1);
+        g.drawLine(x0, y1, x1, y1);
         g.dispose();
     }
 
