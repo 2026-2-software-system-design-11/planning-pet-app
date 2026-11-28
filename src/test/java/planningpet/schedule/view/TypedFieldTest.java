@@ -106,6 +106,40 @@ class TypedFieldTest {
     }
 
     @Test
+    void eTfld5NoticeGoes() {
+        assertTrue(type(minutes, "27"));
+        assertTrue(type(start, "09:03"));
+        assertNotice(typedMinutes, "5분 단위로 맞췄어요(25분)", Theme.INK_DIM);
+        ((JSpinner.DefaultEditor) minutes.getEditor()).getTextField().setText("2");
+        assertEquals(null, shown(typedMinutes));
+        assertTrue(type(minutes, "27"));
+        minutes.setValue(30);
+        assertEquals(null, shown(typedMinutes));
+        assertTrue(type(minutes, ""));
+        assertEquals(null, shown(typedMinutes));
+        assertNotice(typedStart, "5분 단위로 맞췄어요(09:05)", Theme.INK_DIM);
+        typedStart.clear();
+        assertEquals(null, shown(typedStart));
+        assertTrue(type(start, ""));
+        assertEquals(null, shown(typedStart));
+    }
+
+    @Test
+    void eTfld6DaysOnlyForLastRead() {
+        assertTrue(type(start, "밤 4시"));
+        assertEquals(List.of(1, 0), List.of(typedStart.days("04:00"), typedStart.days("05:00")));
+        start.setValue("04:05");
+        start.setValue("04:00");
+        assertEquals(0, typedStart.days("04:00"));
+        assertTrue(type(start, "밤 4시"));
+        typedStart.clear();
+        assertEquals(0, typedStart.days("04:00"));
+        assertTrue(type(start, "밤 4시"));
+        assertTrue(type(start, "09:00"));
+        assertEquals(0, typedStart.days("04:00"));
+    }
+
+    @Test
     void eTfld7Wrap() {
         String plain = "하루는 새벽 4시에 끝나서 03:55(다음 날)로 맞췄어요";
         assertTrue(type(start, "04:10(다음 날)"));
