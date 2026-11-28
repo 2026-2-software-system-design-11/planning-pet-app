@@ -1,11 +1,14 @@
 package planningpet.pet.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Insets;
 import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import javax.swing.JComponent;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import planningpet.app.controller.AppController;
@@ -14,6 +17,7 @@ import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
 import planningpet.common.view.Snap;
 import planningpet.common.view.ThemeOn;
+import planningpet.shop.model.ItemId;
 
 /** 나의 방 화면 틀, 머리 카드, 펫 칩. 번호는 docs/porting/room.md S7i 2절이다. 창은 띄우지 않는다. */
 @ExtendWith(ThemeOn.class)
@@ -23,6 +27,55 @@ class PetScreenTest {
     private final MemoryStore store = new MemoryStore();
     private final AppController app = new AppController(data, store, errors::add);
     private final PetScreen screen = new PetScreen(data, app);
+
+    PetScreenTest() {
+        // Main이 화면을 넣을 때처럼 데이터 변경 알림에 다시 채우기를 건다(Main에 거는 일은 S7k).
+        data.onChange(screen::refresh);
+    }
+
+    /** 처음은 0P, 0%와 빈 막대, 0 / 13이다(T-SHOP-8의 머리 카드 몫). 카드는 포인트, 만족도와 막대, 배치 아이템 차례다. */
+    @Test
+    void eRhead1HeadCards() {
+        assertEquals(List.of("<html>보유 포인트 <b>0P</b></html>", "<html>방 꾸미기 만족도 <b>0%</b></html>",
+                "<html>배치 아이템 <b>0 / 13</b></html>"), List.of(screen.pointStat.getText(), screen.joyStat.getText(),
+                screen.placedStat.getText()));
+        assertEquals(0.0, screen.joyBar.ratio());
+        data.setPoints(100);
+        data.setOwnedItems(Set.of(ItemId.CUSHION, ItemId.PLANT));
+        data.setPlacedItems(Set.of(ItemId.CUSHION, ItemId.PLANT));
+        screen.refresh();
+        assertEquals(List.of("<html>보유 포인트 <b>100P</b></html>", "<html>방 꾸미기 만족도 <b>6%</b></html>",
+                "<html>배치 아이템 <b>2 / 13</b></html>"), List.of(screen.pointStat.getText(), screen.joyStat.getText(),
+                screen.placedStat.getText()));
+        assertEquals(0.06, screen.joyBar.ratio(), 1e-9);
+        data.setPoints(1000);
+        screen.refresh();
+        assertEquals("<html>보유 포인트 <b>1,000P</b></html>", screen.pointStat.getText());
+        data.setPoints(-20);
+        screen.refresh();
+        assertEquals("<html>보유 포인트 <b>-20P</b></html>", screen.pointStat.getText());
+        JComponent row = screen.headRight();
+        assertEquals(3, row.getComponentCount());
+        assertTrue(((JComponent) row.getComponent(0)).isAncestorOf(screen.pointStat));
+        JComponent joy = (JComponent) row.getComponent(1);
+        assertTrue(joy.isAncestorOf(screen.joyStat) && joy.isAncestorOf(screen.joyBar));
+        assertEquals(new Insets(8, 16, 12, 16), joy.getInsets());
+        assertEquals(List.of(70, 10), List.of(screen.joyBar.getPreferredSize().width, screen.joyBar.getPreferredSize().height));
+        assertTrue(((JComponent) row.getComponent(2)).isAncestorOf(screen.placedStat));
+    }
+
+    /** 데이터가 바뀌면(Main이 건 알림) 머리 카드를 다시 채운다. */
+    @Test
+    void eRhead2Redraw() {
+        app.change("포인트", () -> {
+            data.setPoints(250);
+            data.setOwnedItems(Set.of(ItemId.WOOD_BED));
+            data.setPlacedItems(Set.of(ItemId.WOOD_BED));
+        });
+        assertEquals(List.of("<html>보유 포인트 <b>250P</b></html>", "<html>방 꾸미기 만족도 <b>18%</b></html>",
+                "<html>배치 아이템 <b>1 / 13</b></html>"), List.of(screen.pointStat.getText(), screen.joyStat.getText(),
+                screen.placedStat.getText()));
+    }
 
     /** 펫 패널 폭은 가운데 줄 폭의 4분의 1을 270~360으로, 사이 12, 나머지가 방 카드다. 상점 칸은 높이 236이다. */
     @Test
