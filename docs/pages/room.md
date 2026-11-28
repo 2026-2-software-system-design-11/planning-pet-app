@@ -41,7 +41,7 @@
 
 ## 차례와 막힌 이슈
 
-- S7a, S7b, S7h는 서로 기대지 않는다. S7c, S7c2, S7e는 S7b 뒤, S7e2는 S7e 뒤, S7d는 S7c 뒤, S7f는 S7c, S7c2와 S7e 뒤, S7g는 S7f 뒤, S7i는 S7d와 S7h 뒤, S7j는 S7i 뒤다.
+- S7a, S7b, S7h는 서로 기대지 않는다. S7c, S7c2, S7e는 S7b 뒤, S7e2는 S7e 뒤, S7d는 S7c 뒤, S7f는 S7c, S7c2, S7e, S7e2 뒤, S7g는 S7f 뒤, S7i는 S7d와 S7h 뒤, S7j는 S7i 뒤다.
 - S7k는 S7g, S7j와 캐릭터 창을 꾸미기 탭으로 여는 함수(#547, S8h)를 기다린다.
 
 ## 진행

@@ -10,9 +10,13 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.GridLayout;
 import java.awt.Insets;
+import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.SwingConstants;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,12 +24,15 @@ import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
+import planningpet.common.view.Icons;
+import planningpet.common.view.Pill;
+import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
 import planningpet.shop.controller.ShopController;
 import planningpet.shop.model.ItemId;
 
-/** 나의 방 상점 칸 가운데의 카드 줄. 번호는 docs/porting/room.md S7e 2절. 고양이 나비만 있고 포인트와 아이템은 없다. */
+/** 나의 방 상점 칸 가운데(분류 탭, 검색 칸, 카드 줄). 번호는 docs/porting/room.md S7e와 S7e2의 2절. 고양이 나비만 있고 포인트와 아이템은 없다. */
 @ExtendWith(ThemeOn.class)
 class ShopPanelTest {
     private final AppData data = Apps.data("2026-11-16T10:00");
@@ -126,5 +133,133 @@ class ShopPanelTest {
         new ShopController(data, new AppController(data, new MemoryStore(), e -> { })).buy(ItemId.CUSHION);
         assertEquals("털실 공 40P, 뼈다귀 40P, 쿠션 보유 중 ✓", shown());
         assertEquals("쿠션 보유 중 ✓", picked());
+    }
+
+    /** 분류 탭 다섯의 알맞은 폭. */
+    private String tabWidths() {
+        List<Integer> out = new ArrayList<>();
+        for (Pill p : shop.tabs) {
+            out.add(p.getPreferredSize().width);
+        }
+        return out.toString();
+    }
+
+    @Test
+    void E_SHOP_12_tabs() {
+        List<String> text = new ArrayList<>();
+        List<Boolean> on = new ArrayList<>();
+        for (Pill p : shop.tabs) {
+            text.add(p.getText());
+            on.add(p.isSelected());
+        }
+        assertEquals(List.of("전체", "가구", "장식", "장난감", "기타"), text);
+        assertEquals(List.of(true, false, false, false, false), on);
+        assertEquals(List.of(Icons.Kind.GRID, Icons.Kind.SOFA, Icons.Kind.PLANT, Icons.Kind.BALL, Icons.Kind.DOTS),
+                ShopPanel.TAB_ICONS);
+        // 아이콘(12 + 4)과 글자 사이(8)만큼 아이콘 없는 같은 글의 탭보다 넓다.
+        assertEquals(new Pill("전체", null, 12).getPreferredSize().width + 24, shop.tabs[0].getPreferredSize().width);
+    }
+
+    @Test
+    void E_SHOP_13_narrowDropsEveryIcon() {
+        JPanel row = (JPanel) shop.tabs[0].getParent();
+        String withIcons = tabWidths();
+        int need = 0;
+        for (Pill p : shop.tabs) {
+            need += p.getPreferredSize().width + 5;
+        }
+        List<Integer> plain = new ArrayList<>();
+        for (String t : ShopPanel.TABS) {
+            plain.add(new Pill(t, null, 12).getPreferredSize().width);
+        }
+        Snap.layOut(row, need, 30);
+        assertEquals(withIcons, tabWidths());
+        Snap.layOut(row, need - 1, 30);
+        assertEquals(plain.toString(), tabWidths());
+        Snap.layOut(row, need, 30);
+        assertEquals(withIcons, tabWidths());
+    }
+
+    @Test
+    void E_SHOP_14_categoryStartsFromFirst() {
+        width(340);
+        shop.next.doClick();
+        assertEquals("화분 80P, 러그 100P, 액자 120P", shown());
+        shop.tabs[1].doClick();
+        assertEquals("책장 200P, 책상 250P, 소파 300P", shown());
+        assertFalse(shop.prev.isEnabled());
+        assertTrue(shop.tabs[1].isSelected());
+        assertFalse(shop.tabs[0].isSelected());
+    }
+
+    @Test
+    void T_SHOP_9_toysAndSearch() {
+        shop.tabs[3].doClick();
+        assertEquals("털실 공 40P, 뼈다귀 40P", shown());
+        shop.tabs[0].doClick();
+        shop.search.setText("걸이");
+        assertEquals("걸이 화분 130P", shown());
+    }
+
+    @Test
+    void E_SHOP_15_searchTrimsAndStartsFromFirst() {
+        width(1490);
+        shop.search.setText("  걸이 ");
+        assertEquals("걸이 화분 130P", shown());
+        shop.search.setText("   ");
+        assertEquals(13, shop.cards.getComponentCount());
+        width(340);
+        shop.next.doClick();
+        shop.search.setText("화분");
+        assertEquals("화분 80P, 걸이 화분 130P", shown());
+        assertFalse(shop.prev.isEnabled());
+    }
+
+    @Test
+    void E_SHOP_15_searchBox() {
+        JPanel box = (JPanel) shop.search.getParent();
+        List<Dimension> sizes = new ArrayList<>();
+        for (int w : new int[] {800, 1000, 2000}) {
+            shop.setSize(w, 236);
+            sizes.add(box.getPreferredSize());
+        }
+        assertEquals(List.of(new Dimension(110, 34), new Dimension(125, 34), new Dimension(170, 34)), sizes);
+        Snap.layOut(box, 125, 34);
+        assertEquals(new Rectangle(9, 9, 16, 16), box.getComponent(0).getBounds());
+        assertEquals(new Rectangle(0, 0, 125, 34), shop.search.getBounds());
+        assertEquals(new Insets(7, 31, 7, 11), shop.search.getInsets());
+        assertEquals(13, shop.search.getFont().getSize());
+    }
+
+    /** 칸 안 글 자리에서 바탕과 다른 픽셀의 수. */
+    private int inked() {
+        BufferedImage im = Snap.paint(shop.search, 150, 34);
+        int n = 0;
+        for (int y = 8; y < 27; y++) {
+            for (int x = 31; x < 139; x++) {
+                n += im.getRGB(x, y) != im.getRGB(140, 17) ? 1 : 0;
+            }
+        }
+        return n;
+    }
+
+    @Test
+    void E_SHOP_15_hintOnlyWhenEmpty() {
+        assertTrue(inked() > 0);
+        shop.search.setText("  ");
+        assertEquals(0, inked());
+    }
+
+    @Test
+    void E_SHOP_19_noMatch() {
+        shop.search.setText("없는");
+        assertEquals(1, shop.cards.getComponentCount());
+        JLabel empty = (JLabel) shop.cards.getComponent(0);
+        assertEquals("맞는 아이템이 없어요.", empty.getText());
+        assertEquals(SwingConstants.CENTER, empty.getHorizontalAlignment());
+        assertEquals(13, empty.getFont().getSize());
+        assertEquals(Theme.INK_SUB, empty.getForeground());
+        assertFalse(shop.prev.isEnabled());
+        assertFalse(shop.next.isEnabled());
     }
 }

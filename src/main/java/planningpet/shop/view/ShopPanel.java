@@ -1,27 +1,60 @@
 package planningpet.shop.view;
 
 import java.awt.BorderLayout;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.GridBagLayout;
 import java.awt.GridLayout;
+import java.awt.RenderingHints;
 import java.util.List;
 import javax.swing.BorderFactory;
+import javax.swing.ButtonGroup;
 import javax.swing.JComponent;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JTextField;
+import javax.swing.SwingConstants;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import planningpet.app.model.AppData;
 import planningpet.common.view.Card;
 import planningpet.common.view.CircleButton;
 import planningpet.common.view.Icons;
+import planningpet.common.view.Pill;
 import planningpet.common.view.Theme;
 import planningpet.shop.model.Item;
 import planningpet.shop.model.ItemId;
 import planningpet.shop.model.Shop;
 
 /**
- * 나의 방 아래 칸의 상점(D-53, 05 나의 방 "상점 칸"). 가운데는 카드 줄과 양옆 화살표다. 분류 탭과 검색 칸은 #599(S7e2), 왼쪽 메뉴와
- * 오른쪽 미리보기 칸은 #586(S7f)이 더한다(docs/porting/room.md S7e).
+ * 나의 방 아래 칸의 상점(D-53, 05 나의 방 "상점 칸"). 가운데는 분류 탭과 검색 칸, 카드 줄과 양옆 화살표다. 왼쪽 메뉴와 오른쪽 미리보기
+ * 칸은 #586(S7f)이 더한다(docs/porting/room.md S7e, S7e2).
  */
 public final class ShopPanel extends Card {
+    static final List<String> TABS = List.of("전체", "가구", "장식", "장난감", "기타");
+    static final List<Icons.Kind> TAB_ICONS = List.of(Icons.Kind.GRID, Icons.Kind.SOFA, Icons.Kind.PLANT, Icons.Kind.BALL,
+            Icons.Kind.DOTS);
+
     private final AppData data;
     private final Shop shop;
+    final Pill[] tabs = new Pill[TABS.size()];
+    /** 아이템 검색 칸. 비었을 때만 흐린 "아이템 검색..."을 그린다(초점이 있어도 그린다, 프로토타입과 같다). */
+    final JTextField search = new JTextField() {
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            super.paintComponent(graphics);
+            if (getText().isEmpty()) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                g.setColor(Theme.INK_DIM);
+                g.setFont(getFont());
+                g.drawString("아이템 검색...", getInsets().left, (getHeight() + g.getFontMetrics().getAscent()) / 2 - 2);
+                g.dispose();
+            }
+        }
+    };
     /** 카드 줄. 폭이 바뀌어 한 줄에 들어가는 카드 수가 달라지면 다시 채운다. */
     final JPanel cards = new JPanel(new GridLayout(1, 0, 10, 0)) {
         @Override
@@ -36,6 +69,7 @@ public final class ShopPanel extends Card {
     private int shownPer;
     final CircleButton prev = new CircleButton(Icons.Kind.LEFT, 30, "앞 아이템", true);
     final CircleButton next = new CircleButton(Icons.Kind.RIGHT, 30, "다음 아이템", true);
+    private String category = "전체";
     /** 고른 아이템. 없으면 null이다. */
     private ItemId selected;
     /** 카드 줄 맨 앞 아이템의 차례. */
@@ -50,8 +84,11 @@ public final class ShopPanel extends Card {
         data.onChange(this::refresh);
     }
 
-    /** 가운데: 카드 줄과 양옆 화살표. 화살표는 한 줄만큼 넘긴다(05 나의 방 10번). */
+    /** 가운데: 위에 분류 탭과 검색 칸, 아래에 카드 줄과 양옆 화살표. 화살표는 한 줄만큼 넘긴다(05 나의 방 10번). */
     private JComponent center() {
+        JPanel top = new JPanel(new BorderLayout(8, 0));
+        top.add(tabRow(), BorderLayout.CENTER);
+        top.add(searchBox(), BorderLayout.EAST);
         prev.addActionListener(e -> {
             first = Math.max(0, first - perPage());
             refresh();
@@ -65,8 +102,93 @@ public final class ShopPanel extends Card {
         row.add(cards, BorderLayout.CENTER);
         row.add(next, BorderLayout.EAST);
         JPanel c = new JPanel(new BorderLayout(0, 6));
+        c.add(top, BorderLayout.NORTH);
         c.add(row, BorderLayout.CENTER);
         return c;
+    }
+
+    /** 분류 탭 다섯(05 나의 방 8번). 처음은 전체이고 바꾸면 카드 줄이 처음부터 보인다. */
+    private JPanel tabRow() {
+        JPanel tabRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 0)) {
+            @Override
+            public void doLayout() {
+                // 다섯 탭이 한 줄에 안 들어가면(최소 창) 다섯 모두 아이콘을 빼고 글자만 둔다.
+                for (Pill p : tabs) {
+                    p.showIcon(true);
+                }
+                int need = 0;
+                for (Pill p : tabs) {
+                    need += p.getPreferredSize().width + 5;
+                }
+                for (Pill p : tabs) {
+                    p.showIcon(need <= getWidth());
+                }
+                super.doLayout();
+            }
+        };
+        ButtonGroup group = new ButtonGroup();
+        for (int i = 0; i < TABS.size(); i++) {
+            String name = TABS.get(i);
+            Pill p = new Pill(name, TAB_ICONS.get(i), 12);
+            p.setSelected(i == 0);
+            p.addActionListener(e -> {
+                category = name;
+                first = 0;
+                refresh();
+            });
+            group.add(p);
+            tabs[i] = p;
+            tabRow.add(p);
+        }
+        return tabRow;
+    }
+
+    /** 돋보기가 앞에 있는 검색 칸(05 나의 방 9번). 폭은 상점 칸 폭의 8분의 1을 110에서 170 사이로, 높이 34다. 바꾸면 처음부터 보인다. */
+    private JPanel searchBox() {
+        search.setFont(Theme.font(13));
+        search.setColumns(10);
+        search.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Theme.CARD_EDGE, 1, true),
+                BorderFactory.createEmptyBorder(6, 30, 6, 10)));
+        search.getDocument().addDocumentListener(new DocumentListener() {
+            private void changed() {
+                first = 0;
+                refresh();
+            }
+
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                changed();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                changed();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                changed();
+            }
+        });
+        JLabel glass = new JLabel(Icons.icon(Icons.Kind.SEARCH, 16, Theme.INK_SUB));
+        JPanel box = new JPanel(null) {
+            @Override
+            public void doLayout() {
+                search.setBounds(0, 0, getWidth(), getHeight());
+                glass.setBounds(9, (getHeight() - 16) / 2, 16, 16);
+            }
+
+            @Override
+            public Dimension getPreferredSize() {
+                return new Dimension(Math.max(110, Math.min(170, ShopPanel.this.getWidth() / 8)), 34);
+            }
+        };
+        box.add(glass);
+        box.add(search);
+        box.setComponentZOrder(glass, 0);
+        JPanel wrap = new JPanel(new GridBagLayout());
+        wrap.add(box);
+        return wrap;
     }
 
     /** 카드 줄에 들어가는 카드 수. 적어도 둘이고, 아직 배치 전이면 여섯이다. */
@@ -86,9 +208,12 @@ public final class ShopPanel extends Card {
         refill();
     }
 
-    /** 카드 줄을 지금 쪽으로 다시 채운다. */
+    /** 카드 줄을 지금 분류, 검색, 쪽으로 다시 채운다. */
     private void refill() {
-        List<Item> list = shop.find("전체", "", false);
+        for (int i = 0; i < tabs.length; i++) {
+            tabs[i].setSelected(TABS.get(i).equals(category));
+        }
+        List<Item> list = shop.find(category, search.getText(), false);
         int per = perPage();
         cards.removeAll();
         cards.setLayout(new GridLayout(1, per, 10, 0));
@@ -99,6 +224,9 @@ public final class ShopPanel extends Card {
             card.addActionListener(e -> select(item.id()));
             cards.add(card);
         }
+        if (list.isEmpty()) {
+            showEmpty("맞는 아이템이 없어요.");
+        }
         // 마지막 쪽의 남는 자리를 빈 칸으로 채워 카드 폭을 다른 쪽과 같게 둔다.
         for (int i = cards.getComponentCount(); i < per && !list.isEmpty(); i++) {
             cards.add(new JPanel());
@@ -107,5 +235,17 @@ public final class ShopPanel extends Card {
         next.setEnabled(first + per < list.size());
         cards.revalidate();
         cards.repaint();
+    }
+
+    /**
+     * 카드 자리에 가운데 맞춘 안내 글 하나를 둔다(13, {@code INK_SUB}). 맞는 아이템이 없을 때 쓰고, S7f(#586)가 가진 아이템이 없을 때의
+     * 글(E-SHOP-23)에도 같이 쓴다.
+     */
+    private void showEmpty(String text) {
+        JLabel empty = new JLabel(text, SwingConstants.CENTER);
+        empty.setFont(Theme.font(13));
+        empty.setForeground(Theme.INK_SUB);
+        cards.setLayout(new BorderLayout());
+        cards.add(empty);
     }
 }
