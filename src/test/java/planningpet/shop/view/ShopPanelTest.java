@@ -422,14 +422,13 @@ class ShopPanelTest {
 
     @Test
     void E_PREV_2_nothingSelected() {
-        shop.refresh();
         assertEquals(List.of("아이템을 골라 보세요", Theme.INK_SUB, Theme.bold(14)),
                 List.of(shop.previewName.getText(), shop.previewName.getForeground(), shop.previewName.getFont()));
         assertEquals("", shop.previewPrice.getText());
         assertEquals(null, shop.previewPrice.getIcon());
         assertEquals(List.of("취소", "구매하기", false, false),
                 List.of(shop.cancel.getText(), shop.action.getText(), shop.cancel.isEnabled(), shop.action.isEnabled()));
-        assertEquals(" ", shop.lack.getText());
+        assertEquals(List.of(" ", false), List.of(shop.lack.getText(), shop.sell.isVisible()));
     }
 
     @Test
