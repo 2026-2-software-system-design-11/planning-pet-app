@@ -2,6 +2,7 @@ package planningpet.stats.view;
 
 import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.geom.RoundRectangle2D;
@@ -18,6 +19,8 @@ final class StatRow extends JComponent {
     static final Color FILL = new Color(0xF4FAFB);
     private final int kind;
     private final String name;
+    /** 오른쪽 끝의 값 글("{수}개"). StatsScreen이 넣고 다시 그린다. */
+    String value = "";
 
     StatRow(int kind, String name) {
         this.kind = kind;
@@ -42,6 +45,14 @@ final class StatRow extends JComponent {
             case LEFT -> StatsArt.draw(g, StatsArt.Kind.RING, 10, iy, s, Theme.MINT_DEEP);
             default -> Icons.draw(g, Icons.Kind.CALENDAR, 10, iy, s, Theme.SATURDAY);
         }
+        g.setFont(Theme.bold(13));
+        FontMetrics fm = g.getFontMetrics();
+        int base = 1 + (h + fm.getAscent() - fm.getDescent()) / 2;
+        g.setColor(Theme.INK);
+        g.drawString(name, 10 + s + 7, base);
+        g.setFont(Theme.heavy(15));
+        fm = g.getFontMetrics();
+        g.drawString(value, w - 10 - fm.stringWidth(value), base);
         g.dispose();
     }
 }
