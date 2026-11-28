@@ -24,15 +24,17 @@ import planningpet.app.model.AppData;
 import planningpet.common.view.Card;
 import planningpet.common.view.CircleButton;
 import planningpet.common.view.Icons;
+import planningpet.common.view.Images;
 import planningpet.common.view.Pill;
+import planningpet.common.view.Switch;
 import planningpet.common.view.Theme;
 import planningpet.shop.model.Item;
 import planningpet.shop.model.ItemId;
 import planningpet.shop.model.Shop;
 
 /**
- * 나의 방 아래 칸의 상점(D-53, 05 나의 방 "상점 칸"). 왼쪽 메뉴(꾸미기 상점, 보유한 아이템), 가운데 분류 탭과 검색 칸, 카드 줄과 양옆
- * 화살표다. 미리보기 칸은 #586(S7f)과 #617(S7f2)이 더한다(docs/porting/room.md S7e, S7e2, S7f).
+ * 나의 방 아래 칸의 상점(D-53, 05 나의 방 "상점 칸"). 왼쪽 메뉴(꾸미기 상점, 보유한 아이템, 미리보기 스위치, 쇼핑백), 가운데 분류 탭과
+ * 검색 칸, 카드 줄과 양옆 화살표다. 미리보기 칸은 #586(S7f)과 #617(S7f2)이 더한다(docs/porting/room.md S7e, S7e2, S7f).
  */
 public final class ShopPanel extends Card {
     static final List<String> TABS = List.of("전체", "가구", "장식", "장난감", "기타");
@@ -43,6 +45,20 @@ public final class ShopPanel extends Card {
     private final Shop shop;
     final JToggleButton shopMode = new JToggleButton("꾸미기 상점", true);
     final JToggleButton ownedMode = new JToggleButton("보유한 아이템");
+    /** 미리보기 칸을 켜고 끈다. 위의 두 탭과 모양이 다른 스위치다(D-82). */
+    final Switch previewToggle = new Switch("미리보기", Icons.Kind.EYE, true);
+    /** 쇼핑백 그림. 왼쪽 메뉴의 남는 높이에 아래로 붙여 그린다. */
+    final JComponent bag = new JComponent() {
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            if (Images.SHOP_BAG != null) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+                Images.fitBottom(g, Images.SHOP_BAG, 0, 0, getWidth(), getHeight());
+                g.dispose();
+            }
+        }
+    };
     final Pill[] tabs = new Pill[TABS.size()];
     /** 아이템 검색 칸. 비었을 때만 흐린 "아이템 검색..."을 그린다(초점이 있어도 그린다, 프로토타입과 같다). */
     final JTextField search = new JTextField() {
@@ -90,7 +106,8 @@ public final class ShopPanel extends Card {
     }
 
     /**
-     * 왼쪽 메뉴(폭 146): 하나만 눌리는 탭 둘(05 나의 방 입력 항목 6). 탭을 바꾸면 카드 줄이 처음부터 보인다. 고른 탭의 아이콘은 흰색이다.
+     * 왼쪽 메뉴(폭 146): 하나만 눌리는 탭 둘(05 나의 방 입력 항목 6)과 그 아래 미리보기 스위치(입력 항목 7, D-82), 쇼핑백 그림. 탭을 바꾸면
+     * 카드 줄이 처음부터 보인다. 고른 탭의 아이콘은 흰색이다.
      */
     private JComponent menu() {
         ButtonGroup modes = new ButtonGroup();
@@ -110,8 +127,11 @@ public final class ShopPanel extends Card {
             modes.add(b);
             col.add(b);
         }
+        col.add(previewToggle);
+        bag.setPreferredSize(new Dimension(130, 40));
         JPanel left = new JPanel(new BorderLayout(0, 8));
         left.add(col, BorderLayout.NORTH);
+        left.add(bag, BorderLayout.CENTER);
         left.setPreferredSize(new Dimension(146, 0));
         return left;
     }

@@ -30,6 +30,7 @@ import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
 import planningpet.common.view.Icons;
+import planningpet.common.view.Images;
 import planningpet.common.view.Pill;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
@@ -346,5 +347,20 @@ class ShopPanelTest {
         sells.sell(ItemId.BONE);
         assertEquals("아직 가진 아이템이 없어요. 상점에서 사면 바로 방에 놓여요.", ((JLabel) shop.cards.getComponent(0)).getText());
         assertFalse(shop.prev.isEnabled());
+    }
+
+    @Test
+    void E_SHOP_24_bagUnderMenu() {
+        JPanel left = (JPanel) ((BorderLayout) shop.getLayout()).getLayoutComponent(BorderLayout.WEST);
+        assertEquals(146, left.getPreferredSize().width);
+        assertEquals(new Dimension(130, 40), shop.bag.getPreferredSize());
+        Snap.layOut(left, 146, 300);
+        Component col = left.getComponent(0);
+        assertEquals(List.of(shop.shopMode, shop.ownedMode, shop.previewToggle), List.of(((JPanel) col).getComponents()));
+        assertEquals(new Rectangle(0, col.getHeight() + 8, 146, 300 - col.getHeight() - 8), shop.bag.getBounds());
+        // 152x97 그림을 146 폭에 맞추면 높이 93이고 아래에 붙는다.
+        BufferedImage im = Snap.paint(shop.bag, 146, 200);
+        assertEquals(0, im.getRGB(73, 100) >>> 24);
+        assertTrue(Images.SHOP_BAG != null && (im.getRGB(73, 190) >>> 24) > 0);
     }
 }
