@@ -1,8 +1,10 @@
 package planningpet.stats.view;
 
+import java.awt.Color;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.geom.RoundRectangle2D;
 import java.util.Map;
 import javax.swing.JComponent;
 import planningpet.common.view.Theme;
@@ -11,12 +13,26 @@ import planningpet.stats.model.Rate;
 
 /** 일정 유형별 달성률(05 통계, 디자인 시스템 10절): 셀 일정이 있는 유형마다 아이콘, 이름, 색 막대, 백분율. */
 final class KindBars extends JComponent {
+    /** 줄 묶음 뒤의 옅은 판, 그 테두리, 줄 사이 선. 프로토타입이 Theme 밖에 적은 값 그대로다. */
+    static final Color PLATE = new Color(0xF7FBFC);
+    static final Color PLATE_EDGE = new Color(0xE8F2F5);
+    static final Color LINE = new Color(0xEAF3F6);
     private Map<Category, Rate> rates = Map.of();
 
     /** 유형마다의 값. Stats.byCategory가 셀 일정이 있는 유형만 넘긴다(D-55). */
     void set(Map<Category, Rate> rates) {
         this.rates = rates;
         repaint();
+    }
+
+    /** 줄 높이. 줄이 넷보다 적어도 넷 몫으로 나누고 46을 넘지 않는다. */
+    static int rowHeight(int h, int n) {
+        return Math.min(46, h / Math.max(n, 4));
+    }
+
+    /** 첫 줄의 위. 줄 묶음을 세로 가운데보다 4 위에 두고 0보다 위로 올리지 않는다. */
+    static int top(int h, int n) {
+        return Math.max(0, (h - rowHeight(h, n) * n) / 2 - 4);
     }
 
     @Override
@@ -30,6 +46,28 @@ final class KindBars extends JComponent {
             g.drawString(StatsArt.NONE, (getWidth() - fm.stringWidth(StatsArt.NONE)) / 2, getHeight() / 2 + fm.getAscent() / 2);
             g.dispose();
             return;
+        }
+        int n = rates.size();
+        int rowH = rowHeight(getHeight(), n);
+        int y = top(getHeight(), n);
+        int w = getWidth();
+        // 2026-11-23 통계 예시처럼 줄 묶음 뒤에 옅은 판을 깐다.
+        g.setColor(PLATE);
+        g.fill(new RoundRectangle2D.Double(0, y - 4, w - 1, rowH * n + 8, 16, 16));
+        g.setColor(PLATE_EDGE);
+        g.draw(new RoundRectangle2D.Double(0, y - 4, w - 1, rowH * n + 8, 16, 16));
+        int i = 0;
+        for (Category c : Category.values()) {
+            Rate rate = rates.get(c);
+            if (rate == null) {
+                continue;
+            }
+            if (i > 0) {
+                g.setColor(LINE);
+                g.drawLine(6, y, w - 6, y);
+            }
+            y += rowH;
+            i++;
         }
         g.dispose();
     }

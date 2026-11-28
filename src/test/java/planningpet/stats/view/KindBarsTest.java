@@ -2,10 +2,12 @@ package planningpet.stats.view;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Color;
 import java.awt.image.BufferedImage;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import planningpet.app.model.AppData;
@@ -23,6 +25,15 @@ class KindBarsTest {
         KindBars bars = new KindBars();
         bars.set(rates);
         return Snap.paint(bars, w, h);
+    }
+
+    /** 다섯 유형 모두 1 / 2. */
+    private static Map<Category, Rate> all() {
+        Map<Category, Rate> m = new LinkedHashMap<>();
+        for (Category c : Category.values()) {
+            m.put(c, new Rate(1, 2));
+        }
+        return m;
     }
 
     /** 이번 주(오늘 11-17 화)의 유형별 값. */
@@ -55,10 +66,33 @@ class KindBarsTest {
         assertTrue(words[2] > 0, "빈 글");
         assertEquals(317, words[0] + words[2], 3, "가로 가운데 " + words[0] + "~" + words[2]);
         assertTrue(words[1] > 70 && words[3] < 100, "세로 가운데 " + words[1] + "~" + words[3]);
+        assertEquals(-1, box(img, KindBars.PLATE, 0)[2], "판이 없다");
+    }
+
+    @Test
+    void eKind4RowHeightAndTop() {
+        int[][] want = {{100, 1, 25, 33}, {100, 2, 25, 21}, {100, 5, 20, 0}, {248, 1, 46, 97}, {248, 2, 46, 74},
+            {248, 5, 46, 5}};
+        for (int[] c : want) {
+            assertEquals(c[2], KindBars.rowHeight(c[0], c[1]), "줄 높이 " + c[0] + " " + c[1]);
+            assertEquals(c[3], KindBars.top(c[0], c[1]), "첫 줄 위 " + c[0] + " " + c[1]);
+        }
+    }
+
+    @Test
+    void eKind4PlateAndLine() {
+        Map<Category, Rate> two = Map.of(Category.EXERCISE, new Rate(1, 1), Category.OTHER, new Rate(0, 1));
+        BufferedImage img = painted(two, 317, 248);
+        assertEquals(KindBars.PLATE.getRGB(), img.getRGB(45, 100), "판 안");
+        assertEquals(0, img.getRGB(45, 66) >>> 24, "판 위(첫 줄 위 74 - 4)는 비어 있다");
+        assertEquals(0, img.getRGB(45, 172) >>> 24, "판 아래(74 + 92 + 4)는 비어 있다");
+        assertNotEquals(KindBars.PLATE.getRGB(), img.getRGB(45, 120), "줄 사이 선(74 + 46)");
+        assertEquals(KindBars.PLATE.getRGB(), img.getRGB(45, 140), "둘째 줄 안");
     }
 
     @Test
     void eKind6TinyBox() {
         assertDoesNotThrow(() -> painted(Map.of(), 0, 0));
+        assertDoesNotThrow(() -> painted(all(), 0, 0));
     }
 }
