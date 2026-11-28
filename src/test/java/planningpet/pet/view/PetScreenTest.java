@@ -19,6 +19,7 @@ import planningpet.app.model.MemoryStore;
 import planningpet.common.view.Pill;
 import planningpet.common.view.Snap;
 import planningpet.common.view.ThemeOn;
+import planningpet.pet.controller.PetController;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.shop.model.ItemId;
@@ -30,7 +31,7 @@ class PetScreenTest {
     private final List<String> errors = new ArrayList<>();
     private final MemoryStore store = new MemoryStore();
     private final AppController app = new AppController(data, store, errors::add);
-    private final PetScreen screen = new PetScreen(data, app);
+    private final PetScreen screen = new PetScreen(data, app, new PetController(data, app));
 
     PetScreenTest() {
         // Main이 화면을 넣을 때처럼 데이터 변경 알림에 다시 채우기를 건다(Main에 거는 일은 S7k).
@@ -122,6 +123,21 @@ class PetScreenTest {
                 chip(1).isSelected()));
     }
 
+    /** 칩을 누르면 그 펫을 고른다. 이미 고른 칩은 아무것도 하지 않는다. 저장에 실패하면 고른 펫과 칩이 그대로다. */
+    @Test
+    void eChip2Select() {
+        addDog("바둑이", 0);
+        chip(1).doClick(0);
+        assertEquals(List.of(PetKind.DOG, 1, false, true), List.of(data.getActiveKind(), store.saves, chip(0).isSelected(),
+                chip(1).isSelected()));
+        chip(1).doClick(0);
+        assertEquals(1, store.saves);
+        store.failing = true;
+        chip(0).doClick(0);
+        assertEquals(List.of(PetKind.DOG, false, true), List.of(data.getActiveKind(), chip(0).isSelected(), chip(1).isSelected()));
+        assertEquals(List.of("고른 펫 바꾸기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
+    }
+
     /** "+"는 원 40과 툴팁 "펫 데려오기"이고 펫이 둘이면 없다. */
     @Test
     void eChip3Adopt() {
@@ -130,5 +146,17 @@ class PetScreenTest {
                 screen.adopt.getAccessibleContext().getAccessibleName()));
         addDog("바둑이", 0);
         assertFalse(List.of(screen.chips.getComponents()).contains(screen.adopt));
+    }
+
+    /** 칩 줄은 방 안 (14, 12)이고 폭은 알맞은 폭과 방 폭 - 28 가운데 작은 쪽이다. */
+    @Test
+    void eChip4Place() {
+        Snap.layOut(screen, 804, 700);
+        assertEquals(new Rectangle(14, 12, screen.chips.getPreferredSize().width, 49), screen.chips.getBounds());
+        data.getPets().get(0).setName("WWWWWWWWWW");
+        addDog("WWWWWWWWWW", 0);
+        Snap.layOut(screen, 804, 700);
+        assertTrue(screen.chips.getPreferredSize().width > 484);
+        assertEquals(new Rectangle(14, 12, 484, 49), screen.chips.getBounds());
     }
 }

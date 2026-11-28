@@ -18,6 +18,7 @@ import planningpet.common.view.Icons;
 import planningpet.common.view.Pill;
 import planningpet.common.view.StatCard;
 import planningpet.common.view.Theme;
+import planningpet.pet.controller.PetController;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.reward.model.Level;
@@ -34,6 +35,7 @@ public final class PetScreen extends JPanel {
     /** 펫 패널 폭의 기준. 가운데 줄 폭의 4분의 1을 SIDE_W - 30부터 SIDE_W + 60 사이로 쓴다. */
     static final int SIDE_W = 300;
     private final AppData data;
+    private final PetController pets;
     private final Shop rules;
     final RoomView room;
     final ShopPanel shop;
@@ -50,14 +52,22 @@ public final class PetScreen extends JPanel {
     final JPanel chips = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
     final CircleButton adopt = new CircleButton(Icons.Kind.PLUS, 40, "펫 데려오기", false);
 
-    public PetScreen(AppData data, AppController app) {
+    public PetScreen(AppData data, AppController app, PetController pets) {
         super(new BorderLayout(0, Theme.GAP));
         this.data = data;
+        this.pets = pets;
         this.rules = new Shop(data);
         room = new RoomView(data, app.getBubble());
         room.add(chips);
         chips.setOpaque(false);
-        roomCard = new Card(new BorderLayout(), Theme.CARD_RADIUS);
+        roomCard = new Card(new BorderLayout(), Theme.CARD_RADIUS) {
+            @Override
+            public void doLayout() {
+                super.doLayout();
+                Dimension c = chips.getPreferredSize();
+                chips.setBounds(14, 12, Math.min(c.width, room.getWidth() - 28), c.height);
+            }
+        };
         roomCard.setBorder(BorderFactory.createEmptyBorder(5, 5, 7, 5));
         roomCard.add(room);
         side.setBorder(BorderFactory.createEmptyBorder(12, 12, 14, 12));
@@ -118,6 +128,8 @@ public final class PetScreen extends JPanel {
                     .picture(PetArt.face(kind, new HashSet<>(q.getWear().values())))
                     .second("Lv. " + Level.of(q.getExp()).getLevel());
             chip.setSelected(q == data.activePet());
+            // D-80: 펫 칩은 그 펫을 고르기만 한다. 캐릭터 창은 홈 펫 카드, 장신구 칸, "{이름} 꾸미기"로 연다.
+            chip.addActionListener(e -> pets.select(kind));
             group.add(chip);
             chips.add(chip);
         }
