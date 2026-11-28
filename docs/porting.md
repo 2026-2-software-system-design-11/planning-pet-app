@@ -158,7 +158,8 @@
 | C2 | 끌어 놓기와 되돌리기 | `TaskBook.placeAt`, `dropRange`, `dropStart`, `TaskController.placeAt`, `undoPlace` | 4번의 끌어 놓기 | `docs/porting/drag.md` |
 | C3 | 설정 "목록 누르기" | `SettingsController.setListClickTime`, `TaskRows` | 데이터 절 `listClickTime` | `docs/porting/list-click.md` |
 | C4 | 빠른 추가 | `TaskController.add` | 3번의 빠른 추가 | `docs/porting/quick-add.md` |
-| C5 | 예시로 둘러보기 | `Examples`, `TaskController.clearSamples` | 31번 | `docs/porting/examples.md` |
+| C5a | 예시 일정 넣기(model) | `app.model.Examples.fill`(수업 둘의 요일 반복 4주, 오늘 할 일 셋, 내일 할 일 하나, 기간 할 일 하나, `sampleIds`와 `sampleLooks`, #644). 남은 예시 세기와 "예시로 둘러보기" 잇기는 C5b(#645), 예시 지우기는 C5c(#646) | 31번 T-EX-1의 model 몫, T-EX-5 | [docs/porting/examples.md](porting/examples.md) |
+| C5 | 예시로 둘러보기 | `Examples`, `TaskController.clearSamples` | 31번 | [docs/porting/examples.md](porting/examples.md) |
 | R | 릴리스 | 없음 | 없음(D-114의 설치 파일과 GitHub Releases) | `docs/porting/release.md` |
 
 고른 순서의 까닭:
