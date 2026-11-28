@@ -83,7 +83,23 @@ public final class ShopPanel extends Card {
 
     /** 분류 탭 다섯(05 나의 방 8번). 처음은 전체이고 바꾸면 카드 줄이 처음부터 보인다. */
     private JPanel tabRow() {
-        JPanel tabRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 0));
+        JPanel tabRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 0)) {
+            @Override
+            public void doLayout() {
+                // 다섯 탭이 한 줄에 안 들어가면(최소 창) 다섯 모두 아이콘을 빼고 글자만 둔다.
+                for (Pill p : tabs) {
+                    p.showIcon(true);
+                }
+                int need = 0;
+                for (Pill p : tabs) {
+                    need += p.getPreferredSize().width + 5;
+                }
+                for (Pill p : tabs) {
+                    p.showIcon(need <= getWidth());
+                }
+                super.doLayout();
+            }
+        };
         ButtonGroup group = new ButtonGroup();
         for (int i = 0; i < TABS.size(); i++) {
             String name = TABS.get(i);

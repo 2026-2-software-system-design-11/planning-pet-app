@@ -22,6 +22,7 @@ import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
 import planningpet.common.view.Icons;
 import planningpet.common.view.Pill;
+import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
 import planningpet.shop.controller.ShopController;
@@ -130,6 +131,15 @@ class ShopPanelTest {
         assertEquals("쿠션 보유 중 ✓", picked());
     }
 
+    /** 분류 탭 다섯의 알맞은 폭. */
+    private String tabWidths() {
+        List<Integer> out = new ArrayList<>();
+        for (Pill p : shop.tabs) {
+            out.add(p.getPreferredSize().width);
+        }
+        return out.toString();
+    }
+
     @Test
     void E_SHOP_12_tabs() {
         List<String> text = new ArrayList<>();
@@ -144,6 +154,26 @@ class ShopPanelTest {
                 ShopPanel.TAB_ICONS);
         // 아이콘(12 + 4)과 글자 사이(8)만큼 아이콘 없는 같은 글의 탭보다 넓다.
         assertEquals(new Pill("전체", null, 12).getPreferredSize().width + 24, shop.tabs[0].getPreferredSize().width);
+    }
+
+    @Test
+    void E_SHOP_13_narrowDropsEveryIcon() {
+        JPanel row = (JPanel) shop.tabs[0].getParent();
+        String withIcons = tabWidths();
+        int need = 0;
+        for (Pill p : shop.tabs) {
+            need += p.getPreferredSize().width + 5;
+        }
+        List<Integer> plain = new ArrayList<>();
+        for (String t : ShopPanel.TABS) {
+            plain.add(new Pill(t, null, 12).getPreferredSize().width);
+        }
+        Snap.layOut(row, need, 30);
+        assertEquals(withIcons, tabWidths());
+        Snap.layOut(row, need - 1, 30);
+        assertEquals(plain.toString(), tabWidths());
+        Snap.layOut(row, need, 30);
+        assertEquals(withIcons, tabWidths());
     }
 
     @Test
