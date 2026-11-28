@@ -4,10 +4,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.awt.Color;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import planningpet.common.view.Snap;
+import planningpet.common.view.Theme;
+import planningpet.common.view.ThemeOn;
 import planningpet.pet.model.WearId;
 
 /** 꾸미기 탭의 장신구 카드 하나. 번호는 docs/porting/character.md S8g 2절. */
+@ExtendWith(ThemeOn.class)
 class WearCardTest {
     /** 레벨 3 펫의 별 목걸이(레벨 5)와 왕관 목걸이(레벨 10) 카드. 누르면 pressed에 그 장신구를 더한다. */
     @Test
@@ -25,5 +31,19 @@ class WearCardTest {
         // 같은 레벨에서 열린 리본 목걸이(레벨 3)는 누를 수 있다.
         new WearCard(WearId.RIBBON_NECKLACE, 3, false, () -> pressed.add(WearId.RIBBON_NECKLACE)).doClick(0);
         assertEquals(List.of(WearId.RIBBON_NECKLACE), pressed);
+    }
+
+    /** 59x116 카드(최소 창의 카드 칸)를 그려 카드 안 왼쪽(7, 60)의 바탕색. 테두리, 그림, 글은 닿지 않는다. */
+    static int fill(WearCard c) {
+        return Snap.paint(c, 59, 116).getRGB(7, 60);
+    }
+
+    /** 입혀 보는 카드는 연민트, 열린 카드는 흰 바탕, 잠긴 카드는 회색 바탕이다. 그려도 멈추지 않는다(그림 비교는 하지 않는다). */
+    @Test
+    void eDress4CardFill() {
+        Runnable none = () -> { };
+        assertEquals(List.of(Theme.MINT_PALE.getRGB(), Theme.CARD_TOP.getRGB(), new Color(0xEEF2F5).getRGB()),
+                List.of(fill(new WearCard(WearId.BASIC_NECKLACE, 1, true, none)), fill(new WearCard(WearId.SCARF, 2, false, none)),
+                        fill(new WearCard(WearId.CAPE, 2, false, none))));
     }
 }
