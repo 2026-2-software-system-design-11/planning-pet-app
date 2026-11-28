@@ -50,7 +50,7 @@ public final class SettingsScreen extends JPanel {
     /** D-74. 예시 일정을 한 번에 지운다. 예시가 없으면 흐리다. */
     final JButton sampleButton = new JButton("예시 지우기");
     final JLabel sampleCount = Ui.hint("");
-    /** 남은 예시 일정의 수(D-74). 세는 일은 C5가 넣는다. */
+    /** 남은 예시 일정의 수(D-74). Main.open이 Examples.samples로 넣는다(C5b). */
     public IntSupplier samples = () -> 0;
     /** "예시 지우기"를 누르면 부른다(D-74). 확인과 지우기는 C5가 넣는다. */
     public Runnable clearSamples = () -> { };
