@@ -4,8 +4,11 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
+import java.awt.RenderingHints;
 import java.util.HashSet;
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
@@ -56,6 +59,9 @@ public final class PetScreen extends JPanel {
     final CircleButton adopt = new CircleButton(Icons.Kind.PLUS, 40, "펫 데려오기", false);
     /** 펫 패널 맨 위 펫 탭(펫 칩과 같은 알약, D-81). 패널 안 폭을 똑같이 나눈다. */
     final JPanel petTabs = new JPanel(new GridLayout(1, 0, 8, 0));
+    /** 흰 카드(모서리 14) 안 초상 104(05 나의 방). */
+    final Card whoCard = new Card(new BorderLayout(), 14);
+    final JComponent portrait = portrait();
 
     public PetScreen(AppData data, AppController app, PetController pets) {
         super(new BorderLayout(0, Theme.GAP));
@@ -83,6 +89,7 @@ public final class PetScreen extends JPanel {
         roomCard.add(room);
         side.setBorder(BorderFactory.createEmptyBorder(12, 12, 14, 12));
         side.add(petTabs, BorderLayout.NORTH);
+        side.add(petBody(), BorderLayout.CENTER);
         middle = new JPanel(null) {
             @Override
             public void doLayout() {
@@ -101,6 +108,36 @@ public final class PetScreen extends JPanel {
         shop.setPreferredSize(new Dimension(0, 236));
         add(shop, BorderLayout.SOUTH);
         refresh();
+    }
+
+    /** 고른 펫의 초상: 저장된 자세, 장신구, 단계로 그린다(프로토타입 Pet.drawAt, 시각 0). */
+    private JComponent portrait() {
+        JComponent v = new JComponent() {
+            @Override
+            protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+                PetState p = data.activePet();
+                int size = Math.min(getWidth(), getHeight() - 4);
+                CharacterScreen.drawStage(g, p.getKind(), p.getPose(), p.getWear(), Level.of(p.getExp()).getStage(),
+                        getWidth() / 2, getHeight() - 4, size);
+                g.dispose();
+            }
+        };
+        v.setPreferredSize(new Dimension(104, 104));
+        return v;
+    }
+
+    /** 펫 탭 아래: 흰 카드(초상 왼쪽). */
+    private JComponent petBody() {
+        JPanel who = new JPanel(new BorderLayout(10, 0));
+        who.add(portrait, BorderLayout.WEST);
+        whoCard.setBorder(BorderFactory.createEmptyBorder(6, 8, 10, 12));
+        whoCard.add(who);
+        JPanel body = new JPanel(new BorderLayout(0, 10));
+        body.add(whoCard, BorderLayout.NORTH);
+        return body;
     }
 
     /** 칩의 얼굴 그림을 보이거나 뺀다(O3 잠정). */
@@ -157,6 +194,7 @@ public final class PetScreen extends JPanel {
         }
         chips.revalidate();
         petTabs.revalidate();
+        portrait.repaint();
         room.repaint();
     }
 

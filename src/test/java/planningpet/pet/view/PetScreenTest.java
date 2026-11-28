@@ -6,8 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Insets;
 import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import javax.swing.JComponent;
 import org.junit.jupiter.api.Test;
@@ -22,6 +25,9 @@ import planningpet.common.view.ThemeOn;
 import planningpet.pet.controller.PetController;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
+import planningpet.pet.model.Pose;
+import planningpet.pet.model.Slot;
+import planningpet.pet.model.WearId;
 import planningpet.shop.model.ItemId;
 
 /** 나의 방 화면 틀, 머리 카드, 펫 칩, 펫 패널. 번호는 docs/porting/room.md S7i 2절과 S7j 2절이다. 창은 띄우지 않는다. */
@@ -197,5 +203,29 @@ class PetScreenTest {
         tab(1).doClick(0);
         assertEquals(List.of(PetKind.DOG, 1, false, true), List.of(data.getActiveKind(), store.saves, tab(0).isSelected(),
                 tab(1).isSelected()));
+    }
+
+    /** 그림에서 칠한(투명하지 않은) 픽셀 수. */
+    private static long painted(BufferedImage im) {
+        return Arrays.stream(Snap.pixels(im)).filter(c -> c >>> 24 != 0).count();
+    }
+
+    /** 흰 카드 왼쪽 초상 104는 저장된 자세, 장신구, 단계로 그린다. 하나씩 바꾸면 그림이 바뀌고 3단계는 더 크다. */
+    @Test
+    void ePanel2Portrait() {
+        Snap.layOut(screen, 804, 700);
+        assertEquals(new Rectangle(0, 0, 246, 120), screen.whoCard.getBounds());
+        assertEquals(List.of(new Rectangle(8, 6, 226, 104), new Rectangle(0, 0, 104, 104)),
+                List.of(screen.portrait.getParent().getBounds(), screen.portrait.getBounds()));
+        int[] sit = Snap.pixels(Snap.paint(screen.portrait, 104, 104));
+        PetState cat = data.activePet();
+        cat.setPose(Pose.SLEEP);
+        int[] sleep = Snap.pixels(Snap.paint(screen.portrait, 104, 104));
+        assertFalse(Arrays.equals(sit, sleep), "자세");
+        cat.setWear(Map.of(Slot.HAT, WearId.STRAW_HAT));
+        assertFalse(Arrays.equals(sleep, Snap.pixels(Snap.paint(screen.portrait, 104, 104))), "밀짚모자");
+        long small = painted(Snap.paint(screen.portrait, 104, 104));
+        cat.setExp(1600);
+        assertTrue(painted(Snap.paint(screen.portrait, 104, 104)) > small, "3단계");
     }
 }
