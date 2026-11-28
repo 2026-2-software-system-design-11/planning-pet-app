@@ -54,10 +54,21 @@ public final class RoomView extends JComponent {
     /** 그림이 없는 아이템 자리의 흰 바탕. 프로토타입이 Theme 밖에 적은 색이다. */
     static final Color EMPTY = new Color(255, 255, 255, 200);
     private final AppData data;
+    private ItemId previewItem;
 
     public RoomView(AppData data) {
         this.data = data;
         setLayout(null);
+    }
+
+    /** 놓지 않았어도 놓은 것처럼 그리는 아이템(미리보기 방, D-53). 없으면 null이다. */
+    public ItemId getPreviewItem() {
+        return previewItem;
+    }
+
+    public void setPreviewItem(ItemId item) {
+        previewItem = item;
+        repaint();
     }
 
     /** 방 그림이 칸을 덮을 때의 그림 상자. 넘치는 높이는 캐릭터 창 무대처럼 위에서 더 많이 자른다(바닥 쪽에 펫과 아이템이 있다). */
@@ -80,7 +91,18 @@ public final class RoomView extends JComponent {
         if (Images.ROOM != null) {
             g.drawImage(Images.ROOM, f.x, f.y, f.width, f.height, null);
         }
+        g.translate(f.x, f.y);
+        items(g, BEHIND, f.width, f.height);
+        items(g, FRONT, f.width, f.height);
         g.dispose();
+    }
+
+    private void items(Graphics2D g, Map<ItemId, double[]> slots, int w, int h) {
+        slots.forEach((id, s) -> {
+            if (data.getPlacedItems().contains(id) || id == previewItem) {
+                item(g, id, Images.item(id), slot(s, w, h));
+            }
+        });
     }
 
     /** 비율 {x, y, w, h}를 w x h 그림 상자 안의 자리로 바꾼다. 곱한 값은 버림한다. */

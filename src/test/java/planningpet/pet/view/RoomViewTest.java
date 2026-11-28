@@ -1,11 +1,13 @@
 package planningpet.pet.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import planningpet.app.model.AppData;
@@ -18,6 +20,13 @@ import planningpet.shop.model.ItemId;
 class RoomViewTest {
     private final AppData data = Apps.data("2026-11-16T10:00");
     private final RoomView room = new RoomView(data);
+
+    /** placed를 가지고 놓은 방을 768x512(방 그림의 절반, 그림 상자가 칸과 같다)로 그린다. */
+    private BufferedImage paint(Set<ItemId> owned, Set<ItemId> placed) {
+        data.setOwnedItems(owned);
+        data.setPlacedItems(placed);
+        return Snap.paint(room, 768, 512);
+    }
 
     /** 두 그림에서 픽셀이 다른 곳을 모두 담는 가장 작은 상자. 다른 곳이 없으면 null이다. */
     private static Rectangle changed(BufferedImage a, BufferedImage b) {
@@ -72,6 +81,46 @@ class RoomViewTest {
         assertEquals("0 15 29 29", drawn(ItemId.SOFA, wide));
         assertEquals("0 7 29 21", drawn(ItemId.FRAME, wide));
         assertEquals("0 0 29 14", drawn(ItemId.HANGING_PLANT, wide));
+    }
+
+    /** 놓인 아이템만 그 자리 안에 그린다. 가졌지만 놓지 않은 것은 그리지 않고, 미리보기 아이템은 놓지 않았어도 그린다. */
+    @Test
+    void eRoom4PlacedAndPreview() {
+        BufferedImage empty = paint(Set.of(), Set.of());
+        assertNull(changed(empty, paint(Set.of(ItemId.CUSHION), Set.of())));
+        BufferedImage rug = paint(Set.of(ItemId.RUG), Set.of(ItemId.RUG));
+        Rectangle got = changed(empty, rug);
+        assertTrue(got != null && slot(ItemId.RUG).contains(got), String.valueOf(got));
+        assertNull(room.getPreviewItem());
+        room.setPreviewItem(ItemId.SOFA);
+        assertEquals(ItemId.SOFA, room.getPreviewItem());
+        got = changed(rug, Snap.paint(room, 768, 512));
+        assertTrue(got != null && slot(ItemId.SOFA).contains(got), String.valueOf(got));
+    }
+
+    /** 뒤 벽부터 프로토타입 차례대로 그리고 펫 앞에 그리는 것은 없다. 겹치는 소파와 화분은 나중인 화분이 위다. */
+    @Test
+    void eRoom5Order() {
+        assertEquals(List.of(ItemId.FRAME, ItemId.HANGING_PLANT, ItemId.BOOKSHELF, ItemId.LAMP, ItemId.DESK, ItemId.SOFA,
+                ItemId.CAT_TOWER, ItemId.WOOD_BED, ItemId.PLANT, ItemId.RUG, ItemId.CUSHION, ItemId.YARN_BALL, ItemId.BONE),
+                List.copyOf(RoomView.BEHIND.keySet()));
+        assertTrue(RoomView.FRONT.isEmpty());
+        BufferedImage empty = paint(Set.of(), Set.of());
+        BufferedImage sofa = paint(Set.of(ItemId.SOFA), Set.of(ItemId.SOFA));
+        BufferedImage plant = paint(Set.of(ItemId.PLANT), Set.of(ItemId.PLANT));
+        BufferedImage both = paint(Set.of(ItemId.SOFA, ItemId.PLANT), Set.of(ItemId.SOFA, ItemId.PLANT));
+        int shared = 0;
+        int plantOnTop = 0;
+        for (int y = 0; y < 512; y++) {
+            for (int x = 0; x < 768; x++) {
+                if (sofa.getRGB(x, y) != empty.getRGB(x, y) && plant.getRGB(x, y) != empty.getRGB(x, y)) {
+                    shared++;
+                    plantOnTop += both.getRGB(x, y) == plant.getRGB(x, y) ? 1 : 0;
+                    assertTrue(both.getRGB(x, y) != sofa.getRGB(x, y), x + ", " + y);
+                }
+            }
+        }
+        assertTrue(plantOnTop > shared / 2, plantOnTop + " / " + shared);
     }
 
     /** 칸이 0x0이어도 그린다. 둥근 모서리(IMAGE_RADIUS) 밖은 칠하지 않는다. */
