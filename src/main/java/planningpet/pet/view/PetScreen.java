@@ -6,13 +6,17 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.RenderingHints;
 import java.util.HashSet;
 import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
 import javax.swing.JComponent;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
@@ -59,9 +63,14 @@ public final class PetScreen extends JPanel {
     final CircleButton adopt = new CircleButton(Icons.Kind.PLUS, 40, "펫 데려오기", false);
     /** 펫 패널 맨 위 펫 탭(펫 칩과 같은 알약, D-81). 패널 안 폭을 똑같이 나눈다. */
     final JPanel petTabs = new JPanel(new GridLayout(1, 0, 8, 0));
-    /** 흰 카드(모서리 14) 안 초상 104(05 나의 방). */
+    /** 흰 카드(모서리 14) 안 초상 104와 발자국, 이름, 작은 종류, 레벨, 경험치 글과 막대(05 나의 방, 06 10번). */
     final Card whoCard = new Card(new BorderLayout(), 14);
     final JComponent portrait = portrait();
+    final JLabel name = new JLabel();
+    final JLabel kindTag = new JLabel();
+    final JLabel level = new JLabel();
+    final JLabel expText = new JLabel();
+    final Bar expBar = new Bar(0, 10);
 
     public PetScreen(AppData data, AppController app, PetController pets) {
         super(new BorderLayout(0, Theme.GAP));
@@ -129,10 +138,39 @@ public final class PetScreen extends JPanel {
         return v;
     }
 
-    /** 펫 탭 아래: 흰 카드(초상 왼쪽). */
+    /** 펫 탭 아래: 흰 카드(초상 왼쪽, 이름 줄과 레벨과 경험치 오른쪽). */
     private JComponent petBody() {
+        name.setFont(Theme.bold(15));
+        name.setIcon(Icons.icon(Icons.Kind.PAW, 16, Theme.ICON));
+        name.setIconTextGap(6);
+        kindTag.setFont(Theme.font(11));
+        kindTag.setForeground(Theme.INK_SUB);
+        level.setFont(Theme.heavy(26));
+        expText.setFont(Theme.font(12));
+        expText.setForeground(Theme.INK_SUB);
+        JPanel nameRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        nameRow.add(name);
+        nameRow.add(Box.createHorizontalStrut(5));
+        nameRow.add(kindTag);
+        nameRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, nameRow.getPreferredSize().height + 4));
+        JPanel info = new JPanel();
+        info.setLayout(new BoxLayout(info, BoxLayout.Y_AXIS));
+        for (JComponent part : new JComponent[] {nameRow, level, expText}) {
+            part.setAlignmentX(Component.LEFT_ALIGNMENT);
+            info.add(part);
+        }
+        info.add(Box.createVerticalStrut(6));
+        expBar.setAlignmentX(Component.LEFT_ALIGNMENT);
+        expBar.setMaximumSize(new Dimension(Integer.MAX_VALUE, 10));
+        info.add(expBar);
+        JPanel infoWrap = new JPanel(new GridBagLayout());
+        GridBagConstraints k = new GridBagConstraints();
+        k.weightx = 1;
+        k.fill = GridBagConstraints.HORIZONTAL;
+        infoWrap.add(info, k);
         JPanel who = new JPanel(new BorderLayout(10, 0));
         who.add(portrait, BorderLayout.WEST);
+        who.add(infoWrap, BorderLayout.CENTER);
         whoCard.setBorder(BorderFactory.createEmptyBorder(6, 8, 10, 12));
         whoCard.add(who);
         JPanel body = new JPanel(new BorderLayout(0, 10));
@@ -194,6 +232,13 @@ public final class PetScreen extends JPanel {
         }
         chips.revalidate();
         petTabs.revalidate();
+        PetState p = data.activePet();
+        name.setText(p.getName());
+        kindTag.setText(p.getKind().label());
+        Level lv = Level.of(p.getExp());
+        level.setText("Lv. " + lv.getLevel());
+        expText.setText(lv.text());
+        expBar.set(lv.ratio());
         portrait.repaint();
         room.repaint();
     }

@@ -21,6 +21,7 @@ import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
 import planningpet.common.view.Pill;
 import planningpet.common.view.Snap;
+import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
 import planningpet.pet.controller.PetController;
 import planningpet.pet.model.PetKind;
@@ -227,5 +228,25 @@ class PetScreenTest {
         long small = painted(Snap.paint(screen.portrait, 104, 104));
         cat.setExp(1600);
         assertTrue(painted(Snap.paint(screen.portrait, 104, 104)) > small, "3단계");
+    }
+
+    /** 이름 줄(발자국 16, 굵은 15, 작은 종류 11), "Lv. n"(아주 굵은 26), 경험치 글(12)과 막대(높이 10). 06 10번의 글이다. */
+    @Test
+    void ePanel3NameLevelExp() {
+        assertEquals(List.of("나비", "고양이", "Lv. 1", "경험치 0 / 50", 0.0), List.of(screen.name.getText(),
+                screen.kindTag.getText(), screen.level.getText(), screen.expText.getText(), screen.expBar.ratio()));
+        assertEquals(List.of(Theme.bold(15), Theme.font(11), Theme.heavy(26), Theme.font(12)), List.of(screen.name.getFont(),
+                screen.kindTag.getFont(), screen.level.getFont(), screen.expText.getFont()));
+        assertEquals(List.of(16, 6, Theme.INK_SUB, Theme.INK_SUB), List.of(screen.name.getIcon().getIconWidth(),
+                screen.name.getIconTextGap(), screen.kindTag.getForeground(), screen.expText.getForeground()));
+        assertEquals(10, screen.expBar.getPreferredSize().height);
+        data.activePet().setExp(80);
+        screen.refresh();
+        assertEquals(List.of("Lv. 2", "경험치 30 / 80", 0.375), List.of(screen.level.getText(), screen.expText.getText(),
+                screen.expBar.ratio()));
+        data.activePet().setExp(1600);
+        screen.refresh();
+        assertEquals(List.of("Lv. 10", "최고 레벨", 1.0), List.of(screen.level.getText(), screen.expText.getText(),
+                screen.expBar.ratio()));
     }
 }
