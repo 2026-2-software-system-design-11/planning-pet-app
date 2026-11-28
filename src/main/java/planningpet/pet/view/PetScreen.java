@@ -80,12 +80,7 @@ public final class PetScreen extends JPanel {
             super.doLayout();
             // 프로토타입과 일부러 다름(O3, docs/porting.md 4절 S7j): 탭 하나라도 얼굴 그림을 둔 채 첫 줄이 들지 않으면 탭 모두 얼굴
             // 그림을 뺀다(펫 칩과 같은 꼴). 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
-            faces(this, true);
-            boolean fit = true;
-            for (Component k : getComponents()) {
-                fit &= k.getPreferredSize().width <= k.getWidth();
-            }
-            faces(this, fit);
+            fitFaces(this);
         }
     };
     /** 흰 카드(모서리 14) 안 초상 104와 발자국, 이름, 작은 종류, 레벨, 경험치 글과 막대(05 나의 방, 06 10번). */
@@ -236,7 +231,15 @@ public final class PetScreen extends JPanel {
     /** 흰 카드 아래: 상태, 꾸미기, 정보 탭과 그 내용. */
     private JComponent lower() {
         ButtonGroup group = new ButtonGroup();
-        JPanel tabRow = new JPanel(new GridLayout(1, 3, 6, 0));
+        // 프로토타입과 일부러 다름(docs/porting.md 4절 S7k): 탭 하나라도 아이콘을 둔 채 들지 않으면 셋 모두 아이콘을 뺀다(분류 탭, 펫 탭과
+        // 같은 꼴). 펫 패널 270에서 "꾸미기"가 "꾸…"로 줄었다. 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
+        JPanel tabRow = new JPanel(new GridLayout(1, 3, 6, 0)) {
+            @Override
+            public void doLayout() {
+                super.doLayout();
+                fitFaces(this);
+            }
+        };
         String[] names = {"상태", "꾸미기", "정보"};
         for (int i = 0; i < infoTabs.length; i++) {
             String n = names[i];
@@ -306,6 +309,16 @@ public final class PetScreen extends JPanel {
     }
 
     /** 칩이나 펫 탭의 얼굴 그림을 보이거나 뺀다(O3 잠정). */
+    /** 알약 하나라도 그림이나 아이콘을 둔 채 들지 않으면 줄의 알약 모두 그것을 뺀다(O3 잠정). */
+    private static void fitFaces(JPanel row) {
+        faces(row, true);
+        boolean fit = true;
+        for (Component k : row.getComponents()) {
+            fit &= k.getPreferredSize().width <= k.getWidth();
+        }
+        faces(row, fit);
+    }
+
     private static void faces(JPanel row, boolean on) {
         for (Component k : row.getComponents()) {
             if (k instanceof Pill p) {

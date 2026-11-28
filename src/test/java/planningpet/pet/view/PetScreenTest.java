@@ -447,4 +447,18 @@ class PetScreenTest {
         Snap.layOut(screen, 1440, 700);
         assertEquals(List.of("가나다라마바사아자차", true), List.of(screen.name.getText(), screen.name.getToolTipText() == null));
     }
+
+    /**
+     * 프로토타입과 일부러 다름(E-PANEL-13, docs/porting.md 4절 S7k, 잠정): 펫 패널 270(탭 78)에서 "꾸미기"가 아이콘을 둔 채 들지 않아 탭 셋 모두 아이콘을
+     * 빼고(꾸미기 84가 60) 글을 줄이지 않는다. 패널 360(탭 108)에서는 아이콘을 둔다.
+     */
+    @Test
+    void ePanel13NarrowInfoTabs() {
+        Snap.layOut(screen, 804, 700);
+        assertEquals(List.of(78, 60, 50, 50), List.of(screen.infoTabs[1].getWidth(), screen.infoTabs[1].getPreferredSize().width,
+                screen.infoTabs[0].getPreferredSize().width, screen.infoTabs[2].getPreferredSize().width));
+        Snap.layOut(screen, 1440, 700);
+        assertEquals(List.of(108, 84, 74), List.of(screen.infoTabs[1].getWidth(), screen.infoTabs[1].getPreferredSize().width,
+                screen.infoTabs[0].getPreferredSize().width));
+    }
 }
