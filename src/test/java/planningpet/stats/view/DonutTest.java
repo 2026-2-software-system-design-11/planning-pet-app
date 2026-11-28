@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.Color;
 import java.awt.image.BufferedImage;
 import org.junit.jupiter.api.Test;
 import planningpet.common.view.Snap;
@@ -28,6 +29,25 @@ class DonutTest {
 
     private static int rgb(BufferedImage img, int x, int y) {
         return img.getRGB(x, y) & 0xFFFFFF;
+    }
+
+    @Test
+    void eDonut1CenterWords() {
+        assertEquals("50%", Donut.percent(new Rate(1, 2)));
+        assertEquals("(1 / 2)", Donut.count(new Rate(1, 2)));
+        assertEquals("0%", Donut.percent(new Rate(0, 0)));
+        assertEquals("(0 / 0)", Donut.count(new Rate(0, 0)));
+        assertEquals("100%", Donut.percent(new Rate(3, 3)));
+        assertEquals("(3 / 3)", Donut.count(new Rate(3, 3)));
+        BufferedImage img = painted(1, 2, 158, 158);
+        int ink = 0;
+        for (int y = C - 30; y < C + 30; y++) {
+            for (int x = C - 30; x < C + 30; x++) {
+                ink += rgb(img, x, y) == (Theme.INK.getRGB() & 0xFFFFFF) ? 1 : 0;
+            }
+        }
+        assertTrue(ink > 0, "흰 원판 가운데의 INK 글");
+        assertEquals(0xFFFFFF, rgb(img, C, C - 40), "글 위의 흰 원판");
     }
 
     @Test
@@ -65,8 +85,28 @@ class DonutTest {
     }
 
     @Test
+    void eDonut4WordSizes() {
+        int[][] want = {{158, 31, 13}, {300, 61, 24}, {100, 22, 13}};
+        for (int[] s : want) {
+            int big = Donut.big(Donut.inner(Donut.side(s[0], s[0])));
+            assertEquals(s[1], big, s[0] + " 큰 글");
+            assertEquals(s[2], Donut.small(big), s[0] + " 작은 글");
+        }
+        assertEquals(105.9, Donut.inner(150), 1e-9);
+    }
+
+    @Test
     void eDonut5TinyCells() {
         assertDoesNotThrow(() -> painted(1, 2, 0, 0));
         assertDoesNotThrow(() -> painted(1, 2, 20, 20));
+    }
+
+    @Test
+    void eDonut6ShadowBelowDisc() {
+        BufferedImage img = painted(0, 4, 158, 158);
+        Color above = new Color(img.getRGB(C, C - 55));
+        Color below = new Color(img.getRGB(C, C + 55));
+        assertEquals(Theme.TRACK, above, "원판 위 고리는 TRACK 그대로");
+        assertTrue(below.getRed() < above.getRed() && below.getGreen() < above.getGreen(), "원판 아래 고리는 그림자로 어둡다");
     }
 }
