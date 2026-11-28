@@ -2,6 +2,7 @@ package planningpet.stats.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -9,11 +10,76 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
+import java.util.EnumSet;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import planningpet.common.view.Theme;
 
 /** 통계 화면만 쓰는 그림. 번호는 docs/porting/stats-screen.md S9a 2절. 그림을 프로토타입과 견주지 않고 칠한 상자와 색을 본다. */
 class StatsArtTest {
+    /** 종마다 24 칸 격자에서 선 굵기의 반을 더한 칠한 상자(왼쪽, 위, 오른쪽, 아래). 굵기는 2, 2.2, 2.4, 1.9이다. */
+    private static final Map<StatsArt.Kind, double[]> GRID_BOX = Map.of(
+            StatsArt.Kind.TARGET, new double[] {1.4, 1.4, 22.6, 22.6},
+            StatsArt.Kind.PIE, new double[] {2, 2, 22, 22},
+            StatsArt.Kind.SWAP, new double[] {1.8, 2.8, 22.2, 21.2},
+            StatsArt.Kind.HELP, new double[] {1.55, 1.55, 22.45, 22.45});
+
+    /** (at, at)에 size로 그린 그림. */
+    private static BufferedImage drawn(StatsArt.Kind kind, int at, int size, Color color) {
+        BufferedImage img = new BufferedImage(size + 2 * at, size + 2 * at, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        StatsArt.draw(g, kind, at, at, size, color);
+        g.dispose();
+        return img;
+    }
+
+    /** 알파가 min 이상인 픽셀의 상자(왼쪽, 위, 오른쪽 끝 + 1, 아래 끝 + 1). 없으면 null. */
+    private static int[] box(BufferedImage img, int min) {
+        int[] b = {Integer.MAX_VALUE, Integer.MAX_VALUE, -1, -1};
+        for (int y = 0; y < img.getHeight(); y++) {
+            for (int x = 0; x < img.getWidth(); x++) {
+                if (img.getRGB(x, y) >>> 24 >= min) {
+                    b[0] = Math.min(b[0], x);
+                    b[1] = Math.min(b[1], y);
+                    b[2] = Math.max(b[2], x + 1);
+                    b[3] = Math.max(b[3], y + 1);
+                }
+            }
+        }
+        return b[2] < 0 ? null : b;
+    }
+
+    /** 칠한 픽셀이 모두 (at, at)에서 size 상자 안이고 RGB가 color다. 칠한 픽셀 수를 돌려준다. */
+    private static int paintedInBox(BufferedImage img, int at, int size, Color color, String name) {
+        int painted = 0;
+        for (int y = 0; y < img.getHeight(); y++) {
+            for (int x = 0; x < img.getWidth(); x++) {
+                int argb = img.getRGB(x, y);
+                if (argb >>> 24 == 0) {
+                    continue;
+                }
+                painted++;
+                assertTrue(x >= at && y >= at && x < at + size && y < at + size, name + " 상자 밖 (" + x + ", " + y + ")");
+                assertEquals(color.getRGB() & 0xFFFFFF, argb & 0xFFFFFF, name + " 색");
+            }
+        }
+        return painted;
+    }
+
+    @Test
+    void eSart1KindsScaleGridWithStroke() {
+        assertEquals(EnumSet.allOf(StatsArt.Kind.class), GRID_BOX.keySet());
+        for (StatsArt.Kind k : StatsArt.Kind.values()) {
+            BufferedImage img = drawn(k, 3, 480, Color.RED);
+            assertTrue(paintedInBox(img, 3, 480, Color.RED, k.toString()) > 0, k + " 칠함");
+            int[] got = box(img, 128);
+            double[] want = GRID_BOX.get(k);
+            for (int i = 0; i < 4; i++) {
+                assertEquals(want[i] * 20, got[i] - 3, 1, k + " 상자 " + i);
+            }
+        }
+    }
+
     @Test
     void eSart3CallerStateKept() {
         Graphics2D g = new BufferedImage(40, 40, BufferedImage.TYPE_INT_ARGB).createGraphics();

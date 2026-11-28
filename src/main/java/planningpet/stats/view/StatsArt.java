@@ -13,8 +13,8 @@ import java.awt.geom.Path2D;
  * 디자인 시스템 9절 표에 없는 통계만의 그림이라 Icons에 넣지 않고 따로 둔다(docs/porting/stats-screen.md S9a).
  */
 public final class StatsArt {
-    /** 그림의 종류. 카드 제목의 과녁과 원 조각이다. */
-    enum Kind { TARGET, PIE }
+    /** 그림의 종류. 카드 제목의 과녁, 원 조각, 화살표 둘과 "?" 원이다. */
+    enum Kind { TARGET, PIE, SWAP, HELP }
 
     private StatsArt() {
     }
@@ -41,6 +41,24 @@ public final class StatsArt {
             case PIE -> {
                 g.draw(new Arc2D.Double(3, 4, 17, 17, 90, 270, Arc2D.PIE));
                 g.fill(new Arc2D.Double(5, 2, 17, 17, 0, 90, Arc2D.PIE));
+            }
+            case SWAP -> {
+                g.setStroke(new BasicStroke(2.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.draw(path(3, 8, 20, 8));
+                g.draw(path(16, 4, 20, 8, 16, 12));
+                g.draw(path(21, 16, 4, 16));
+                g.draw(path(8, 12, 4, 16, 8, 20));
+            }
+            case HELP -> {
+                g.setStroke(new BasicStroke(1.9f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.draw(new Ellipse2D.Double(2.5, 2.5, 19, 19));
+                Path2D q = new Path2D.Double();
+                q.moveTo(9.2, 9.6);
+                q.curveTo(9.2, 7.6, 10.6, 6.6, 12.1, 6.6);
+                q.curveTo(13.8, 6.6, 15, 7.8, 15, 9.3);
+                q.curveTo(15, 11.6, 12.2, 11.7, 12.2, 14);
+                g.draw(q);
+                g.fill(new Ellipse2D.Double(10.9, 16, 2.6, 2.6));
             }
         }
         g.dispose();
