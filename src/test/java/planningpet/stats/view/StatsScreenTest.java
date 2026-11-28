@@ -5,10 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.BorderLayout;
 import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import planningpet.common.view.Card;
@@ -30,6 +33,17 @@ class StatsScreenTest {
         return new Card[] {s.rateCard, s.trendCard, s.kindCard, s.summaryCard};
     }
 
+    /** 카드의 제목 줄(BorderLayout 위). */
+    private static JPanel title(Card c) {
+        return (JPanel) ((BorderLayout) c.getLayout()).getLayoutComponent(BorderLayout.NORTH);
+    }
+
+    /** 제목 줄 왼쪽 묶음의 제목 글(0)과 "?"(1). */
+    private static JLabel left(Card c, int i) {
+        JPanel row = title(c);
+        return (JLabel) ((JPanel) ((BorderLayout) row.getLayout()).getLayoutComponent(BorderLayout.WEST)).getComponent(i);
+    }
+
     @Test
     void E_SBOARD_1_cardsSplitTheBoard() {
         StatsScreen s = screen(784, 540);
@@ -47,6 +61,26 @@ class StatsScreenTest {
             assertEquals(new Dimension(100, 100), cards(s)[i].getPreferredSize());
             assertEquals(new Dimension(100, 100), cards(s)[i].getMinimumSize());
         }
+    }
+
+    @Test
+    void E_SBOARD_2_titleRows() {
+        StatsScreen s = new StatsScreen();
+        String[] names = {"계획 달성률", "날짜별 일정 완료 추이", "일정 유형별 달성률", "주간과 월간 요약"};
+        String[] helps = {StatsScreen.HELP_RATE, StatsScreen.HELP_TREND, StatsScreen.HELP_KIND, StatsScreen.HELP_SUM};
+        for (int i = 0; i < 4; i++) {
+            JLabel label = left(cards(s)[i], 0);
+            JLabel q = left(cards(s)[i], 1);
+            assertEquals(names[i], label.getText());
+            assertEquals(Theme.heavy(21), label.getFont());
+            assertEquals(30, label.getIcon().getIconWidth());
+            assertEquals(10, label.getIconTextGap());
+            assertEquals(20, q.getIcon().getIconWidth());
+            assertEquals("<html><div style='width:250px'>" + helps[i] + "</div></html>", q.getToolTipText());
+            assertEquals(names[i] + " 설명", q.getAccessibleContext().getAccessibleName());
+        }
+        assertEquals("끝낸 수 / 셀 일정 수예요. 셀 일정은 고른 기간 안에서 오늘까지인 날의 할 일과 고정 일정이고, 앞날의 일정은 세지 않아요.",
+                StatsScreen.HELP_RATE);
     }
 
     @Test
