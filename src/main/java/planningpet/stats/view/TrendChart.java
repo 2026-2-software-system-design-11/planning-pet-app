@@ -17,6 +17,7 @@ import planningpet.stats.model.Bucket;
  * 오늘이 든 칸은 아래 날짜를 알약으로 강조한다. 오늘 뒤의 칸은 세지 않으므로(D-55) 날짜를 흐리게 쓴다.
  */
 final class TrendChart extends JComponent {
+    static final String WEEK = "월화수목금토일";
     private static final int LEFT = 46;
     private static final int RIGHT = 10;
     private static final int TOP = 44;
@@ -43,6 +44,10 @@ final class TrendChart extends JComponent {
         return buckets.stream().allMatch(b -> b.rate().total() == 0);
     }
 
+    private static String md(LocalDate d) {
+        return d.getMonthValue() + "/" + d.getDayOfMonth();
+    }
+
     @Override
     protected void paintComponent(Graphics graphics) {
         Graphics2D g = (Graphics2D) graphics.create();
@@ -53,6 +58,8 @@ final class TrendChart extends JComponent {
         int x1 = w - RIGHT;
         int y0 = TOP;
         int y1 = h - BOTTOM;
+        int n = Math.max(1, buckets.size());
+        double col = (double) (x1 - x0) / n;
 
         // 왼쪽 백분율 눈금과 아래 바닥선.
         g.setFont(Theme.font(11));
@@ -71,6 +78,22 @@ final class TrendChart extends JComponent {
         g.setStroke(new BasicStroke(1.4f));
         g.drawLine(x0, y0 - 6, x0, y1);
         g.drawLine(x0, y1, x1, y1);
+
+        // 아래 날짜.
+        for (int i = 0; i < buckets.size(); i++) {
+            Bucket b = buckets.get(i);
+            int cx = (int) (x0 + col * (i + 0.5));
+            String top = md(b.from());
+            int dow = b.from().getDayOfWeek().getValue();
+            String bottom = "(" + WEEK.charAt(dow - 1) + ")";
+            Color bottomInk = dow == 6 ? Theme.SATURDAY : dow == 7 ? Theme.SUNDAY : Theme.INK;
+            g.setFont(Theme.font(12));
+            fm = g.getFontMetrics();
+            g.setColor(Theme.INK);
+            g.drawString(top, cx - fm.stringWidth(top) / 2, y1 + 4 + fm.getAscent() + 2);
+            g.setColor(bottomInk);
+            g.drawString(bottom, cx - fm.stringWidth(bottom) / 2, y1 + 4 + fm.getAscent() * 2 + 5);
+        }
         g.dispose();
     }
 

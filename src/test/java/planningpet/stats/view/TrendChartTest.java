@@ -35,8 +35,11 @@ class TrendChartTest {
     private static final int H = 200;
     /** 바닥선. */
     private static final int Y1 = H - 44;
+    /** 바닥선 아래 "0%" 글 오른쪽, 날짜 글과 오늘 칸 알약만 그리는 자리. */
+    private static final Rectangle BELOW = new Rectangle(40, Y1 + 2, W - 36, H + 2 - Y1);
     private static final String NOW = "2026-11-17T12:00";
     private static final Period THIS_WEEK = Period.week(d(16), DayOfWeek.MONDAY);
+    private static final int[] WEEK_CX = {70, 119, 167, 216, 265, 313, 362};
 
     /** now에 멈춘 앱 데이터에서 기간 p의 추이를 넣은 칸. 오늘은 그 앱 데이터의 오늘이다. */
     private static TrendChart chart(String now, Period p, Task... tasks) {
@@ -70,6 +73,25 @@ class TrendChartTest {
                 got.getRGB(r.x, r.y, r.width, r.height, null, 0, r.width), name);
     }
 
+    /** 칸 가운데 cx에 날짜 글 두 줄(12). 첫 줄 기준선은 바닥선 + 4 + 글 위 끝 + 2, 둘째 줄은 글 위 끝 두 배 + 5다. */
+    private static void date(Graphics2D g, int cx, String top, Color topInk, String bottom, Color bottomInk) {
+        g.setFont(Theme.font(12));
+        FontMetrics fm = g.getFontMetrics();
+        g.setColor(topInk);
+        g.drawString(top, cx - fm.stringWidth(top) / 2, Y1 + 4 + fm.getAscent() + 2);
+        g.setColor(bottomInk);
+        g.drawString(bottom, cx - fm.stringWidth(bottom) / 2, Y1 + 4 + fm.getAscent() * 2 + 5);
+    }
+
+    /** 11월 first일부터 일곱 날의 주간 날짜 글. 요일 글은 days 차례다. */
+    private static void week(Graphics2D g, int first, String days) {
+        for (int i = 0; i < 7; i++) {
+            char day = days.charAt(i);
+            Color ink = day == '토' ? Theme.SATURDAY : day == '일' ? Theme.SUNDAY : Theme.INK;
+            date(g, WEEK_CX[i], "11/" + (first + i), Theme.INK, "(" + day + ")", ink);
+        }
+    }
+
     /** 왼쪽 백분율 눈금(11, INK_SUB, 오른쪽 끝 36), 0xEEF5F8 눈금선 다섯, TRACK 1.4 세로선과 바닥선. */
     private static void scale(Graphics2D g) {
         g.setFont(Theme.font(11));
@@ -88,6 +110,20 @@ class TrendChartTest {
         g.setStroke(new BasicStroke(1.4f));
         g.drawLine(46, 38, 46, 156);
         g.drawLine(46, 156, 387, 156);
+    }
+
+    @Test
+    void eTrend1WeekDatesAndDayColors() {
+        BufferedImage want = blank();
+        Graphics2D g = pen(want);
+        week(g, 16, "월화수목금토일");
+        g.dispose();
+        same(want, Snap.paint(chart("2026-11-25T12:00", THIS_WEEK), W, H), BELOW, "월요일 시작");
+        want = blank();
+        g = pen(want);
+        week(g, 15, "일월화수목금토");
+        g.dispose();
+        same(want, Snap.paint(chart("2026-11-25T12:00", Period.week(d(16), DayOfWeek.SUNDAY)), W, H), BELOW, "일요일 시작");
     }
 
     @Test
