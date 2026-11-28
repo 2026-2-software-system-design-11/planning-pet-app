@@ -32,6 +32,7 @@ import planningpet.app.model.MemoryStore;
 import planningpet.common.view.Icons;
 import planningpet.common.view.Images;
 import planningpet.common.view.Pill;
+import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
@@ -391,6 +392,88 @@ class ShopPanelTest {
     }
 
     @Test
+    void E_PREV_2_nothingSelected() {
+        shop.refresh();
+        assertEquals(List.of("아이템을 골라 보세요", Theme.INK_SUB, Theme.bold(14)),
+                List.of(shop.previewName.getText(), shop.previewName.getForeground(), shop.previewName.getFont()));
+        assertEquals("", shop.previewPrice.getText());
+        assertEquals(null, shop.previewPrice.getIcon());
+        assertEquals(List.of("취소", "구매하기", false, false),
+                List.of(shop.cancel.getText(), shop.action.getText(), shop.cancel.isEnabled(), shop.action.isEnabled()));
+        assertEquals(" ", shop.lack.getText());
+    }
+
+    @Test
+    void E_PREV_3_notBought() {
+        data.setPoints(120);
+        shop.select(ItemId.FRAME);
+        assertEquals(List.of("액자", Theme.INK, "120P", Theme.heavy(14), 4), List.of(shop.previewName.getText(),
+                shop.previewName.getForeground(), shop.previewPrice.getText(), shop.previewPrice.getFont(),
+                shop.previewPrice.getIconTextGap()));
+        assertIcon(Icons.Kind.COIN, 16, Theme.COIN, shop.previewPrice.getIcon());
+        assertEquals(List.of("구매하기", true, true, Theme.bold(13), 5),
+                List.of(shop.action.getText(), shop.action.isEnabled(), shop.cancel.isEnabled(), shop.action.getFont(),
+                        shop.action.getIconTextGap()));
+        assertEquals(Boolean.TRUE, shop.action.getClientProperty(RoundButtonUI.PRIMARY));
+        assertIcon(Icons.Kind.CART, 16, Color.WHITE, shop.action.getIcon());
+        assertEquals(List.of(" ", false), List.of(shop.lack.getText(), shop.sell.isVisible()));
+    }
+
+    @Test
+    void T_SHOP_2_lackBy10() {
+        data.setPoints(40);
+        shop.select(ItemId.CUSHION);
+        assertEquals("10P 모자라요", shop.lack.getText());
+        assertFalse(shop.action.isEnabled());
+        assertTrue(shop.cancel.isEnabled());
+    }
+
+    @Test
+    void T_SHOP_3_lackBy70() {
+        data.setPoints(-20);
+        shop.select(ItemId.CUSHION);
+        assertEquals("70P 모자라요", shop.lack.getText());
+        assertFalse(shop.action.isEnabled());
+    }
+
+    @Test
+    void E_PREV_4_lackLooks() {
+        data.setPoints(49);
+        shop.select(ItemId.CUSHION);
+        assertEquals(List.of("1P 모자라요", Theme.bold(12), Theme.SUNDAY, SwingConstants.CENTER, true), List.of(shop.lack.getText(),
+                shop.lack.getFont(), shop.lack.getForeground(), shop.lack.getHorizontalAlignment(), shop.lack.isVisible()));
+        data.setPoints(50);
+        shop.refresh();
+        assertEquals(" ", shop.lack.getText());
+        assertTrue(shop.action.isEnabled());
+    }
+
+    @Test
+    void E_PREV_5_owned() {
+        data.setOwnedItems(Set.of(ItemId.CUSHION));
+        shop.select(ItemId.CUSHION);
+        assertEquals(List.of("보유 중", "방에 놓기", true, " "),
+                List.of(shop.previewPrice.getText(), shop.action.getText(), shop.action.isEnabled(), shop.lack.getText()));
+        assertEquals(null, shop.previewPrice.getIcon());
+        assertIcon(Icons.Kind.ROOM, 16, Color.WHITE, shop.action.getIcon());
+        data.setPlacedItems(Set.of(ItemId.CUSHION));
+        shop.refresh();
+        assertEquals("방에서 치우기", shop.action.getText());
+    }
+
+    @Test
+    void E_PREV_6_sellOnlyInOwnedTab() {
+        data.setOwnedItems(Set.of(ItemId.CUSHION));
+        shop.select(ItemId.CUSHION);
+        assertEquals(List.of(false, "되팔기", true), List.of(shop.sell.isVisible(), shop.sell.getText(), shop.lack.isVisible()));
+        shop.ownedMode.doClick();
+        assertEquals(List.of(true, "되팔기 +50P", false), List.of(shop.sell.isVisible(), shop.sell.getText(), shop.lack.isVisible()));
+        assertEquals(List.of(Theme.bold(12), new Insets(5, 8, 7, 8)), List.of(shop.sell.getFont(), shop.sell.getInsets()));
+        shop.select(ItemId.SOFA);
+        assertEquals(List.of(false, "되팔기", true), List.of(shop.sell.isVisible(), shop.sell.getText(), shop.lack.isVisible()));
+    }
+
+    @Test
     void E_PREV_7_previewRoomHoldsSelected() {
         assertSame(shop.previewRoom, ((BorderLayout) shop.previewCard.getLayout()).getLayoutComponent(BorderLayout.CENTER));
         shop.select(ItemId.SOFA);
@@ -398,6 +481,18 @@ class ShopPanelTest {
         assertTrue(data.getPlacedItems().isEmpty());
         shop.select(ItemId.SOFA);
         assertEquals(null, shop.previewRoom.getPreviewItem());
+    }
+
+    @Test
+    void E_PREV_8_selectionKeptOffRow() {
+        shop.select(ItemId.SOFA);
+        shop.tabs[3].doClick();
+        shop.search.setText("공");
+        shop.ownedMode.doClick();
+        assertEquals("아직 가진 아이템이 없어요. 상점에서 사면 바로 방에 놓여요.", ((JLabel) shop.cards.getComponent(0)).getText());
+        assertEquals(List.of("소파", "300P", "구매하기", true),
+                List.of(shop.previewName.getText(), shop.previewPrice.getText(), shop.action.getText(), shop.cancel.isEnabled()));
+        assertSame(ItemId.SOFA, shop.previewRoom.getPreviewItem());
     }
 
     /** 포인트 얻는 법 줄. */

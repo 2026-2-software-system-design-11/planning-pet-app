@@ -124,6 +124,8 @@ class PillTest {
         int text = Math.max(width(16, "나비"), width(15, "Lv. 3"));
         assertEquals(new Dimension(text + 38, 58), tab.getPreferredSize());
         assertEquals(new Dimension(text + 84, 58), tab.picture(face).getPreferredSize());
+        tab.showIcon(false); // 나의 방 펫 칩이 좁을 때(docs/porting/room.md S7i O3)
+        assertEquals(new Dimension(text + 38, 58), tab.getPreferredSize());
         assertEquals(width(15, "Lv. 10") + 38, new Pill("가", null, 16).second("Lv. 10").getPreferredSize().width);
         Pill chip = new Pill("나비", null, 13).picture(face);
         assertEquals(new Dimension(width(13, "나비") + 72, 40), chip.getPreferredSize());
