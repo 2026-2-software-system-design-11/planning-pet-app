@@ -160,4 +160,24 @@ class TypedTest {
         assertEquals(new Read(1080, null), start("밤 6시"));
         assertEquals(new Read(1380, null), start("밤 11시"));
     }
+
+    @Test
+    void T_TYPE_10_spokenWordsThatChangeTheDay() {
+        assertEquals(new Read(240, "19일(목) 04:00으로 읽었어요", 1), start("밤 4시"));
+        assertEquals(new Read(300, "19일(목) 05:00으로 읽었어요", 1), start("밤 5시"));
+        assertEquals(new Read(NEXT, "오전 12시는 밤 자정, 00:00(다음 날)로 읽었어요"), start("오전 12시"));
+        assertEquals(new Read(840, null), start("오후 14시"));
+    }
+
+    @Test
+    void T_TYPE_12_nightFourAtMonthEndOrDue() {
+        assertEquals(new Read(240, "12월 1일(화) 04:00으로 읽었어요", 1), Typed.start("밤 4시", d(30), null));
+        assertEquals(new Read(NEXT + 235, "마감(18일) 안에 두려고 03:55로 맞췄어요"), Typed.start("밤 4시", d(18), d(18)));
+    }
+
+    @Test
+    void E_TYPE_8_nightFourAtYearEnd() {
+        assertEquals(new Read(240, "1월 1일(금) 04:00으로 읽었어요", 1), Typed.start("밤 4시", d(12, 31), null));
+        assertEquals(new Read(240, "19일(목) 04:00으로 읽었어요", 1), Typed.start("밤 4시", d(18), d(19)));
+    }
 }

@@ -68,7 +68,8 @@ public final class Typed {
     /**
      * 시작 시각 칸. 목록 값과 그 앞부분("14"), "09:03", "930", "오후 2시 반"을 앱 하루의 5분 값으로 읽는다. day는 날짜 칸의 날,
      * due는 기간 할 일의 마감(없으면 null)이다. 다음 날 04:00을 넘으면 03:55(다음 날)로 맞추고,
-     * 반올림은 날을 넘지 않는다(23:58은 23:55). 맞춘 까닭은 값을 정한 하나만 쓴다.
+     * 반올림은 날을 넘지 않는다(23:58은 23:55). 맞춘 까닭은 값을 정한 하나만 쓴다. "밤 4시"와 "밤 5시"는 옮길 날 수 1이고,
+     * due가 있으면 마감 다음 날로 넘기지 않고 그날 끝 03:55(다음 날)로 맞춘다(D-98).
      */
     public static Read start(String text, LocalDate day, LocalDate due) {
         String t = text.strip();
@@ -84,6 +85,19 @@ public final class Typed {
         }
         m += next && m < Task.DAY ? Task.DAY : 0;
         int last = Task.DAY_END - 5;
+        if (m >= Task.DAY_END && !next) {
+            // D-98: "밤 4시", "밤 5시"는 다음 달력 날의 그 시각이다.
+            LocalDate d = day.plusDays(1);
+            if (due != null && d.isAfter(due)) {
+                return new Read(last, "마감(" + due.getDayOfMonth() + "일) 안에 두려고 03:55로 맞췄어요");
+            }
+            int at = Math.min((int) Math.round((m - Task.DAY) / 5.0) * 5, Task.DAY - 5);
+            String v = text(at);
+            // D-98: 일정의 달과 다르면 달을 붙인다("12월 1일(화)").
+            String month = d.getMonthValue() == day.getMonthValue() ? "" : d.getMonthValue() + "월 ";
+            return new Read(at, month + d.getDayOfMonth() + "일(" + "월화수목금토일".charAt(d.getDayOfWeek().getValue() - 1) + ") "
+                    + v + Words.josa(v, "으로", "로") + " 읽었어요", 1);
+        }
         int r = (int) Math.round(m / 5.0) * 5;
         // D-98: 까닭이 둘이면 값을 정한 까닭을 보인다. 다음 날 04:00을 넘으면 하루 끝이다.
         if (m >= Task.DAY_END || r > last && m >= Task.DAY) {
