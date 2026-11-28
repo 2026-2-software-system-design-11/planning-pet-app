@@ -16,6 +16,7 @@ import java.util.List;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.Timer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import planningpet.common.view.RoundButtonUI;
@@ -117,4 +118,26 @@ class AdoptDialogTest {
         assertTrue(d.panel.isOpaque());
     }
 
+
+    /** 펫 자리의 시계: 붙으면 40밀리초마다 돌고 떼면 멈춘다. 처음 그림은 시각 0, 튀지 않음(99)이고 그 뒤 시각과 튄 뒤 시간이 같다. */
+    @Test
+    void eAdopt7Clock() {
+        AdoptDialog.Stage s = new AdoptDialog(PetKind.CAT).stage;
+        assertEquals(null, s.clock);
+        s.addNotify();
+        try {
+            Timer clock = s.clock;
+            assertTrue(clock.isRunning() && clock.isRepeats());
+            assertEquals(40, clock.getDelay());
+            s.removeNotify();
+            assertFalse(clock.isRunning());
+            s.addNotify();
+            assertTrue(clock == s.clock && clock.isRunning());
+        } finally {
+            s.removeNotify();
+        }
+        assertEquals(List.of(0.0, 99.0), List.of(s.t, s.since));
+        s.tick(s.start + 200_000_000L);
+        assertEquals(List.of(0.2, 0.2), List.of(s.t, s.since));
+    }
 }

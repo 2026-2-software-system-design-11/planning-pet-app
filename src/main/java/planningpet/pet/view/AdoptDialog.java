@@ -23,6 +23,7 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
+import javax.swing.Timer;
 import planningpet.common.view.Icons;
 import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.RoundField;
@@ -221,15 +222,19 @@ public final class AdoptDialog {
 
     /**
      * 큰 펫 자리: 데려올 펫이 앉기 자세와 기본 목걸이로 앉아 있고(05: 데려온 펫은 앉기 자세, 기본 목걸이) 왼쪽 위에 강조선, 발밑에 옅은 그림자다.
-     * 창이 뜰 때 한 번 튀고 보이는 동안 숨쉬는 시계는 S7i가 더한다(고르기 창 카드와 같은 PetArt 시간 값).
+     * 창이 뜰 때 한 번 튀고 보이는 동안 숨쉰다(고르기 창 카드와 같은 PetArt 시간 값, E-ADOPT-7).
      */
     static final class Stage extends JComponent {
         private final PetKind kind;
         /** 새 펫이 입은 장신구(기본 목걸이, D-51). */
         private final Set<WearId> wear;
-        /** 펫의 움직임 시각과 튄 뒤 시간. 튀지 않은 첫 모습(0, 99)이다. 움직이는 시계는 S7i(docs/porting/room.md S7h 3절)다. */
+        /** 만든 때. System.nanoTime 값이고 테스트가 tick(long)에 넘길 시각을 여기서 센다. */
+        final long start = System.nanoTime();
+        /** 펫의 움직임 시각과 튄 뒤 시간. 프로토타입은 둘 다 만든 뒤 지난 초라 처음 0.35초 동안 튄다. 처음 그림은 튀지 않은 99다. */
         double t;
         double since = 99;
+        /** 화면에 붙어 있는 동안 40밀리초마다 펫을 움직이는 시계. 처음 붙일 때 만든다. */
+        Timer clock;
 
         Stage(PetKind kind) {
             this.kind = kind;
@@ -238,6 +243,34 @@ public final class AdoptDialog {
             // 높이는 더 큰 고양이 앉기 그림(0.88)에 맞춰 강아지 창과 고양이 창의 크기가 같다. 위 18은 강조선, 아래 6은 그림자 자리다.
             setPreferredSize(new Dimension(W - 44, (int) Math.ceil(PET_BOX * PetArt.heightRatio(PetKind.CAT, Pose.SIT)) + 24));
             setMaximumSize(getPreferredSize());
+        }
+
+        @Override
+        public void addNotify() {
+            super.addNotify();
+            if (clock == null) {
+                clock = new Timer(40, e -> {
+                    if (isShowing()) {
+                        tick(System.nanoTime());
+                        repaint();
+                    }
+                });
+            }
+            clock.start();
+        }
+
+        @Override
+        public void removeNotify() {
+            if (clock != null) {
+                clock.stop();
+            }
+            super.removeNotify();
+        }
+
+        /** now(System.nanoTime 값) 때의 시각을 센다. 프로토타입처럼 움직임 시각과 튄 뒤 시간이 같다. */
+        void tick(long now) {
+            t = (now - start) / 1e9;
+            since = t;
         }
 
         @Override
