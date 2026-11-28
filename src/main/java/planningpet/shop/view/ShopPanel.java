@@ -247,6 +247,10 @@ public final class ShopPanel extends Card {
         }
         List<Item> list = shop.find(category, search.getText(), ownedMode.isSelected());
         int per = perPage();
+        // 되팔아 목록이 줄어 이 쪽이 목록 밖이면 마지막 쪽으로 간다. 목록이 비면 처음 쪽이다.
+        if (first >= list.size()) {
+            first = Math.max(0, (list.size() - 1) / per * per);
+        }
         cards.removeAll();
         cards.setLayout(new GridLayout(1, per, 10, 0));
         for (Item item : list.subList(first, Math.min(list.size(), first + per))) {

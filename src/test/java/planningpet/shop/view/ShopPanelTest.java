@@ -327,4 +327,24 @@ class ShopPanelTest {
         shop.ownedMode.doClick();
         assertFalse(shop.prev.isEnabled());
     }
+
+    @Test
+    void E_SHOP_18_shrunkListShowsLastRow() {
+        data.setOwnedItems(Set.of(ItemId.values()));
+        data.setPlacedItems(Set.of(ItemId.values()));
+        shop.ownedMode.doClick();
+        width(340);
+        for (int i = 0; i < 4; i++) {
+            shop.next.doClick();
+        }
+        assertEquals("우드 침대 보유 중 ✓", shown());
+        ShopController sells = new ShopController(data, new AppController(data, new MemoryStore(), e -> { }));
+        sells.sell(ItemId.WOOD_BED);
+        assertEquals("책상 보유 중 ✓, 소파 보유 중 ✓, 캣타워 보유 중 ✓", shown());
+        assertFalse(shop.next.isEnabled());
+        data.setOwnedItems(Set.of(ItemId.BONE));
+        sells.sell(ItemId.BONE);
+        assertEquals("아직 가진 아이템이 없어요. 상점에서 사면 바로 방에 놓여요.", ((JLabel) shop.cards.getComponent(0)).getText());
+        assertFalse(shop.prev.isEnabled());
+    }
 }
