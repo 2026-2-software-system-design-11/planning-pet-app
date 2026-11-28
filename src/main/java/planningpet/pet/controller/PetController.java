@@ -112,7 +112,8 @@ public final class PetController {
 
     /**
      * 06 28번(D-51) 꾸미기 적용. 그 펫의 레벨(10번)에서 열리지 않았거나 칸이 맞지 않는 장신구는 빼고 나머지로 wear를 바꾼다. 값이 null인
-     * 칸은 안 입음이다(프로토타입과 같다).
+     * 칸은 안 입음이다(프로토타입과 같다). 그 칸에 이미 입은 장신구는 레벨이 내려가 잠겼어도 빼지 않는다. 프로토타입과 일부러 다름:
+     * 프로토타입은 빼서 캐릭터 창의 "꾸미기 적용"이 켜진 채 남았다(docs/porting.md 4절 S8g). 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
      */
     public void applyWear(PetKind kind, Map<Slot, WearId> chosen) {
         PetState pet = data.pet(kind);
@@ -120,9 +121,10 @@ public final class PetController {
             return;
         }
         int level = Level.of(pet.getExp()).getLevel();
+        Map<Slot, WearId> saved = pet.getWear();
         Map<Slot, WearId> wear = new EnumMap<>(Slot.class);
         chosen.forEach((slot, w) -> {
-            if (w != null && Wardrobe.slotOf(w) == slot && Wardrobe.opensAt(w) <= level) {
+            if (w != null && Wardrobe.slotOf(w) == slot && (Wardrobe.opensAt(w) <= level || saved.get(slot) == w)) {
                 wear.put(slot, w);
             }
         });

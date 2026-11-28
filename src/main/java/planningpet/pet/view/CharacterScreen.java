@@ -36,6 +36,7 @@ import planningpet.common.view.CircleButton;
 import planningpet.common.view.Icons;
 import planningpet.common.view.Images;
 import planningpet.common.view.Pill;
+import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.pet.controller.PetController;
@@ -44,6 +45,7 @@ import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.Pose;
 import planningpet.pet.model.Slot;
+import planningpet.pet.model.Wardrobe;
 import planningpet.pet.model.WearId;
 import planningpet.reward.model.DailyProgress;
 import planningpet.reward.model.Level;
@@ -51,7 +53,8 @@ import planningpet.shop.model.ItemId;
 
 /**
  * 캐릭터 창 안(05 캐릭터 창, D-47~D-51, D-58). 큰 카드에 왼쪽 열(펫 탭, 방 속 큰 펫과 화살표, 자세 다섯 칸)과 오른쪽 카드(이름,
- * 레벨, 친밀도, 경험치, 성장 단계, 상태와 꾸미기와 정보 탭)를 둔다. 데이터가 바뀌면 다시 그린다(docs/porting/character.md S8e, S8e2, S8f).
+ * 레벨, 친밀도, 경험치, 성장 단계, 상태와 꾸미기와 정보 탭, 꾸미기 적용)를 둔다. 데이터가 바뀌면 다시 그린다(docs/porting/character.md
+ * S8e, S8e2, S8f, S8g).
  */
 final class CharacterScreen extends JPanel {
     private final AppData data;
@@ -121,8 +124,16 @@ final class CharacterScreen extends JPanel {
         new Pill("정보", Icons.Kind.INFO, 14)};
     private final CardLayout tabCards = new CardLayout();
     private final JPanel tabBody = new JPanel(tabCards);
-    /** 꾸미기 탭의 내용 판. 칸 목록과 장신구 카드는 S8g가 넣는다. */
-    final JPanel dress = new JPanel(new BorderLayout());
+    /** 꾸미기 탭의 내용 판. 왼쪽 칸 목록, 오른쪽 고른 칸의 장신구 카드다(05 캐릭터 창 6번, 7번). */
+    final JPanel dress = new JPanel(new BorderLayout(10, 0));
+    /** 칸 목록(목걸이, 액세서리, 모자, 의상 차례). */
+    final JToggleButton[] slotButtons = new JToggleButton[Slot.values().length];
+    /** 고른 칸의 장신구 카드 줄. 넷이 안 되면 빈 칸으로 채운다. */
+    final JPanel wears = new JPanel(new GridLayout(1, 4, 10, 0));
+    /** 꾸미기 탭에서 고른 칸. 처음은 목걸이이고 창을 다시 열어도 그대로다(계획 Q3). */
+    private Slot slot = Slot.NECK;
+    /** 꾸미기 적용(주 행동, 05 캐릭터 창 8번). 꾸미기 탭에서만 보이고 입혀 본 것이 저장된 것과 같으면 흐리다. */
+    final JButton apply = new JButton("꾸미기 적용");
     final JLabel stateText = new JLabel();
     final JLabel infoText = new JLabel();
 
@@ -175,24 +186,78 @@ final class CharacterScreen extends JPanel {
         return right;
     }
 
-    /** 탭 줄과 그 아래 고른 탭의 내용. 처음은 상태 탭이다. */
+    /** 탭 줄과 그 아래 고른 탭의 내용, 맨 아래 꾸미기 적용. 처음은 상태 탭이다. */
     private JComponent lower() {
         ButtonGroup group = new ButtonGroup();
         JPanel tabRow = new JPanel(new GridLayout(1, 3, 8, 0));
         for (Pill t : tabs) {
             group.add(t);
             tabRow.add(t);
-            t.addActionListener(e -> tabCards.show(tabBody, t.getText()));
+            t.addActionListener(e -> {
+                tabCards.show(tabBody, t.getText());
+                apply.setVisible(t == tabs[1]);
+            });
         }
         tabs[0].setSelected(true);
         tabBody.add(text(stateText), "상태");
-        tabBody.add(dress, "꾸미기");
+        tabBody.add(dress(), "꾸미기");
         tabBody.add(text(infoText), "정보");
         tabCards.show(tabBody, "상태");
+        apply.setVisible(false);
+        apply.putClientProperty(RoundButtonUI.PRIMARY, Boolean.TRUE);
+        apply.setFont(Theme.bold(16));
+        apply.setIcon(Icons.icon(Icons.Kind.PAW, 20, Color.WHITE));
+        apply.setIconTextGap(8);
+        apply.setBorder(BorderFactory.createEmptyBorder(10, 60, 12, 60));
+        apply.addActionListener(e -> pets.applyWear(data.activePet().getKind(), new EnumMap<>(draft)));
+        JPanel applyRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
+        applyRow.add(apply);
         JPanel lower = new JPanel(new BorderLayout(0, 10));
         lower.add(tabRow, BorderLayout.NORTH);
         lower.add(tabBody, BorderLayout.CENTER);
+        lower.add(applyRow, BorderLayout.SOUTH);
         return lower;
+    }
+
+    /** 꾸미기 탭: 왼쪽 칸 목록, 오른쪽 고른 칸의 장신구 카드. 카드는 refresh가 채운다. */
+    private JComponent dress() {
+        JPanel list = new JPanel(new GridLayout(0, 1, 0, 4));
+        ButtonGroup group = new ButtonGroup();
+        for (Slot s : Slot.values()) {
+            JToggleButton b = new JToggleButton(s.label(), Icons.icon(WearCard.icon(s), 18, Theme.ICON), s == slot);
+            b.putClientProperty(RoundButtonUI.NAV, Boolean.TRUE);
+            b.setFont(Theme.bold(13));
+            b.setHorizontalAlignment(SwingConstants.LEFT);
+            b.setIconTextGap(8);
+            b.setBorder(BorderFactory.createEmptyBorder(6, 10, 8, 10));
+            b.addActionListener(e -> {
+                slot = s;
+                refresh();
+            });
+            group.add(b);
+            slotButtons[s.ordinal()] = b;
+            list.add(b);
+        }
+        JPanel listWrap = new JPanel(new BorderLayout());
+        listWrap.add(list, BorderLayout.NORTH);
+        listWrap.setPreferredSize(new Dimension(112, 0));
+        wears.setPreferredSize(new Dimension(0, 116));
+        JPanel wearWrap = new JPanel(new BorderLayout());
+        wearWrap.add(wears, BorderLayout.NORTH);
+        dress.add(listWrap, BorderLayout.WEST);
+        dress.add(wearWrap, BorderLayout.CENTER);
+        return dress;
+    }
+
+    /** 장신구 카드를 누르면 입혀 보고, 입혀 보는 카드면 벗겨 본다(D-51). 저장하지 않는다. */
+    private void tryOn(WearId w) {
+        Slot s = Wardrobe.slotOf(w);
+        if (draft.get(s) == w) {
+            draft.remove(s);
+        } else {
+            draft.put(s, w);
+        }
+        refresh();
     }
 
     private static JComponent text(JLabel l) {
@@ -381,7 +446,7 @@ final class CharacterScreen extends JPanel {
         };
     }
 
-    /** D-80: 앞이나 다음 펫을 고른다. 입혀 본 장신구가 있으면 먼저 묻는 일(D-61)은 S8g가 앞에 끼운다. */
+    /** D-80: 앞이나 다음 펫을 고른다. 입혀 본 장신구가 있으면 먼저 묻는 일(D-61)은 S8g2(#593)가 앞에 끼운다. */
     private void stepPet(int delta) {
         if (data.getPets().size() > 1) {
             pets.step(delta);
@@ -471,6 +536,21 @@ final class CharacterScreen extends JPanel {
         bond.setText("친밀도 " + percent + "%");
         expText.setText(lv.text());
         expBar.set(lv.ratio());
+        for (Slot s : Slot.values()) {
+            slotButtons[s.ordinal()].setSelected(s == slot);
+        }
+        wears.removeAll();
+        for (WearId w : WearId.values()) {
+            if (Wardrobe.slotOf(w) == slot) {
+                wears.add(new WearCard(w, lv.getLevel(), w == draft.get(slot), () -> tryOn(w)));
+            }
+        }
+        for (int i = wears.getComponentCount(); i < 4; i++) {
+            wears.add(new JPanel());
+        }
+        wears.revalidate();
+        wears.repaint();
+        apply.setEnabled(!draft.equals(p.getWear()));
         stage.repaint();
         stateText.setText("<html>오늘 끝낸 일 <b>" + DailyProgress.of(data.getBook(), data.today()).getDone() + "개</b><br><br>친밀도 <b>"
                 + percent + "%</b> (함께한 날 " + Bond.days(data.getBook().rewardHistory(), p.getKind()) + "일)<br><br>누적 경험치 <b>"

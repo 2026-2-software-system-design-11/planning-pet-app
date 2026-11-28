@@ -1,0 +1,147 @@
+package planningpet.pet.view;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import javax.swing.JToggleButton;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import planningpet.app.controller.AppController;
+import planningpet.app.model.AppData;
+import planningpet.app.model.Apps;
+import planningpet.app.model.MemoryStore;
+import planningpet.common.view.RoundButtonUI;
+import planningpet.common.view.Theme;
+import planningpet.common.view.ThemeOn;
+import planningpet.pet.controller.PetController;
+import planningpet.pet.model.Slot;
+import planningpet.pet.model.WearId;
+
+/**
+ * 캐릭터 창의 꾸미기 탭. 번호는 docs/porting/character.md S8g 2절. 고양이 나비(기본 목걸이)를 고른 앱 데이터에서 시작한다.
+ */
+@ExtendWith(ThemeOn.class)
+class CharacterDressTest {
+    final AppData data = Apps.data("2026-11-18T10:00");
+    final MemoryStore store = new MemoryStore();
+    final List<String> errors = new ArrayList<>();
+
+    /** 고양이 경험치를 exp로 두고 창 안을 만든다. 레벨 1은 0, 3은 130, 10은 1600이다(D-20). */
+    CharacterScreen screen(int exp) {
+        data.activePet().setExp(exp);
+        CharacterScreen s = new CharacterScreen(data, new PetController(data, new AppController(data, store, errors::add)));
+        s.refresh();
+        return s;
+    }
+
+    /** 장신구 카드마다 글, 누를 수 있음, 입혀 보는 중, 툴팁. 빈 칸은 "빈 칸"이다. */
+    static List<String> cards(CharacterScreen s) {
+        return Arrays.stream(s.wears.getComponents()).map(c -> c instanceof WearCard w
+                ? w.getText() + " " + w.isEnabled() + " " + w.on + " " + w.getToolTipText() : "빈 칸").toList();
+    }
+
+    static WearCard card(CharacterScreen s, int i) {
+        return (WearCard) s.wears.getComponent(i);
+    }
+
+    static void slot(CharacterScreen s, Slot slot) {
+        s.slotButtons[slot.ordinal()].doClick(0);
+    }
+
+    @Test
+    void eDress1SlotListAndFirst() {
+        CharacterScreen s = screen(0);
+        assertEquals(List.of("목걸이", "액세서리", "모자", "의상"), Arrays.stream(s.slotButtons).map(JToggleButton::getText).toList());
+        assertEquals(List.of(true, false, false, false), Arrays.stream(s.slotButtons).map(JToggleButton::isSelected).toList());
+        JToggleButton neck = s.slotButtons[0];
+        assertEquals(List.of(Theme.bold(13), 18, Boolean.TRUE), List.of(neck.getFont(), neck.getIcon().getIconWidth(),
+                neck.getClientProperty(RoundButtonUI.NAV)));
+        assertEquals(List.of("기본 목걸이 true true 누르면 벗겨 봐요", "Lv.3 해금 false false 레벨 3이 되면 열려요",
+                "Lv.5 해금 false false 레벨 5가 되면 열려요", "Lv.10 해금 false false 레벨 10이 되면 열려요"), cards(s));
+    }
+
+    @Test
+    void eDress2SwitchSlotAndOrder() {
+        CharacterScreen s = screen(1600);
+        slot(s, Slot.HAT);
+        assertEquals(List.of(false, false, true, false), Arrays.stream(s.slotButtons).map(JToggleButton::isSelected).toList());
+        assertEquals(List.of("밀짚모자 true false 누르면 입혀 봐요", "베레모 true false 누르면 입혀 봐요", "왕관 true false 누르면 입혀 봐요",
+                "빈 칸"), cards(s));
+        slot(s, Slot.ACCESSORY);
+        assertEquals(List.of("꽃 핀", "리본 핀", "안경"), cards(s).subList(0, 3).stream().map(c -> c.split(" true")[0]).toList());
+        slot(s, Slot.CLOTHES);
+        assertEquals(List.of("스카프", "조끼", "망토"), cards(s).subList(0, 3).stream().map(c -> c.split(" true")[0]).toList());
+    }
+
+    @Test
+    void eDress4TryOnAndTakeOff() {
+        CharacterScreen s = screen(130);
+        card(s, 1).doClick(0);
+        assertEquals(Map.of(Slot.NECK, WearId.RIBBON_NECKLACE), s.draft);
+        assertEquals(List.of("기본 목걸이 true false 누르면 입혀 봐요", "리본 목걸이 true true 누르면 벗겨 봐요"), cards(s).subList(0, 2));
+        card(s, 1).doClick(0);
+        assertEquals(Map.of(), s.draft);
+        assertEquals(List.of(false, false), List.of(card(s, 0).on, card(s, 1).on));
+        assertEquals(List.of(0, Map.of(Slot.NECK, WearId.BASIC_NECKLACE)), List.of(store.saves, data.activePet().getWear()));
+    }
+
+    @Test
+    void eDress5ApplyShownAndDimmed() {
+        CharacterScreen s = screen(130);
+        assertEquals(List.of(Theme.bold(16), Boolean.TRUE), List.of(s.apply.getFont(), s.apply.getClientProperty(RoundButtonUI.PRIMARY)));
+        assertFalse(s.apply.isVisible());
+        s.tabs[1].doClick(0);
+        assertEquals(List.of(true, false), List.of(s.apply.isVisible(), s.apply.isEnabled()));
+        card(s, 1).doClick(0);
+        assertTrue(s.apply.isEnabled());
+        s.tabs[2].doClick(0);
+        assertFalse(s.apply.isVisible());
+    }
+
+    @Test
+    void eDress6Apply() {
+        CharacterScreen s = screen(130);
+        card(s, 1).doClick(0);
+        s.apply.doClick(0);
+        assertEquals(List.of(1, Map.of(Slot.NECK, WearId.RIBBON_NECKLACE), false),
+                List.of(store.saves, data.activePet().getWear(), s.apply.isEnabled()));
+    }
+
+    /**
+     * 레벨 3에 밀짚모자를 입고 레벨 2로 내려감. 프로토타입은 카드를 누를 수 없고, 스카프를 입혀 적용하면 밀짚모자가 빠져 "꾸미기 적용"이
+     * 켜진 채 남았다. 프로토타입과 일부러 다름(docs/porting.md 4절 S8g): 입은 채 적용되고 그 카드는 벗기기만 누를 수 있다.
+     */
+    @Test
+    void eDress7WornAfterLevelDrop() {
+        data.activePet().setWear(Map.of(Slot.HAT, WearId.STRAW_HAT));
+        CharacterScreen s = screen(50);
+        slot(s, Slot.CLOTHES);
+        card(s, 0).doClick(0);
+        s.apply.doClick(0);
+        assertEquals(List.of(Map.of(Slot.HAT, WearId.STRAW_HAT, Slot.CLOTHES, WearId.SCARF), false),
+                List.of(data.activePet().getWear(), s.apply.isEnabled()));
+        slot(s, Slot.HAT);
+        assertEquals("Lv.3 해금 true true 누르면 벗겨 봐요", cards(s).get(0));
+        card(s, 0).doClick(0);
+        assertEquals("Lv.3 해금 false false 레벨 3이 되면 열려요", cards(s).get(0));
+    }
+
+    /** 06 28번 T-WEAR-1의 화면 몫: 레벨 3 고양이는 별 목걸이 카드가 잠기고 밀짚모자와 스카프를 입혀 적용한다. */
+    @Test
+    void tWear1Screen() {
+        CharacterScreen s = screen(130);
+        assertFalse(card(s, 2).isEnabled());
+        slot(s, Slot.HAT);
+        card(s, 0).doClick(0);
+        slot(s, Slot.CLOTHES);
+        card(s, 0).doClick(0);
+        s.apply.doClick(0);
+        assertEquals(Map.of(Slot.NECK, WearId.BASIC_NECKLACE, Slot.HAT, WearId.STRAW_HAT, Slot.CLOTHES, WearId.SCARF),
+                data.activePet().getWear());
+    }
+}
