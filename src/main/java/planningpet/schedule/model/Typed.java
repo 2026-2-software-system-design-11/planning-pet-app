@@ -19,6 +19,7 @@ public final class Typed {
     public static final String START_BAD = "14:00처럼 적어 주세요";
     private static final String NEXT_DAY = "(다음 날)";
     private static final Pattern CLOCK = Pattern.compile("(\\d{1,2}):(\\d{2})|(\\d{1,2}?)(\\d{2})|(\\d{1,2})");
+    private static final Pattern SPOKEN = Pattern.compile("(오전|오후|아침|낮|저녁|밤|새벽)?\\s*(\\d{1,2})\\s*(?:시|:)\\s*(?:(반)|(\\d{1,2})\\s*분?)?");
 
     private Typed() {
     }
@@ -65,7 +66,7 @@ public final class Typed {
     }
 
     /**
-     * 시작 시각 칸. 목록 값과 그 앞부분("14"), "09:03", "930"을 앱 하루의 5분 값으로 읽는다. day는 날짜 칸의 날,
+     * 시작 시각 칸. 목록 값과 그 앞부분("14"), "09:03", "930", "오후 2시 반"을 앱 하루의 5분 값으로 읽는다. day는 날짜 칸의 날,
      * due는 기간 할 일의 마감(없으면 null)이다. 다음 날 04:00을 넘으면 03:55(다음 날)로 맞추고,
      * 반올림은 날을 넘지 않는다(23:58은 23:55). 맞춘 까닭은 값을 정한 하나만 쓴다.
      */
@@ -90,8 +91,17 @@ public final class Typed {
         }
         r = Math.min(r, m < Task.DAY ? Task.DAY - 5 : last);
         String v = text(r);
+        Matcher w = SPOKEN.matcher(body);
+        String said = w.matches() ? w.group(1) : null;
+        if ("오전".equals(said) && w.group(2).equals("12")) {
+            return new Read(r, "오전 12시는 밤 자정" + (r == m ? ", " : "이라 ") + v + "로 읽었어요");
+        }
+        String as = v + Words.josa(v, "으로", "로") + " 읽었어요";
+        if ("오전".equals(said) && Integer.parseInt(w.group(2)) > 12) {
+            return new Read(r, "오전을 빼고 " + as);
+        }
         if (body.matches("[1-8]:?\\d{2}")) {
-            return new Read(r, v + Words.josa(v, "으로", "로") + " 읽었어요");
+            return new Read(r, as);
         }
         return new Read(r, r == m ? null : "5분 단위로 맞췄어요(" + v + ")");
     }
@@ -119,17 +129,38 @@ public final class Typed {
     /** 앱 하루의 분. 알아듣지 못하거나 시와 분이 범위 밖이면 -1. */
     private static int minuteOf(String s) {
         Matcher c = CLOCK.matcher(s);
+        Matcher w = SPOKEN.matcher(s);
         int h;
         int min;
+        int most = 23;
         if (c.matches()) {
             int g = c.group(1) != null ? 1 : c.group(3) != null ? 3 : 5;
             h = Integer.parseInt(c.group(g));
             min = g == 5 ? 0 : Integer.parseInt(c.group(g + 1));
             // D-98: 앞에 0 없이 친 한 자리 1~8시("730", "7:30")는 "7시 30분"처럼 오후다.
             h += g != 5 && c.group(g).matches("[1-8]") ? 12 : 0;
+        } else if (w.matches()) {
+            h = hour(w.group(1), Integer.parseInt(w.group(2)));
+            most = 29;
+            min = w.group(3) != null ? 30 : w.group(4) != null ? Integer.parseInt(w.group(4)) : 0;
         } else {
             return -1;
         }
-        return h > 23 || min > 59 ? -1 : h * 60 + min;
+        return h < 0 || h > most || min > 59 ? -1 : h * 60 + min;
+    }
+
+    /** "N시"의 시(D-98). 새벽과 밤의 1~3시, 밤의 4~5시, 밤과 오전의 12시는 다음 날이라 24를 더한다. 아침 12시는 낮 12시다. */
+    private static int hour(String word, int n) {
+        if (n > 12) {
+            return n > 23 ? -1 : n;
+        }
+        return switch (word == null ? "" : word) {
+            case "오전" -> n == 12 ? 24 : n;
+            case "아침" -> n;
+            case "오후", "저녁" -> n % 12 + 12;
+            case "새벽" -> n == 12 ? 24 : n <= 3 ? n + 24 : n;
+            case "밤" -> n == 12 ? 24 : n <= 5 ? n + 24 : n + 12;
+            default -> n == 0 || n >= 9 ? n : n + 12;
+        };
     }
 }

@@ -122,4 +122,42 @@ class TypedTest {
         assertEquals(new Read(870, null), start("14:3"));
         assertEquals(new Read(NEXT, null), start("00:00(다"));
     }
+
+    @Test
+    void T_TYPE_8_spokenTimes() {
+        String[] texts = {"오후 2시", "2시", "8시", "9시", "12시", "오후 2시 반", "2시 30분", "아침 7시",
+            "저녁 7시", "밤 9시", "낮 12시", "낮 11시", "새벽 1시", "밤 2시", "밤 12시", "새벽 5시"};
+        int[] minutes = {840, 840, 1200, 540, 720, 870, 870, 420,
+            1140, 1260, 720, 660, NEXT + 60, NEXT + 120, NEXT, 300};
+        for (int i = 0; i < texts.length; i++) {
+            assertEquals(new Read(minutes[i], null), start(texts[i]), texts[i]);
+        }
+    }
+
+    @Test
+    void T_TYPE_11_afternoonNumbersAndReason() {
+        assertEquals(new Read(1170, "19:30으로 읽었어요"), start("730"));
+        assertEquals(new Read(1170, "19:30으로 읽었어요"), start("7:30"));
+        assertEquals(new Read(450, null), start("0730"));
+        assertEquals(new Read(870, null), start("오후 2:30"));
+        assertEquals(new Read(870, null), start("2시 30"));
+        assertEquals(new Read(840, "오전을 빼고 14:00으로 읽었어요"), start("오전 14시"));
+        assertEquals(new Read(720, null), start("아침 12시"));
+        assertEquals(new Read(NEXT + 5, "오전 12시는 밤 자정이라 00:05(다음 날)로 읽었어요"), start("오전 12시 3분"));
+        assertEquals(new Read(NEXT + 235, DAY_END), start("03:58(다음 날)"));
+    }
+
+    @Test
+    void E_TYPE_6_tailPastDayEnd() {
+        assertEquals(new Read(NEXT + 235, DAY_END), start("14:00(다음 날)"));
+        assertEquals(new Read(NEXT + 235, DAY_END), start("밤 4시(다음 날)"));
+    }
+
+    @Test
+    void E_TYPE_7_zeroAndLateNight() {
+        assertEquals(new Read(720, null), start("오후 0시"));
+        assertEquals(new Read(NEXT, null), start("밤 0시"));
+        assertEquals(new Read(1080, null), start("밤 6시"));
+        assertEquals(new Read(1380, null), start("밤 11시"));
+    }
 }
