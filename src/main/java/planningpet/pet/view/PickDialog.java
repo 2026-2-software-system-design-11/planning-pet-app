@@ -215,7 +215,7 @@ public final class PickDialog {
         return p;
     }
 
-    private static JPanel center(JComponent c) {
+    static JPanel center(JComponent c) {
         JPanel p = clear(new FlowLayout(FlowLayout.CENTER, 0, 0));
         p.add(c);
         p.setMaximumSize(new Dimension(Integer.MAX_VALUE, c.getPreferredSize().height));
