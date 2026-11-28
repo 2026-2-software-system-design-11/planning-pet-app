@@ -45,8 +45,8 @@ final class TrendChart extends JComponent {
 
     List<Bucket> buckets = List.of();
     /** 앱 날(06 1번). set 전에는 칸이 없어 읽지 않는다. */
-    private LocalDate today;
-    private boolean monthly;
+    LocalDate today;
+    boolean monthly;
     private int hover = -1;
 
     TrendChart() {

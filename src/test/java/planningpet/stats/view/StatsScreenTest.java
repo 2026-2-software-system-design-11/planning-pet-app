@@ -16,6 +16,7 @@ import java.awt.image.BufferedImage;
 import java.time.DayOfWeek;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -29,7 +30,9 @@ import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
 import planningpet.schedule.model.Category;
 import planningpet.schedule.model.Task;
+import planningpet.stats.model.Period;
 import planningpet.stats.model.Rate;
+import planningpet.stats.model.Stats;
 
 /** 통계 화면. 번호는 docs/porting/stats-screen.md S9h, S9i 2절. 그림을 견주지 않고 배치, 글, 점 색, 부품이 받은 값을 본다. */
 @ExtendWith(ThemeOn.class)
@@ -308,5 +311,53 @@ class StatsScreenTest {
         assertEquals("11/15 ~ 11/21", text(s));
         assertEquals(DayOfWeek.SUNDAY, s.period().from().getDayOfWeek());
         assertEquals("2026년 11월", text(m));
+    }
+
+    /** T-STAT-1 일정에 11-16 출석이 있는 앱 데이터. */
+    private static AppData attended() {
+        AppData data = Apps.data("2026-11-17T12:00", stat1());
+        data.setAttendDays(Set.of(d(16)));
+        return data;
+    }
+
+    @Test
+    void E_SBOARD_7_partsGetValuesOfThePeriod() {
+        AppData data = attended();
+        Stats stats = new Stats(data);
+        StatsScreen s = new StatsScreen(data);
+        for (boolean monthly : new boolean[] {false, true}) {
+            s.setMonthly(monthly);
+            Period p = s.period();
+            assertEquals(stats.trend(p), s.trend.buckets);
+            assertEquals(d(17), s.trend.today);
+            assertEquals(monthly, s.trend.monthly);
+            assertEquals(stats.byCategory(p), s.kinds.rates);
+            Rate r = stats.rate(p);
+            assertEquals(r, s.donut.rate);
+            assertEquals(List.of(r.done() + "개", (r.total() - r.done()) + "개", r.total() + "개"),
+                    List.of(s.doneRow.value, s.leftRow.value, s.totalRow.value));
+        }
+    }
+
+    @Test
+    void E_SBOARD_8_summaryIsThisWeekAndThisMonth() {
+        AppData data = attended();
+        Stats stats = new Stats(data);
+        Period week = Period.week(d(17), DayOfWeek.MONDAY);
+        Period month = Period.month(d(17));
+        StatsScreen s = new StatsScreen(data);
+        s.step(-1);
+        StatsScreen m = new StatsScreen(data);
+        m.setMonthly(true);
+        m.step(-1);
+        for (StatsScreen x : new StatsScreen[] {s, m}) {
+            assertEquals(List.of("이번 주", "(11/16 ~ 11/22)"), List.of(x.weekBox.name, x.weekBox.range));
+            assertEquals(stats.rate(week), x.weekBox.rate);
+            assertEquals(20, x.weekBox.points);
+            assertEquals(List.of("이번 달", "(2026년 11월)"), List.of(x.monthBox.name, x.monthBox.range));
+            assertEquals(stats.rate(month), x.monthBox.rate);
+            assertEquals(stats.points(month), x.monthBox.points);
+        }
+        assertEquals(new Rate(1, 2), s.weekBox.rate);
     }
 }
