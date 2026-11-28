@@ -59,6 +59,37 @@ class KindBarsTest {
         return b;
     }
 
+    /** 줄 가운데가 mid인 줄의 아이콘 자리(12, mid - 13, 26, 26)에 아이콘 색이 가장 많은 유형. */
+    private static Category iconIn(BufferedImage img, int mid) {
+        Category best = null;
+        int most = 0;
+        for (Category c : Category.values()) {
+            int[] b = box(img.getSubimage(12, mid - 13, 26, 26), StatsArt.look(c).ink(), 10);
+            int n = b[2] < 0 ? 0 : (b[2] - b[0]) * (b[3] - b[1]);
+            if (n > most) {
+                most = n;
+                best = c;
+            }
+        }
+        return best;
+    }
+
+    @Test
+    void eKind1CategoryOrder() {
+        Map<Category, Rate> m = new LinkedHashMap<>();
+        for (Category c : new Category[] {Category.OTHER, Category.PERSONAL, Category.PROJECT, Category.EXERCISE,
+            Category.STUDY}) {
+            m.put(c, new Rate(1, 2));
+        }
+        BufferedImage img = painted(m, 317, 248);
+        for (int i = 0; i < 5; i++) {
+            int mid = 5 + 46 * i + 23;
+            assertEquals(Category.values()[i], iconIn(img, mid), "줄 " + i);
+            int[] name = box(img.getSubimage(40, mid - 12, 80, 24), Theme.INK, 40);
+            assertEquals(52, 40 + name[0], 2, "줄 " + i + " 이름 왼쪽");
+        }
+    }
+
     @Test
     void T_STAT_6_noTasksSaysNone() {
         BufferedImage img = painted(thisWeek(Apps.data("2026-11-17T12:00")), 317, 172);

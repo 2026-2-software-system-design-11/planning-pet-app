@@ -62,10 +62,17 @@ final class KindBars extends JComponent {
             if (rate == null) {
                 continue;
             }
+            StatsArt.Look look = StatsArt.look(c);
+            int mid = y + rowH / 2;
             if (i > 0) {
                 g.setColor(LINE);
                 g.drawLine(6, y, w - 6, y);
             }
+            StatsArt.draw(g, look.icon(), 12, mid - 13, 26, look.ink());
+            g.setFont(Theme.bold(15));
+            FontMetrics fm = g.getFontMetrics();
+            g.setColor(Theme.INK);
+            g.drawString(c.label(), 12 + 26 + 14, mid + fm.getAscent() / 2 - 2);
             y += rowH;
             i++;
         }
