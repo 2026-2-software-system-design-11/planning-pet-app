@@ -257,7 +257,8 @@ public final class ShopPanel extends Card {
             cards.add(card);
         }
         if (list.isEmpty()) {
-            showEmpty("맞는 아이템이 없어요.");
+            showEmpty(ownedMode.isSelected() && data.getOwnedItems().isEmpty()
+                    ? "아직 가진 아이템이 없어요. 상점에서 사면 바로 방에 놓여요." : "맞는 아이템이 없어요.");
         }
         // 마지막 쪽의 남는 자리를 빈 칸으로 채워 카드 폭을 다른 쪽과 같게 둔다.
         for (int i = cards.getComponentCount(); i < per && !list.isEmpty(); i++) {
@@ -269,10 +270,7 @@ public final class ShopPanel extends Card {
         cards.repaint();
     }
 
-    /**
-     * 카드 자리에 가운데 맞춘 안내 글 하나를 둔다(13, {@code INK_SUB}). 맞는 아이템이 없을 때 쓰고, S7f(#586)가 가진 아이템이 없을 때의
-     * 글(E-SHOP-23)에도 같이 쓴다.
-     */
+    /** 카드 자리에 가운데 맞춘 안내 글 하나를 둔다(13, {@code INK_SUB}). 맞는 아이템이 없을 때와 가진 아이템이 없을 때 쓴다. */
     private void showEmpty(String text) {
         JLabel empty = new JLabel(text, SwingConstants.CENTER);
         empty.setFont(Theme.font(13));

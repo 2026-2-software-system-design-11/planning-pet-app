@@ -308,4 +308,23 @@ class ShopPanelTest {
         shop.shopMode.doClick();
         assertEquals(6, shop.cards.getComponentCount());
     }
+
+    @Test
+    void E_SHOP_23_nothingOwnedAndMenuStartsFromFirst() {
+        shop.ownedMode.doClick();
+        JLabel empty = (JLabel) shop.cards.getComponent(0);
+        assertEquals("아직 가진 아이템이 없어요. 상점에서 사면 바로 방에 놓여요.", empty.getText());
+        assertEquals(List.of(13, Theme.INK_SUB), List.of(empty.getFont().getSize(), empty.getForeground()));
+        data.setOwnedItems(Set.of(ItemId.values()));
+        shop.search.setText("없는");
+        assertEquals("맞는 아이템이 없어요.", ((JLabel) shop.cards.getComponent(0)).getText());
+        shop.search.setText("");
+        width(340);
+        shop.next.doClick();
+        shop.shopMode.doClick();
+        assertEquals("털실 공 보유 중, 뼈다귀 보유 중, 쿠션 보유 중", shown());
+        shop.next.doClick();
+        shop.ownedMode.doClick();
+        assertFalse(shop.prev.isEnabled());
+    }
 }
