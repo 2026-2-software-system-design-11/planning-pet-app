@@ -9,11 +9,14 @@ import java.awt.Graphics2D;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.RenderingHints;
+import java.util.Arrays;
 import java.util.List;
+import java.util.function.ToIntBiFunction;
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -117,6 +120,14 @@ public final class ShopPanel extends Card {
     private String category = "전체";
     /** 고른 아이템. 없으면 null이다. */
     private ItemId selected;
+    /** 제목과 내용으로 물음 창을 띄우고 고른 단추의 번호를 돌려준다(창을 닫으면 -1). 검사가 바꿔 끼운다. */
+    ToIntBiFunction<String, JOptionPane> ask = (title, pane) -> {
+        JDialog dialog = pane.createDialog(this, title);
+        pane.selectInitialValue();
+        dialog.setVisible(true);
+        dialog.dispose();
+        return Arrays.asList(pane.getOptions()).indexOf(pane.getValue());
+    };
     /** 카드 줄 맨 앞 아이템의 차례. */
     private int first;
 
@@ -369,13 +380,15 @@ public final class ShopPanel extends Card {
         refresh();
     }
 
-    /** 동작 단추(05 나의 방 입력 항목 12): 가진 아이템이면 놓거나 치운다(UC-16). */
+    /** 동작 단추(05 나의 방 입력 항목 12): 가진 아이템이면 놓거나 치우고, 아니면 구매 확인 창에서 구매하기(1)를 골랐을 때만 산다(D-85). */
     private void act() {
         if (selected == null) {
             return;
         }
         if (data.getOwnedItems().contains(selected)) {
             controller.toggle(selected);
+        } else if (ask.applyAsInt(BUY, buyPane(item(selected), data.getPoints())) == 1) {
+            controller.buy(selected);
         }
     }
 
