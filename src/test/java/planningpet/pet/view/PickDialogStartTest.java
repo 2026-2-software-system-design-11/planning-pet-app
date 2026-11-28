@@ -63,11 +63,20 @@ class PickDialogStartTest {
         assertEquals(List.of("저장", "닫기", "고름"), calls);
     }
 
+    /** 예시로 둘러보기(docs/porting/examples.md C5b E-PICK-12, pick.md E-PWIN-3). */
     @Test
-    void ePwin3ExamplesDoNothingYet() {
+    void ePick12Examples() {
+        failing = true;
         pick.examples.doClick();
         assertEquals(List.of(), pets());
-        assertEquals(List.of(), calls);
+        assertEquals(List.of(0, 0), List.of(data.getBook().getTasks().size(), data.getSampleIds().size()));
+        assertEquals(List.of("반려동물 고르기 저장에 실패해서 바꾸기 전으로 돌렸어요."), calls);
+        failing = false;
+        calls.clear();
+        pick.examples.doClick();
+        assertEquals(List.of("CAT 나비"), pets());
+        assertEquals(List.of(21, 21), List.of(data.getBook().getTasks().size(), data.getSampleIds().size()));
+        assertEquals(List.of("저장", "닫기", "고름"), calls);
     }
 
     @Test

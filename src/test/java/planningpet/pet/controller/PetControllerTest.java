@@ -88,7 +88,7 @@ class PetControllerTest {
 
     @Test
     void T_BRF_6_firstRunGreets() {
-        pets.choose(PetKind.DOG, "바둑이");
+        pets.choose(PetKind.DOG, "바둑이", false);
         app.onWindowShown();
         assertEquals(1, data.getPets().size());
         assertEquals(PetKind.DOG, data.getActiveKind());
@@ -98,7 +98,7 @@ class PetControllerTest {
 
     @Test
     void T_EX_3_emptyNameNoSamples() {
-        pets.choose(PetKind.CAT, "");
+        pets.choose(PetKind.CAT, "", false);
         app.onWindowShown();
         assertEquals("나비", data.activePet().getName());
         assertEquals(List.of(), data.getBook().getTasks());
@@ -108,7 +108,7 @@ class PetControllerTest {
 
     @Test
     void E_PET_6_chooseSaysNothing() {
-        pets.choose(PetKind.CAT, "콩");
+        pets.choose(PetKind.CAT, "콩", false);
         assertEquals("콩", data.activePet().getName());
         assertEquals(0, data.activePet().getExp());
         assertEquals(Pose.SIT, data.activePet().getPose());
@@ -124,7 +124,7 @@ class PetControllerTest {
         data.addPet(new PetState(PetKind.CAT, "나비"));
         data.addPet(new PetState(PetKind.DOG, "바둑이"));
         data.setActiveKind(PetKind.DOG);
-        pets.choose(PetKind.CAT, "콩");
+        pets.choose(PetKind.CAT, "콩", false);
         assertEquals(1, data.getPets().size());
         assertEquals("콩", data.pet(PetKind.CAT).getName());
         assertEquals(PetKind.CAT, data.getActiveKind());
@@ -133,7 +133,7 @@ class PetControllerTest {
     @Test
     void E_PET_13_chooseSaveFails() {
         failing = true;
-        pets.choose(PetKind.DOG, "바둑이");
+        pets.choose(PetKind.DOG, "바둑이", false);
         assertEquals(List.of(), data.getPets());
         assertNull(data.getActiveKind());
         assertEquals(List.of("반려동물 고르기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);

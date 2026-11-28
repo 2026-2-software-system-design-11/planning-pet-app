@@ -52,6 +52,21 @@ public final class Examples {
         return new SampleLook(t.getTitle(), t.getStartTime(), t.isNextDay(), t.getMemo(), t.getDate());
     }
 
+    /**
+     * 06 31번(D-94). 사용자가 제목, 시작 시각(다음 날 포함), 메모, 날짜 가운데 하나라도 고친 예시인가. 체크, 유형, 걸리는 시간은 보지
+     * 않는다. sampleLooks에 모양이 없으면 고치지 않은 것이다(프로토타입과 같다).
+     */
+    public static boolean edited(AppData data, Task t) {
+        SampleLook was = data.getSampleLooks().get(t.getId());
+        return was != null && !was.equals(look(t));
+    }
+
+    /** 남은 예시 일정: sampleIds에 있고 아직 있으며 고치지 않은 일정(06 31번). 홈의 예시 띠, 설정의 수, 예시 지우기가 쓴다. */
+    public static List<Task> samples(AppData data) {
+        return data.getBook().getTasks().stream()
+                .filter(t -> data.getSampleIds().contains(t.getId()) && !edited(data, t)).toList();
+    }
+
     /** 고정 일정(학업) 75분을 그 주 첫날부터 4주 동안 고른 요일마다 넣는다. */
     private static void lecture(TaskBook book, Set<String> ids, String title, LocalDate week, int hour,
             DayOfWeek... days) {
