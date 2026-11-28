@@ -7,6 +7,11 @@ import java.awt.FontMetrics;
 import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Point;
+import java.awt.Rectangle;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
@@ -15,12 +20,14 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JComponent;
+import planningpet.common.view.Card;
 import planningpet.common.view.Theme;
 import planningpet.stats.model.Bucket;
+import planningpet.stats.model.Rate;
 
 /**
  * 날짜별 일정 완료 추이(05 통계, D-55). 칸은 주간이면 하루, 월간이면 한 주다. 막대는 끝낸 수, 선은 완료율이다.
- * 오늘이 든 칸은 막대를 진하게, 아래 날짜를 알약으로 강조한다.
+ * 오늘이 든 칸은 막대를 진하게, 아래 날짜를 알약으로 강조한다. 마우스를 올린 칸에 말풍선을 띄운다.
  * 오늘 뒤의 칸은 세지 않으므로(D-55) 막대와 점이 없고 날짜를 흐리게 쓴다.
  */
 final class TrendChart extends JComponent {
@@ -33,26 +40,65 @@ final class TrendChart extends JComponent {
     private static final int RIGHT = 10;
     private static final int TOP = 44;
     private static final int BOTTOM = 44;
+    /** 말풍선 꼬리 길이. */
+    private static final int TAIL = 8;
 
     private List<Bucket> buckets = List.of();
     /** 앱 날(06 1번). set 전에는 칸이 없어 읽지 않는다. */
     private LocalDate today;
     private boolean monthly;
+    private int hover = -1;
 
     TrendChart() {
         setPreferredSize(new Dimension(320, 200));
         setMinimumSize(new Dimension(200, 150));
+        MouseAdapter m = new MouseAdapter() {
+            @Override
+            public void mouseMoved(MouseEvent e) {
+                setHover(columnAt(e.getPoint()));
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                setHover(-1);
+            }
+        };
+        addMouseListener(m);
+        addMouseMotionListener(m);
     }
 
     void set(List<Bucket> buckets, LocalDate today, boolean monthly) {
         this.buckets = buckets;
         this.today = today;
         this.monthly = monthly;
+        hover = -1;
         repaint();
+    }
+
+    /** 마우스를 올린 칸. 없으면 -1. */
+    int hover() {
+        return hover;
+    }
+
+    void setHover(int i) {
+        if (i != hover) {
+            hover = i;
+            repaint();
+        }
     }
 
     boolean empty() {
         return buckets.stream().allMatch(b -> b.rate().total() == 0);
+    }
+
+    /** 마우스 자리의 칸. 오늘 뒤 칸도 칸이다(05 통계, 프로토타입과 일부러 다름). 없으면 -1. */
+    private int columnAt(Point p) {
+        if (buckets.isEmpty() || p.x < LEFT || p.x >= getWidth() - RIGHT) {
+            return -1;
+        }
+        double col = (double) (getWidth() - LEFT - RIGHT) / buckets.size();
+        int i = (int) ((p.x - LEFT) / col);
+        return i >= 0 && i < buckets.size() ? i : -1;
     }
 
     private boolean counted(Bucket b) {
@@ -61,6 +107,24 @@ final class TrendChart extends JComponent {
 
     private boolean holdsToday(Bucket b) {
         return !today.isBefore(b.from()) && !today.isAfter(b.to());
+    }
+
+    /** 말풍선의 첫 줄. 주간은 "11/20 (금)", 월간은 "11/16 ~ 11/22". */
+    String label(Bucket b) {
+        if (!monthly) {
+            return md(b.from()) + " (" + WEEK.charAt(b.from().getDayOfWeek().getValue() - 1) + ")";
+        }
+        return b.from().equals(b.to()) ? md(b.from()) : md(b.from()) + " ~ " + md(b.to());
+    }
+
+    /** 칸 i의 말풍선 글(05 통계). */
+    List<String> tip(int i) {
+        Bucket b = buckets.get(i);
+        Rate r = b.rate();
+        if (r.total() == 0) {
+            return List.of(label(b), "셀 일정이 없어요");
+        }
+        return List.of(label(b), "완료 " + r.done() + "개 / 전체 " + r.total() + "개", "완료율 " + r.percent() + "%");
     }
 
     private static String md(LocalDate d) {
@@ -135,6 +199,10 @@ final class TrendChart extends JComponent {
             fm = g.getFontMetrics();
             g.setColor(Theme.INK_SUB);
             g.drawString(StatsArt.NONE, (x0 + x1 - fm.stringWidth(StatsArt.NONE)) / 2, (y0 + y1) / 2 + fm.getAscent() / 2);
+            // 빈 기간에도 올린 칸의 말풍선을 바닥선 위에 띄운다(05 통계, 프로토타입과 일부러 다름).
+            if (hover >= 0 && hover < buckets.size()) {
+                bubble(g, tip(hover), x0 + col * (hover + 0.5), y1);
+            }
             g.dispose();
             return;
         }
@@ -181,6 +249,12 @@ final class TrendChart extends JComponent {
                 idx.add(i);
             }
         }
+        if (hover >= 0 && idx.contains(hover)) {
+            double[] p = pts.get(idx.indexOf(hover));
+            g.setColor(Theme.MINT_LINE);
+            g.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1f, new float[] {3, 3}, 0));
+            g.drawLine((int) p[0], (int) p[1] + 7, (int) p[0], y1);
+        }
         g.setColor(LINE);
         g.setStroke(new BasicStroke(2.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         for (int i = 1; i < pts.size(); i++) {
@@ -190,16 +264,74 @@ final class TrendChart extends JComponent {
         fm = g.getFontMetrics();
         for (int k = 0; k < pts.size(); k++) {
             double[] p = pts.get(k);
-            double rr = 5;
+            int i = idx.get(k);
+            boolean on = i == hover;
+            double rr = on ? 6.5 : 5;
+            if (on) {
+                g.setColor(new Color(0x22, 0xBE, 0x8E, 50));
+                g.fill(new Ellipse2D.Double(p[0] - 11, p[1] - 11, 22, 22));
+            }
             g.setColor(Color.WHITE);
             g.fill(new Ellipse2D.Double(p[0] - rr, p[1] - rr, rr * 2, rr * 2));
             g.setColor(LINE);
-            g.setStroke(new BasicStroke(2.4f));
+            g.setStroke(new BasicStroke(on ? 3f : 2.4f));
             g.draw(new Ellipse2D.Double(p[0] - rr, p[1] - rr, rr * 2, rr * 2));
-            String s = buckets.get(idx.get(k)).rate().percent() + "%";
-            halo(g, s, (int) p[0] - fm.stringWidth(s) / 2, (int) (p[1] - rr - 6));
+            if (!on) {
+                String s = buckets.get(i).rate().percent() + "%";
+                halo(g, s, (int) p[0] - fm.stringWidth(s) / 2, (int) (p[1] - rr - 6));
+            }
+        }
+        if (hover >= 0 && hover < buckets.size()) {
+            int k = idx.indexOf(hover);
+            double px = x0 + col * (hover + 0.5);
+            double py = k >= 0 ? pts.get(k)[1] : y1;
+            bubble(g, tip(hover), px, py);
         }
         g.dispose();
+    }
+
+    /** 점 (px, py)에 다는 말풍선 상자. 점 위에 두고 위에 자리가 없으면 점 아래에 둔다. 양옆은 칸 끝에서 2 안이다. */
+    Rectangle tipBox(FontMetrics fm, List<String> lines, double px, double py) {
+        int bw = lines.stream().mapToInt(fm::stringWidth).max().orElse(0) + 24;
+        int bh = fm.getHeight() * lines.size() + 14;
+        int bx = (int) Math.max(2, Math.min(getWidth() - bw - 2, px - bw / 2.0));
+        boolean above = py - 12 - TAIL - bh >= 0;
+        return new Rectangle(bx, above ? (int) (py - 12 - TAIL - bh) : (int) (py + 12 + TAIL), bw, bh);
+    }
+
+    /** 점 위에 꼬리 달린 말풍선. 첫 줄은 굵게 쓴다. */
+    private void bubble(Graphics2D g, List<String> lines, double px, double py) {
+        g.setFont(Theme.font(12));
+        FontMetrics fm = g.getFontMetrics();
+        Rectangle r = tipBox(fm, lines, px, py);
+        boolean above = r.y < py;
+        Card.shadow(g, r.x, r.y, r.width, r.height, 12);
+        Path2D t = new Path2D.Double();
+        double tx = Math.max(r.x + 12, Math.min(r.x + r.width - 12, px));
+        if (above) {
+            t.moveTo(tx - 7, r.y + r.height - 1);
+            t.lineTo(tx, r.y + r.height + TAIL);
+            t.lineTo(tx + 7, r.y + r.height - 1);
+        } else {
+            t.moveTo(tx - 7, r.y + 1);
+            t.lineTo(tx, r.y - TAIL);
+            t.lineTo(tx + 7, r.y + 1);
+        }
+        t.closePath();
+        Area a = new Area(new RoundRectangle2D.Double(r.x, r.y, r.width, r.height, 12, 12));
+        a.add(new Area(t));
+        g.setColor(Color.WHITE);
+        g.fill(a);
+        g.setColor(new Color(0xCFE3EA));
+        g.setStroke(new BasicStroke(1.1f));
+        g.draw(a);
+        int y = r.y + 7 + fm.getAscent();
+        for (int i = 0; i < lines.size(); i++) {
+            g.setFont(i == 0 ? Theme.bold(12) : Theme.font(12));
+            g.setColor(Theme.INK);
+            g.drawString(lines.get(i), r.x + 12, y);
+            y += fm.getHeight();
+        }
     }
 
     /** 막대 안 숫자의 세로 가운데. 아래쪽에 두되 완료율 점과 겹치면 막대 위쪽이나 바닥 쪽으로 비킨다. */
