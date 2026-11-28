@@ -175,6 +175,38 @@ class CharacterDressTest {
     }
 
     @Test
+    void eLeave3ApplyFailsStays() {
+        CharacterScreen s = screen(130);
+        card(s, 1).doClick(0);
+        store.failing = true;
+        assertFalse(s.confirmLeave());
+        assertEquals(List.of("펫 꾸미기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
+        assertEquals(List.of(Map.of(Slot.NECK, WearId.BASIC_NECKLACE), Map.of(Slot.NECK, WearId.RIBBON_NECKLACE)),
+                List.of(data.activePet().getWear(), s.draft));
+    }
+
+    @Test
+    void eLeave4Discard() {
+        CharacterScreen s = screen(130);
+        card(s, 1).doClick(0);
+        answer = 1;
+        assertTrue(s.confirmLeave());
+        assertEquals(List.of(Map.of(Slot.NECK, WearId.BASIC_NECKLACE), 0, true), List.of(s.draft, store.saves, card(s, 0).on));
+    }
+
+    @Test
+    void eLeave5CancelOrClose() {
+        CharacterScreen s = screen(130);
+        card(s, 1).doClick(0);
+        for (int a : new int[] {2, JOptionPane.CLOSED_OPTION}) {
+            answer = a;
+            assertFalse(s.confirmLeave());
+            assertEquals(List.of(Map.of(Slot.NECK, WearId.RIBBON_NECKLACE), 0), List.of(s.draft, store.saves));
+        }
+        assertEquals(2, asked.size());
+    }
+
+    @Test
     void eLeave7PaneContent() {
         JOptionPane pane = CharacterScreen.leavePane();
         assertEquals(List.of("꾸미기", "입혀 본 장신구를 적용할까요?", JOptionPane.QUESTION_MESSAGE, "적용"),
