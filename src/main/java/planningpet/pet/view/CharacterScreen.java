@@ -336,6 +336,9 @@ final class CharacterScreen extends JPanel {
                 options[0]);
     }
 
+    /** 이름 변경 창의 제목(05). */
+    static final String RENAME = "이름 변경";
+
     /**
      * 이름 변경 창의 내용(05): 지금 이름이 든 칸(12열, 10자까지, 창이 뜨면 초점), 흐린 안내, 취소와 저장. 처음 단추는 저장이다
      * (계획 Q4).
@@ -354,6 +357,15 @@ final class CharacterScreen extends JPanel {
     /** 이름 변경 창 내용의 이름 칸. */
     static JTextField nameField(JOptionPane pane) {
         return (JTextField) ((JPanel) pane.getMessage()).getComponent(0);
+    }
+
+    /** 저장(1)이면 칸의 글로 rename을 부른다(06 30번). 취소와 창 닫기(-1)는 바꾸지 않는다. 저장 실패는 rename이 되돌리고 알린다. */
+    private void askRename() {
+        PetState p = data.activePet();
+        JOptionPane pane = renamePane(p);
+        if (ask.applyAsInt(RENAME, pane) == 1) {
+            pets.rename(p.getKind(), nameField(pane).getText());
+        }
     }
 
     /** width 폭의 이름 줄에서 단추, 발자국과 그 사이, 띄움 8, 작은 종류를 뺀 폭에 이름을 맞춘다. */
@@ -405,6 +417,7 @@ final class CharacterScreen extends JPanel {
         rename.setIcon(Icons.icon(Icons.Kind.PENCIL, 16, Theme.ICON));
         rename.setIconTextGap(6);
         rename.setBorder(BorderFactory.createEmptyBorder(6, 12, 8, 14));
+        rename.addActionListener(e -> askRename());
         kindTag.setFont(Theme.font(14));
         kindTag.setForeground(Theme.INK_SUB);
         JPanel nameRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
