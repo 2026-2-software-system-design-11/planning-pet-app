@@ -1,0 +1,46 @@
+package planningpet.stats.view;
+
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.awt.Dimension;
+import java.awt.Rectangle;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import planningpet.common.view.Card;
+import planningpet.common.view.Snap;
+import planningpet.common.view.ThemeOn;
+
+/** 통계 화면 틀. 번호는 docs/porting/stats-screen.md S9h 2절. 그림을 견주지 않고 배치, 글, 점 색을 본다. */
+@ExtendWith(ThemeOn.class)
+class StatsScreenTest {
+    /** 카드 판 w x h의 화면(여백 8, 8, 8, 12)을 창 없이 배치한다. */
+    private static StatsScreen screen(int w, int h) {
+        StatsScreen s = new StatsScreen();
+        Snap.layOut(s, w + 20, h + 16);
+        return s;
+    }
+
+    private static Card[] cards(StatsScreen s) {
+        return new Card[] {s.rateCard, s.trendCard, s.kindCard, s.summaryCard};
+    }
+
+    @Test
+    void E_SBOARD_1_cardsSplitTheBoard() {
+        StatsScreen s = screen(784, 540);
+        Rectangle[] small = {new Rectangle(8, 8, 351, 280), new Rectangle(371, 8, 420, 280),
+            new Rectangle(8, 300, 351, 247), new Rectangle(371, 300, 420, 247)};
+        StatsScreen big = screen(1200, 800);
+        Rectangle[] wide = {new Rectangle(8, 8, 534, 423), new Rectangle(554, 8, 653, 423),
+            new Rectangle(8, 443, 534, 364), new Rectangle(554, 443, 653, 364)};
+        StatsScreen none = new StatsScreen();
+        assertDoesNotThrow(() -> Snap.layOut(none, 0, 0));
+        for (int i = 0; i < 4; i++) {
+            assertEquals(small[i], cards(s)[i].getBounds());
+            assertEquals(wide[i], cards(big)[i].getBounds());
+            assertEquals(new Rectangle(0, 0, 0, 0), cards(none)[i].getBounds());
+            assertEquals(new Dimension(100, 100), cards(s)[i].getPreferredSize());
+            assertEquals(new Dimension(100, 100), cards(s)[i].getMinimumSize());
+        }
+    }
+}
