@@ -47,6 +47,8 @@ public final class SettingsScreen extends JPanel {
     /** D-91. 한 주 시작. 기본은 월요일. */
     final JRadioButton monday = new JRadioButton("월요일", true);
     final JRadioButton sunday = new JRadioButton("일요일");
+    /** D-102. 켜면 목록 줄을 한 번 누를 때 시각 고치기 창이 뜬다(docs/porting/list-click.md C3a). */
+    final JCheckBox listClickTime = new JCheckBox("줄을 한 번 누르면 시각 고치기 창 열기");
     /** D-74. 예시 일정을 한 번에 지운다. 예시가 없으면 흐리다. */
     final JButton sampleButton = new JButton("예시 지우기");
     final JLabel sampleCount = Ui.hint("");
@@ -91,6 +93,10 @@ public final class SettingsScreen extends JPanel {
         line(new JLabel(), Ui.hint("달력, 일정관리, 통계의 한 주가 이 요일부터 시작해요"));
         monday.addActionListener(e -> settings.setWeekStart(DayOfWeek.MONDAY));
         sunday.addActionListener(e -> settings.setWeekStart(DayOfWeek.SUNDAY));
+        line(new JLabel("<html><b>목록 누르기</b></html>"), listClickTime);
+        line(new JLabel(), Ui.hint("켜면 홈과 일정관리 목록에서 줄을 한 번 누를 때 시각 고치기 창이 떠요. 모든 칸은 연필 단추로 고쳐요."
+                + " 끄면 두 번 누를 때 수정 창이 떠요."));
+        listClickTime.addActionListener(e -> settings.setListClickTime(listClickTime.isSelected()));
         sampleButton.addActionListener(e -> clearSamples.run());
         line(new JLabel("<html><b>예시 일정</b></html>"), Ui.flow(sampleButton, sampleCount));
         line(new JLabel("<html><b>버전</b></html>"), new JLabel(VERSION));
@@ -107,6 +113,7 @@ public final class SettingsScreen extends JPanel {
             autostart.setSelected(os.registered());
         }
         calendarFixed.setSelected(data.isCalendarFixed());
+        listClickTime.setSelected(data.isListClickTime());
         monday.setSelected(data.getWeekStart() == DayOfWeek.MONDAY);
         sunday.setSelected(data.getWeekStart() == DayOfWeek.SUNDAY);
         int count = samples.getAsInt();
