@@ -3,7 +3,6 @@ package planningpet.stats.view;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.BorderLayout;
@@ -91,14 +90,12 @@ class StatsScreenTest {
     }
 
     @Test
-    void E_SBOARD_3_pawsOnThreeCards() {
+    void E_SBOARD_3_pawsOnAllFourCards() {
         StatsScreen s = screen(784, 540);
-        for (Card c : new Card[] {s.rateCard, s.kindCard, s.summaryCard}) {
+        for (Card c : cards(s)) {
             assertEquals(new Dimension(46, 34), east(c).getSize());
             assertEquals(34, title(c).getHeight());
         }
-        assertNull(east(s.trendCard));
-        assertEquals(30, title(s.trendCard).getHeight());
         BufferedImage img = Snap.paint((JComponent) east(s.rateCard));
         int[] b = KindBarsTest.box(img, Theme.MINT_SELECTED, 0);
         assertTrue(b[0] >= 4 && b[1] >= 0 && b[2] <= 40 && b[3] <= 32);

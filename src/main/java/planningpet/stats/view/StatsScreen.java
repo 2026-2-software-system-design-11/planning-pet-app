@@ -72,8 +72,11 @@ public final class StatsScreen extends JPanel {
         add(c, k);
     }
 
-    /** 카드 제목 줄: 그림 아이콘 30, 아주 굵은 21 제목, "?" 설명, 오른쪽 장식(디자인 시스템 10절). */
-    private static JPanel title(Icon icon, String text, String help, JComponent east) {
+    /**
+     * 카드 제목 줄: 그림 아이콘 30, 아주 굵은 21 제목, "?" 설명, 오른쪽 위 발자국(디자인 시스템 10절). 프로토타입은 추이 카드에 발자국을
+     * 두지 않았고 카드 넷에 두는 것은 프로토타입과 일부러 다름이다(docs/porting/stats-screen.md S9h).
+     */
+    private static JPanel title(Icon icon, String text, String help) {
         JPanel row = new JPanel(new BorderLayout(10, 0));
         JLabel label = new JLabel(text, icon, SwingConstants.LEFT);
         label.setIconTextGap(10);
@@ -86,9 +89,7 @@ public final class StatsScreen extends JPanel {
         left.add(label);
         left.add(q);
         row.add(left, BorderLayout.WEST);
-        if (east != null) {
-            row.add(east, BorderLayout.EAST);
-        }
+        row.add(paws(), BorderLayout.EAST);
         return row;
     }
 
@@ -116,7 +117,7 @@ public final class StatsScreen extends JPanel {
 
     private Card rateCard() {
         Card c = card();
-        c.add(title(art(StatsArt.Kind.TARGET), "계획 달성률", HELP_RATE, paws()), BorderLayout.NORTH);
+        c.add(title(art(StatsArt.Kind.TARGET), "계획 달성률", HELP_RATE), BorderLayout.NORTH);
         rateBody.add(rateData, "data");
         rateBody.add(rateEmpty, "empty");
         c.add(rateBody, BorderLayout.CENTER);
@@ -147,7 +148,7 @@ public final class StatsScreen extends JPanel {
 
     private Card trendCard() {
         Card c = card();
-        c.add(title(Icons.icon(Icons.Kind.CALENDAR, 30, Theme.ICON), "날짜별 일정 완료 추이", HELP_TREND, null),
+        c.add(title(Icons.icon(Icons.Kind.CALENDAR, 30, Theme.ICON), "날짜별 일정 완료 추이", HELP_TREND),
                 BorderLayout.NORTH);
         c.add(trend, BorderLayout.CENTER);
         return c;
@@ -155,14 +156,14 @@ public final class StatsScreen extends JPanel {
 
     private Card kindCard() {
         Card c = card();
-        c.add(title(art(StatsArt.Kind.PIE), "일정 유형별 달성률", HELP_KIND, paws()), BorderLayout.NORTH);
+        c.add(title(art(StatsArt.Kind.PIE), "일정 유형별 달성률", HELP_KIND), BorderLayout.NORTH);
         c.add(kinds, BorderLayout.CENTER);
         return c;
     }
 
     private Card summaryCard() {
         Card c = card();
-        c.add(title(art(StatsArt.Kind.SWAP), "주간과 월간 요약", HELP_SUM, paws()), BorderLayout.NORTH);
+        c.add(title(art(StatsArt.Kind.SWAP), "주간과 월간 요약", HELP_SUM), BorderLayout.NORTH);
         JPanel two = new JPanel(new GridLayout(1, 2, 14, 0));
         two.add(weekBox);
         two.add(monthBox);
