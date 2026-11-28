@@ -2,12 +2,14 @@ package planningpet.stats.view;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import planningpet.common.view.Icons;
 import planningpet.common.view.Snap;
@@ -41,6 +43,19 @@ class StatRowTest {
             }
         }
         return b;
+    }
+
+    /** 아이콘 자리(10, 8, 20, 20)에 청록 픽셀이 있는지. */
+    private static boolean mintIcon(BufferedImage img) {
+        for (int y = 8; y < 28; y++) {
+            for (int x = 10; x < 30; x++) {
+                Color c = new Color(img.getRGB(x, y));
+                if (c.getRed() < 0x60 && c.getGreen() > 0xA0) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** 줄 바탕 위 (10, 8)에 크기 20으로 그린 아이콘의 픽셀. */
@@ -95,8 +110,32 @@ class StatRowTest {
 
     @Test
     void eSrow4NarrowRow() {
-        int nameEnd = ink(row(StatRow.DONE, "완료한 일정", "", 149))[2];
-        assertTrue(nameEnd <= ink(row(StatRow.DONE, "", "120개", 149))[0] - 3, "120개는 겹치지 않는다");
-        assertTrue(nameEnd > ink(row(StatRow.DONE, "", "1000개", 149))[0], "1000개는 이름과 겹친다");
+        int[] alone = ink(row(StatRow.DONE, "완료한 일정", "", 149));
+        BufferedImage roomy = row(StatRow.DONE, "완료한 일정", "120개", 149);
+        assertTrue(mintIcon(roomy), "120개는 아이콘이 남는다");
+        assertEquals(alone[0], ink(roomy)[0], "120개는 이름 자리가 그대로");
+        for (String v : List.of("200개", "1000개")) {
+            BufferedImage img = row(StatRow.DONE, "완료한 일정", v, 149);
+            int start = ink(img)[0];
+            assertFalse(mintIcon(img), v + "는 아이콘을 뺀다");
+            assertTrue(start >= 10 && start <= 12, v + " 이름 왼쪽 " + start);
+            assertTrue(start + alone[2] - alone[0] < ink(row(StatRow.DONE, "", v, 149))[0], v + " 이름과 값이 떨어진다");
+        }
+    }
+
+    @Test
+    void eSrow5SmallerWords() {
+        int[] full = ink(row(StatRow.DONE, "완료한 일정", "1000개", 149));
+        BufferedImage img = row(StatRow.DONE, "완료한 일정", "1000개", 130);
+        int[] small = ink(img);
+        assertFalse(mintIcon(img), "아이콘을 뺀다");
+        assertTrue(small[0] >= 10 && small[0] <= 12, "이름 왼쪽 " + small[0]);
+        assertTrue(small[3] - small[1] < full[3] - full[1], "한 단계 작은 글");
+        boolean gap = false;
+        for (int x = small[0] + 45; x < small[2] - 40; x++) {
+            BufferedImage col = img.getSubimage(x, 0, 1, img.getHeight());
+            gap |= ink(col)[2] < 0;
+        }
+        assertTrue(gap, "작게 한 이름과 값 사이에 빈 칸이 있다");
     }
 }

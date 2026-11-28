@@ -40,19 +40,32 @@ final class StatRow extends JComponent {
         g.draw(new RoundRectangle2D.Double(1, 1, w - 1, h - 1, h, h));
         int s = 20;
         int iy = 1 + (h - s) / 2;
-        switch (kind) {
-            case DONE -> Icons.draw(g, Icons.Kind.CHECK, 10, iy, s, Theme.MINT_DEEP);
-            case LEFT -> StatsArt.draw(g, StatsArt.Kind.RING, 10, iy, s, Theme.MINT_DEEP);
-            default -> Icons.draw(g, Icons.Kind.CALENDAR, 10, iy, s, Theme.SATURDAY);
+        // 좁은 줄(O2, 05와 06이 정하지 않음, 페르소나 투표 전 잠정, 프로토타입과 일부러 다름): 이름과 값 사이가 띄어쓰기
+        // 한 칸보다 좁으면 아이콘을 빼고, 그래도 좁으면 두 글을 한 단계 작게 한다. 화면 머리 부제와 같은 꼴이다.
+        boolean icon = fits(g, 10 + s + 7, w);
+        int down = icon || fits(g, 10, w) ? 0 : 1;
+        if (icon) {
+            switch (kind) {
+                case DONE -> Icons.draw(g, Icons.Kind.CHECK, 10, iy, s, Theme.MINT_DEEP);
+                case LEFT -> StatsArt.draw(g, StatsArt.Kind.RING, 10, iy, s, Theme.MINT_DEEP);
+                default -> Icons.draw(g, Icons.Kind.CALENDAR, 10, iy, s, Theme.SATURDAY);
+            }
         }
-        g.setFont(Theme.bold(13));
+        g.setFont(Theme.bold(13 - down));
         FontMetrics fm = g.getFontMetrics();
         int base = 1 + (h + fm.getAscent() - fm.getDescent()) / 2;
         g.setColor(Theme.INK);
-        g.drawString(name, 10 + s + 7, base);
-        g.setFont(Theme.heavy(15));
+        g.drawString(name, icon ? 10 + s + 7 : 10, base);
+        g.setFont(Theme.heavy(15 - down));
         fm = g.getFontMetrics();
         g.drawString(value, w - 10 - fm.stringWidth(value), base);
         g.dispose();
+    }
+
+    /** 이름을 left에 둘 때 이름 끝과 값 사이가 띄어쓰기 한 칸 이상인지. w는 알약 폭이다. */
+    private boolean fits(Graphics2D g, int left, int w) {
+        FontMetrics n = g.getFontMetrics(Theme.bold(13));
+        FontMetrics v = g.getFontMetrics(Theme.heavy(15));
+        return left + n.stringWidth(name) + n.stringWidth(" ") <= w - 10 - v.stringWidth(value);
     }
 }
