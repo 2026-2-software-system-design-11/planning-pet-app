@@ -4,8 +4,10 @@ import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FontMetrics;
+import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 import java.time.LocalDate;
 import java.util.List;
@@ -14,11 +16,15 @@ import planningpet.common.view.Theme;
 import planningpet.stats.model.Bucket;
 
 /**
- * 날짜별 일정 완료 추이(05 통계, D-55). 칸은 주간이면 하루, 월간이면 한 주다.
- * 오늘이 든 칸은 아래 날짜를 알약으로 강조한다. 오늘 뒤의 칸은 세지 않으므로(D-55) 날짜를 흐리게 쓴다.
+ * 날짜별 일정 완료 추이(05 통계, D-55). 칸은 주간이면 하루, 월간이면 한 주다. 막대는 끝낸 수, 선은 완료율이다.
+ * 오늘이 든 칸은 막대를 진하게, 아래 날짜를 알약으로 강조한다.
+ * 오늘 뒤의 칸은 세지 않으므로(D-55) 막대와 점이 없고 날짜를 흐리게 쓴다.
  */
 final class TrendChart extends JComponent {
     static final String WEEK = "월화수목금토일";
+    /** 막대 채움. 예시의 옅은 민트와 오늘 칸의 진한 민트. */
+    private static final Color BAR_TOP = new Color(0xCDF3E6);
+    private static final Color BAR_BOTTOM = new Color(0xB4ECDA);
     private static final int LEFT = 46;
     private static final int RIGHT = 10;
     private static final int TOP = 44;
@@ -123,6 +129,29 @@ final class TrendChart extends JComponent {
             fm = g.getFontMetrics();
             g.setColor(Theme.INK_SUB);
             g.drawString(StatsArt.NONE, (x0 + x1 - fm.stringWidth(StatsArt.NONE)) / 2, (y0 + y1) / 2 + fm.getAscent() / 2);
+            g.dispose();
+            return;
+        }
+
+        // 막대: 끝낸 수. 가장 큰 막대가 높이의 3분의 2쯤 오게 한다(완료율 선과 겹치지 않게).
+        int most = buckets.stream().mapToInt(b -> b.rate().done()).max().orElse(0);
+        double unit = (y1 - y0) * 0.66 / Math.max(1, most);
+        double bw = Math.min(col * 0.52, 44);
+        for (int i = 0; i < buckets.size(); i++) {
+            Bucket b = buckets.get(i);
+            if (!counted(b) || b.rate().total() == 0) {
+                continue;
+            }
+            int cx = (int) (x0 + col * (i + 0.5));
+            int done = b.rate().done();
+            double bh = done * unit;
+            boolean mark = holdsToday(b);
+            if (bh > 0) {
+                Path2D bar = topRounded(cx - bw / 2, y1 - bh, bw, bh, Math.min(8, bh));
+                g.setPaint(mark ? new GradientPaint(0, (float) (y1 - bh), Theme.MINT_TOP, 0, y1, Theme.MINT_DEEP)
+                        : new GradientPaint(0, (float) (y1 - bh), BAR_TOP, 0, y1, BAR_BOTTOM));
+                g.fill(bar);
+            }
         }
         g.dispose();
     }
@@ -133,5 +162,18 @@ final class TrendChart extends JComponent {
 
     private static Color fade(Color c) {
         return new Color(c.getRed(), c.getGreen(), c.getBlue(), 102);
+    }
+
+    /** 위 두 모서리만 둥근 막대. */
+    private static Path2D topRounded(double x, double y, double w, double h, double r) {
+        Path2D p = new Path2D.Double();
+        p.moveTo(x, y + h);
+        p.lineTo(x, y + r);
+        p.quadTo(x, y, x + r, y);
+        p.lineTo(x + w - r, y);
+        p.quadTo(x + w, y, x + w, y + r);
+        p.lineTo(x + w, y + h);
+        p.closePath();
+        return p;
     }
 }

@@ -18,6 +18,8 @@ import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
@@ -25,12 +27,14 @@ import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.schedule.model.Category;
 import planningpet.schedule.model.Task;
+import planningpet.stats.model.Bucket;
 import planningpet.stats.model.Period;
+import planningpet.stats.model.Rate;
 import planningpet.stats.model.Stats;
 
 /**
- * 추이 칸 틀. 번호는 docs/porting/stats-screen.md S9c 2절. 따로 적지 않으면 칸은 397x200이다.
- * 그림을 프로토타입과 견주지 않고, 적힌 값으로 그린 글과 자리를 칸이 그린 픽셀과 맞춘다.
+ * 추이 칸. 번호는 docs/porting/stats-screen.md S9c, S9d 2절. 따로 적지 않으면 칸은 397x200이다.
+ * 그림을 프로토타입과 견주지 않고, S9c는 적힌 값으로 그린 글과 자리를, S9d는 적힌 자리의 점 색을 본다.
  */
 class TrendChartTest {
     private static final int W = 397;
@@ -268,6 +272,51 @@ class TrendChartTest {
                     }
                 }
                 assertEquals(cx[i], (left + right) / 2.0, 1.5, (p.monthly() ? "월간 " : "주간 ") + i);
+            }
+        }
+    }
+
+    /** 11-16(월)부터 일곱 날 칸을 700x200에 그린다. rates는 칸마다 끝낸 수와 셀 일정 수이고 모자란 칸은 0 / 0이다. */
+    private static BufferedImage bars(LocalDate today, int... rates) {
+        List<Bucket> list = new ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            Rate r = 2 * i < rates.length ? new Rate(rates[2 * i], rates[2 * i + 1]) : new Rate(0, 0);
+            list.add(new Bucket(d(16 + i), d(16 + i), r));
+        }
+        TrendChart c = new TrendChart();
+        c.set(list, today, false);
+        return Snap.paint(c, 700, H);
+    }
+
+    /** 700 폭 칸 i의 가운데. 칸 폭은 92, 막대 폭은 44다. */
+    private static int cx(int i) {
+        return 92 + 92 * i;
+    }
+
+    /** 옅은 막대 채움(0xCDF3E6에서 0xB4ECDA) 사이의 불투명한 색이다. */
+    private static boolean bar(BufferedImage img, int x, int y) {
+        int c = img.getRGB(x, y);
+        int r = c >> 16 & 0xFF;
+        int gr = c >> 8 & 0xFF;
+        return c >>> 24 == 255 && r >= 0xB2 && r <= 0xCF && gr >= 0xEA && gr <= 0xF5;
+    }
+
+    private static int alpha(BufferedImage img, int x, int y) {
+        return img.getRGB(x, y) >>> 24;
+    }
+
+    @Test
+    void eTrend9BarHeight() {
+        BufferedImage img = bars(d(22), 1, 1, 2, 4, 4, 4, 0, 4);
+        double[] tops = {137.52, 119.04, 82.08};
+        for (int i = 0; i < tops.length; i++) {
+            assertTrue(bar(img, cx(i) - 11, (int) tops[i] + 2), "막대 " + i + " 위 끝 아래");
+            assertEquals(0, alpha(img, cx(i) - 11, (int) tops[i] - 2), "막대 " + i + " 위 끝 위");
+        }
+        BufferedImage none = bars(d(22), 0, 3, 0, 2);
+        for (int y = 45; y < 150; y++) {
+            for (int x = 47; x < 690; x++) {
+                assertFalse(bar(none, x, y), "끝낸 수가 모두 0 (" + x + ", " + y + ")");
             }
         }
     }
