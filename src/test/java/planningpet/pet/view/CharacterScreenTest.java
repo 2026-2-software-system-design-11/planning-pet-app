@@ -164,6 +164,22 @@ class CharacterScreenTest {
     }
 
     @Test
+    void eChr8PressPose() {
+        CharacterScreen s = screen();
+        poses(s).get(1).doClick(0);
+        assertEquals(List.of(Pose.SLEEP, 1), List.of(data.activePet().getPose(), store.saves));
+        assertEquals(List.of(false, true, false, false, false), poses(s).stream().map(JToggleButton::isSelected).toList());
+        poses(s).get(1).doClick(0);
+        assertEquals(List.of(Pose.SLEEP, 2), List.of(data.activePet().getPose(), store.saves));
+        assertTrue(poses(s).get(1).isSelected());
+        store.failing = true;
+        poses(s).get(2).doClick(0);
+        assertEquals(List.of(Pose.SLEEP, 2), List.of(data.activePet().getPose(), store.saves));
+        assertEquals(List.of(false, true, false, false, false), poses(s).stream().map(JToggleButton::isSelected).toList());
+        assertEquals(List.of("자세 고르기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
+    }
+
+    @Test
     void eChr9DraftFollowsPet() {
         PetState dog = new PetState(PetKind.DOG, "바둑이");
         dog.setWear(Map.of(Slot.HAT, WearId.BERET));
