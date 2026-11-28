@@ -1,6 +1,7 @@
 package planningpet.shop.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,6 +27,13 @@ class ShopControllerTest {
         data.onChange(() -> heard++);
     }
 
+    /** points 포인트와 보유하고 놓인 쿠션. */
+    private void cushion(int points) {
+        data.setPoints(points);
+        data.setOwnedItems(Set.of(ItemId.CUSHION));
+        data.setPlacedItems(Set.of(ItemId.CUSHION));
+    }
+
     @Test
     void T_SHOP_1_buySavesOnce() {
         data.setPoints(120);
@@ -47,5 +55,36 @@ class ShopControllerTest {
         assertEquals(Set.of(), data.getPlacedItems());
         assertEquals(List.of("아이템 사기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
         assertEquals(1, heard);
+    }
+
+    @Test
+    void E_SHOPC_1_thanksInRoomOnly() {
+        data.setPoints(120);
+        String main = app.getBubble().getLine();
+        shop.buy(ItemId.CUSHION);
+        assertEquals("쿠션 고마워!", app.getBubble().getRoomLine());
+        assertEquals(main, app.getBubble().getLine());
+    }
+
+    @Test
+    void E_SHOPC_2_notEnoughAndOwned() {
+        data.setPoints(40);
+        assertEquals(new BuyResult(BuyResult.Outcome.NOT_ENOUGH, 10), shop.buy(ItemId.CUSHION));
+        assertEquals(40, data.getPoints());
+        assertNull(app.getBubble().getRoomLine());
+        cushion(200);
+        assertEquals(new BuyResult(BuyResult.Outcome.ALREADY_OWNED, 0), shop.buy(ItemId.CUSHION));
+        assertEquals(200, data.getPoints());
+        assertNull(app.getBubble().getRoomLine());
+        assertEquals(2, store.saves);
+        assertEquals(2, heard);
+    }
+
+    @Test
+    void E_SHOPC_3_failedBuyKeepsHeart() {
+        store.failing = true;
+        data.setPoints(120);
+        shop.buy(ItemId.CUSHION);
+        assertNull(app.getBubble().getRoomLine());
     }
 }
