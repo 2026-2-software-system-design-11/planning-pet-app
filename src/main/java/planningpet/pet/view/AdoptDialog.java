@@ -19,23 +19,26 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import planningpet.common.view.Icons;
 import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.RoundField;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
+import planningpet.pet.controller.PetController;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.Pose;
 import planningpet.pet.model.WearId;
 
 /**
- * 펫 데려오기 창의 내용(05 "펫 데려오기 창", UC-20, D-48). 나의 방의 "+"로 연다. 띄우기와 답은 S7i(docs/porting/room.md)다.
+ * 펫 데려오기 창(05 "펫 데려오기 창", UC-20, D-48). 나의 방의 "+"로 연다(PetScreen.openAdopt, docs/porting/room.md S7h, S7i2).
  * 모양은 2026-11-23 상점 예시의 "캐릭터 해금" 창을 옮겼다(디자인 시스템 10절 "펫 데려오기 창"): 위에 발자국과 제목의 하늘빛 머리 띠,
  * 흰 본문 가운데 큰 펫과 강조선, 굵은 물음, 예시의 가격 알약 자리에 이름 줄, 아래에 같은 높이의 취소와 데려오기 큰 알약.
  * 예시의 가격(1,000P)은 명세에 없어 넣지 않는다. 창은 05대로 `JOptionPane`이고 닫기와 Esc는 운영체제 창 틀과 `JOptionPane`이 맡는다.
@@ -85,6 +88,35 @@ public final class AdoptDialog {
         body.add(Box.createVerticalStrut(18));
         body.add(buttons());
         panel.add(body, BorderLayout.CENTER);
+        cancel.addActionListener(e -> choose(cancel));
+        ok.addActionListener(e -> choose(ok));
+    }
+
+    /** 누른 단추를 창 내용을 담은 `JOptionPane`의 값으로 둔다. 값이 바뀌면 띄운 창이 닫힌다(프로토타입 show와 같다). */
+    private void choose(JButton b) {
+        JOptionPane pane = (JOptionPane) SwingUtilities.getAncestorOfClass(JOptionPane.class, panel);
+        if (pane != null) {
+            pane.setValue(b);
+        }
+    }
+
+    /**
+     * owner 위에 pane을 담은 모달 창을 띄우고 닫힐 때까지 기다린다. 제목은 머리 띠 글, 이름 칸에 초점, Enter는 데려오기다(05). 창이 떠야
+     * 해서 검사하지 않는다.
+     */
+    void show(Component owner, JOptionPane pane) {
+        Ui.focusWhenShown(name);
+        JDialog d = pane.createDialog(owner, head.getText());
+        d.getRootPane().setDefaultButton(ok);
+        d.setVisible(true);
+        d.dispose();
+    }
+
+    /** 닫힌 창의 답(05 펫 데려오기 창 2번). 데려오기면 이름 칸의 글로 adopt를 부르고, 취소와 창 닫기(값 null)는 아무것도 하지 않는다. */
+    void answer(JOptionPane pane, PetController pets) {
+        if (pane.getValue() == ok) {
+            pets.adopt(kind, name.getText());
+        }
     }
 
     /**

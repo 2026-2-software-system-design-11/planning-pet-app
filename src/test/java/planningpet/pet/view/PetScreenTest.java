@@ -9,7 +9,9 @@ import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import javax.swing.JComponent;
+import javax.swing.JOptionPane;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import planningpet.app.controller.AppController;
@@ -24,7 +26,7 @@ import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.shop.model.ItemId;
 
-/** 나의 방 화면 틀, 머리 카드, 펫 칩. 번호는 docs/porting/room.md S7i 2절이다. 창은 띄우지 않는다. */
+/** 나의 방 화면 틀, 머리 카드, 펫 칩, 데려오기 잇기. 번호는 docs/porting/room.md S7i, S7i2 2절이다. 창은 띄우지 않고 띄우는 함수를 바꿔 끼운다. */
 @ExtendWith(ThemeOn.class)
 class PetScreenTest {
     private final AppData data = Apps.data("2026-11-16T10:00");
@@ -32,6 +34,8 @@ class PetScreenTest {
     private final MemoryStore store = new MemoryStore();
     private final AppController app = new AppController(data, store, errors::add);
     private final PetScreen screen = new PetScreen(data, app, new PetController(data, app));
+    /** 바꿔 끼운 띄우는 함수가 받은 창. */
+    private final List<AdoptDialog> shown = new ArrayList<>();
 
     PetScreenTest() {
         // Main이 화면을 넣을 때처럼 데이터 변경 알림에 다시 채우기를 건다(Main에 거는 일은 S7k).
@@ -175,5 +179,39 @@ class PetScreenTest {
                 screen.chips.getWidth()));
         Snap.layOut(screen, 804, 700);
         assertEquals(234, chip(1).getWidth());
+    }
+
+    /** "+"는 아직 없는 종류로 창을 띄우고 데려오기면 이름 칸의 글로 데려온다(T-PET-1의 화면 몫). 둘 다 있으면 띄우지 않는다. */
+    @Test
+    void eAdopt8Open() {
+        screen.showAdopt = (d, pane) -> {
+            shown.add(d);
+            d.name.setText(" ");
+            d.ok.doClick(0);
+        };
+        screen.adopt.doClick(0);
+        assertEquals(List.of(PetKind.DOG, "강아지 데려오기"), List.of(shown.get(0).kind, shown.get(0).head.getText()));
+        assertEquals(List.of(2, PetKind.DOG, "바둑이", 1), List.of(data.getPets().size(), data.getActiveKind(),
+                data.pet(PetKind.DOG).getName(), store.saves));
+        assertFalse(List.of(screen.chips.getComponents()).contains(screen.adopt));
+        screen.openAdopt();
+        assertEquals(1, shown.size());
+        data.clearPets();
+        data.addPet(new PetState(PetKind.DOG, "초코"));
+        screen.openAdopt();
+        assertEquals(PetKind.CAT, shown.get(1).kind);
+        assertEquals("나비", data.pet(PetKind.CAT).getName());
+    }
+
+    /** 취소, 창 닫기(값 null), 아무것도 누르지 않고 닫힘은 데려오지 않고 저장하지 않는다. */
+    @Test
+    void eAdopt9CancelAndClose() {
+        List<BiConsumer<AdoptDialog, JOptionPane>> answers = List.of(
+                (d, pane) -> d.cancel.doClick(0), (d, pane) -> pane.setValue(null), (d, pane) -> { });
+        for (var answer : answers) {
+            screen.showAdopt = answer;
+            screen.adopt.doClick(0);
+            assertEquals(List.of(1, 0), List.of(data.getPets().size(), store.saves));
+        }
     }
 }
