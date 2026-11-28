@@ -10,6 +10,7 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.GridLayout;
 import java.awt.Insets;
+import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JPanel;
@@ -28,7 +29,7 @@ import planningpet.common.view.ThemeOn;
 import planningpet.shop.controller.ShopController;
 import planningpet.shop.model.ItemId;
 
-/** 나의 방 상점 칸 가운데(분류 탭, 카드 줄). 번호는 docs/porting/room.md S7e와 S7e2의 2절. 고양이 나비만 있고 포인트와 아이템은 없다. */
+/** 나의 방 상점 칸 가운데(분류 탭, 검색 칸, 카드 줄). 번호는 docs/porting/room.md S7e와 S7e2의 2절. 고양이 나비만 있고 포인트와 아이템은 없다. */
 @ExtendWith(ThemeOn.class)
 class ShopPanelTest {
     private final AppData data = Apps.data("2026-11-16T10:00");
@@ -186,5 +187,35 @@ class ShopPanelTest {
         assertFalse(shop.prev.isEnabled());
         assertTrue(shop.tabs[1].isSelected());
         assertFalse(shop.tabs[0].isSelected());
+    }
+
+    @Test
+    void E_SHOP_15_searchTrimsAndStartsFromFirst() {
+        width(1490);
+        shop.search.setText("  걸이 ");
+        assertEquals("걸이 화분 130P", shown());
+        shop.search.setText("   ");
+        assertEquals(13, shop.cards.getComponentCount());
+        width(340);
+        shop.next.doClick();
+        shop.search.setText("화분");
+        assertEquals("화분 80P, 걸이 화분 130P", shown());
+        assertFalse(shop.prev.isEnabled());
+    }
+
+    @Test
+    void E_SHOP_15_searchBox() {
+        JPanel box = (JPanel) shop.search.getParent();
+        List<Dimension> sizes = new ArrayList<>();
+        for (int w : new int[] {800, 1000, 2000}) {
+            shop.setSize(w, 236);
+            sizes.add(box.getPreferredSize());
+        }
+        assertEquals(List.of(new Dimension(110, 34), new Dimension(125, 34), new Dimension(170, 34)), sizes);
+        Snap.layOut(box, 125, 34);
+        assertEquals(new Rectangle(9, 9, 16, 16), box.getComponent(0).getBounds());
+        assertEquals(new Rectangle(0, 0, 125, 34), shop.search.getBounds());
+        assertEquals(new Insets(7, 31, 7, 11), shop.search.getInsets());
+        assertEquals(13, shop.search.getFont().getSize());
     }
 }

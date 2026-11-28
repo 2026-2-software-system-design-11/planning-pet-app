@@ -1,13 +1,19 @@
 package planningpet.shop.view;
 
 import java.awt.BorderLayout;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.JComponent;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JTextField;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import planningpet.app.model.AppData;
 import planningpet.common.view.Card;
 import planningpet.common.view.CircleButton;
@@ -19,8 +25,8 @@ import planningpet.shop.model.ItemId;
 import planningpet.shop.model.Shop;
 
 /**
- * 나의 방 아래 칸의 상점(D-53, 05 나의 방 "상점 칸"). 가운데는 카드 줄과 양옆 화살표다. 분류 탭과 검색 칸은 #599(S7e2), 왼쪽 메뉴와
- * 오른쪽 미리보기 칸은 #586(S7f)이 더한다(docs/porting/room.md S7e).
+ * 나의 방 아래 칸의 상점(D-53, 05 나의 방 "상점 칸"). 가운데는 분류 탭과 검색 칸, 카드 줄과 양옆 화살표다. 왼쪽 메뉴와 오른쪽 미리보기
+ * 칸은 #586(S7f)이 더한다(docs/porting/room.md S7e, S7e2).
  */
 public final class ShopPanel extends Card {
     static final List<String> TABS = List.of("전체", "가구", "장식", "장난감", "기타");
@@ -30,6 +36,8 @@ public final class ShopPanel extends Card {
     private final AppData data;
     private final Shop shop;
     final Pill[] tabs = new Pill[TABS.size()];
+    /** 아이템 검색 칸(05 나의 방 9번). */
+    final JTextField search = new JTextField();
     /** 카드 줄. 폭이 바뀌어 한 줄에 들어가는 카드 수가 달라지면 다시 채운다. */
     final JPanel cards = new JPanel(new GridLayout(1, 0, 10, 0)) {
         @Override
@@ -59,10 +67,11 @@ public final class ShopPanel extends Card {
         data.onChange(this::refresh);
     }
 
-    /** 가운데: 위에 분류 탭, 아래에 카드 줄과 양옆 화살표. 화살표는 한 줄만큼 넘긴다(05 나의 방 10번). */
+    /** 가운데: 위에 분류 탭과 검색 칸, 아래에 카드 줄과 양옆 화살표. 화살표는 한 줄만큼 넘긴다(05 나의 방 10번). */
     private JComponent center() {
         JPanel top = new JPanel(new BorderLayout(8, 0));
         top.add(tabRow(), BorderLayout.CENTER);
+        top.add(searchBox(), BorderLayout.EAST);
         prev.addActionListener(e -> {
             first = Math.max(0, first - perPage());
             refresh();
@@ -117,6 +126,54 @@ public final class ShopPanel extends Card {
         return tabRow;
     }
 
+    /** 돋보기가 앞에 있는 검색 칸(05 나의 방 9번). 폭은 상점 칸 폭의 8분의 1을 110에서 170 사이로, 높이 34다. 바꾸면 처음부터 보인다. */
+    private JPanel searchBox() {
+        search.setFont(Theme.font(13));
+        search.setColumns(10);
+        search.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Theme.CARD_EDGE, 1, true),
+                BorderFactory.createEmptyBorder(6, 30, 6, 10)));
+        search.getDocument().addDocumentListener(new DocumentListener() {
+            private void changed() {
+                first = 0;
+                refresh();
+            }
+
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                changed();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                changed();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                changed();
+            }
+        });
+        JLabel glass = new JLabel(Icons.icon(Icons.Kind.SEARCH, 16, Theme.INK_SUB));
+        JPanel box = new JPanel(null) {
+            @Override
+            public void doLayout() {
+                search.setBounds(0, 0, getWidth(), getHeight());
+                glass.setBounds(9, (getHeight() - 16) / 2, 16, 16);
+            }
+
+            @Override
+            public Dimension getPreferredSize() {
+                return new Dimension(Math.max(110, Math.min(170, ShopPanel.this.getWidth() / 8)), 34);
+            }
+        };
+        box.add(glass);
+        box.add(search);
+        box.setComponentZOrder(glass, 0);
+        JPanel wrap = new JPanel(new GridBagLayout());
+        wrap.add(box);
+        return wrap;
+    }
+
     /** 카드 줄에 들어가는 카드 수. 적어도 둘이고, 아직 배치 전이면 여섯이다. */
     int perPage() {
         int w = cards.getWidth() > 0 ? cards.getWidth() : 6 * (ShopCard.W + 10);
@@ -134,12 +191,12 @@ public final class ShopPanel extends Card {
         refill();
     }
 
-    /** 카드 줄을 지금 분류와 쪽으로 다시 채운다. */
+    /** 카드 줄을 지금 분류, 검색, 쪽으로 다시 채운다. */
     private void refill() {
         for (int i = 0; i < tabs.length; i++) {
             tabs[i].setSelected(TABS.get(i).equals(category));
         }
-        List<Item> list = shop.find(category, "", false);
+        List<Item> list = shop.find(category, search.getText(), false);
         int per = perPage();
         cards.removeAll();
         cards.setLayout(new GridLayout(1, per, 10, 0));
