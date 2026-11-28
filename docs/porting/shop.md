@@ -9,11 +9,11 @@
 - **`buy`의 출력은 record `BuyResult(Outcome outcome, int lack)`다.** `Outcome`은 `BOUGHT`, `NOT_ENOUGH`, `ALREADY_OWNED`이고 `lack`은 `NOT_ENOUGH`일 때 모자란 포인트, 그 밖은 0이다. 07은 타입으로만 적었다(07 읽는 법). M9의 `RewardResult.Outcome`과 같은 꼴이다. 프로토타입은 0(샀음), 양수(모자란 포인트), -1(이미 있음)인 정수였다.
 - **`satisfaction`과 `find`는 07대로 static이 아닌 메서드다.** 프로토타입은 static이었고 `find`가 가진 아이템을 인자로 받았다. 본 구현의 `find`는 `Shop`이 가진 `AppData`의 `ownedItems`를 읽는다.
 - **아이템을 넣고 빼는 일은 `AppData`의 `setOwnedItems`, `setPlacedItems`로 한다.** M7이 둔 메서드라 `AppData`를 고치지 않는다. 산 순서대로 담긴다.
-- **`Room`은 07대로 `AppData`를 받고 `toggle`만 갖는다.** 프로토타입은 `PetController.toggle`이 `change` 안에서 놓인 목록을 바꿨다. 본 구현은 그 규칙을 model `Room`에 두고, `change`로 감싸는 일은 S7의 `ShopController.toggle`이 한다(07 `ShopController --> Room`).
+- **`Room`은 07대로 `AppData`를 받고 `toggle`만 갖는다.** 프로토타입은 `PetController.toggle`이 `change` 안에서 놓인 목록을 바꿨다. 본 구현은 그 규칙을 model `Room`에 두고, `change`로 감싸는 일은 S7a(#581, [room.md](room.md))의 `ShopController.toggle`이 한다(07 `ShopController --> Room`).
 
 ## 1. 화면에서 따라 할 단계
 
-이 단위는 화면이 없다. 규칙이 화면에 드러나는 곳은 나의 방의 머리 카드, 상점 칸, 미리보기 칸, 구매 확인 창이고 S7이 옮긴다.
+이 단위는 화면이 없다. 규칙이 화면에 드러나는 곳은 나의 방의 머리 카드, 상점 칸, 미리보기 칸, 구매 확인 창이고 S7([room.md](room.md))이 옮긴다.
 
 1. 120P로 나의 방을 열어 상점 칸 장식 탭에서 액자 카드를 누르고 구매하기, 확인 창 "액자를 120P에 살까요? 남는 포인트 0P"에서 구매하기를 누르면 0P, 액자 카드 "보유 중", 방에 액자, "배치 아이템 3 / 13"이다([UF-1-3](../user-flows.md) 4단계, T-SHOP-1, `buy`).
 2. 같은 날 홈에서 체크를 풀고 다시 체크해도 포인트가 산 뒤 그대로다([UF-1-3](../user-flows.md) 5, 6단계, T-SHOP-5, D-19).

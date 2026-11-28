@@ -111,7 +111,8 @@
 | S5e | 시각 고치기 창 내용과 단추 | `schedule.view`의 `TimeEditor` 창 내용과 처음 값, 실제 시각 글, 끝 검사, 창 값 `draft()`, 저장과 시각 빼기 단추(함수로 받음), `TaskDialog`의 시각 빼기 물음 창, 5분 단위가 아닌 저장 값과 빨간 글 다시 검사(잠정, #555). 띄우기와 잇기, 창 자리 `spot`은 S5f(#556) | 4번 T-EDIT-6의 화면 몫, T-EDIT-12의 물음 몫(05 시각 고치기 창, D-32, D-43, D-67, D-72, D-77, D-102) | [docs/porting/schedule.md](porting/schedule.md) |
 | S5 | 일정관리 | `ScheduleScreen`, `TimetablePanel`, `TimeEditor`, `TaskController.clearTime` | 4번의 시각 고치기 창, 7번, 19번 | [docs/porting/schedule.md](porting/schedule.md) |
 | S6 | 자동 배치 결과 창 | `AutoPlaceDialog`, `TaskController.applyPlacement` | 18번 | `docs/porting/auto-place-dialog.md` |
-| S7 | 나의 방 | `PetScreen`, `RoomView`, `ShopPanel`, `ShopController` | 20번 | `docs/porting/room.md` |
+| S7a | 상점 controller | `shop.controller.ShopController`의 `buy`, `sell`, `toggle`, 저장 실패 창 이름, 산 뒤 방 말(#581) | 20번 T-SHOP-1, T-SHOP-6, T-SHOP-11의 controller 몫, 22번 T-SAVE-2 | [docs/porting/room.md](porting/room.md) |
+| S7 | 나의 방 | `PetScreen`, `RoomView`, `ShopPanel`, `ShopController` | 20번 | [docs/porting/room.md](porting/room.md) |
 | S8a | 펫 controller 넷 | `PetState.setName`, `PetController.step`, `rename`, `pose`, `applyWear`(#540) | 28번 T-WEAR-1, T-WEAR-3, 30번 T-PET-2~4, T-PET-7 | [docs/porting/character.md](porting/character.md) |
 | S8b | 앉은 자세 셋과 홈 카드 자세 | `PetArt`의 자세를 받는 `drawAt`(앉기, 밥 먹기, 노래와 밥그릇, 음표), `stageScale`, `heightRatio(kind, pose)`, 얼굴 그림 `face`, 홈 펫 카드가 저장된 자세로 그리기(#541) | 없음(D-50, 디자인 시스템 10절) | [docs/porting/character.md](porting/character.md) |
 | S8c | 누운 자세 둘 | `PetArt`의 자기와 기지개(0.86배로 줄이기, 누운 꼬리, Zzz, 잠과 기지개 표정), 누운 자세의 망토 `capeOnBack`, 조끼 단추를 앉은 자세에만(#542) | 없음(D-50, 디자인 시스템 10절) | [docs/porting/character.md](porting/character.md) |
