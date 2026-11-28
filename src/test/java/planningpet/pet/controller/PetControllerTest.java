@@ -415,6 +415,16 @@ class PetControllerTest {
         assertEquals(PetKind.CAT, data.getActiveKind());
     }
 
+    /** 레벨 3에 밀짚모자를 입고 레벨 2로 내려감. 프로토타입과 일부러 다름(docs/porting.md 4절 S8g): 입은 것은 남기고 새 잠긴 것은 뺀다. */
+    @Test
+    void E_WEAR_13_wornStaysAfterLevelDrop() {
+        oneCat(130);
+        pets.applyWear(PetKind.CAT, Map.of(Slot.HAT, WearId.STRAW_HAT));
+        data.pet(PetKind.CAT).setExp(50);
+        pets.applyWear(PetKind.CAT, Map.of(Slot.HAT, WearId.STRAW_HAT, Slot.CLOTHES, WearId.SCARF, Slot.NECK, WearId.RIBBON_NECKLACE));
+        assertEquals(Map.of(Slot.HAT, WearId.STRAW_HAT, Slot.CLOTHES, WearId.SCARF), data.pet(PetKind.CAT).getWear());
+    }
+
     @Test
     void E_PET_25_missingKindDoesNothing() {
         oneCat(1600);

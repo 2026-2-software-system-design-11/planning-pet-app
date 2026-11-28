@@ -112,6 +112,25 @@ class CharacterDressTest {
                 List.of(store.saves, data.activePet().getWear(), s.apply.isEnabled()));
     }
 
+    /**
+     * 레벨 3에 밀짚모자를 입고 레벨 2로 내려감. 프로토타입은 카드를 누를 수 없고, 스카프를 입혀 적용하면 밀짚모자가 빠져 "꾸미기 적용"이
+     * 켜진 채 남았다. 프로토타입과 일부러 다름(docs/porting.md 4절 S8g): 입은 채 적용되고 그 카드는 벗기기만 누를 수 있다.
+     */
+    @Test
+    void eDress7WornAfterLevelDrop() {
+        data.activePet().setWear(Map.of(Slot.HAT, WearId.STRAW_HAT));
+        CharacterScreen s = screen(50);
+        slot(s, Slot.CLOTHES);
+        card(s, 0).doClick(0);
+        s.apply.doClick(0);
+        assertEquals(List.of(Map.of(Slot.HAT, WearId.STRAW_HAT, Slot.CLOTHES, WearId.SCARF), false),
+                List.of(data.activePet().getWear(), s.apply.isEnabled()));
+        slot(s, Slot.HAT);
+        assertEquals("Lv.3 해금 true true 누르면 벗겨 봐요", cards(s).get(0));
+        card(s, 0).doClick(0);
+        assertEquals("Lv.3 해금 false false 레벨 3이 되면 열려요", cards(s).get(0));
+    }
+
     /** 06 28번 T-WEAR-1의 화면 몫: 레벨 3 고양이는 별 목걸이 카드가 잠기고 밀짚모자와 스카프를 입혀 적용한다. */
     @Test
     void tWear1Screen() {
