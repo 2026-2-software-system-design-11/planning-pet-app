@@ -2,6 +2,7 @@ package planningpet.schedule.model;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 
 /**
  * 일정 입력 창과 시각 고치기 창의 칸에 쳐 넣은 글을 칸의 값으로 읽는다(06 32번, D-98).
@@ -12,6 +13,7 @@ public final class Typed {
     public static final String MINUTES_BAD = "분으로 넣어 주세요(예: 30)";
     private static final Pattern MINUTES = Pattern.compile("\\s*(\\d+)\\s*분?\\s*");
     private static final Pattern HOURS = Pattern.compile("\\s*(\\d{1,3}(?:\\.\\d{1,3})?)\\s*시간\\s*(?:(반)|(\\d{1,3})\\s*분)?\\s*");
+    private static final String NEXT_DAY = "(다음 날)";
 
     private Typed() {
     }
@@ -55,5 +57,25 @@ public final class Typed {
         }
         int r = (int) Math.round(n / 5) * 5;
         return new Read(r, r == n ? null : "5분 단위로 맞췄어요(" + r + "분)");
+    }
+
+    /** 쳐 넣는 동안 시작 시각 칸에 채워 보일 값(D-98). 한 글자 1~8은 오후 시각, 아니면 그 앞부분으로 시작하는 첫 목록 값. */
+    public static String fill(String t) {
+        Integer m = filled(t);
+        return m == null ? null : text(m);
+    }
+
+    /** fill의 앱 하루의 분. 채울 값이 없으면 null. */
+    private static Integer filled(String t) {
+        if (t.matches("[1-8]")) {
+            return (Integer.parseInt(t) + 12) * 60;
+        }
+        return t.isEmpty() ? null : IntStream.range(0, Task.DAY_END / 5).map(i -> i * 5)
+                .filter(m -> text(m).startsWith(t)).boxed().findFirst().orElse(null);
+    }
+
+    /** 칸 목록의 글 "01:30", 24시간을 넘으면 "01:30(다음 날)". view Times.value와 같은 꼴이다(model은 view를 부르지 않는다). */
+    private static String text(int minute) {
+        return Task.hhmm(minute) + (minute >= Task.DAY ? NEXT_DAY : "");
     }
 }
