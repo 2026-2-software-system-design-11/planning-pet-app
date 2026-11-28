@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
+import planningpet.app.model.Examples;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.PetTalk;
@@ -17,7 +18,7 @@ import planningpet.reward.model.Level;
 
 /**
  * 펫 controller(06 28번, 30번, 07). 반려동물 고르기, 데려오기, 고른 펫 바꾸기, 화살표, 이름, 자세, 꾸미기 적용을 받아 22번 change로
- * 감싼다. choose의 examples 인자는 C5가 더한다(docs/porting/pet-controller.md, docs/porting/character.md).
+ * 감싼다(docs/porting/pet-controller.md, docs/porting/character.md, choose의 examples 인자는 docs/porting/examples.md C5b).
  */
 public final class PetController {
     private final AppData data;
@@ -38,12 +39,18 @@ public final class PetController {
         return !picked.isEmpty() ? picked : PetState.defaultName(kind);
     }
 
-    /** UC-17 바로 시작. 펫 목록을 이 펫 하나로 바꾸고 고른다(프로토타입과 같다). 말하지 않는다(첫 말은 15번 FIRST_RUN). */
-    public void choose(PetKind kind, String name) {
+    /**
+     * UC-17. 펫 목록을 이 펫 하나로 바꾸고 고른다(프로토타입과 같다). examples면 예시로 둘러보기이고 같은 change 안에서 오늘과 이번 주에
+     * 맞춘 예시 일정을 넣어 저장에 실패하면 함께 되돌아간다(D-74, 06 31번). 말하지 않는다(첫 말은 15번 FIRST_RUN).
+     */
+    public void choose(PetKind kind, String name, boolean examples) {
         app.change("반려동물 고르기", () -> {
             data.clearPets();
             data.addPet(new PetState(kind, nameOf(kind, name)));
             data.setActiveKind(kind);
+            if (examples) {
+                Examples.fill(data);
+            }
         });
     }
 

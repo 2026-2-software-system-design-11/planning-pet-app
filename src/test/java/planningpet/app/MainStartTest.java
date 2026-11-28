@@ -317,11 +317,13 @@ class MainStartTest {
     }
 
     @Test
-    void eMain17FirstRunExamples() throws IOException {
+    void eMain17FirstRunExamples() {
         run();
         pick.examples.doClick();
-        assertEquals(List.of("고르기 창"), calls);
-        assertEquals(0, files());
+        assertEquals(List.of("고르기 창", "Cmd+Q", "트레이", "메인 창", "앞으로", "타이머"), calls);
+        AppData read = new SqliteDataStore(folder, CLOCK).load().data();
+        assertEquals(List.of("CAT 나비"), read.getPets().stream().map(p -> p.getKind() + " " + p.getName()).toList());
+        assertEquals(List.of(21, 21), List.of(read.getBook().getTasks().size(), read.getSampleIds().size()));
     }
 
     @Test
