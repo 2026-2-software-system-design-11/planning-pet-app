@@ -5,10 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.awt.Dimension;
 import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import planningpet.common.view.Card;
 import planningpet.common.view.Snap;
+import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
 
 /** 통계 화면 틀. 번호는 docs/porting/stats-screen.md S9h 2절. 그림을 견주지 않고 배치, 글, 점 색을 본다. */
@@ -41,6 +43,19 @@ class StatsScreenTest {
             assertEquals(new Rectangle(0, 0, 0, 0), cards(none)[i].getBounds());
             assertEquals(new Dimension(100, 100), cards(s)[i].getPreferredSize());
             assertEquals(new Dimension(100, 100), cards(s)[i].getMinimumSize());
+        }
+    }
+
+    @Test
+    void E_SBOARD_6_onlyCardsPaintAfterClear() {
+        StatsScreen s = screen(784, 540);
+        Theme.clear(s);
+        BufferedImage img = Snap.paint(s);
+        for (int[] p : new int[][] {{4, 4}, {365, 100}, {100, 294}, {800, 552}}) {
+            assertEquals(0, img.getRGB(p[0], p[1]) >>> 24, p[0] + ", " + p[1]);
+        }
+        for (Card c : cards(s)) {
+            assertEquals(255, img.getRGB(c.getX() + 30, c.getY() + c.getHeight() - 30) >>> 24);
         }
     }
 }
