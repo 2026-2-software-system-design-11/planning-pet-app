@@ -4,12 +4,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
+import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.util.List;
 import javax.swing.JLabel;
+import javax.swing.JPanel;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
@@ -41,6 +45,40 @@ class AdoptDialogTest {
         assertEquals("비워 두면 바둑이로 불러요", d.hint.getText());
         assertEquals("비워 두면 나비로 불러요", new AdoptDialog(PetKind.CAT).hint.getText());
         assertSame(d.hint, d.name.getParent().getComponent(2));
+    }
+
+    @Test
+    void eAdopt3Buttons() {
+        AdoptDialog d = new AdoptDialog(PetKind.CAT);
+        JPanel row = (JPanel) d.ok.getParent();
+        assertEquals(List.of(d.cancel, d.ok), List.of(row.getComponents()));
+        assertEquals(List.of("취소", "데려오기"), List.of(d.cancel.getText(), d.ok.getText()));
+        assertEquals(List.of(new Dimension(120, 50), new Dimension(180, 50)), List.of(d.cancel.getPreferredSize(),
+                d.ok.getPreferredSize()));
+        assertEquals(List.of(Theme.bold(18), Theme.bold(18)), List.of(d.cancel.getFont(), d.ok.getFont()));
+        assertEquals(Boolean.TRUE, d.ok.getClientProperty(RoundButtonUI.PRIMARY));
+        assertEquals(null, d.cancel.getClientProperty(RoundButtonUI.PRIMARY));
+        Snap.layOut(d.panel, AdoptDialog.W, d.panel.getPreferredSize().height);
+        // 프로토타입 결과: 본문 안 폭 312에 줄이 311로 놓여 GridBag이 가장 작은 높이 48로 줄인다.
+        assertEquals(List.of(311, 50), List.of(row.getWidth(), row.getHeight()));
+        assertEquals(List.of(new Rectangle(0, 1, 121, 48), new Rectangle(133, 1, 177, 48)), List.of(d.cancel.getBounds(),
+                d.ok.getBounds()));
+    }
+
+    @Test
+    void eAdopt4SizeAndHead() {
+        for (PetKind kind : PetKind.values()) {
+            AdoptDialog d = new AdoptDialog(kind);
+            assertEquals(new Dimension(356, 416), d.panel.getPreferredSize());
+            Snap.layOut(d.panel, 356, 416);
+            assertEquals(List.of(0, 0, 356, 52), List.of(d.head.getX(), d.head.getY(), d.head.getWidth(), d.head.getHeight()));
+            BufferedImage img = Snap.paint(d.panel);
+            assertEquals(Theme.COOL_BOTTOM.getRGB(), img.getRGB(2, 2));
+            assertEquals(Theme.CARD_EDGE.getRGB(), img.getRGB(2, 51));
+            assertEquals(Color.WHITE.getRGB(), img.getRGB(2, 52));
+            assertEquals(AdoptDialog.BOTTOM.getRGB(), img.getRGB(2, 415));
+        }
+        assertEquals(new Color(0xF5FAFD), AdoptDialog.BOTTOM);
     }
 
     @Test

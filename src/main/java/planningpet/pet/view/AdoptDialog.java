@@ -15,11 +15,13 @@ import java.util.Set;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 import planningpet.common.view.Icons;
+import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.RoundField;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
@@ -50,6 +52,8 @@ public final class AdoptDialog {
     /** 이름 칸. 고르기 창의 이름 줄과 같은 부품이다(07 `AdoptDialog *-- RoundField`). */
     public final RoundField name = new RoundField(null, null);
     final JLabel hint;
+    public final JButton cancel = new JButton("취소");
+    public final JButton ok = new JButton("데려오기");
     final Stage stage;
 
     public AdoptDialog(PetKind kind) {
@@ -74,6 +78,8 @@ public final class AdoptDialog {
         body.add(Box.createVerticalStrut(14));
         hint = Ui.hint("비워 두면 " + (kind == PetKind.DOG ? "바둑이" : "나비") + "로 불러요");
         body.add(PickDialog.center(nameRow()));
+        body.add(Box.createVerticalStrut(18));
+        body.add(buttons());
         panel.add(body, BorderLayout.CENTER);
     }
 
@@ -108,6 +114,33 @@ public final class AdoptDialog {
         row.add(hint, c);
         row.setPreferredSize(new Dimension(W - 64, row.getPreferredSize().height));
         return row;
+    }
+
+    /** 버튼 줄: 예시처럼 취소가 좁고 주 행동 데려오기가 넓다(4 대 6). 동작은 띄우는 쪽이 단다. */
+    private JPanel buttons() {
+        JPanel buttons = new JPanel(new GridBagLayout());
+        buttons.setOpaque(false);
+        for (JButton b : new JButton[] {cancel, ok}) {
+            b.setFont(Theme.bold(18));
+            b.setBorder(BorderFactory.createEmptyBorder(12, 20, 13, 20));
+        }
+        ok.putClientProperty(RoundButtonUI.PRIMARY, Boolean.TRUE);
+        GridBagConstraints c = new GridBagConstraints();
+        c.fill = GridBagConstraints.HORIZONTAL;
+        c.gridx = 0;
+        c.weightx = 0.4;
+        c.insets = new Insets(0, 0, 0, 6);
+        buttons.add(cancel, c);
+        c.gridx = 1;
+        c.weightx = 0.6;
+        c.insets = new Insets(0, 6, 0, 0);
+        buttons.add(ok, c);
+        int inner = W - 44;
+        cancel.setPreferredSize(new Dimension((int) ((inner - 12) * 0.4), 50));
+        ok.setPreferredSize(new Dimension((int) ((inner - 12) * 0.6), 50));
+        buttons.setAlignmentX(0.5f);
+        buttons.setMaximumSize(new Dimension(inner, 50));
+        return buttons;
     }
 
     /** 창 바탕: 흰색에서 아래로 아주 옅은 하늘빛(예시 본문 `#FCFCFC`에서 `#F5FAFE`). */
