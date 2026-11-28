@@ -13,8 +13,8 @@ import java.awt.geom.Path2D;
  * 디자인 시스템 9절 표에 없는 통계만의 그림이라 Icons에 넣지 않고 따로 둔다(docs/porting/stats-screen.md S9a).
  */
 public final class StatsArt {
-    /** 그림의 종류. 카드 제목의 과녁, 원 조각, 화살표 둘과 "?" 원이다. */
-    enum Kind { TARGET, PIE, SWAP, HELP }
+    /** 그림의 종류. 카드 제목의 과녁, 원 조각, 화살표 둘과 "?" 원, 기간 꺾쇠 둘, 미완료 일정 줄의 고리다. */
+    enum Kind { TARGET, PIE, SWAP, HELP, LEFT, RIGHT, RING }
 
     private StatsArt() {
     }
@@ -59,6 +59,18 @@ public final class StatsArt {
                 q.curveTo(15, 11.6, 12.2, 11.7, 12.2, 14);
                 g.draw(q);
                 g.fill(new Ellipse2D.Double(10.9, 16, 2.6, 2.6));
+            }
+            case LEFT -> {
+                g.setStroke(new BasicStroke(2.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.draw(path(14.5, 5.5, 8, 12, 14.5, 18.5));
+            }
+            case RIGHT -> {
+                g.setStroke(new BasicStroke(2.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.draw(path(9.5, 5.5, 16, 12, 9.5, 18.5));
+            }
+            case RING -> {
+                g.setStroke(new BasicStroke(2.4f));
+                g.draw(new Ellipse2D.Double(2.5, 2.5, 19, 19));
             }
         }
         g.dispose();

@@ -17,12 +17,15 @@ import planningpet.common.view.Theme;
 
 /** 통계 화면만 쓰는 그림. 번호는 docs/porting/stats-screen.md S9a 2절. 그림을 프로토타입과 견주지 않고 칠한 상자와 색을 본다. */
 class StatsArtTest {
-    /** 종마다 24 칸 격자에서 선 굵기의 반을 더한 칠한 상자(왼쪽, 위, 오른쪽, 아래). 굵기는 2, 2.2, 2.4, 1.9이다. */
+    /** 종마다 24 칸 격자에서 선 굵기의 반을 더한 칠한 상자(왼쪽, 위, 오른쪽, 아래). 굵기는 2, 2.2, 2.4, 1.9, 2.8이다. */
     private static final Map<StatsArt.Kind, double[]> GRID_BOX = Map.of(
             StatsArt.Kind.TARGET, new double[] {1.4, 1.4, 22.6, 22.6},
             StatsArt.Kind.PIE, new double[] {2, 2, 22, 22},
             StatsArt.Kind.SWAP, new double[] {1.8, 2.8, 22.2, 21.2},
-            StatsArt.Kind.HELP, new double[] {1.55, 1.55, 22.45, 22.45});
+            StatsArt.Kind.HELP, new double[] {1.55, 1.55, 22.45, 22.45},
+            StatsArt.Kind.LEFT, new double[] {6.6, 4.1, 15.9, 19.9},
+            StatsArt.Kind.RIGHT, new double[] {8.1, 4.1, 17.4, 19.9},
+            StatsArt.Kind.RING, new double[] {1.3, 1.3, 22.7, 22.7});
 
     /** (at, at)에 size로 그린 그림. */
     private static BufferedImage drawn(StatsArt.Kind kind, int at, int size, Color color) {
@@ -76,6 +79,16 @@ class StatsArtTest {
             double[] want = GRID_BOX.get(k);
             for (int i = 0; i < 4; i++) {
                 assertEquals(want[i] * 20, got[i] - 3, 1, k + " 상자 " + i);
+            }
+        }
+    }
+
+    @Test
+    void eSart2VerySmallSizes() {
+        for (StatsArt.Kind k : StatsArt.Kind.values()) {
+            for (int size : new int[] {7, 1, 0}) {
+                int painted = paintedInBox(drawn(k, 2, size, Color.RED), 2, size, Color.RED, k + " " + size);
+                assertEquals(size == 0, painted == 0, k + " " + size + " 칠한 픽셀 " + painted);
             }
         }
     }
