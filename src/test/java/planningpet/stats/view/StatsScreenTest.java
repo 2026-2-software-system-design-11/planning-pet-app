@@ -2,7 +2,10 @@ package planningpet.stats.view;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
@@ -44,6 +47,36 @@ class StatsScreenTest {
             assertEquals(new Dimension(100, 100), cards(s)[i].getPreferredSize());
             assertEquals(new Dimension(100, 100), cards(s)[i].getMinimumSize());
         }
+    }
+
+    @Test
+    void E_SBOARD_4_donutAndRows() {
+        StatsScreen s = new StatsScreen();
+        Container rows = s.doneRow.getParent();
+        Snap.layOut(s.rateData, 317, 204);
+        assertEquals(new Rectangle(0, 23, 158, 158), s.donut.getBounds());
+        assertEquals(new Rectangle(168, 35, 149, 134), rows.getBounds());
+        Snap.layOut(s.rateData, 150, 204);
+        assertEquals(new Rectangle(0, 52, 100, 100), s.donut.getBounds());
+        assertEquals(new Rectangle(110, 35, 40, 134), rows.getBounds());
+        Snap.layOut(s.rateData, 317, 100);
+        assertEquals(new Rectangle(0, 0, 100, 100), s.donut.getBounds());
+        assertEquals(new Rectangle(110, 0, 207, 100), rows.getBounds());
+        assertDoesNotThrow(() -> Snap.layOut(s.rateData, 0, 0));
+        assertEquals(new Rectangle(110, 0, 0, 0), rows.getBounds());
+    }
+
+    @Test
+    void E_SBOARD_5_dataFirstThenEmptyText() {
+        StatsScreen s = screen(784, 540);
+        assertTrue(s.rateData.isVisible());
+        assertFalse(s.rateEmpty.isVisible());
+        assertEquals(StatsArt.NONE, s.rateEmpty.getText());
+        assertEquals(Theme.font(14), s.rateEmpty.getFont());
+        assertEquals(Theme.INK_SUB, s.rateEmpty.getForeground());
+        s.rateCards.show(s.rateBody, "empty");
+        assertFalse(s.rateData.isVisible());
+        assertTrue(s.rateEmpty.isVisible());
     }
 
     @Test
