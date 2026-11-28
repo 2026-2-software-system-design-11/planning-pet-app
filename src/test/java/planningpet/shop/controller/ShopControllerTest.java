@@ -2,6 +2,7 @@ package planningpet.shop.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -46,6 +47,17 @@ class ShopControllerTest {
     }
 
     @Test
+    void T_SHOP_6_toggleTwice() {
+        cushion(0);
+        shop.toggle(ItemId.CUSHION);
+        assertEquals(Set.of(), data.getPlacedItems());
+        shop.toggle(ItemId.CUSHION);
+        assertEquals(Set.of(ItemId.CUSHION), data.getPlacedItems());
+        assertEquals(2, store.saves);
+        assertEquals(2, heard);
+    }
+
+    @Test
     void T_SAVE_2_buySaveFails() {
         store.failing = true;
         data.setPoints(120);
@@ -86,5 +98,32 @@ class ShopControllerTest {
         data.setPoints(120);
         shop.buy(ItemId.CUSHION);
         assertNull(app.getBubble().getRoomLine());
+    }
+
+    @Test
+    void E_SHOPC_4_toggleSaveFails() {
+        cushion(0);
+        store.failing = true;
+        shop.toggle(ItemId.CUSHION);
+        assertEquals(Set.of(ItemId.CUSHION), data.getPlacedItems());
+        assertEquals(List.of("아이템 놓기와 치우기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
+    }
+
+    @Test
+    void E_SHOPC_5_toggleNotOwned() {
+        assertThrows(IllegalStateException.class, () -> shop.toggle(ItemId.CUSHION));
+        assertEquals(Set.of(), data.getPlacedItems());
+        assertEquals(0, store.saves);
+        assertEquals(1, heard);
+        assertEquals(List.of(), errors);
+    }
+
+    @Test
+    void E_SHOPC_8_nextChangeClearsRoomLine() {
+        data.setPoints(120);
+        shop.buy(ItemId.CUSHION);
+        shop.toggle(ItemId.CUSHION);
+        assertNull(app.getBubble().getRoomLine());
+        assertEquals(Set.of(), data.getPlacedItems());
     }
 }
