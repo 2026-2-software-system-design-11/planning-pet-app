@@ -1,11 +1,13 @@
 package planningpet.shop.view;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.GridLayout;
@@ -14,8 +16,11 @@ import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import javax.swing.Icon;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,6 +30,7 @@ import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
 import planningpet.common.view.Icons;
+import planningpet.common.view.Images;
 import planningpet.common.view.Pill;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
@@ -32,7 +38,10 @@ import planningpet.common.view.ThemeOn;
 import planningpet.shop.controller.ShopController;
 import planningpet.shop.model.ItemId;
 
-/** 나의 방 상점 칸 가운데(분류 탭, 검색 칸, 카드 줄). 번호는 docs/porting/room.md S7e와 S7e2의 2절. 고양이 나비만 있고 포인트와 아이템은 없다. */
+/**
+ * 나의 방 상점 칸(분류 탭, 검색 칸, 카드 줄, 왼쪽 메뉴, 미리보기 칸, 포인트 얻는 법). 번호는 docs/porting/room.md S7e, S7e2, S7f의 2절.
+ * 고양이 나비만 있고 포인트와 아이템은 없다.
+ */
 @ExtendWith(ThemeOn.class)
 class ShopPanelTest {
     private final AppData data = Apps.data("2026-11-16T10:00");
@@ -261,5 +270,156 @@ class ShopPanelTest {
         assertEquals(Theme.INK_SUB, empty.getForeground());
         assertFalse(shop.prev.isEnabled());
         assertFalse(shop.next.isEnabled());
+    }
+
+    /** 아이콘을 그린 픽셀. 같은 종류, 크기, 색인지 견줄 때 쓴다. */
+    private static int[] drawn(Icon icon) {
+        BufferedImage im = new BufferedImage(icon.getIconWidth(), icon.getIconHeight(), BufferedImage.TYPE_INT_ARGB);
+        icon.paintIcon(null, im.getGraphics(), 0, 0);
+        return Snap.pixels(im);
+    }
+
+    private static void assertIcon(Icons.Kind kind, int size, Color color, Icon icon) {
+        assertArrayEquals(drawn(Icons.icon(kind, size, color)), drawn(icon), kind.name());
+    }
+
+    @Test
+    void E_SHOP_22_menuTabs() {
+        assertEquals(List.of("꾸미기 상점", "보유한 아이템"), List.of(shop.shopMode.getText(), shop.ownedMode.getText()));
+        for (JToggleButton b : List.of(shop.shopMode, shop.ownedMode)) {
+            assertEquals(List.of(Theme.bold(13), SwingConstants.LEFT, 8, new Insets(9, 14, 11, 12)),
+                    List.of(b.getFont(), b.getHorizontalAlignment(), b.getIconTextGap(), b.getInsets()));
+        }
+        assertTrue(shop.shopMode.isSelected());
+        assertIcon(Icons.Kind.CART, 20, Color.WHITE, shop.shopMode.getIcon());
+        assertIcon(Icons.Kind.BOX, 20, Theme.ICON, shop.ownedMode.getIcon());
+        shop.ownedMode.doClick();
+        shop.ownedMode.doClick();
+        assertTrue(shop.ownedMode.isSelected());
+        assertFalse(shop.shopMode.isSelected());
+        assertIcon(Icons.Kind.CART, 20, Theme.ICON, shop.shopMode.getIcon());
+        assertIcon(Icons.Kind.BOX, 20, Color.WHITE, shop.ownedMode.getIcon());
+    }
+
+    @Test
+    void T_SHOP_10_ownedOnly() {
+        data.setOwnedItems(Set.of(ItemId.CUSHION));
+        shop.ownedMode.doClick();
+        assertEquals("쿠션 보유 중", shown());
+        shop.shopMode.doClick();
+        assertEquals(6, shop.cards.getComponentCount());
+    }
+
+    @Test
+    void E_SHOP_23_nothingOwnedAndMenuStartsFromFirst() {
+        shop.ownedMode.doClick();
+        JLabel empty = (JLabel) shop.cards.getComponent(0);
+        assertEquals("아직 가진 아이템이 없어요. 상점에서 사면 바로 방에 놓여요.", empty.getText());
+        assertEquals(List.of(13, Theme.INK_SUB), List.of(empty.getFont().getSize(), empty.getForeground()));
+        data.setOwnedItems(Set.of(ItemId.values()));
+        shop.search.setText("없는");
+        assertEquals("맞는 아이템이 없어요.", ((JLabel) shop.cards.getComponent(0)).getText());
+        shop.search.setText("");
+        width(340);
+        shop.next.doClick();
+        shop.shopMode.doClick();
+        assertEquals("털실 공 보유 중, 뼈다귀 보유 중, 쿠션 보유 중", shown());
+        shop.next.doClick();
+        shop.ownedMode.doClick();
+        assertFalse(shop.prev.isEnabled());
+    }
+
+    @Test
+    void E_SHOP_18_shrunkListShowsLastRow() {
+        data.setOwnedItems(Set.of(ItemId.values()));
+        data.setPlacedItems(Set.of(ItemId.values()));
+        shop.ownedMode.doClick();
+        width(340);
+        for (int i = 0; i < 4; i++) {
+            shop.next.doClick();
+        }
+        assertEquals("우드 침대 보유 중 ✓", shown());
+        ShopController sells = new ShopController(data, new AppController(data, new MemoryStore(), e -> { }));
+        sells.sell(ItemId.WOOD_BED);
+        assertEquals("책상 보유 중 ✓, 소파 보유 중 ✓, 캣타워 보유 중 ✓", shown());
+        assertFalse(shop.next.isEnabled());
+        data.setOwnedItems(Set.of(ItemId.BONE));
+        sells.sell(ItemId.BONE);
+        assertEquals("아직 가진 아이템이 없어요. 상점에서 사면 바로 방에 놓여요.", ((JLabel) shop.cards.getComponent(0)).getText());
+        assertFalse(shop.prev.isEnabled());
+    }
+
+    @Test
+    void E_SHOP_24_bagUnderMenu() {
+        JPanel left = (JPanel) ((BorderLayout) shop.getLayout()).getLayoutComponent(BorderLayout.WEST);
+        assertEquals(146, left.getPreferredSize().width);
+        assertEquals(new Dimension(130, 40), shop.bag.getPreferredSize());
+        Snap.layOut(left, 146, 300);
+        Component col = left.getComponent(0);
+        assertEquals(List.of(shop.shopMode, shop.ownedMode, shop.previewToggle), List.of(((JPanel) col).getComponents()));
+        assertEquals(new Rectangle(0, col.getHeight() + 8, 146, 300 - col.getHeight() - 8), shop.bag.getBounds());
+        // 152x97 그림을 146 폭에 맞추면 높이 93이고 아래에 붙는다.
+        BufferedImage im = Snap.paint(shop.bag, 146, 200);
+        assertEquals(0, im.getRGB(73, 100) >>> 24);
+        assertTrue(Images.SHOP_BAG != null && (im.getRGB(73, 190) >>> 24) > 0);
+    }
+
+    @Test
+    void E_PREV_1_switchAndCloseHide() {
+        assertEquals(List.of(206, new Insets(8, 10, 10, 10)),
+                List.of(shop.previewCard.getPreferredSize().width, shop.previewCard.getInsets()));
+        assertEquals(List.of("미리보기 닫기", new Dimension(24, 24)), List.of(shop.close.getToolTipText(), shop.close.getPreferredSize()));
+        JPanel head = (JPanel) ((BorderLayout) shop.previewCard.getLayout()).getLayoutComponent(BorderLayout.NORTH);
+        JLabel title = (JLabel) ((BorderLayout) head.getLayout()).getLayoutComponent(BorderLayout.WEST);
+        assertEquals(List.of("미리보기", Theme.bold(14), 6), List.of(title.getText(), title.getFont(), title.getIconTextGap()));
+        assertIcon(Icons.Kind.ROOM, 16, Theme.ICON, title.getIcon());
+        assertSame(shop.close, ((BorderLayout) head.getLayout()).getLayoutComponent(BorderLayout.EAST));
+        assertTrue(shop.previewToggle.isSelected());
+        assertTrue(shop.previewCard.isVisible());
+        shop.previewToggle.doClick();
+        assertFalse(shop.previewCard.isVisible());
+        shop.previewToggle.doClick();
+        shop.close.doClick();
+        assertFalse(shop.previewToggle.isSelected());
+        assertFalse(shop.previewCard.isVisible());
+        shop.select(ItemId.CUSHION);
+        assertTrue(shop.previewToggle.isSelected());
+        assertTrue(shop.previewCard.isVisible());
+        shop.close.doClick();
+        shop.select(ItemId.CUSHION);
+        assertFalse(shop.previewCard.isVisible());
+    }
+
+    @Test
+    void E_PREV_7_previewRoomHoldsSelected() {
+        assertSame(shop.previewRoom, ((BorderLayout) shop.previewCard.getLayout()).getLayoutComponent(BorderLayout.CENTER));
+        shop.select(ItemId.SOFA);
+        assertSame(ItemId.SOFA, shop.previewRoom.getPreviewItem());
+        assertTrue(data.getPlacedItems().isEmpty());
+        shop.select(ItemId.SOFA);
+        assertEquals(null, shop.previewRoom.getPreviewItem());
+    }
+
+    /** 포인트 얻는 법 줄. */
+    private JLabel guide() {
+        JPanel center = (JPanel) ((BorderLayout) shop.getLayout()).getLayoutComponent(BorderLayout.CENTER);
+        return (JLabel) ((BorderLayout) center.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
+    }
+
+    @Test
+    void E_SHOP_25_pointGuideOneOrTwoLines() {
+        JLabel guide = guide();
+        String text = "포인트 얻는 법: 할 일과 고정 일정 끝내기 +10P(하루 20번까지), 출석 +20P. 끝내면 경험치도 10 올라요";
+        assertEquals(List.of(text, text, Theme.regular(11), Theme.INK_SUB, 5), List.of(guide.getText(), guide.getToolTipText(),
+                guide.getFont(), guide.getForeground(), guide.getIconTextGap()));
+        assertIcon(Icons.Kind.INFO, 14, Theme.ICON, guide.getIcon());
+        int need = guide.getFontMetrics(guide.getFont()).stringWidth(text) + 19;
+        guide.setBounds(0, 0, need, 30);
+        assertEquals(text, guide.getText());
+        guide.setBounds(0, 0, need - 1, 30);
+        assertEquals("<html>포인트 얻는 법: 할 일과 고정 일정 끝내기 +10P(하루 20번까지), 출석 +20P.<br>끝내면 경험치도 10 올라요</html>",
+                guide.getText());
+        guide.setBounds(0, 0, need, 30);
+        assertEquals(text, guide.getText());
     }
 }
