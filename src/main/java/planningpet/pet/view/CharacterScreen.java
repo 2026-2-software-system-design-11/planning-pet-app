@@ -19,6 +19,7 @@ import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.ButtonGroup;
@@ -36,6 +37,7 @@ import planningpet.common.view.Icons;
 import planningpet.common.view.Images;
 import planningpet.common.view.Pill;
 import planningpet.common.view.Theme;
+import planningpet.common.view.Ui;
 import planningpet.pet.controller.PetController;
 import planningpet.pet.model.Bond;
 import planningpet.pet.model.PetKind;
@@ -43,6 +45,7 @@ import planningpet.pet.model.PetState;
 import planningpet.pet.model.Pose;
 import planningpet.pet.model.Slot;
 import planningpet.pet.model.WearId;
+import planningpet.reward.model.DailyProgress;
 import planningpet.reward.model.Level;
 import planningpet.shop.model.ItemId;
 
@@ -441,10 +444,17 @@ final class CharacterScreen extends JPanel {
         name.setText(p.getName());
         kindTag.setText(p.getKind().label());
         level.setText("Lv. " + lv.getLevel());
-        bond.setText("친밀도 " + Bond.percent(data.getBook().rewardHistory(), p.getKind()) + "%");
+        int percent = Bond.percent(data.getBook().rewardHistory(), p.getKind());
+        bond.setText("친밀도 " + percent + "%");
         expText.setText(lv.text());
         expBar.set(lv.ratio());
         stage.repaint();
+        stateText.setText("<html>오늘 끝낸 일 <b>" + DailyProgress.of(data.getBook(), data.today()).getDone() + "개</b><br><br>친밀도 <b>"
+                + percent + "%</b> (함께한 날 " + Bond.days(data.getBook().rewardHistory(), p.getKind()) + "일)<br><br>누적 경험치 <b>"
+                + p.getExp() + "</b></html>");
+        String worn = p.getWear().values().stream().map(WearId::label).collect(Collectors.joining(", "));
+        infoText.setText("<html>종류 <b>" + p.getKind().label() + "</b><br><br>이름 <b>" + Ui.esc(p.getName()) + "</b><br><br>자세 <b>"
+                + p.getPose().label() + "</b><br><br>입은 장신구 <b>" + (worn.isEmpty() ? "없음" : worn) + "</b></html>");
         stages.repaint();
     }
 }

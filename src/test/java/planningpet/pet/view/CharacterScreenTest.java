@@ -318,6 +318,32 @@ class CharacterScreenTest {
         assertEquals("레벨 1~3, 4~6, 7~10에서 자라요", s.stages.getToolTipText());
     }
 
+    @Test
+    void eChr17StateText() {
+        PetState cat = new PetState(PetKind.CAT, "나비");
+        cat.setExp(20);
+        data = Apps.data("2026-11-18T10:00", done("a", 18, PetKind.CAT), done("b", 18, PetKind.CAT), done("c", 18, PetKind.DOG),
+                Tasks.task("d", Tasks.d(18)).task(), done("e", 17, PetKind.CAT));
+        data.clearPets();
+        data.addPet(cat);
+        assertEquals("<html>오늘 끝낸 일 <b>3개</b><br><br>친밀도 <b>7%</b> (함께한 날 2일)<br><br>누적 경험치 <b>20</b></html>",
+                screen().stateText.getText());
+    }
+
+    @Test
+    void eChr18InfoText() {
+        PetState cat = data.activePet();
+        cat.setName("<b>콩</b>&");
+        cat.setPose(Pose.EAT);
+        cat.setWear(Map.of(Slot.HAT, WearId.STRAW_HAT, Slot.NECK, WearId.BASIC_NECKLACE));
+        CharacterScreen s = screen();
+        assertEquals("<html>종류 <b>고양이</b><br><br>이름 <b>&lt;b&gt;콩&lt;/b&gt;&amp;</b><br><br>자세 <b>밥 먹기</b><br><br>입은 장신구 "
+                + "<b>기본 목걸이, 밀짚모자</b></html>", s.infoText.getText());
+        cat.setWear(Map.of());
+        s.refresh();
+        assertTrue(s.infoText.getText().endsWith("입은 장신구 <b>없음</b></html>"));
+    }
+
     /** 탭 글, 고른 탭, 보이는 내용 판(상태 글, 꾸미기 판, 정보 글 차례). */
     static String tabs3(CharacterScreen s) {
         return Arrays.stream(s.tabs).map(t -> t.getText() + (t.isSelected() ? "*" : "")).toList() + " " + s.tab() + " "
