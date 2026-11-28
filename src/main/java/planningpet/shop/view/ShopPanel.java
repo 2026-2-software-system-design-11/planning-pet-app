@@ -3,8 +3,11 @@ package planningpet.shop.view;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
+import java.awt.RenderingHints;
 import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
@@ -36,8 +39,21 @@ public final class ShopPanel extends Card {
     private final AppData data;
     private final Shop shop;
     final Pill[] tabs = new Pill[TABS.size()];
-    /** 아이템 검색 칸(05 나의 방 9번). */
-    final JTextField search = new JTextField();
+    /** 아이템 검색 칸. 비었을 때만 흐린 "아이템 검색..."을 그린다(초점이 있어도 그린다, 프로토타입과 같다). */
+    final JTextField search = new JTextField() {
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            super.paintComponent(graphics);
+            if (getText().isEmpty()) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                g.setColor(Theme.INK_DIM);
+                g.setFont(getFont());
+                g.drawString("아이템 검색...", getInsets().left, (getHeight() + g.getFontMetrics().getAscent()) / 2 - 2);
+                g.dispose();
+            }
+        }
+    };
     /** 카드 줄. 폭이 바뀌어 한 줄에 들어가는 카드 수가 달라지면 다시 채운다. */
     final JPanel cards = new JPanel(new GridLayout(1, 0, 10, 0)) {
         @Override

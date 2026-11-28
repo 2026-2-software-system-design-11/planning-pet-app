@@ -11,6 +11,7 @@ import java.awt.Dimension;
 import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JPanel;
@@ -190,6 +191,15 @@ class ShopPanelTest {
     }
 
     @Test
+    void T_SHOP_9_toysAndSearch() {
+        shop.tabs[3].doClick();
+        assertEquals("털실 공 40P, 뼈다귀 40P", shown());
+        shop.tabs[0].doClick();
+        shop.search.setText("걸이");
+        assertEquals("걸이 화분 130P", shown());
+    }
+
+    @Test
     void E_SHOP_15_searchTrimsAndStartsFromFirst() {
         width(1490);
         shop.search.setText("  걸이 ");
@@ -217,5 +227,24 @@ class ShopPanelTest {
         assertEquals(new Rectangle(0, 0, 125, 34), shop.search.getBounds());
         assertEquals(new Insets(7, 31, 7, 11), shop.search.getInsets());
         assertEquals(13, shop.search.getFont().getSize());
+    }
+
+    /** 칸 안 글 자리에서 바탕과 다른 픽셀의 수. */
+    private int inked() {
+        BufferedImage im = Snap.paint(shop.search, 150, 34);
+        int n = 0;
+        for (int y = 8; y < 27; y++) {
+            for (int x = 31; x < 139; x++) {
+                n += im.getRGB(x, y) != im.getRGB(140, 17) ? 1 : 0;
+            }
+        }
+        return n;
+    }
+
+    @Test
+    void E_SHOP_15_hintOnlyWhenEmpty() {
+        assertTrue(inked() > 0);
+        shop.search.setText("  ");
+        assertEquals(0, inked());
     }
 }
