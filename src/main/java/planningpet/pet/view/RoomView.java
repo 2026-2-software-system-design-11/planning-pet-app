@@ -22,7 +22,7 @@ import planningpet.shop.model.ItemId;
 
 /**
  * 나의 방의 방(D-13, D-52). 방 그림이 칸을 덮고 놓인 아이템을 아이템마다 정한 자리에 그린다. 미리보기 아이템(D-53)은 놓지 않았어도 그린다.
- * 함께 키우는 펫을 모두 그린다(D-48).
+ * 함께 키우는 펫을 모두 그리고(D-48) 고른 펫 머리 위에 하트와 강조선을 둔다. 미리보기 방은 펫을 그리지 않는다.
  */
 public final class RoomView extends JComponent {
     // 방 안 자리. 디자인 시스템 6절, 10절과 다름, 사용자 답 기다림(Q1, docs/pages/room.md). 프로토타입 값 그대로이고 고칠 때는 이 묶음만 고친다.
@@ -65,10 +65,18 @@ public final class RoomView extends JComponent {
     /** 펫 발밑 그림자. 프로토타입이 Theme 밖에 적은 색이다. */
     static final Color SHADOW = new Color(0x9A, 0x6A, 0x45, 40);
     private final AppData data;
+    /** 미리보기 방(D-53)이면 펫을 그리지 않는다. */
+    private final boolean preview;
     private ItemId previewItem;
 
+    /** 미리보기 방. 펫을 그리지 않는다. */
     public RoomView(AppData data) {
+        this(data, true);
+    }
+
+    public RoomView(AppData data, boolean preview) {
         this.data = data;
+        this.preview = preview;
         setLayout(null);
     }
 
@@ -104,13 +112,16 @@ public final class RoomView extends JComponent {
         }
         g.translate(f.x, f.y);
         items(g, BEHIND, f.width, f.height);
-        pets(g, f);
+        if (!preview) {
+            pets(g, f);
+        }
         items(g, FRONT, f.width, f.height);
         g.dispose();
     }
 
     /** 펫 하나면 가운데, 둘이면 고양이 왼쪽과 강아지 오른쪽이다. 저장된 자세와 장신구, 레벨의 단계 크기로 그린다. */
     private void pets(Graphics2D g, Rectangle f) {
+        PetState active = data.activePet();
         int n = data.getPets().size();
         for (int i = 0; i < n; i++) {
             PetState p = petOf(i, n);
@@ -122,6 +133,12 @@ public final class RoomView extends JComponent {
             g.fillOval(px - size * 3 / 10, ground - size / 22, size * 3 / 5, size / 11);
             CharacterScreen.drawStage(g, p.getKind(), p.getPose(), p.getWear(), Level.of(p.getExp()).getStage(), px, ground,
                     size);
+            int top = ground - CharacterScreen.drawnHeight(p, size) * 9 / 10;
+            if (p == active) {
+                Icons.draw(g, Icons.Kind.HEART, px - size * 11 / 20, top + size / 14, size / 6, Theme.HEART);
+                Icons.draw(g, Icons.Kind.HEART, px - size * 7 / 16, top - size / 20, size / 9, Theme.HEART);
+                Icons.draw(g, Icons.Kind.SPARK, px + size * 3 / 10, top - size / 30, size / 5, Theme.SPARK);
+            }
         }
     }
 

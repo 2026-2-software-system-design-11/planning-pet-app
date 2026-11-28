@@ -25,7 +25,7 @@ import planningpet.shop.model.ItemId;
 /** 나의 방의 방 그림과 아이템, 펫. 번호는 docs/porting/room.md S7c, S7d 2절. 그림을 프로토타입과 견주지 않고 상자와 칠한 픽셀을 본다. */
 class RoomViewTest {
     private final AppData data = Apps.data("2026-11-16T10:00");
-    private final RoomView room = new RoomView(data);
+    private final RoomView room = new RoomView(data, false);
 
     /** placed를 가지고 놓은 방을 768x512(방 그림의 절반, 그림 상자가 칸과 같다)로 그린다. */
     private BufferedImage paint(Set<ItemId> owned, Set<ItemId> placed) {
@@ -202,5 +202,25 @@ class RoomViewTest {
         dog.setExp(100000);
         got = changed(sit, paint(Set.of(), Set.of()));
         assertTrue(got != null && column.contains(got) && got.y < 419 - 69, "3단계 " + got);
+    }
+
+    /** 하트 둘과 강조선은 고른 펫 머리 위에만 그린다. 고른 펫을 바꾸면 그쪽으로 옮긴다. */
+    @Test
+    void eRoom10HeartsOnActive() {
+        addDog();
+        int rgb = Theme.HEART.getRGB();
+        BufferedImage cat = paint(Set.of(), Set.of());
+        assertTrue(count(cat, 240, 250, 130, 150, rgb) > 0 && count(cat, 373, 250, 150, 150, rgb) == 0, "고양이");
+        data.setActiveKind(PetKind.DOG);
+        BufferedImage dog = paint(Set.of(), Set.of());
+        assertTrue(count(dog, 240, 250, 130, 150, rgb) == 0 && count(dog, 373, 250, 150, 150, rgb) > 0, "강아지");
+    }
+
+    /** 미리보기 방은 펫이 있어도 펫과 하트를 그리지 않는다(펫이 없는 방과 같은 그림). */
+    @Test
+    void ePat3PreviewHasNoPets() {
+        BufferedImage preview = Snap.paint(new RoomView(data), 768, 512);
+        data.clearPets();
+        assertNull(changed(preview, Snap.paint(room, 768, 512)));
     }
 }
