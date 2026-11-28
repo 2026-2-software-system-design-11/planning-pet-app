@@ -36,6 +36,7 @@ import planningpet.common.view.CircleButton;
 import planningpet.common.view.Icons;
 import planningpet.common.view.Images;
 import planningpet.common.view.Pill;
+import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.pet.controller.PetController;
@@ -51,7 +52,8 @@ import planningpet.shop.model.ItemId;
 
 /**
  * 캐릭터 창 안(05 캐릭터 창, D-47~D-51, D-58). 큰 카드에 왼쪽 열(펫 탭, 방 속 큰 펫과 화살표, 자세 다섯 칸)과 오른쪽 카드(이름,
- * 레벨, 친밀도, 경험치, 성장 단계, 상태와 꾸미기와 정보 탭)를 둔다. 데이터가 바뀌면 다시 그린다(docs/porting/character.md S8e, S8e2, S8f).
+ * 레벨, 친밀도, 경험치, 성장 단계, 상태와 꾸미기와 정보 탭, 꾸미기 적용)를 둔다. 데이터가 바뀌면 다시 그린다(docs/porting/character.md
+ * S8e, S8e2, S8f, S8g).
  */
 final class CharacterScreen extends JPanel {
     private final AppData data;
@@ -121,8 +123,14 @@ final class CharacterScreen extends JPanel {
         new Pill("정보", Icons.Kind.INFO, 14)};
     private final CardLayout tabCards = new CardLayout();
     private final JPanel tabBody = new JPanel(tabCards);
-    /** 꾸미기 탭의 내용 판. 칸 목록과 장신구 카드는 S8g가 넣는다. */
-    final JPanel dress = new JPanel(new BorderLayout());
+    /** 꾸미기 탭의 내용 판. 왼쪽 칸 목록, 오른쪽 고른 칸의 장신구 카드다(05 캐릭터 창 6번, 7번). */
+    final JPanel dress = new JPanel(new BorderLayout(10, 0));
+    /** 칸 목록(목걸이, 액세서리, 모자, 의상 차례). */
+    final JToggleButton[] slotButtons = new JToggleButton[Slot.values().length];
+    /** 고른 칸의 장신구 카드 줄(폭을 넷으로 나눈다). */
+    final JPanel wears = new JPanel(new GridLayout(1, 4, 10, 0));
+    /** 꾸미기 탭에서 고른 칸. 처음은 목걸이이고 창을 다시 열어도 그대로다(계획 Q3). */
+    private Slot slot = Slot.NECK;
     final JLabel stateText = new JLabel();
     final JLabel infoText = new JLabel();
 
@@ -186,13 +194,43 @@ final class CharacterScreen extends JPanel {
         }
         tabs[0].setSelected(true);
         tabBody.add(text(stateText), "상태");
-        tabBody.add(dress, "꾸미기");
+        tabBody.add(dress(), "꾸미기");
         tabBody.add(text(infoText), "정보");
         tabCards.show(tabBody, "상태");
         JPanel lower = new JPanel(new BorderLayout(0, 10));
         lower.add(tabRow, BorderLayout.NORTH);
         lower.add(tabBody, BorderLayout.CENTER);
         return lower;
+    }
+
+    /** 꾸미기 탭: 왼쪽 칸 목록, 오른쪽 고른 칸의 장신구 카드 줄. */
+    private JComponent dress() {
+        JPanel list = new JPanel(new GridLayout(0, 1, 0, 4));
+        ButtonGroup group = new ButtonGroup();
+        for (Slot s : Slot.values()) {
+            JToggleButton b = new JToggleButton(s.label(), Icons.icon(WearCard.icon(s), 18, Theme.ICON), s == slot);
+            b.putClientProperty(RoundButtonUI.NAV, Boolean.TRUE);
+            b.setFont(Theme.bold(13));
+            b.setHorizontalAlignment(SwingConstants.LEFT);
+            b.setIconTextGap(8);
+            b.setBorder(BorderFactory.createEmptyBorder(6, 10, 8, 10));
+            b.addActionListener(e -> {
+                slot = s;
+                refresh();
+            });
+            group.add(b);
+            slotButtons[s.ordinal()] = b;
+            list.add(b);
+        }
+        JPanel listWrap = new JPanel(new BorderLayout());
+        listWrap.add(list, BorderLayout.NORTH);
+        listWrap.setPreferredSize(new Dimension(112, 0));
+        wears.setPreferredSize(new Dimension(0, 116));
+        JPanel wearWrap = new JPanel(new BorderLayout());
+        wearWrap.add(wears, BorderLayout.NORTH);
+        dress.add(listWrap, BorderLayout.WEST);
+        dress.add(wearWrap, BorderLayout.CENTER);
+        return dress;
     }
 
     private static JComponent text(JLabel l) {
@@ -471,6 +509,9 @@ final class CharacterScreen extends JPanel {
         bond.setText("친밀도 " + percent + "%");
         expText.setText(lv.text());
         expBar.set(lv.ratio());
+        for (Slot s : Slot.values()) {
+            slotButtons[s.ordinal()].setSelected(s == slot);
+        }
         stage.repaint();
         stateText.setText("<html>오늘 끝낸 일 <b>" + DailyProgress.of(data.getBook(), data.today()).getDone() + "개</b><br><br>친밀도 <b>"
                 + percent + "%</b> (함께한 날 " + Bond.days(data.getBook().rewardHistory(), p.getKind()) + "일)<br><br>누적 경험치 <b>"
