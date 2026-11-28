@@ -1,8 +1,10 @@
 package planningpet.pet.view;
 
+import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridLayout;
@@ -17,6 +19,7 @@ import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
+import javax.swing.JToggleButton;
 import planningpet.app.model.AppData;
 import planningpet.common.view.Card;
 import planningpet.common.view.CircleButton;
@@ -34,8 +37,8 @@ import planningpet.reward.model.Level;
 import planningpet.shop.model.ItemId;
 
 /**
- * 캐릭터 창 안(05 캐릭터 창, D-47~D-51, D-58). 큰 카드에 왼쪽 열(펫 탭, 방 속 큰 펫과 화살표)을 둔다. 자세 다섯 칸은
- * S8e2, 오른쪽 카드는 S8f가 더한다. 데이터가 바뀌면 다시 그린다(docs/porting/character.md S8e).
+ * 캐릭터 창 안(05 캐릭터 창, D-47~D-51, D-58). 큰 카드에 왼쪽 열(펫 탭, 방 속 큰 펫과 화살표, 자세 다섯 칸)을 둔다. 오른쪽
+ * 카드는 S8f가 더한다. 데이터가 바뀌면 다시 그린다(docs/porting/character.md S8e, S8e2).
  */
 final class CharacterScreen extends JPanel {
     private final AppData data;
@@ -46,6 +49,8 @@ final class CharacterScreen extends JPanel {
      * 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
      */
     final JPanel petTabs = new JPanel(new GridLayout(1, 0, 8, 0));
+    /** 자세 다섯 칸(D-50 차례). */
+    final JPanel poses = new JPanel(new GridLayout(1, Pose.values().length, 10, 0));
     /** 아직 적용하지 않은 장신구(D-51). draftKind의 펫 것이다. */
     final Map<Slot, WearId> draft = new EnumMap<>(Slot.class);
     private PetKind draftKind;
@@ -54,7 +59,7 @@ final class CharacterScreen extends JPanel {
     final CircleButton nextPet = new CircleButton(Icons.Kind.RIGHT, 40, "다음 펫", false);
     /** 방 그림 위 큰 펫 무대. */
     final JComponent stage = stage();
-    /** 왼쪽 열(펫 탭, 방 카드). */
+    /** 왼쪽 열(펫 탭, 방 카드, 자세 칸). */
     final JPanel left = new JPanel(new BorderLayout(0, 10));
 
     CharacterScreen(AppData data, PetController pets) {
@@ -83,6 +88,8 @@ final class CharacterScreen extends JPanel {
         prevPet.addActionListener(e -> stepPet(-1));
         nextPet.addActionListener(e -> stepPet(1));
         left.add(roomCard, BorderLayout.CENTER);
+        poses.setPreferredSize(new Dimension(0, 100));
+        left.add(poses, BorderLayout.SOUTH);
         return left;
     }
 
@@ -109,7 +116,7 @@ final class CharacterScreen extends JPanel {
         return (int) (box * PetArt.heightRatio(p.getKind(), p.getPose()));
     }
 
-    /** 방 그림 위 큰 펫. 입혀 보는 장신구(draft)로 그린다. 양옆 화살표는 펫을 바꾼다(D-80). */
+    /** 방 그림 위 큰 펫. 입혀 보는 장신구(draft)로 그린다. 양옆 화살표는 펫을 바꾼다(D-80). 자세는 아래 자세 칸에서 고른다. */
     private JComponent stage() {
         return new JComponent() {
             @Override
@@ -159,7 +166,42 @@ final class CharacterScreen extends JPanel {
         }
     }
 
-    /** 입혀 보는 장신구를 고른 펫이 바뀌었을 때만 그 펫의 저장된 것으로 되돌리고, 펫 탭을 다시 만든다. */
+    /** 자세 칸 하나. 그림 아래에 이름을 늘 적고 고른 자세는 민트 테두리다(D-84). 누르면 바로 바뀐다(D-50). */
+    private JComponent poseCard(PetState p, Pose pose) {
+        JToggleButton b = new JToggleButton(pose.label(), pose == p.getPose()) {
+            @Override
+            protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+                int w = getWidth() - 5;
+                int h = getHeight() - 6;
+                Card.shadow(g, 2, 2, w, h, 16);
+                g.setColor(isSelected() ? Theme.MINT_PALE : Theme.CARD_TOP);
+                g.fillRoundRect(2, 2, w, h, 16, 16);
+                g.setColor(isSelected() ? Theme.MINT : Theme.CARD_EDGE);
+                g.setStroke(new BasicStroke(isSelected() ? 2.2f : 1f));
+                g.drawRoundRect(2, 2, w, h, 16, 16);
+                g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                g.setFont(Theme.bold(12));
+                FontMetrics fm = g.getFontMetrics();
+                int label = fm.getHeight() + 8;
+                int size = Math.min(w - 8, h - label - 6);
+                drawStage(g, p.getKind(), pose, p.getWear(), 3, 2 + w / 2, h - label, size);
+                g.setColor(isSelected() ? Theme.ICON : Theme.INK);
+                g.drawString(getText(), 2 + (w - fm.stringWidth(getText())) / 2, h - 4 - fm.getDescent());
+                g.dispose();
+            }
+        };
+        b.setContentAreaFilled(false);
+        b.setBorderPainted(false);
+        b.setFocusPainted(false);
+        b.setToolTipText(pose.label());
+        b.addActionListener(e -> pets.pose(p.getKind(), pose));
+        return b;
+    }
+
+    /** 입혀 보는 장신구를 고른 펫이 바뀌었을 때만 그 펫의 저장된 것으로 되돌리고, 펫 탭과 자세 칸을 다시 만든다. */
     void refresh() {
         PetState p = data.activePet();
         if (p.getKind() != draftKind) {
@@ -193,6 +235,11 @@ final class CharacterScreen extends JPanel {
         petTabs.revalidate();
         prevPet.setEnabled(data.getPets().size() > 1);
         nextPet.setEnabled(data.getPets().size() > 1);
+        poses.removeAll();
+        for (Pose pose : Pose.values()) {
+            poses.add(poseCard(p, pose));
+        }
+        poses.revalidate();
         stage.repaint();
     }
 }

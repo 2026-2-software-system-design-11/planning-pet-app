@@ -5,11 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import javax.swing.JToggleButton;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import planningpet.app.controller.AppController;
@@ -27,7 +29,7 @@ import planningpet.pet.model.Slot;
 import planningpet.pet.model.WearId;
 
 /**
- * 캐릭터 창 왼쪽 열의 펫 탭, 화살표, 큰 펫 무대. 번호는 docs/porting/character.md S8e 2절. 고양이 나비(경험치 0)를 고른 앱
+ * 캐릭터 창 왼쪽 열의 펫 탭, 화살표, 큰 펫 무대, 자세 칸. 번호는 docs/porting/character.md S8e, S8e2 2절. 고양이 나비(경험치 0)를 고른 앱
  * 데이터에서 시작한다.
  */
 @ExtendWith(ThemeOn.class)
@@ -133,6 +135,32 @@ class CharacterScreenTest {
         s.prevPet.doClick(0);
         assertEquals(List.of(PetKind.DOG, 3), List.of(data.getActiveKind(), store.saves));
         assertEquals(List.of(false, true), tabs(s).stream().map(Pill::isSelected).toList());
+    }
+
+    static List<JToggleButton> poses(CharacterScreen s) {
+        List<JToggleButton> out = new ArrayList<>();
+        for (Component c : s.poses.getComponents()) {
+            out.add((JToggleButton) c);
+        }
+        return out;
+    }
+
+    @Test
+    void eChr6PoseOrderNamesTips() {
+        CharacterScreen s = screen();
+        List<JToggleButton> p = poses(s);
+        assertEquals(List.of("앉기", "자기", "기지개", "밥 먹기", "노래"), p.stream().map(JToggleButton::getText).toList());
+        assertEquals(List.of("앉기", "자기", "기지개", "밥 먹기", "노래"), p.stream().map(JToggleButton::getToolTipText).toList());
+        assertEquals(new Dimension(0, 100), s.poses.getPreferredSize());
+        // 다섯 칸을 그려도 멈추지 않고 첫 칸 가운데가 칠해진다(그림 비교는 하지 않는다).
+        Snap.layOut(s.poses, 500, 100);
+        assertTrue(Snap.paint(s.poses).getRGB(45, 50) >>> 24 > 0);
+    }
+
+    @Test
+    void eChr7SelectedPose() {
+        data.activePet().setPose(Pose.EAT);
+        assertEquals(List.of(false, false, false, true, false), poses(screen()).stream().map(JToggleButton::isSelected).toList());
     }
 
     @Test
