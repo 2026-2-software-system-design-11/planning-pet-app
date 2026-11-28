@@ -105,6 +105,8 @@ public final class ShopPanel extends Card {
     final JButton cancel = new JButton("취소");
     /** 구매하기, 방에 놓기, 방에서 치우기 가운데 하나. */
     final JButton action = new JButton("구매하기");
+    /** 보유한 아이템에서 고른 가진 아이템을 산 값 그대로 되판다(D-85). "되팔기 +{값}P". */
+    final JButton sell = new JButton("되팔기");
     private String category = "전체";
     /** 고른 아이템. 없으면 null이다. */
     private ItemId selected;
@@ -296,7 +298,7 @@ public final class ShopPanel extends Card {
 
     /**
      * 오른쪽 미리보기 칸(폭 206, 모서리 16): 머리(제목과 닫기), 고른 아이템을 놓은 방, 이름과 가격, 취소와 동작 단추, 그 아래 모자란
-     * 포인트.
+     * 포인트나 되팔기 단추.
      */
     private JPanel preview() {
         Card c = new Card(new BorderLayout(0, 6), 16);
@@ -325,16 +327,21 @@ public final class ShopPanel extends Card {
         }
         action.putClientProperty(RoundButtonUI.PRIMARY, Boolean.TRUE);
         action.setIconTextGap(5);
+        sell.setFont(Theme.bold(12));
+        sell.setBorder(BorderFactory.createEmptyBorder(5, 8, 7, 8));
         JPanel buttons = new JPanel(new GridLayout(1, 2, 8, 0));
         buttons.add(cancel);
         buttons.add(action);
         lack.setFont(Theme.bold(12));
         lack.setForeground(Theme.SUNDAY);
         lack.setHorizontalAlignment(SwingConstants.CENTER);
+        JPanel under = new JPanel(new BorderLayout());
+        under.add(lack, BorderLayout.NORTH);
+        under.add(sell, BorderLayout.SOUTH);
         JPanel bottom = new JPanel(new BorderLayout(0, 6));
         bottom.add(line, BorderLayout.NORTH);
         bottom.add(buttons, BorderLayout.CENTER);
-        bottom.add(lack, BorderLayout.SOUTH);
+        bottom.add(under, BorderLayout.SOUTH);
         c.add(bottom, BorderLayout.SOUTH);
         c.setPreferredSize(new Dimension(206, 0));
         return c;
@@ -391,7 +398,7 @@ public final class ShopPanel extends Card {
         cards.repaint();
     }
 
-    /** 미리보기 칸을 스위치, 고른 아이템, 포인트, 보유와 배치대로 다시 채운다(05 나의 방 "상점 칸", D-85). */
+    /** 미리보기 칸을 스위치, 고른 아이템, 포인트, 보유와 배치, 왼쪽 메뉴대로 다시 채운다(05 나의 방 "상점 칸", D-85). */
     private void refreshPreview() {
         previewCard.setVisible(previewToggle.isSelected());
         previewRoom.setPreviewItem(selected);
@@ -407,6 +414,11 @@ public final class ShopPanel extends Card {
         action.setEnabled(item != null && lackBy <= 0);
         cancel.setEnabled(item != null);
         lack.setText(lackBy > 0 ? lackBy + "P 모자라요" : " ");
+        // D-85: 되팔기는 보유한 아이템에서 고른 가진 아이템에만 보이고, 그때 모자란 포인트 자리는 숨는다.
+        boolean canSell = owned && ownedMode.isSelected();
+        sell.setVisible(canSell);
+        sell.setText(canSell ? "되팔기 +" + item.price() + "P" : "되팔기");
+        lack.setVisible(!canSell);
     }
 
     /** 카드 자리에 가운데 맞춘 안내 글 하나를 둔다(13, {@code INK_SUB}). 맞는 아이템이 없을 때와 가진 아이템이 없을 때 쓴다. */

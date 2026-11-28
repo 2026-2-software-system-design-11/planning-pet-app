@@ -416,7 +416,7 @@ class ShopPanelTest {
                         shop.action.getIconTextGap()));
         assertEquals(Boolean.TRUE, shop.action.getClientProperty(RoundButtonUI.PRIMARY));
         assertIcon(Icons.Kind.CART, 16, Color.WHITE, shop.action.getIcon());
-        assertEquals(" ", shop.lack.getText());
+        assertEquals(List.of(" ", false), List.of(shop.lack.getText(), shop.sell.isVisible()));
     }
 
     @Test
@@ -459,6 +459,18 @@ class ShopPanelTest {
         data.setPlacedItems(Set.of(ItemId.CUSHION));
         shop.refresh();
         assertEquals("방에서 치우기", shop.action.getText());
+    }
+
+    @Test
+    void E_PREV_6_sellOnlyInOwnedTab() {
+        data.setOwnedItems(Set.of(ItemId.CUSHION));
+        shop.select(ItemId.CUSHION);
+        assertEquals(List.of(false, "되팔기", true), List.of(shop.sell.isVisible(), shop.sell.getText(), shop.lack.isVisible()));
+        shop.ownedMode.doClick();
+        assertEquals(List.of(true, "되팔기 +50P", false), List.of(shop.sell.isVisible(), shop.sell.getText(), shop.lack.isVisible()));
+        assertEquals(List.of(Theme.bold(12), new Insets(5, 8, 7, 8)), List.of(shop.sell.getFont(), shop.sell.getInsets()));
+        shop.select(ItemId.SOFA);
+        assertEquals(List.of(false, "되팔기", true), List.of(shop.sell.isVisible(), shop.sell.getText(), shop.lack.isVisible()));
     }
 
     @Test
