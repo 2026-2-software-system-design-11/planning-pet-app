@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
+import java.awt.GridBagLayout;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.DayOfWeek;
@@ -20,6 +21,7 @@ import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
 import planningpet.app.view.AppWindow;
+import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
 import planningpet.settings.controller.SettingsController;
 import planningpet.settings.model.Autostart;
@@ -27,6 +29,9 @@ import planningpet.settings.model.Autostart;
 /** 설정 화면. 번호는 docs/porting/settings.md S10b 2절. 창과 파일 탐색기는 띄우지 않고 받은 것을 적는다. */
 @ExtendWith(ThemeOn.class)
 class SettingsScreenTest {
+    /** "목록 누르기" 아래 흐린 글(05 설정 5번). */
+    private static final String LIST_HINT = "켜면 홈과 일정관리 목록에서 줄을 한 번 누를 때 시각 고치기 창이 떠요. 모든 칸은 연필 단추로 고쳐요."
+            + " 끄면 두 번 누를 때 수정 창이 떠요.";
     private final AppData data = Apps.data("2026-11-18T10:00");
     private final MemoryStore store = new MemoryStore();
     private final List<String> errors = new ArrayList<>();
@@ -193,7 +198,46 @@ class SettingsScreenTest {
             }
         }
         assertEquals(List.of("시작", "데이터 위치", "달력", "켜면 수업 같은 고정 일정도 홈 달력 칸의 수에 들어가요",
-                "한 주 시작", "달력, 일정관리, 통계의 한 주가 이 요일부터 시작해요", "예시 일정", "버전", "0.1.0"), labels);
+                "한 주 시작", "달력, 일정관리, 통계의 한 주가 이 요일부터 시작해요", "목록 누르기", LIST_HINT, "예시 일정", "버전", "0.1.0"),
+                labels);
+    }
+
+    /** 아래 셋의 번호는 docs/porting/list-click.md C3a 2절. */
+    @Test
+    void tEdit44ListClick() {
+        SettingsScreen s = screen();
+        assertEquals("줄을 한 번 누르면 시각 고치기 창 열기", s.listClickTime.getText());
+        assertEquals(List.of(false, false), List.of(s.listClickTime.isSelected(), data.isListClickTime()));
+        s.listClickTime.doClick();
+        assertEquals(List.of(true, true, 1), List.of(s.listClickTime.isSelected(), data.isListClickTime(), store.saves));
+        data.setListClickTime(false);
+        data.changed();
+        assertFalse(s.listClickTime.isSelected());
+    }
+
+    @Test
+    void eSet16ListClickSaveFails() {
+        SettingsScreen s = screen();
+        store.failing = true;
+        s.listClickTime.doClick();
+        assertEquals(List.of(false, false), List.of(s.listClickTime.isSelected(), data.isListClickTime()));
+        assertEquals(List.of("목록 누르기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
+    }
+
+    @Test
+    void eSet17ListClickHint() {
+        SettingsScreen s = screen();
+        GridBagLayout grid = (GridBagLayout) s.getLayout();
+        int at = grid.getConstraints(s.listClickTime).gridy;
+        JLabel hint = null;
+        for (Component c : s.getComponents()) {
+            if (grid.getConstraints(c).gridy == at + 1 && grid.getConstraints(c).gridx == 1) {
+                hint = (JLabel) c;
+            }
+        }
+        assertEquals(List.of(LIST_HINT, Theme.INK_DIM), List.of(hint.getText(), hint.getForeground()));
+        s.listClickTime.doClick();
+        assertTrue(hint.isVisible());
     }
 
     /** 번호는 docs/porting/settings.md S10c 2절. */

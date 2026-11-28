@@ -159,7 +159,7 @@
 | C1b | 쳐 넣은 시작 시각 읽기 | `Typed`의 `START_BAD`, `start(text, day, due)`(채워 보이기 먼저, "(다음 날)" 꼬리, 콜론 시각과 콜론 없는 숫자, 앞에 0 없는 1~8시의 오후와 그 글, 5분 맞춤이 날을 넘지 않음, 하루 끝 03:55(다음 날), 때 말, "오전 12시"와 "오전 14시"의 글, "밤 4시"와 "밤 5시"의 옮길 날 1과 그 글, 달이 바뀌면 달을 붙임, 마감 다음 날이면 03:55와 마감 글), 채워 보일 값 `fill`(#632). 칸 아래 글은 C1c, C1d, 두 창에 잇기는 C1e, C1f | 32번 T-TYPE-5~T-TYPE-12 | [docs/porting/typed.md](porting/typed.md) |
 | C1 | 칸에 쳐 넣기 | `Typed` | 32번 | [docs/porting/typed.md](porting/typed.md) |
 | C2 | 끌어 놓기와 되돌리기 | `TaskBook.placeAt`, `dropRange`, `dropStart`, `TaskController.placeAt`, `undoPlace` | 4번의 끌어 놓기 | `docs/porting/drag.md` |
-| C3 | 설정 "목록 누르기" | `SettingsController.setListClickTime`, `TaskRows` | 데이터 절 `listClickTime` | `docs/porting/list-click.md` |
+| C3 | 설정 "목록 누르기" | `SettingsController.setListClickTime`, `TaskRows`(설정 화면의 줄과 목록 줄 한 번 누르기, C3a #643) | 데이터 절 `listClickTime`, 4번 T-EDIT-16, T-EDIT-42의 켠 상태, T-EDIT-44 | [docs/porting/list-click.md](porting/list-click.md) |
 | C4 | 빠른 추가 | `TaskController.add` | 3번의 빠른 추가 | `docs/porting/quick-add.md` |
 | C5a | 예시 일정 넣기(model) | `app.model.Examples.fill`(수업 둘의 요일 반복 4주, 오늘 할 일 셋, 내일 할 일 하나, 기간 할 일 하나, `sampleIds`와 `sampleLooks`, #644). 남은 예시 세기와 "예시로 둘러보기" 잇기는 C5b(#645), 예시 지우기는 C5c(#646) | 31번 T-EX-1의 model 몫, T-EX-5 | [docs/porting/examples.md](porting/examples.md) |
 | C5b | 남은 예시 세기와 "예시로 둘러보기" 잇기 | `Examples.edited`와 `samples`, `PetController.choose`의 `examples` 인자, 고르기 창 "예시로 둘러보기" 단추, `Main.open`이 홈과 설정의 `samples`를 채움(#645). 예시 지우기는 C5c(#646) | 31번 T-EX-1의 화면 몫, T-EX-3 | [docs/porting/examples.md](porting/examples.md) |
