@@ -112,6 +112,7 @@
 | S5 | 일정관리 | `ScheduleScreen`, `TimetablePanel`, `TimeEditor`, `TaskController.clearTime` | 4번의 시각 고치기 창, 7번, 19번 | [docs/porting/schedule.md](porting/schedule.md) |
 | S6 | 자동 배치 결과 창 | `AutoPlaceDialog`, `TaskController.applyPlacement` | 18번 | `docs/porting/auto-place-dialog.md` |
 | S7a | 상점 controller | `shop.controller.ShopController`의 `buy`, `sell`, `toggle`, 저장 실패 창 이름, 산 뒤 방 말(#581) | 20번 T-SHOP-1, T-SHOP-6, T-SHOP-11의 controller 몫, 22번 T-SAVE-2 | [docs/porting/room.md](porting/room.md) |
+| S7b | 아이콘 열하나, 아이템 그림, 아이템 카드 | `common.view`의 `Icons`의 `CART`, `SOFA`, `BOX`, `GAMEPAD`, `SEARCH`, `BALL`, `GRID`, `DOTS`, `PLANT`, `CLOSE`, `EYE`, `Images`의 아이템 그림 열하나와 그림 파일, `SHOP_BAG`과 `shop-bag.png`, `fitTop`, `shop.view.ShopCard`(#582) | 없음(디자인 시스템 5절, 6절, 9절, 10절) | [docs/porting/room.md](porting/room.md) |
 | S7 | 나의 방 | `PetScreen`, `RoomView`, `ShopPanel`, `ShopController` | 20번 | [docs/porting/room.md](porting/room.md) |
 | S8a | 펫 controller 넷 | `PetState.setName`, `PetController.step`, `rename`, `pose`, `applyWear`(#540) | 28번 T-WEAR-1, T-WEAR-3, 30번 T-PET-2~4, T-PET-7 | [docs/porting/character.md](porting/character.md) |
 | S8b | 앉은 자세 셋과 홈 카드 자세 | `PetArt`의 자세를 받는 `drawAt`(앉기, 밥 먹기, 노래와 밥그릇, 음표), `stageScale`, `heightRatio(kind, pose)`, 얼굴 그림 `face`, 홈 펫 카드가 저장된 자세로 그리기(#541) | 없음(D-50, 디자인 시스템 10절) | [docs/porting/character.md](porting/character.md) |
