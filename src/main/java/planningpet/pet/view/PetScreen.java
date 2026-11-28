@@ -74,11 +74,26 @@ public final class PetScreen extends JPanel {
     final JPanel chips = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
     final CircleButton adopt = new CircleButton(Icons.Kind.PLUS, 40, "펫 데려오기", false);
     /** 펫 패널 맨 위 펫 탭(펫 칩과 같은 알약, D-81). 패널 안 폭을 똑같이 나눈다. */
-    final JPanel petTabs = new JPanel(new GridLayout(1, 0, 8, 0));
+    final JPanel petTabs = new JPanel(new GridLayout(1, 0, 8, 0)) {
+        @Override
+        public void doLayout() {
+            super.doLayout();
+            // 프로토타입과 일부러 다름(O3, docs/porting.md 4절 S7j): 탭 하나라도 얼굴 그림을 둔 채 첫 줄이 들지 않으면 탭 모두 얼굴
+            // 그림을 뺀다(펫 칩과 같은 꼴). 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
+            faces(this, true);
+            boolean fit = true;
+            for (Component k : getComponents()) {
+                fit &= k.getPreferredSize().width <= k.getWidth();
+            }
+            faces(this, fit);
+        }
+    };
     /** 흰 카드(모서리 14) 안 초상 104와 발자국, 이름, 작은 종류, 레벨, 경험치 글과 막대(05 나의 방, 06 10번). */
     final Card whoCard = new Card(new BorderLayout(), 14);
     final JComponent portrait = portrait();
     final JLabel name = new JLabel();
+    /** 줄이기 전 이름. */
+    private String fullName = "";
     final JLabel kindTag = new JLabel();
     final JLabel level = new JLabel();
     final JLabel expText = new JLabel();
@@ -116,8 +131,8 @@ public final class PetScreen extends JPanel {
                 // 프로토타입과 일부러 다름(O3, docs/porting.md 4절 S7i): 둘째 칩이 줄에 들지 않으면 FlowLayout이 그 칩을 보이지 않는 둘째
                 // 줄로 내렸다. 그때는 칩 모두 얼굴 그림을 뺀다(분류 탭이 아이콘을 빼는 꼴). FlowLayout은 끝의 사이 8이 줄 밖이어도 한 줄에
                 // 둔다. 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
-                faces(true);
-                faces(chips.getPreferredSize().width - 8 <= row);
+                faces(chips, true);
+                faces(chips, chips.getPreferredSize().width - 8 <= row);
                 Dimension c = chips.getPreferredSize();
                 chips.setBounds(14, 12, Math.min(c.width, row), c.height);
             }
@@ -176,7 +191,18 @@ public final class PetScreen extends JPanel {
         level.setFont(Theme.heavy(26));
         expText.setFont(Theme.font(12));
         expText.setForeground(Theme.INK_SUB);
-        JPanel nameRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        // 프로토타입과 일부러 다름(O3, docs/porting.md 4절 S7j): 이름이 줄에 들지 않으면 끝을 "…"로 줄이고 툴팁에 전체 이름을
+        // 보인다(Ui.fit, 캐릭터 창 이름 줄과 같은 꼴). 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
+        JPanel nameRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0)) {
+            @Override
+            public void doLayout() {
+                int room = getWidth() - name.getIcon().getIconWidth() - name.getIconTextGap() - 5 - kindTag.getPreferredSize().width;
+                String shown = Ui.fit(fullName, name.getFontMetrics(name.getFont()), room);
+                name.setText(shown);
+                name.setToolTipText(shown.equals(fullName) ? null : fullName);
+                super.doLayout();
+            }
+        };
         nameRow.add(name);
         nameRow.add(Box.createHorizontalStrut(5));
         nameRow.add(kindTag);
@@ -279,9 +305,9 @@ public final class PetScreen extends JPanel {
         return b;
     }
 
-    /** 칩의 얼굴 그림을 보이거나 뺀다(O3 잠정). */
-    private void faces(boolean on) {
-        for (Component k : chips.getComponents()) {
+    /** 칩이나 펫 탭의 얼굴 그림을 보이거나 뺀다(O3 잠정). */
+    private static void faces(JPanel row, boolean on) {
+        for (Component k : row.getComponents()) {
             if (k instanceof Pill p) {
                 p.showIcon(on);
             }
@@ -351,7 +377,8 @@ public final class PetScreen extends JPanel {
         chips.revalidate();
         petTabs.revalidate();
         PetState p = data.activePet();
-        name.setText(p.getName());
+        fullName = p.getName();
+        name.setText(fullName);
         kindTag.setText(p.getKind().label());
         Level lv = Level.of(p.getExp());
         level.setText("Lv. " + lv.getLevel());

@@ -420,4 +420,31 @@ class PetScreenTest {
         screen.adopt.doClick(0);
         assertEquals(List.of(2, 1, 0), List.of(shown.size(), data.getPets().size(), store.saves));
     }
+
+    /**
+     * 프로토타입과 일부러 다름(O3 잠정): 펫 탭 하나라도 얼굴 그림을 둔 채 들지 않으면 탭 모두 얼굴 그림을 뺀다. 펫 패널 270(탭 119)에서
+     * 나비 126, 바둑이 137이 86, 97이 되고, 360(탭 164)에서는 그림을 둔다. 방의 펫 칩은 그대로다.
+     */
+    @Test
+    void ePanel11NarrowTabFaces() {
+        addDog("바둑이", 0);
+        Snap.layOut(screen, 804, 700);
+        assertEquals(List.of(86, 97, 126), List.of(tab(0).getPreferredSize().width, tab(1).getPreferredSize().width,
+                chip(0).getPreferredSize().width));
+        Snap.layOut(screen, 1440, 700);
+        assertEquals(List.of(164, 126, 137), List.of(tab(0).getWidth(), tab(0).getPreferredSize().width,
+                tab(1).getPreferredSize().width));
+    }
+
+    /** 프로토타입과 일부러 다름(O3 잠정): 이름 줄에 들지 않는 이름은 끝을 "…"로 줄이고 툴팁에 전체 이름을 보인다. 작은 종류는 첫 줄에 남는다. */
+    @Test
+    void ePanel12NarrowName() {
+        data.activePet().setName("가나다라마바사아자차");
+        screen.refresh();
+        Snap.layOut(screen, 804, 700);
+        assertEquals(List.of("가나다…", "가나다라마바사아자차", 0), List.of(screen.name.getText(), screen.name.getToolTipText(),
+                screen.kindTag.getY() / 10));
+        Snap.layOut(screen, 1440, 700);
+        assertEquals(List.of("가나다라마바사아자차", true), List.of(screen.name.getText(), screen.name.getToolTipText() == null));
+    }
 }
