@@ -42,6 +42,11 @@ final class SummaryBox extends JComponent {
         return Math.min(42, h / 3);
     }
 
+    /** 셀 일정이 없을 때의 빈 글. 왼쪽 반 폭 half에서 16을 뺀 데 들면 한 줄, 아니면 두 줄이다. */
+    static String[] noneLines(FontMetrics fm, int half) {
+        return fm.stringWidth(StatsArt.NONE) <= half - 16 ? new String[] {StatsArt.NONE} : new String[] {"아직 셀 일정이", "없어요"};
+    }
+
     @Override
     protected void paintComponent(Graphics graphics) {
         Graphics2D g = (Graphics2D) graphics.create();
@@ -56,6 +61,7 @@ final class SummaryBox extends JComponent {
         g.drawRoundRect(2, 1, w - 1, h - 1, r, r);
         int bandH = bandHeight(h);
         band(g, w, bandH);
+        body(g, w, h, bandH);
         g.dispose();
     }
 
@@ -77,5 +83,35 @@ final class SummaryBox extends JComponent {
         g.setFont(Theme.font(14));
         g.setColor(monthly ? Theme.INK : Theme.TASK_TEXT);
         g.drawString(range, x, base);
+    }
+
+    /** 아래 몸: 왼쪽 반의 달성률이나 빈 글. */
+    private void body(Graphics2D g, int w, int h, int bandH) {
+        int top = 8 + bandH;
+        int bodyH = h - top;
+        int half = w / 2;
+        int cy = top + bodyH / 2;
+        if (rate.total() == 0) {
+            g.setFont(Theme.font(12));
+            FontMetrics fm = g.getFontMetrics();
+            g.setColor(Theme.INK_SUB);
+            String[] lines = noneLines(fm, half);
+            int ly = cy - (lines.length - 1) * fm.getHeight() / 2 + fm.getAscent() / 2;
+            for (String line : lines) {
+                g.drawString(line, 2 + (half - fm.stringWidth(line)) / 2, ly);
+                ly += fm.getHeight();
+            }
+        } else {
+            g.setFont(Theme.heavy(30));
+            FontMetrics fm = g.getFontMetrics();
+            String pct = Donut.percent(rate);
+            g.setColor(Theme.INK);
+            g.drawString(pct, 2 + (half - fm.stringWidth(pct)) / 2, cy + 4);
+            g.setFont(Theme.font(14));
+            FontMetrics fs = g.getFontMetrics();
+            String count = Donut.count(rate);
+            g.setColor(Theme.INK_SUB);
+            g.drawString(count, 2 + (half - fs.stringWidth(count)) / 2, cy + 4 + fs.getHeight() + 2);
+        }
     }
 }

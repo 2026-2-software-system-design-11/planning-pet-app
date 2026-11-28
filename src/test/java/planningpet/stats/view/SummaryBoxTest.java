@@ -1,15 +1,21 @@
 package planningpet.stats.view;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Color;
+import java.awt.FontMetrics;
 import java.awt.image.BufferedImage;
 import org.junit.jupiter.api.Test;
+import planningpet.app.model.AppData;
+import planningpet.app.model.Apps;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
+import planningpet.stats.model.Period;
 import planningpet.stats.model.Rate;
+import planningpet.stats.model.Stats;
 
 /** 주간과 월간 요약 상자. 번호는 docs/porting/stats-screen.md S9g 2절. 그림을 견주지 않고 셈한 값과 점 색을 본다. */
 class SummaryBoxTest {
@@ -47,6 +53,17 @@ class SummaryBoxTest {
         return KindBarsTest.box(img.getSubimage(x0, y0, x1 - x0, y1 - y0), color, tol)[2] > 0;
     }
 
+    /** 최소 창의 186x172 상자. 안 폭 182, 띠 높이 42, 몸 위 50, 몸 높이 116, 가운데 cy 108, 반 폭 91이다. */
+    private static BufferedImage small(boolean monthly, Rate rate, int points) {
+        return painted(monthly, monthly ? MONTH : WEEK, rate, points, 186, 172);
+    }
+
+    /** x0~x1, y0~y1에서 color 점(칸마다 tol 안)의 상자(왼쪽, 위, 오른쪽 끝 + 1, 아래 끝 + 1). */
+    private static int[] inside(BufferedImage img, int x0, int y0, int x1, int y1, Color color, int tol) {
+        int[] b = KindBarsTest.box(img.getSubimage(x0, y0, x1 - x0, y1 - y0), color, tol);
+        return new int[] {x0 + b[0], y0 + b[1], x0 + b[2], y0 + b[3]};
+    }
+
     /** 260x172 상자는 띠 높이 42, 띠가 x 9부터 폭 242이고 가운데가 x 130이다. */
     @Test
     void eSum1BandColors() {
@@ -77,5 +94,39 @@ class SummaryBoxTest {
             assertTrue(has(img, m[0] + 30, 10, m[1], 48, Theme.INK, 40), monthly + " INK 이름");
             assertEquals(!monthly, has(img, m[0] + 30, 10, m[1], 48, Theme.TASK_TEXT, 12), monthly + " TASK_TEXT 기간 글");
         }
+    }
+
+    @Test
+    void eSum3RateAndCount() {
+        BufferedImage img = small(false, new Rate(1, 2), 0);
+        int[] pct = inside(img, 2, 52, 92, 113, Theme.INK, 40);
+        assertEquals(47.5, (pct[0] + pct[2]) / 2.0, 3, "50% 가운데 " + pct[0] + "~" + pct[2]);
+        assertEquals(112, pct[3], 1, "50% 바닥선 cy + 4");
+        int[] count = inside(img, 2, 114, 92, 160, Theme.INK_SUB, 12);
+        assertEquals(47.5, (count[0] + count[2]) / 2.0, 3, "(1 / 2) 가운데 " + count[0] + "~" + count[2]);
+        assertTrue(count[1] > 114 && count[3] <= 136, "(1 / 2) 높이 " + count[1] + "~" + count[3]);
+    }
+
+    @Test
+    void eSum4NoTasks() {
+        FontMetrics fm = new SummaryBox(false).getFontMetrics(Theme.font(12));
+        int need = fm.stringWidth(StatsArt.NONE) + 16;
+        assertArrayEquals(new String[] {StatsArt.NONE}, SummaryBox.noneLines(fm, need), "든다");
+        assertArrayEquals(new String[] {"아직 셀 일정이", "없어요"}, SummaryBox.noneLines(fm, need - 1), "들지 않는다");
+        int[] two = inside(small(false, new Rate(0, 0), 0), 2, 52, 92, 160, Theme.INK_SUB, 12);
+        assertTrue(two[3] - two[1] > 20, "186 상자는 두 줄 " + two[1] + "~" + two[3]);
+        int[] one = inside(wide(false, new Rate(0, 0), 0), 2, 52, 129, 160, Theme.INK_SUB, 80);
+        assertTrue(one[3] - one[1] < 16, "260 상자는 한 줄 " + one[1] + "~" + one[3]);
+        assertEquals(66, (one[0] + one[2]) / 2.0, 2, "한 줄 가운데 " + one[0] + "~" + one[2]);
+    }
+
+    @Test
+    void T_STAT_6_noTasksSummary() {
+        AppData data = Apps.data("2026-11-17T12:00");
+        Rate rate = new Stats(data).rate(Period.week(data.today(), data.getWeekStart()));
+        BufferedImage img = small(false, rate, 0);
+        assertFalse(has(img, 2, 52, 92, 160, Theme.INK, 40), "달성률 글 없음");
+        int[] none = inside(img, 2, 52, 92, 160, Theme.INK_SUB, 12);
+        assertTrue(none[3] - none[1] > 20, "빈 글 두 줄 " + none[1] + "~" + none[3]);
     }
 }
