@@ -2,6 +2,8 @@ package planningpet.pet.view;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.GradientPaint;
 import java.awt.Graphics;
@@ -18,6 +20,7 @@ import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 import planningpet.common.view.Icons;
@@ -81,6 +84,37 @@ public final class AdoptDialog {
         body.add(Box.createVerticalStrut(18));
         body.add(buttons());
         panel.add(body, BorderLayout.CENTER);
+    }
+
+    /**
+     * 창 안을 담은 `JOptionPane`. 버튼은 본문 안에 있으므로 JOptionPane의 빈 버튼 줄을 없애고, 본문 둘레의 틈은 본문 아래 색으로 칠한다.
+     * 창 없이 그리는 검사도 이것을 쓴다.
+     */
+    public JOptionPane pane() {
+        JOptionPane pane = new JOptionPane(panel, JOptionPane.PLAIN_MESSAGE, JOptionPane.DEFAULT_OPTION, null, new Object[0]);
+        pane.setBorder(BorderFactory.createEmptyBorder());
+        pane.setBackground(BOTTOM);
+        for (Component c : pane.getComponents()) {
+            if (c instanceof JPanel p && p.getComponentCount() == 0) {
+                pane.remove(c);
+            }
+        }
+        clearAround(pane);
+        return pane;
+    }
+
+    private void clearAround(Container c) {
+        for (Component child : c.getComponents()) {
+            if (child == panel) {
+                continue;
+            }
+            if (child instanceof JPanel p) {
+                p.setOpaque(false);
+            }
+            if (child instanceof Container k) {
+                clearAround(k);
+            }
+        }
     }
 
     /** 이름 줄: 연필과 "이름", 둥근 이름 칸, 칸 아래 그 종류의 기본 이름 안내(05). 고르기 창의 이름 줄과 같은 글과 부품이다. */

@@ -1,15 +1,20 @@
 package planningpet.pet.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.util.List;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -70,6 +75,7 @@ class AdoptDialogTest {
         for (PetKind kind : PetKind.values()) {
             AdoptDialog d = new AdoptDialog(kind);
             assertEquals(new Dimension(356, 416), d.panel.getPreferredSize());
+            assertEquals(new Dimension(356, 419), d.pane().getPreferredSize());
             Snap.layOut(d.panel, 356, 416);
             assertEquals(List.of(0, 0, 356, 52), List.of(d.head.getX(), d.head.getY(), d.head.getWidth(), d.head.getHeight()));
             BufferedImage img = Snap.paint(d.panel);
@@ -95,6 +101,20 @@ class AdoptDialogTest {
         assertNotEquals(d.getRGB(156, 120), c.getRGB(156, 120));
         assertEquals(0, d.getRGB(2, 2) >>> 24);
         assertEquals(0, d.getRGB(309, 159) >>> 24);
+    }
+
+    @Test
+    void eAdopt6Pane() {
+        AdoptDialog d = new AdoptDialog(PetKind.DOG);
+        JOptionPane pane = d.pane();
+        assertEquals(List.of(0, AdoptDialog.BOTTOM), List.of(pane.getOptions().length, pane.getBackground()));
+        assertEquals(new Insets(0, 0, 0, 0), pane.getInsets());
+        for (Component c : pane.getComponents()) {
+            assertFalse(c instanceof JPanel p && p.getComponentCount() == 0);
+            assertFalse(c instanceof JPanel p && p.isOpaque());
+        }
+        assertSame(d.panel, pane.getMessage());
+        assertTrue(d.panel.isOpaque());
     }
 
 }
