@@ -153,7 +153,8 @@
 | S11 | 트레이, 알림, 하나만 실행 | `AppController.dueReminders`, `onClose`, `quit`, `CloseAction`, `SingleInstance`(#522). `Tray`의 아이콘, 메뉴, 알림과 창 닫기 잇기는 S11b | 17번, 24번, 25번(프로토타입 기준 없음) | [docs/porting/tray.md](porting/tray.md) |
 | S11b | 트레이 아이콘, 일정 시작 알림 | `Tray`의 30초 알림, 알림 누르기, 메뉴, 아이콘 달기, `MainScreen.showDay`, `Main`의 `setQuit`, `SingleInstance` 부르기(#524) | 17번, 24번, 25번(프로토타입 기준 없음) | [docs/porting/tray.md](porting/tray.md) |
 | S11c | 창 닫기와 실행 잇기 | `AppWindow.close`와 창 닫기 잇기, `Tray.notice`, `Main`의 `--autostart`, macOS Cmd+Q(#537) | 15번(T-BRF-3), 25번(프로토타입 기준 없음) | [docs/porting/tray.md](porting/tray.md) |
-| C1 | 칸에 쳐 넣기 | `Typed` | 32번 | `docs/porting/typed.md` |
+| C1a | 쳐 넣은 걸리는 시간 읽기 | `schedule.model.Typed`의 `Read`(값, 칸 아래 글, 옮길 날 수)와 `rejected`, `MINUTES_BAD`, `minutes`(숫자와 "분", "{시}시간", "{시}시간 {분}분", "{시}시간 반", 소수 시간, "반시간", 10과 720 끝값, 5분 맞춤)(#631). 시작 시각은 C1b, 칸 아래 글은 C1c, C1d, 두 창에 잇기는 C1e, C1f | 32번 T-TYPE-1~T-TYPE-4 | [docs/porting/typed.md](porting/typed.md) |
+| C1 | 칸에 쳐 넣기 | `Typed` | 32번 | [docs/porting/typed.md](porting/typed.md) |
 | C2 | 끌어 놓기와 되돌리기 | `TaskBook.placeAt`, `dropRange`, `dropStart`, `TaskController.placeAt`, `undoPlace` | 4번의 끌어 놓기 | `docs/porting/drag.md` |
 | C3 | 설정 "목록 누르기" | `SettingsController.setListClickTime`, `TaskRows` | 데이터 절 `listClickTime` | `docs/porting/list-click.md` |
 | C4 | 빠른 추가 | `TaskController.add` | 3번의 빠른 추가 | `docs/porting/quick-add.md` |
