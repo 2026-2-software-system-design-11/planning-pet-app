@@ -28,6 +28,11 @@ public final class PetState {
     /** 칸마다 입은 장신구. 바꿀 수 없는 모음이다. */
     public Map<Slot, WearId> getWear() { return Collections.unmodifiableMap(wear); }
 
+    /** 이름을 비우면 붙는 이름(D-27). 고양이는 "나비", 강아지는 "바둑이"다(프로토타입과 같다). */
+    public static String defaultName(PetKind kind) {
+        return kind == PetKind.DOG ? "바둑이" : "나비";
+    }
+
     /** 나의 방에서 이 펫을 누르면 그 펫 위 말풍선에 한 번 보이는 말(06 16번 PETTED, D-80). 아무것도 바꾸지 않는다. */
     public String pat() {
         return kind == PetKind.DOG ? "멍멍, 좋아!" : "야옹, 좋아!";

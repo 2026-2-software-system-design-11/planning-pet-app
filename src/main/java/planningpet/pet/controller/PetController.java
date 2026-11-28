@@ -35,7 +35,7 @@ public final class PetController {
         String n = name.strip();
         // 06 읽는 법: 글자 수는 코드 포인트로 센다. 프로토타입은 UTF-16 단위로 잘라 이모지가 반쪽만 남았다.
         String picked = n.codePointCount(0, n.length()) > 10 ? n.substring(0, n.offsetByCodePoints(0, 10)) : n;
-        return !picked.isEmpty() ? picked : kind == PetKind.DOG ? "바둑이" : "나비";
+        return !picked.isEmpty() ? picked : PetState.defaultName(kind);
     }
 
     /** UC-17 바로 시작. 펫 목록을 이 펫 하나로 바꾸고 고른다(프로토타입과 같다). 말하지 않는다(첫 말은 15번 FIRST_RUN). */
