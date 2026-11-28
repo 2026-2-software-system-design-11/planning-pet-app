@@ -3,6 +3,7 @@ package planningpet.pet.view;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static planningpet.pet.view.CharacterScreenTest.done;
 
 import java.awt.Insets;
 import java.awt.Rectangle;
@@ -29,6 +30,7 @@ import planningpet.pet.model.PetState;
 import planningpet.pet.model.Pose;
 import planningpet.pet.model.Slot;
 import planningpet.pet.model.WearId;
+import planningpet.schedule.model.Tasks;
 import planningpet.shop.model.ItemId;
 
 /** 나의 방 화면 틀, 머리 카드, 펫 칩, 펫 패널. 번호는 docs/porting/room.md S7i 2절과 S7j 2절이다. 창은 띄우지 않는다. */
@@ -59,6 +61,12 @@ class PetScreenTest {
 
     private Pill tab(int i) {
         return (Pill) screen.petTabs.getComponent(i);
+    }
+
+    /** d로 만든 나의 방 화면(일정이 든 앱 데이터를 쓸 때). */
+    private static PetScreen screen(AppData d) {
+        AppController c = new AppController(d, new MemoryStore(), e -> { });
+        return new PetScreen(d, c, new PetController(d, c));
     }
 
     /** 처음은 0P, 0%와 빈 막대, 0 / 13이다(T-SHOP-8의 머리 카드 몫). 카드는 포인트, 만족도와 막대, 배치 아이템 차례다. */
@@ -248,5 +256,41 @@ class PetScreenTest {
         screen.refresh();
         assertEquals(List.of("Lv. 10", "최고 레벨", 1.0), List.of(screen.level.getText(), screen.expText.getText(),
                 screen.expBar.ratio()));
+    }
+
+    /** 탭은 상태, 꾸미기, 정보 차례(글 12)이고 처음은 꾸미기(장신구 칸)다. 상태를 누르면 상태 글이고 다시 채워도 남는다. */
+    @Test
+    void ePanel4InfoTabs() {
+        assertEquals(List.of("상태", "꾸미기", "정보"), Arrays.stream(screen.infoTabs).map(Pill::getText).toList());
+        assertEquals(Theme.bold(12), screen.infoTabs[0].getFont());
+        assertEquals(List.of(false, true, false), Arrays.stream(screen.infoTabs).map(Pill::isSelected).toList());
+        assertEquals(List.of(false, true, false), List.of(screen.stateText.isVisible(), screen.slots.isVisible(),
+                screen.infoText.isVisible()));
+        screen.infoTabs[0].doClick(0);
+        screen.refresh();
+        assertEquals(List.of(true, false), List.of(screen.infoTabs[0].isSelected(), screen.infoTabs[1].isSelected()));
+        assertEquals(List.of(true, false, false), List.of(screen.stateText.isVisible(), screen.slots.isVisible(),
+                screen.infoText.isVisible()));
+    }
+
+    /** 상태 글: 오늘 끝낸 일(펫을 가리지 않음), 06 27번의 친밀도와 함께한 날(고른 펫). 값만 굵게, 글 13이다. */
+    @Test
+    void ePanel8StateText() {
+        PetScreen s = screen(Apps.data("2026-11-16T10:00", done("a", 16, PetKind.CAT), done("b", 16, PetKind.CAT),
+                done("c", 16, PetKind.DOG), done("d", 15, PetKind.CAT), Tasks.task("e", Tasks.d(16)).task()));
+        assertEquals("<html>오늘 끝낸 일 <b>3개</b><br>친밀도 <b>7%</b><br>함께한 날 <b>2일</b></html>", s.stateText.getText());
+        assertEquals(Theme.font(13), s.stateText.getFont());
+        assertEquals("<html>오늘 끝낸 일 <b>0개</b><br>친밀도 <b>0%</b><br>함께한 날 <b>0일</b></html>", screen.stateText.getText());
+    }
+
+    /** 정보 글: 종류와 굵은 이름(꺾쇠와 &는 글자 그대로), 둘째 줄 자세. */
+    @Test
+    void ePanel9InfoText() {
+        assertEquals("<html>고양이 <b>나비</b><br>자세 앉기</html>", screen.infoText.getText());
+        data.activePet().setName("<b>콩</b>&");
+        data.activePet().setPose(Pose.SLEEP);
+        screen.refresh();
+        assertEquals("<html>고양이 <b>&lt;b&gt;콩&lt;/b&gt;&amp;</b><br>자세 자기</html>", screen.infoText.getText());
+        assertEquals(Theme.font(13), screen.infoText.getFont());
     }
 }

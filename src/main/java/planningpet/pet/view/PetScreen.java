@@ -1,6 +1,7 @@
 package planningpet.pet.view;
 
 import java.awt.BorderLayout;
+import java.awt.CardLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -27,9 +28,12 @@ import planningpet.common.view.Icons;
 import planningpet.common.view.Pill;
 import planningpet.common.view.StatCard;
 import planningpet.common.view.Theme;
+import planningpet.common.view.Ui;
 import planningpet.pet.controller.PetController;
+import planningpet.pet.model.Bond;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
+import planningpet.reward.model.DailyProgress;
 import planningpet.reward.model.Level;
 import planningpet.shop.controller.ShopController;
 import planningpet.shop.model.ItemId;
@@ -71,6 +75,15 @@ public final class PetScreen extends JPanel {
     final JLabel level = new JLabel();
     final JLabel expText = new JLabel();
     final Bar expBar = new Bar(0, 10);
+    /** 상태, 꾸미기, 정보 탭(글 12)과 그 내용. 처음은 꾸미기이고 다시 채워도 고른 탭이 남는다(05 나의 방). */
+    final Pill[] infoTabs = {new Pill("상태", Icons.Kind.CHART, 12), new Pill("꾸미기", Icons.Kind.SHIRT, 12),
+        new Pill("정보", Icons.Kind.INFO, 12)};
+    private final CardLayout tabCards = new CardLayout();
+    final JPanel tabBody = new JPanel(tabCards);
+    /** 꾸미기 탭의 장신구 칸 넷. */
+    final JPanel slots = new JPanel(new GridLayout(1, 4, 8, 0));
+    final JLabel stateText = new JLabel();
+    final JLabel infoText = new JLabel();
 
     public PetScreen(AppData data, AppController app, PetController pets) {
         super(new BorderLayout(0, Theme.GAP));
@@ -175,7 +188,34 @@ public final class PetScreen extends JPanel {
         whoCard.add(who);
         JPanel body = new JPanel(new BorderLayout(0, 10));
         body.add(whoCard, BorderLayout.NORTH);
+        body.add(lower(), BorderLayout.CENTER);
         return body;
+    }
+
+    /** 흰 카드 아래: 상태, 꾸미기, 정보 탭과 그 내용. */
+    private JComponent lower() {
+        ButtonGroup group = new ButtonGroup();
+        JPanel tabRow = new JPanel(new GridLayout(1, 3, 6, 0));
+        String[] names = {"상태", "꾸미기", "정보"};
+        for (int i = 0; i < infoTabs.length; i++) {
+            String n = names[i];
+            group.add(infoTabs[i]);
+            tabRow.add(infoTabs[i]);
+            infoTabs[i].addActionListener(e -> tabCards.show(tabBody, n));
+        }
+        infoTabs[1].setSelected(true);
+        for (JLabel l : new JLabel[] {stateText, infoText}) {
+            l.setFont(Theme.font(13));
+            l.setVerticalAlignment(JLabel.TOP);
+        }
+        tabBody.add(stateText, "상태");
+        tabBody.add(slots, "꾸미기");
+        tabBody.add(infoText, "정보");
+        tabCards.show(tabBody, "꾸미기");
+        JPanel lower = new JPanel(new BorderLayout(0, 8));
+        lower.add(tabRow, BorderLayout.NORTH);
+        lower.add(tabBody, BorderLayout.CENTER);
+        return lower;
     }
 
     /** 칩의 얼굴 그림을 보이거나 뺀다(O3 잠정). */
@@ -239,6 +279,11 @@ public final class PetScreen extends JPanel {
         level.setText("Lv. " + lv.getLevel());
         expText.setText(lv.text());
         expBar.set(lv.ratio());
+        // 06 27번의 값(D-49)과 오늘 끝낸 일. 이름은 HTML로 읽히지 않게 바꾼다.
+        stateText.setText("<html>오늘 끝낸 일 <b>" + DailyProgress.of(data.getBook(), data.today()).getDone() + "개</b><br>친밀도 <b>"
+                + Bond.percent(data.getBook().rewardHistory(), p.getKind()) + "%</b><br>함께한 날 <b>"
+                + Bond.days(data.getBook().rewardHistory(), p.getKind()) + "일</b></html>");
+        infoText.setText("<html>" + p.getKind().label() + " <b>" + Ui.esc(p.getName()) + "</b><br>자세 " + p.getPose().label() + "</html>");
         portrait.repaint();
         room.repaint();
     }
