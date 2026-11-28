@@ -220,6 +220,12 @@ final class TrendChart extends JComponent {
                 idx.add(i);
             }
         }
+        if (hover >= 0 && idx.contains(hover)) {
+            double[] p = pts.get(idx.indexOf(hover));
+            g.setColor(Theme.MINT_LINE);
+            g.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1f, new float[] {3, 3}, 0));
+            g.drawLine((int) p[0], (int) p[1] + 7, (int) p[0], y1);
+        }
         g.setColor(LINE);
         g.setStroke(new BasicStroke(2.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         for (int i = 1; i < pts.size(); i++) {
@@ -229,14 +235,22 @@ final class TrendChart extends JComponent {
         fm = g.getFontMetrics();
         for (int k = 0; k < pts.size(); k++) {
             double[] p = pts.get(k);
-            double rr = 5;
+            int i = idx.get(k);
+            boolean on = i == hover;
+            double rr = on ? 6.5 : 5;
+            if (on) {
+                g.setColor(new Color(0x22, 0xBE, 0x8E, 50));
+                g.fill(new Ellipse2D.Double(p[0] - 11, p[1] - 11, 22, 22));
+            }
             g.setColor(Color.WHITE);
             g.fill(new Ellipse2D.Double(p[0] - rr, p[1] - rr, rr * 2, rr * 2));
             g.setColor(LINE);
-            g.setStroke(new BasicStroke(2.4f));
+            g.setStroke(new BasicStroke(on ? 3f : 2.4f));
             g.draw(new Ellipse2D.Double(p[0] - rr, p[1] - rr, rr * 2, rr * 2));
-            String s = buckets.get(idx.get(k)).rate().percent() + "%";
-            halo(g, s, (int) p[0] - fm.stringWidth(s) / 2, (int) (p[1] - rr - 6));
+            if (!on) {
+                String s = buckets.get(i).rate().percent() + "%";
+                halo(g, s, (int) p[0] - fm.stringWidth(s) / 2, (int) (p[1] - rr - 6));
+            }
         }
         g.dispose();
     }

@@ -280,6 +280,10 @@ class TrendChartTest {
 
     /** 11-16(월)부터 일곱 날 칸을 700x200에 그린다. rates는 칸마다 끝낸 수와 셀 일정 수이고 모자란 칸은 0 / 0이다. */
     private static BufferedImage bars(LocalDate today, int... rates) {
+        return Snap.paint(barChart(today, rates), 700, H);
+    }
+
+    private static TrendChart barChart(LocalDate today, int... rates) {
         List<Bucket> list = new ArrayList<>();
         for (int i = 0; i < 7; i++) {
             Rate r = 2 * i < rates.length ? new Rate(rates[2 * i], rates[2 * i + 1]) : new Rate(0, 0);
@@ -287,7 +291,7 @@ class TrendChartTest {
         }
         TrendChart c = new TrendChart();
         c.set(list, today, false);
-        return Snap.paint(c, 700, H);
+        return c;
     }
 
     /** 700 폭 칸 i의 가운데. 칸 폭은 92, 막대 폭은 44다. */
@@ -472,5 +476,30 @@ class TrendChartTest {
         assertEquals(2, moveTo(c, 167, 100));
         c.set(new Stats(Apps.data("2026-11-25T12:00", stat1())).trend(THIS_WEEK), d(25), false);
         assertEquals(-1, c.hover(), "set");
+    }
+
+    /** 700 폭 (1/1), (20/20)의 첫 칸 점은 (92, 44)이고 막대 위 끝은 152.3이다. */
+    @Test
+    void eTip6HoverPointAndDash() {
+        TrendChart c = barChart(d(22), 1, 1, 20, 20);
+        BufferedImage off = Snap.paint(c, 700, H);
+        c.setHover(0);
+        BufferedImage on = Snap.paint(c, 700, H);
+        assertEquals(Color.WHITE.getRGB(), on.getRGB(cx(0), 44), "흰 점");
+        assertTrue(near(new Color(0x22BE8E), on.getRGB(cx(0) - 7, 44)), "반지름 6.5의 굵은 테두리");
+        assertEquals(50, alpha(on, cx(0) - 10, 46), 3, "바깥 원");
+        assertEquals(0, alpha(off, cx(0) - 10, 46), "올리지 않으면 바깥 원 없음");
+        Rectangle text = new Rectangle(cx(0) - 16, 20, 32, 14);
+        assertTrue(has(off, text, Theme.INK.getRGB()), "올리지 않으면 백분율 글");
+        assertFalse(has(on, text, Theme.INK.getRGB()), "올린 점은 백분율 글 없음");
+        int dash = 0;
+        int gap = 0;
+        for (int y = 130; y < 151; y++) {
+            int argb = on.getRGB(cx(0), y);
+            dash += argb >>> 24 > 0 && near(Theme.MINT_LINE, argb | 0xFF000000) ? 1 : 0;
+            gap += argb == off.getRGB(cx(0), y) ? 1 : 0;
+            assertFalse(near(Theme.MINT_LINE, off.getRGB(cx(0), y) | 0xFF000000), "올리지 않으면 점선 없음 " + y);
+        }
+        assertTrue(dash > 0 && gap > 0, "점선 " + dash + ", " + gap);
     }
 }
