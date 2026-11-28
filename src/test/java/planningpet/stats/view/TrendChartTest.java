@@ -502,4 +502,22 @@ class TrendChartTest {
         }
         assertTrue(dash > 0 && gap > 0, "점선 " + dash + ", " + gap);
     }
+
+    @Test
+    void eTip1FirstLine() {
+        assertEquals("11/20 (금)", past().tip(4).get(0), "주간");
+        assertEquals("11/15 (일)", chart("2026-11-25T12:00", Period.week(d(16), DayOfWeek.SUNDAY)).tip(0).get(0), "일요일 시작");
+        TrendChart nov = chart("2026-12-05T12:00", Period.month(d(1)));
+        assertEquals("11/16 ~ 11/22", nov.tip(3).get(0), "월간");
+        assertEquals("11/1", nov.tip(0).get(0), "하루짜리 첫 칸");
+        assertEquals("11/30", nov.tip(5).get(0), "하루짜리 끝 칸");
+    }
+
+    @Test
+    void eTip2TextLines() {
+        TrendChart c = past();
+        assertEquals(List.of("11/16 (월)", "완료 1개 / 전체 2개", "완료율 50%"), c.tip(0));
+        assertEquals(List.of("11/17 (화)", "완료 0개 / 전체 1개", "완료율 0%"), c.tip(1));
+        assertEquals(List.of("11/19 (목)", "셀 일정이 없어요"), c.tip(3), "셀 일정이 없는 지난 칸");
+    }
 }

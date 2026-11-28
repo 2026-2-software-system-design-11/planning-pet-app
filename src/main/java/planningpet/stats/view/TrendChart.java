@@ -20,6 +20,7 @@ import java.util.List;
 import javax.swing.JComponent;
 import planningpet.common.view.Theme;
 import planningpet.stats.model.Bucket;
+import planningpet.stats.model.Rate;
 
 /**
  * 날짜별 일정 완료 추이(05 통계, D-55). 칸은 주간이면 하루, 월간이면 한 주다. 막대는 끝낸 수, 선은 완료율이다.
@@ -100,6 +101,24 @@ final class TrendChart extends JComponent {
 
     private boolean holdsToday(Bucket b) {
         return !today.isBefore(b.from()) && !today.isAfter(b.to());
+    }
+
+    /** 말풍선의 첫 줄. 주간은 "11/20 (금)", 월간은 "11/16 ~ 11/22". */
+    String label(Bucket b) {
+        if (!monthly) {
+            return md(b.from()) + " (" + WEEK.charAt(b.from().getDayOfWeek().getValue() - 1) + ")";
+        }
+        return b.from().equals(b.to()) ? md(b.from()) : md(b.from()) + " ~ " + md(b.to());
+    }
+
+    /** 칸 i의 말풍선 글(05 통계). */
+    List<String> tip(int i) {
+        Bucket b = buckets.get(i);
+        Rate r = b.rate();
+        if (r.total() == 0) {
+            return List.of(label(b), "셀 일정이 없어요");
+        }
+        return List.of(label(b), "완료 " + r.done() + "개 / 전체 " + r.total() + "개", "완료율 " + r.percent() + "%");
     }
 
     private static String md(LocalDate d) {
