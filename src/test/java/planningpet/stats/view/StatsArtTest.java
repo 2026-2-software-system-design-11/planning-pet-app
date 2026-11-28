@@ -11,6 +11,7 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.Map;
 import javax.swing.Icon;
@@ -74,8 +75,8 @@ class StatsArtTest {
 
     @Test
     void eSart1KindsScaleGridWithStroke() {
-        assertEquals(EnumSet.allOf(StatsArt.Kind.class), GRID_BOX.keySet());
-        for (StatsArt.Kind k : StatsArt.Kind.values()) {
+        assertEquals(EnumSet.range(StatsArt.Kind.TARGET, StatsArt.Kind.RING), GRID_BOX.keySet());
+        for (StatsArt.Kind k : GRID_BOX.keySet()) {
             BufferedImage img = drawn(k, 3, 480, Color.RED);
             assertTrue(paintedInBox(img, 3, 480, Color.RED, k.toString()) > 0, k + " 칠함");
             int[] got = box(img, 128);
@@ -83,6 +84,16 @@ class StatsArtTest {
             for (int i = 0; i < 4; i++) {
                 assertEquals(want[i] * 20, got[i] - 3, 1, k + " 상자 " + i);
             }
+        }
+    }
+
+    @Test
+    void eSart5CategoryIconsInBox() {
+        for (StatsArt.Kind k : EnumSet.range(StatsArt.Kind.BOOK, StatsArt.Kind.TAG)) {
+            BufferedImage img = drawn(k, 3, 480, Color.RED);
+            assertTrue(paintedInBox(img, 3, 480, Color.RED, k.toString()) > 0, k + " 칠함");
+            int[] got = box(img, 128);
+            assertTrue(got[2] - got[0] > 200 && got[3] - got[1] > 200, k + " 크기만큼 늘림 " + Arrays.toString(got));
         }
     }
 
