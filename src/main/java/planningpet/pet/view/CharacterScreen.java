@@ -2,11 +2,15 @@ package planningpet.pet.view;
 
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
+import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.RenderingHints;
 import java.awt.geom.RoundRectangle2D;
@@ -15,30 +19,39 @@ import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import javax.swing.BorderFactory;
+import javax.swing.Box;
 import javax.swing.ButtonGroup;
+import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JToggleButton;
+import javax.swing.SwingConstants;
 import planningpet.app.model.AppData;
+import planningpet.common.view.Bar;
 import planningpet.common.view.Card;
 import planningpet.common.view.CircleButton;
 import planningpet.common.view.Icons;
 import planningpet.common.view.Images;
 import planningpet.common.view.Pill;
 import planningpet.common.view.Theme;
+import planningpet.common.view.Ui;
 import planningpet.pet.controller.PetController;
+import planningpet.pet.model.Bond;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.Pose;
 import planningpet.pet.model.Slot;
 import planningpet.pet.model.WearId;
+import planningpet.reward.model.DailyProgress;
 import planningpet.reward.model.Level;
 import planningpet.shop.model.ItemId;
 
 /**
- * 캐릭터 창 안(05 캐릭터 창, D-47~D-51, D-58). 큰 카드에 왼쪽 열(펫 탭, 방 속 큰 펫과 화살표, 자세 다섯 칸)을 둔다. 오른쪽
- * 카드는 S8f가 더한다. 데이터가 바뀌면 다시 그린다(docs/porting/character.md S8e, S8e2).
+ * 캐릭터 창 안(05 캐릭터 창, D-47~D-51, D-58). 큰 카드에 왼쪽 열(펫 탭, 방 속 큰 펫과 화살표, 자세 다섯 칸)과 오른쪽 카드(이름,
+ * 레벨, 친밀도, 경험치, 성장 단계, 상태와 꾸미기와 정보 탭)를 둔다. 데이터가 바뀌면 다시 그린다(docs/porting/character.md S8e, S8e2, S8f).
  */
 final class CharacterScreen extends JPanel {
     private final AppData data;
@@ -66,6 +79,52 @@ final class CharacterScreen extends JPanel {
     final JComponent stage = stage();
     /** 왼쪽 열(펫 탭, 방 카드, 자세 칸). */
     final JPanel left = new JPanel(new BorderLayout(0, 10));
+    /** 오른쪽 카드(폭 420). */
+    final JPanel right = new Card(new BorderLayout(0, 10), 20);
+    /** 이름 줄의 이름(발자국)과 그 옆 작은 종류(D-81). */
+    final JLabel name = new JLabel();
+    final JLabel kindTag = new JLabel();
+    final JButton rename = new JButton("이름 변경");
+    /**
+     * 이름 줄. 이름이 "이름 변경" 단추 앞까지 들어가지 않으면 끝을 "…"로 줄이고 툴팁에 전체 이름을 보인다(Ui.fit, 홈 펫 카드와 같은
+     * 꼴). 프로토타입과 일부러 다름: 프로토타입은 줄이지 않아 10자 안의 넓은 이름("WWWWWWWWWW")이 단추와 13 겹쳤다(docs/porting.md
+     * 4절 S8f). 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
+     */
+    final JPanel nameLine = new JPanel(new BorderLayout()) {
+        @Override
+        public void doLayout() {
+            fitName(getWidth());
+            super.doLayout();
+        }
+    };
+    /** 줄이기 전 이름. */
+    private String fullName = "";
+    final JLabel level = new JLabel();
+    /** 친밀도 알약의 글(06 27번)과 그 분홍 바탕. */
+    final JLabel bond = new JLabel();
+    final JPanel bondPill = new JPanel(new BorderLayout()) {
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setColor(new Color(0xFFECEE));
+            g.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, getHeight(), getHeight());
+            g.dispose();
+        }
+    };
+    final JLabel expText = new JLabel();
+    final Bar expBar = new Bar(0, 12);
+    /** 성장 단계 그림(D-50). */
+    final JComponent stages = growth();
+    /** 상태, 꾸미기, 정보 탭(05 캐릭터 창 5번). 탭 글이 내용 판의 이름이다. */
+    final Pill[] tabs = {new Pill("상태", Icons.Kind.CHART, 14), new Pill("꾸미기", Icons.Kind.SHIRT, 14),
+        new Pill("정보", Icons.Kind.INFO, 14)};
+    private final CardLayout tabCards = new CardLayout();
+    private final JPanel tabBody = new JPanel(tabCards);
+    /** 꾸미기 탭의 내용 판. 칸 목록과 장신구 카드는 S8g가 넣는다. */
+    final JPanel dress = new JPanel(new BorderLayout());
+    final JLabel stateText = new JLabel();
+    final JLabel infoText = new JLabel();
 
     CharacterScreen(AppData data, PetController pets) {
         super(new BorderLayout());
@@ -74,6 +133,7 @@ final class CharacterScreen extends JPanel {
         Card main = new Card(new BorderLayout(Theme.GAP + 4, 0), 24);
         main.setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
         main.add(left(), BorderLayout.CENTER);
+        main.add(right(), BorderLayout.EAST);
         add(main);
         // 창(D-58)은 메인 창 밖이라 앱 틀의 투명 처리가 닿지 않는다. 다시 그린 부품도 투명하게 한다.
         data.onChange(() -> {
@@ -96,6 +156,163 @@ final class CharacterScreen extends JPanel {
         poses.setPreferredSize(new Dimension(0, 100));
         left.add(poses, BorderLayout.SOUTH);
         return left;
+    }
+
+    private JComponent right() {
+        right.setBorder(BorderFactory.createEmptyBorder(12, 16, 14, 16));
+        JPanel upper = new JPanel(new BorderLayout(0, 10));
+        upper.add(head(), BorderLayout.NORTH);
+        Card growthCard = new Card(new BorderLayout(0, 4), 16);
+        growthCard.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
+        JLabel title = new JLabel("성장 단계");
+        title.setFont(Theme.bold(15));
+        growthCard.add(title, BorderLayout.NORTH);
+        growthCard.add(stages, BorderLayout.CENTER);
+        upper.add(growthCard, BorderLayout.CENTER);
+        right.add(upper, BorderLayout.NORTH);
+        right.add(lower(), BorderLayout.CENTER);
+        right.setPreferredSize(new Dimension(420, 0));
+        return right;
+    }
+
+    /** 탭 줄과 그 아래 고른 탭의 내용. 처음은 상태 탭이다. */
+    private JComponent lower() {
+        ButtonGroup group = new ButtonGroup();
+        JPanel tabRow = new JPanel(new GridLayout(1, 3, 8, 0));
+        for (Pill t : tabs) {
+            group.add(t);
+            tabRow.add(t);
+            t.addActionListener(e -> tabCards.show(tabBody, t.getText()));
+        }
+        tabs[0].setSelected(true);
+        tabBody.add(text(stateText), "상태");
+        tabBody.add(dress, "꾸미기");
+        tabBody.add(text(infoText), "정보");
+        tabCards.show(tabBody, "상태");
+        JPanel lower = new JPanel(new BorderLayout(0, 10));
+        lower.add(tabRow, BorderLayout.NORTH);
+        lower.add(tabBody, BorderLayout.CENTER);
+        return lower;
+    }
+
+    private static JComponent text(JLabel l) {
+        l.setFont(Theme.font(14));
+        l.setVerticalAlignment(SwingConstants.TOP);
+        l.setBorder(BorderFactory.createEmptyBorder(6, 8, 0, 8));
+        return l;
+    }
+
+    /**
+     * 캐릭터 창을 열 때 부른다(D-58). 입혀 보던 장신구를 버리고 저장된 것에서 시작한다. 늘 상태 탭으로 열고, dress(장신구 칸,
+     * "{이름} 꾸미기")면 꾸미기 탭으로 연다(D-93).
+     */
+    void opened(boolean dress) {
+        draftKind = null;
+        Pill tab = tabs[dress ? 1 : 0];
+        if (!tab.isSelected()) {
+            tab.doClick(0);
+        }
+        refresh();
+        Theme.clear(this);
+    }
+
+    /** 지금 고른 탭 이름(상태, 꾸미기, 정보). */
+    String tab() {
+        for (Pill t : tabs) {
+            if (t.isSelected()) {
+                return t.getText();
+            }
+        }
+        return "";
+    }
+
+    /** width 폭의 이름 줄에서 단추, 발자국과 그 사이, 띄움 8, 작은 종류를 뺀 폭에 이름을 맞춘다. */
+    private void fitName(int width) {
+        int room = width - rename.getPreferredSize().width - name.getIcon().getIconWidth() - name.getIconTextGap() - 8
+                - kindTag.getPreferredSize().width;
+        String shown = Ui.fit(fullName, name.getFontMetrics(name.getFont()), room);
+        name.setText(shown);
+        name.setToolTipText(shown.equals(fullName) ? null : fullName);
+    }
+
+    /** 성장 단계: 같은 앉은 그림의 세 크기를 화살표로 잇고 지금 단계에 연민트 바탕을 깐다(D-50). 저장된 장신구로 그린다. */
+    private JComponent growth() {
+        JComponent v = new JComponent() {
+            @Override
+            protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+                PetState p = data.activePet();
+                int now = Level.of(p.getExp()).getStage();
+                int cell = getWidth() / 3;
+                int size = Math.min(cell - 30, getHeight() - 8);
+                for (int i = 1; i <= 3; i++) {
+                    int cx = cell * (i - 1) + cell / 2;
+                    if (i == now) {
+                        g.setColor(Theme.MINT_PALE);
+                        g.fillRoundRect(cx - cell / 2 + 12, 0, cell - 24, getHeight(), 16, 16);
+                    }
+                    drawStage(g, p.getKind(), Pose.SIT, p.getWear(), i, cx, getHeight() - 6, size);
+                    if (i < 3) {
+                        Icons.draw(g, Icons.Kind.RIGHT, cell * i - 9, getHeight() / 2 - 9, 18, Theme.MINT_DEEP);
+                    }
+                }
+                g.dispose();
+            }
+        };
+        v.setPreferredSize(new Dimension(0, 84));
+        v.setToolTipText("레벨 1~3, 4~6, 7~10에서 자라요");
+        return v;
+    }
+
+    /** 이름 줄(이름, 작은 종류, "이름 변경"), "Lv. n"과 친밀도 알약, 경험치 글과 막대를 세 줄로 놓는다. */
+    private JComponent head() {
+        name.setFont(Theme.heavy(22));
+        name.setIcon(Icons.icon(Icons.Kind.PAW, 24, Theme.ICON));
+        name.setIconTextGap(8);
+        rename.setFont(Theme.bold(13));
+        rename.setIcon(Icons.icon(Icons.Kind.PENCIL, 16, Theme.ICON));
+        rename.setIconTextGap(6);
+        rename.setBorder(BorderFactory.createEmptyBorder(6, 12, 8, 14));
+        kindTag.setFont(Theme.font(14));
+        kindTag.setForeground(Theme.INK_SUB);
+        JPanel nameRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        nameRow.add(name);
+        nameRow.add(Box.createHorizontalStrut(8));
+        nameRow.add(kindTag);
+        JPanel nameWrap = new JPanel(new GridBagLayout());
+        nameWrap.add(nameRow);
+        nameLine.add(nameWrap, BorderLayout.WEST);
+        nameLine.add(rename, BorderLayout.EAST);
+        level.setFont(Theme.heavy(30));
+        bond.setFont(Theme.bold(14));
+        bond.setForeground(new Color(0xD8414E));
+        bond.setIcon(Icons.icon(Icons.Kind.HEART, 16, Theme.HEART));
+        bond.setHorizontalTextPosition(SwingConstants.LEFT);
+        bond.setIconTextGap(6);
+        bond.setToolTipText("경험치를 받은 날이 30일이면 100%예요. 쉬어도 줄지 않아요");
+        bondPill.setBorder(BorderFactory.createEmptyBorder(4, 14, 6, 14));
+        bondPill.add(bond);
+        JPanel lv = new JPanel(new BorderLayout());
+        lv.add(level, BorderLayout.WEST);
+        JPanel pillWrap = new JPanel(new GridBagLayout());
+        pillWrap.add(bondPill);
+        lv.add(pillWrap, BorderLayout.EAST);
+        expText.setFont(Theme.bold(13));
+        JPanel exp = new JPanel(new BorderLayout(12, 0));
+        exp.add(expText, BorderLayout.WEST);
+        JPanel barWrap = new JPanel(new GridBagLayout());
+        GridBagConstraints k = new GridBagConstraints();
+        k.weightx = 1;
+        k.fill = GridBagConstraints.HORIZONTAL;
+        barWrap.add(expBar, k);
+        exp.add(barWrap, BorderLayout.CENTER);
+        JPanel head = new JPanel(new GridLayout(0, 1, 0, 2));
+        head.add(nameLine);
+        head.add(lv);
+        head.add(exp);
+        return head;
     }
 
     /** 큰 펫의 상자 한 변: 무대 폭의 0.62배와 높이의 0.74배 가운데 작은 쪽. */
@@ -206,7 +423,7 @@ final class CharacterScreen extends JPanel {
         return b;
     }
 
-    /** 입혀 보는 장신구를 고른 펫이 바뀌었을 때만 그 펫의 저장된 것으로 되돌리고, 펫 탭과 자세 칸을 다시 만든다. */
+    /** 입혀 보는 장신구를 고른 펫이 바뀌었을 때만 그 펫의 저장된 것으로 되돌리고, 펫 탭과 자세 칸을 다시 만들고 오른쪽 글을 채운다. */
     void refresh() {
         PetState p = data.activePet();
         if (p.getKind() != draftKind) {
@@ -245,6 +462,22 @@ final class CharacterScreen extends JPanel {
             poses.add(poseCard(p, pose));
         }
         poses.revalidate();
+        Level lv = Level.of(p.getExp());
+        fullName = p.getName();
+        name.setText(fullName);
+        kindTag.setText(p.getKind().label());
+        level.setText("Lv. " + lv.getLevel());
+        int percent = Bond.percent(data.getBook().rewardHistory(), p.getKind());
+        bond.setText("친밀도 " + percent + "%");
+        expText.setText(lv.text());
+        expBar.set(lv.ratio());
         stage.repaint();
+        stateText.setText("<html>오늘 끝낸 일 <b>" + DailyProgress.of(data.getBook(), data.today()).getDone() + "개</b><br><br>친밀도 <b>"
+                + percent + "%</b> (함께한 날 " + Bond.days(data.getBook().rewardHistory(), p.getKind()) + "일)<br><br>누적 경험치 <b>"
+                + p.getExp() + "</b></html>");
+        String worn = p.getWear().values().stream().map(WearId::label).collect(Collectors.joining(", "));
+        infoText.setText("<html>종류 <b>" + p.getKind().label() + "</b><br><br>이름 <b>" + Ui.esc(p.getName()) + "</b><br><br>자세 <b>"
+                + p.getPose().label() + "</b><br><br>입은 장신구 <b>" + (worn.isEmpty() ? "없음" : worn) + "</b></html>");
+        stages.repaint();
     }
 }
