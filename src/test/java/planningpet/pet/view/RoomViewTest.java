@@ -9,14 +9,20 @@ import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.util.List;
 import java.util.Set;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
+import planningpet.pet.model.PetKind;
+import planningpet.pet.model.PetState;
+import planningpet.pet.model.Pose;
+import planningpet.pet.model.Slot;
+import planningpet.pet.model.WearId;
 import planningpet.shop.model.ItemId;
 
-/** 나의 방의 방 그림과 아이템. 번호는 docs/porting/room.md S7c 2절. 그림을 프로토타입과 견주지 않고 상자와 칠한 픽셀을 본다. */
+/** 나의 방의 방 그림과 아이템, 펫. 번호는 docs/porting/room.md S7c, S7d 2절. 그림을 프로토타입과 견주지 않고 상자와 칠한 픽셀을 본다. */
 class RoomViewTest {
     private final AppData data = Apps.data("2026-11-16T10:00");
     private final RoomView room = new RoomView(data);
@@ -156,5 +162,45 @@ class RoomViewTest {
             }
         }
         return n;
+    }
+
+    /** 고양이 나비(고름)와 강아지 바둑이를 둔다. */
+    private PetState addDog() {
+        PetState dog = new PetState(PetKind.DOG, "바둑이");
+        data.addPet(dog);
+        return dog;
+    }
+
+    /** 펫 하나는 가운데, 둘은 0.42와 0.58이다. 바닥은 그림 높이 0.82와 보이는 높이 - 8 가운데 작은 쪽, 상자는 칸 폭 0.165와 높이 0.62 가운데 작은 쪽. */
+    @Test
+    void eRoom8PetSpots() {
+        room.setSize(768, 512);
+        assertEquals(new Rectangle(384, 419, 126, 126), room.spot(0, 1, room.frame()));
+        assertEquals(new Rectangle(322, 419, 126, 126), room.spot(0, 2, room.frame()));
+        assertEquals(new Rectangle(445, 419, 126, 126), room.spot(1, 2, room.frame()));
+        room.setSize(400, 600);
+        assertEquals(new Rectangle(450, 491, 66, 66), room.spot(0, 1, room.frame()));
+        room.setSize(1200, 300);
+        assertEquals(new Rectangle(-325, 617), new Rectangle(room.frame().y, room.spot(0, 1, room.frame()).y));
+        assertEquals(186, room.spot(0, 1, room.frame()).width);
+    }
+
+    /** 강아지(고르지 않음)를 저장된 자세, 장신구, 단계 크기로 그린다. 바뀐 픽셀은 강아지 자리 안이다. */
+    @Test
+    void eRoom9SavedLook() {
+        PetState dog = addDog();
+        Rectangle column = new Rectangle(445 - 63, 0, 127, 512);
+        BufferedImage sit = paint(Set.of(), Set.of());
+        dog.setPose(Pose.SLEEP);
+        Rectangle got = changed(sit, paint(Set.of(), Set.of()));
+        assertTrue(got != null && column.contains(got), "자세 " + got);
+        dog.setPose(Pose.SIT);
+        dog.setWear(Map.of(Slot.ACCESSORY, WearId.FLOWER_PIN));
+        got = changed(sit, paint(Set.of(), Set.of()));
+        assertTrue(got != null && column.contains(got), "장신구 " + got);
+        dog.setWear(Map.of());
+        dog.setExp(100000);
+        got = changed(sit, paint(Set.of(), Set.of()));
+        assertTrue(got != null && column.contains(got) && got.y < 419 - 69, "3단계 " + got);
     }
 }

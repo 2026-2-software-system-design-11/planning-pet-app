@@ -15,11 +15,14 @@ import planningpet.app.model.AppData;
 import planningpet.common.view.Icons;
 import planningpet.common.view.Images;
 import planningpet.common.view.Theme;
+import planningpet.pet.model.PetKind;
+import planningpet.pet.model.PetState;
+import planningpet.reward.model.Level;
 import planningpet.shop.model.ItemId;
 
 /**
  * 나의 방의 방(D-13, D-52). 방 그림이 칸을 덮고 놓인 아이템을 아이템마다 정한 자리에 그린다. 미리보기 아이템(D-53)은 놓지 않았어도 그린다.
- * 펫, 하트, 말풍선, 펫 누르기는 docs/porting/room.md S7d 몫이다.
+ * 함께 키우는 펫을 모두 그린다(D-48).
  */
 public final class RoomView extends JComponent {
     // 방 안 자리. 디자인 시스템 6절, 10절과 다름, 사용자 답 기다림(Q1, docs/pages/room.md). 프로토타입 값 그대로이고 고칠 때는 이 묶음만 고친다.
@@ -51,8 +54,16 @@ public final class RoomView extends JComponent {
         BEHIND.put(ItemId.BONE, new double[] {0.70, 0.78, 0.06, 0.04});
     }
 
+    /** 펫 하나의 가운데 x: 그림 상자 폭에 대한 비율. 위 방 안 자리(Q1) 묶음에 든다. */
+    static final double ONE_PET = 0.50;
+    /** 펫 둘이면 고양이(왼쪽)와 강아지(오른쪽)의 가운데 x. */
+    static final double CAT_X = 0.42;
+    static final double DOG_X = 0.58;
+
     /** 그림이 없는 아이템 자리의 흰 바탕. 프로토타입이 Theme 밖에 적은 색이다. */
     static final Color EMPTY = new Color(255, 255, 255, 200);
+    /** 펫 발밑 그림자. 프로토타입이 Theme 밖에 적은 색이다. */
+    static final Color SHADOW = new Color(0x9A, 0x6A, 0x45, 40);
     private final AppData data;
     private ItemId previewItem;
 
@@ -93,8 +104,41 @@ public final class RoomView extends JComponent {
         }
         g.translate(f.x, f.y);
         items(g, BEHIND, f.width, f.height);
+        pets(g, f);
         items(g, FRONT, f.width, f.height);
         g.dispose();
+    }
+
+    /** 펫 하나면 가운데, 둘이면 고양이 왼쪽과 강아지 오른쪽이다. 저장된 자세와 장신구, 레벨의 단계 크기로 그린다. */
+    private void pets(Graphics2D g, Rectangle f) {
+        int n = data.getPets().size();
+        for (int i = 0; i < n; i++) {
+            PetState p = petOf(i, n);
+            Rectangle at = spot(i, n, f);
+            int px = at.x;
+            int ground = at.y;
+            int size = at.width;
+            g.setColor(SHADOW);
+            g.fillOval(px - size * 3 / 10, ground - size / 22, size * 3 / 5, size / 11);
+            CharacterScreen.drawStage(g, p.getKind(), p.getPose(), p.getWear(), Level.of(p.getExp()).getStage(), px, ground,
+                    size);
+        }
+    }
+
+    /** n마리 가운데 i번째 펫. 둘이면 고양이가 먼저다. */
+    private PetState petOf(int i, int n) {
+        return n > 1 ? data.pet(i == 0 ? PetKind.CAT : PetKind.DOG) : data.getPets().get(0);
+    }
+
+    /**
+     * 그림 상자 f 안 i번째 펫의 가운데 x, 바닥 y, 상자 한 변(Rectangle의 x, y, width). 바닥은 그림 높이의 0.82와 보이는 높이 - 8 가운데 작은
+     * 쪽이고, 상자는 칸 폭의 0.165와 칸 높이의 0.62 가운데 작은 쪽이다.
+     */
+    Rectangle spot(int i, int n, Rectangle f) {
+        int ground = Math.min((int) (f.height * 0.82), getHeight() - f.y - 8);
+        int size = (int) Math.min(getWidth() * 0.165, getHeight() * 0.62);
+        int px = (int) (f.width * (n > 1 ? (i == 0 ? CAT_X : DOG_X) : ONE_PET));
+        return new Rectangle(px, ground, size, size);
     }
 
     private void items(Graphics2D g, Map<ItemId, double[]> slots, int w, int h) {
