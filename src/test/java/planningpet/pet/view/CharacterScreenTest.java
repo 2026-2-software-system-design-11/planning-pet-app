@@ -14,6 +14,10 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
@@ -38,8 +42,8 @@ import planningpet.schedule.model.Task;
 import planningpet.schedule.model.Tasks;
 
 /**
- * 캐릭터 창의 왼쪽 열(펫 탭, 화살표, 큰 펫 무대, 자세 칸)과 오른쪽 카드. 번호는 docs/porting/character.md S8e, S8e2, S8f 2절. 고양이 나비(경험치 0)를 고른 앱
- * 데이터에서 시작한다.
+ * 캐릭터 창의 왼쪽 열(펫 탭, 화살표, 큰 펫 무대, 자세 칸)과 오른쪽 카드, 이름 변경 창. 번호는 docs/porting/character.md S8e, S8e2,
+ * S8f, S8h 2절. 고양이 나비(경험치 0)를 고른 앱 데이터에서 시작한다.
  */
 @ExtendWith(ThemeOn.class)
 class CharacterScreenTest {
@@ -394,5 +398,27 @@ class CharacterScreenTest {
         assertEquals("WWWWWWWWWW", s.name.getToolTipText());
         Rectangle tag = SwingUtilities.convertRectangle(s.kindTag.getParent(), s.kindTag.getBounds(), s.nameLine);
         assertTrue(tag.x + tag.width <= s.rename.getX(), tag + " " + s.rename.getBounds());
+    }
+
+    @Test
+    void eRename1Pane() {
+        JOptionPane pane = CharacterScreen.renamePane(data.activePet());
+        JTextField field = CharacterScreen.nameField(pane);
+        JLabel hint = (JLabel) ((JPanel) pane.getMessage()).getComponent(1);
+        int focus = field.getAncestorListeners().length - new JTextField().getAncestorListeners().length;
+        assertEquals(List.of("나비", 12, 1, "10자까지. 비워 두면 나비로 불러요", Theme.INK_DIM, JOptionPane.PLAIN_MESSAGE),
+                List.of(field.getText(), field.getColumns(), focus, hint.getText(), hint.getForeground(), pane.getMessageType()));
+        assertEquals(List.of(List.of("취소", "저장"), "저장"), List.of(Arrays.asList(pane.getOptions()), pane.getInitialValue()));
+        JOptionPane dog = CharacterScreen.renamePane(new PetState(PetKind.DOG, "콩"));
+        assertEquals("10자까지. 비워 두면 바둑이로 불러요", ((JLabel) ((JPanel) dog.getMessage()).getComponent(1)).getText());
+    }
+
+    @Test
+    void eRename3FieldLimit() {
+        JTextField field = CharacterScreen.nameField(CharacterScreen.renamePane(data.activePet()));
+        field.setText("가나다라마바사아자차카");
+        assertEquals("가나다라마바사아자차", field.getText());
+        field.setText("😀".repeat(11));
+        assertEquals("😀".repeat(10), field.getText());
     }
 }
