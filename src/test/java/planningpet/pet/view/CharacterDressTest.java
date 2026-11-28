@@ -1,6 +1,8 @@
 package planningpet.pet.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -86,5 +88,41 @@ class CharacterDressTest {
         assertEquals(Map.of(), s.draft);
         assertEquals(List.of(false, false), List.of(card(s, 0).on, card(s, 1).on));
         assertEquals(List.of(0, Map.of(Slot.NECK, WearId.BASIC_NECKLACE)), List.of(store.saves, data.activePet().getWear()));
+    }
+
+    @Test
+    void eDress5ApplyShownAndDimmed() {
+        CharacterScreen s = screen(130);
+        assertEquals(List.of(Theme.bold(16), Boolean.TRUE), List.of(s.apply.getFont(), s.apply.getClientProperty(RoundButtonUI.PRIMARY)));
+        assertFalse(s.apply.isVisible());
+        s.tabs[1].doClick(0);
+        assertEquals(List.of(true, false), List.of(s.apply.isVisible(), s.apply.isEnabled()));
+        card(s, 1).doClick(0);
+        assertTrue(s.apply.isEnabled());
+        s.tabs[2].doClick(0);
+        assertFalse(s.apply.isVisible());
+    }
+
+    @Test
+    void eDress6Apply() {
+        CharacterScreen s = screen(130);
+        card(s, 1).doClick(0);
+        s.apply.doClick(0);
+        assertEquals(List.of(1, Map.of(Slot.NECK, WearId.RIBBON_NECKLACE), false),
+                List.of(store.saves, data.activePet().getWear(), s.apply.isEnabled()));
+    }
+
+    /** 06 28번 T-WEAR-1의 화면 몫: 레벨 3 고양이는 별 목걸이 카드가 잠기고 밀짚모자와 스카프를 입혀 적용한다. */
+    @Test
+    void tWear1Screen() {
+        CharacterScreen s = screen(130);
+        assertFalse(card(s, 2).isEnabled());
+        slot(s, Slot.HAT);
+        card(s, 0).doClick(0);
+        slot(s, Slot.CLOTHES);
+        card(s, 0).doClick(0);
+        s.apply.doClick(0);
+        assertEquals(Map.of(Slot.NECK, WearId.BASIC_NECKLACE, Slot.HAT, WearId.STRAW_HAT, Slot.CLOTHES, WearId.SCARF),
+                data.activePet().getWear());
     }
 }

@@ -132,6 +132,8 @@ final class CharacterScreen extends JPanel {
     final JPanel wears = new JPanel(new GridLayout(1, 4, 10, 0));
     /** 꾸미기 탭에서 고른 칸. 처음은 목걸이이고 창을 다시 열어도 그대로다(계획 Q3). */
     private Slot slot = Slot.NECK;
+    /** 꾸미기 적용(주 행동, 05 캐릭터 창 8번). 꾸미기 탭에서만 보이고 입혀 본 것이 저장된 것과 같으면 흐리다. */
+    final JButton apply = new JButton("꾸미기 적용");
     final JLabel stateText = new JLabel();
     final JLabel infoText = new JLabel();
 
@@ -184,23 +186,36 @@ final class CharacterScreen extends JPanel {
         return right;
     }
 
-    /** 탭 줄과 그 아래 고른 탭의 내용. 처음은 상태 탭이다. */
+    /** 탭 줄과 그 아래 고른 탭의 내용, 맨 아래 꾸미기 적용. 처음은 상태 탭이다. */
     private JComponent lower() {
         ButtonGroup group = new ButtonGroup();
         JPanel tabRow = new JPanel(new GridLayout(1, 3, 8, 0));
         for (Pill t : tabs) {
             group.add(t);
             tabRow.add(t);
-            t.addActionListener(e -> tabCards.show(tabBody, t.getText()));
+            t.addActionListener(e -> {
+                tabCards.show(tabBody, t.getText());
+                apply.setVisible(t == tabs[1]);
+            });
         }
         tabs[0].setSelected(true);
         tabBody.add(text(stateText), "상태");
         tabBody.add(dress(), "꾸미기");
         tabBody.add(text(infoText), "정보");
         tabCards.show(tabBody, "상태");
+        apply.setVisible(false);
+        apply.putClientProperty(RoundButtonUI.PRIMARY, Boolean.TRUE);
+        apply.setFont(Theme.bold(16));
+        apply.setIcon(Icons.icon(Icons.Kind.PAW, 20, Color.WHITE));
+        apply.setIconTextGap(8);
+        apply.setBorder(BorderFactory.createEmptyBorder(10, 60, 12, 60));
+        apply.addActionListener(e -> pets.applyWear(data.activePet().getKind(), new EnumMap<>(draft)));
+        JPanel applyRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
+        applyRow.add(apply);
         JPanel lower = new JPanel(new BorderLayout(0, 10));
         lower.add(tabRow, BorderLayout.NORTH);
         lower.add(tabBody, BorderLayout.CENTER);
+        lower.add(applyRow, BorderLayout.SOUTH);
         return lower;
     }
 
@@ -431,7 +446,7 @@ final class CharacterScreen extends JPanel {
         };
     }
 
-    /** D-80: 앞이나 다음 펫을 고른다. 입혀 본 장신구가 있으면 먼저 묻는 일(D-61)은 S8g가 앞에 끼운다. */
+    /** D-80: 앞이나 다음 펫을 고른다. 입혀 본 장신구가 있으면 먼저 묻는 일(D-61)은 S8g2(#593)가 앞에 끼운다. */
     private void stepPet(int delta) {
         if (data.getPets().size() > 1) {
             pets.step(delta);
@@ -535,6 +550,7 @@ final class CharacterScreen extends JPanel {
         }
         wears.revalidate();
         wears.repaint();
+        apply.setEnabled(!draft.equals(p.getWear()));
         stage.repaint();
         stateText.setText("<html>오늘 끝낸 일 <b>" + DailyProgress.of(data.getBook(), data.today()).getDone() + "개</b><br><br>친밀도 <b>"
                 + percent + "%</b> (함께한 날 " + Bond.days(data.getBook().rewardHistory(), p.getKind()) + "일)<br><br>누적 경험치 <b>"
