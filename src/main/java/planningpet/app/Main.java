@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
@@ -25,6 +26,7 @@ import planningpet.common.view.Theme;
 import planningpet.home.controller.HomeController;
 import planningpet.home.view.MainScreen;
 import planningpet.pet.controller.PetController;
+import planningpet.pet.view.CharacterDialog;
 import planningpet.pet.view.PickDialog;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.view.ScheduleScreen;
@@ -81,6 +83,9 @@ public final class Main {
 
         /** 30초 타이머를 켠다. */
         void timer(Tray tray);
+
+        /** 캐릭터 창을 앱 창 위에 띄운다. dress면 꾸미기 탭으로 연다(D-58, D-93). */
+        void character(CharacterDialog character, boolean dress);
 
         /** 저장 실패 창을 띄운다(AppController의 errors). */
         void saveFailed(String text);
@@ -140,6 +145,7 @@ public final class Main {
         }
         public boolean tray(Tray tray) { return tray.install(); }
         public void timer(Tray tray) { tray.start(); }
+        public void character(CharacterDialog character, boolean dress) { character.open(front, dress); }
         public void saveFailed(String text) { AppWindow.saveFailed(text); }
         public void exit(int code) { System.exit(code); }
     }
@@ -176,6 +182,11 @@ public final class Main {
         MainScreen home = new MainScreen(data, app, new HomeController(data, app), reward);
         window.watch(home::refresh);
         window.addScreen("홈", "오늘도 계획을 세우고, 조금씩 성장해요!", home);
+        // 캐릭터 창(D-58)의 화면은 데이터 변경에 스스로 다시 그린다(docs/porting/character.md S8e). 홈 펫 카드는 상태 탭으로 열고
+        // (D-59, D-80), 나의 방(S7)의 장신구 칸과 "{이름} 꾸미기"는 같은 여는 함수에 꾸미기 탭(true)을 넘긴다(D-83, D-93).
+        CharacterDialog character = new CharacterDialog(data, new PetController(data, app));
+        Consumer<Boolean> openCharacter = dress -> shell.character(character, dress);
+        home.openCharacter = () -> openCharacter.accept(false);
         // 일정관리의 창 여는 함수(onEdit, onDelete, onTime, openAdd, openAutoPlace)는 S5f와 S6이 넣는다.
         ScheduleScreen schedule = new ScheduleScreen(data, app, reward, clock);
         schedule.shown = () -> window.current().equals("일정관리");

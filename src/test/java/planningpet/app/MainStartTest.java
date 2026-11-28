@@ -10,6 +10,7 @@ import static planningpet.schedule.model.Tasks.task;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Rectangle;
+import java.awt.event.MouseEvent;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -43,11 +44,14 @@ import planningpet.app.model.LoadResult.Reason;
 import planningpet.app.store.SqliteDataStore;
 import planningpet.app.view.Tray;
 import planningpet.common.view.Card;
+import planningpet.common.view.Input;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.home.view.MainScreen;
+import planningpet.home.view.PetCard;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
+import planningpet.pet.view.CharacterDialog;
 import planningpet.pet.view.PickDialog;
 import planningpet.schedule.model.Category;
 import planningpet.schedule.model.Kind;
@@ -76,6 +80,8 @@ class MainStartTest {
     /** 메인 창의 닫기 버튼과 Cmd+Q에 이은 일. */
     private Runnable closing;
     private Runnable quitKey;
+    /** 띄우라고 받은 캐릭터 창. */
+    private CharacterDialog character;
     private final Main.Shell shell = new Main.Shell() {
         public void unreadable(Reason r, Path f) { calls.add("못 읽음 창 " + r + " " + f); }
 
@@ -106,6 +112,11 @@ class MainStartTest {
         public void timer(Tray t) {
             tray = t;
             calls.add("타이머");
+        }
+
+        public void character(CharacterDialog c, boolean dress) {
+            character = c;
+            calls.add("캐릭터 창 " + dress);
         }
 
         public void saveFailed(String text) { calls.add(text); }
@@ -351,6 +362,29 @@ class MainStartTest {
                         + at(SwingUtilities.convertRectangle(home.getParent(), home.getBounds(), root)) + " "
                         + parts(root, JLabel.class).stream().map(JLabel::getText).filter(t -> t != null && t.startsWith("오늘도")).toList() + " "
                         + panels(parts(home, TaskRows.class).get(0), new ArrayList<>()).stream().filter(JPanel::isOpaque).count());
+    }
+
+    /** 홈 펫 카드를 누르면 캐릭터 창을 상태 탭으로 연다(docs/porting/character.md S8h E-CDLG-5). */
+    @Test
+    void eCdlg5PetCardOpensCharacter() {
+        Main.start(store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, false);
+        Snap.layOut(root, 1000, 680);
+        PetCard card = parts(root, PetCard.class).get(0);
+        Input.mouse(card, MouseEvent.MOUSE_PRESSED);
+        Input.mouse(card, MouseEvent.MOUSE_RELEASED);
+        assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "앞으로", "저장", "타이머", "캐릭터 창 false"), calls);
+    }
+
+    /** 데이터가 바뀌면 캐릭터 창 안도 다시 그린다(docs/porting/character.md S8h E-CDLG-6). */
+    @Test
+    void eCdlg6CharacterRefreshes() {
+        AppData data = saved();
+        Main.start(store(LoadResult.loaded(data), false), folder, CLOCK, shell, false);
+        parts(root, MainScreen.class).get(0).openCharacter.run();
+        JComponent content = character.content();
+        data.activePet().setName("보리");
+        data.changed();
+        assertEquals(List.of("보리"), parts(content, JLabel.class).stream().map(JLabel::getText).filter("보리"::equals).toList());
     }
 
     /** 설정이 메뉴 "설정"으로 붙고 알림마다 다시 그리기가 Theme.clear보다 먼저 돈다(docs/porting/settings.md S10b E-SET-14). */
