@@ -136,9 +136,14 @@ final class SummaryBox extends JComponent {
         int coin = 30;
         int rx = 2 + half;
         Icons.draw(g, Icons.Kind.COIN, rx + (half - coin) / 2, cy - coin - 2, coin, Theme.COIN);
-        g.setFont(Theme.heavy(22));
-        FontMetrics fp = g.getFontMetrics();
+        // 좁은 오른쪽 반(O2, 05와 06이 정하지 않음, 페르소나 투표 전 잠정, 프로토타입과 일부러 다름): 글 양옆에 띄어쓰기
+        // 한 칸씩 남지 않으면 한 단계씩 작게 하고 16에서 멈춘다. 수는 "…"로 자르면 읽을 수 없다.
         String p = pointText(points);
+        FontMetrics fp = g.getFontMetrics(Theme.heavy(22));
+        while (fp.getFont().getSize() > 16 && fp.stringWidth(p) + 2 * fp.stringWidth(" ") > half) {
+            fp = g.getFontMetrics(Theme.heavy(fp.getFont().getSize() - 1));
+        }
+        g.setFont(fp.getFont());
         g.setColor(Theme.INK);
         g.drawString(p, rx + (half - fp.stringWidth(p)) / 2, cy + fp.getAscent() - 2);
     }

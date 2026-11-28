@@ -209,4 +209,18 @@ class SummaryBoxTest {
         assertTrue(small[1] - small[0] < full[1] - full[0] - 5, "한 단계 작은 글 " + small[0] + "~" + small[1]);
         assertTrue(small[0] > 12 && small[1] < 152, "띠 안 " + small[0] + "~" + small[1]);
     }
+
+    /** 최소 창 186 상자의 오른쪽 반은 x 93~184(폭 91)이고 카드 테두리는 x 183이다. 아주 굵은 22로는 "+1,000P"(92)부터 넘는다. */
+    @Test
+    void eSum9NarrowPoints() {
+        int[] roomy = inside(small(true, new Rate(1, 2), 70), 95, 100, 184, 140, Theme.INK, 40);
+        int[] full = inside(wide(true, new Rate(1, 2), 70), 131, 100, 254, 140, Theme.INK, 40);
+        assertEquals(full[2] - full[0], roomy[2] - roomy[0], "+70P는 22 그대로");
+        int[] wide = inside(wide(true, new Rate(1, 2), 1000), 131, 100, 254, 140, Theme.INK, 40);
+        for (int points : new int[] {1000, 2000}) {
+            int[] p = inside(small(true, new Rate(1, 2), points), 93, 100, 186, 140, Theme.INK, 40);
+            assertTrue(p[0] >= 96 && p[2] <= 181, points + " 세로 선과 테두리 안 " + p[0] + "~" + p[2]);
+            assertTrue(p[3] - p[1] < wide[3] - wide[1], points + " 작은 글 " + p[1] + "~" + p[3]);
+        }
+    }
 }
