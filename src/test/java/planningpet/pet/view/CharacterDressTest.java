@@ -16,10 +16,13 @@ import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
+import planningpet.common.view.Pill;
 import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
 import planningpet.pet.controller.PetController;
+import planningpet.pet.model.PetKind;
+import planningpet.pet.model.PetState;
 import planningpet.pet.model.Slot;
 import planningpet.pet.model.WearId;
 
@@ -204,6 +207,22 @@ class CharacterDressTest {
             assertEquals(List.of(Map.of(Slot.NECK, WearId.RIBBON_NECKLACE), 0), List.of(s.draft, store.saves));
         }
         assertEquals(2, asked.size());
+    }
+
+    @Test
+    void eLeave6TabsAndArrowsAskFirst() {
+        data.addPet(new PetState(PetKind.DOG, "바둑이"));
+        CharacterScreen s = screen(130);
+        card(s, 1).doClick(0);
+        answer = 2;
+        CharacterScreenTest.tabs(s).get(1).doClick(0);
+        s.nextPet.doClick(0);
+        assertEquals(List.of(PetKind.CAT, 0, 2), List.of(data.getActiveKind(), store.saves, asked.size()));
+        assertEquals(List.of(true, false), CharacterScreenTest.tabs(s).stream().map(Pill::isSelected).toList());
+        answer = 0;
+        s.prevPet.doClick(0);
+        assertEquals(List.of(PetKind.DOG, 2), List.of(data.getActiveKind(), store.saves));
+        assertEquals(Map.of(Slot.NECK, WearId.RIBBON_NECKLACE), data.pet(PetKind.CAT).getWear());
     }
 
     @Test

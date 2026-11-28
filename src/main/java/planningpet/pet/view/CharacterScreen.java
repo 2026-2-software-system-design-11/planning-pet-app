@@ -490,9 +490,9 @@ final class CharacterScreen extends JPanel {
         };
     }
 
-    /** D-80: 앞이나 다음 펫을 고른다. 입혀 본 장신구가 있으면 먼저 묻는 일(D-61)은 S8g2(#593)가 앞에 끼운다. */
+    /** D-80: 앞이나 다음 펫을 고른다. 입혀 본 장신구가 있으면 먼저 묻는다(D-61). */
     private void stepPet(int delta) {
-        if (data.getPets().size() > 1) {
+        if (data.getPets().size() > 1 && confirmLeave()) {
             pets.step(delta);
         }
     }
@@ -554,7 +554,8 @@ final class CharacterScreen extends JPanel {
             tab.setPreferredSize(new Dimension(Math.max(200, tab.getPreferredSize().width), 58));
             tab.setSelected(q == p);
             tab.addActionListener(e -> {
-                if (kind != data.getActiveKind()) {
+                // D-61: 입혀 본 것이 있으면 묻고, 취소면 고른 펫과 탭을 그대로 둔다.
+                if (kind != data.getActiveKind() && confirmLeave()) {
                     pets.select(kind);
                 } else {
                     refresh();
