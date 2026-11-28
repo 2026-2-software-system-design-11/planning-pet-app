@@ -14,7 +14,9 @@ import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.SwingConstants;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -246,5 +248,18 @@ class ShopPanelTest {
         assertTrue(inked() > 0);
         shop.search.setText("  ");
         assertEquals(0, inked());
+    }
+
+    @Test
+    void E_SHOP_19_noMatch() {
+        shop.search.setText("없는");
+        assertEquals(1, shop.cards.getComponentCount());
+        JLabel empty = (JLabel) shop.cards.getComponent(0);
+        assertEquals("맞는 아이템이 없어요.", empty.getText());
+        assertEquals(SwingConstants.CENTER, empty.getHorizontalAlignment());
+        assertEquals(13, empty.getFont().getSize());
+        assertEquals(Theme.INK_SUB, empty.getForeground());
+        assertFalse(shop.prev.isEnabled());
+        assertFalse(shop.next.isEnabled());
     }
 }
