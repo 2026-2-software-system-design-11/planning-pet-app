@@ -7,6 +7,7 @@ import static planningpet.schedule.model.Tasks.task;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import planningpet.common.model.AppDay;
@@ -15,6 +16,11 @@ import planningpet.common.model.AppDay;
 class TaskBookDropTest {
     private static TaskBook book(Task... tasks) {
         return new TaskBook(List.of(tasks), () -> 1, () -> d(17));
+    }
+
+    /** 운동 반복(매일, 시각 없음, 30분)의 day일 사본. */
+    private static Tasks.Spec copy(int day) {
+        return task("운동", d(day)).id("운동" + day).seq(day).series("S", Repeat.DAILY);
     }
 
     @Test
@@ -56,5 +62,56 @@ class TaskBookDropTest {
         List<LocalDate> range = book(q).dropRange(q, d(18));
         assertEquals(List.of(d(18), d(16)), range);
         assertTrue(range.get(0).isAfter(range.get(1)));
+    }
+
+    @Test
+    void tEdit17PlacedValue() {
+        Task hw = task("과제", d(17)).task();
+        TaskBook b = book(hw);
+        b.placeAt(hw, d(19), b.dropStart(14 * 60 + 7, 30), EditScope.ONLY_THIS);
+        assertEquals(d(19), hw.getDate());
+        assertEquals(LocalTime.of(14, 0), hw.getStartTime());
+        assertEquals(30, hw.getDurationMinutes());
+        assertEquals("14:00~14:30", b.timeText(hw));
+    }
+
+    @Test
+    void tEdit18PulledStart() {
+        Task review = task("복습", d(17)).minutes(60).task();
+        TaskBook b = book(review);
+        int start = b.dropStart(27 * 60 + 40, 60);
+        b.placeAt(review, d(17), start, EditScope.ONLY_THIS);
+        assertEquals(27 * 60, start);
+        assertEquals(d(17), review.getDate());
+        assertEquals(LocalTime.of(3, 0), review.getStartTime());
+        assertTrue(review.isNextDay());
+        assertEquals(Task.DAY_END, review.endMinute());
+    }
+
+    @Test
+    void tEdit19RangeAndPeriodPlaced() {
+        Task wash = task("빨래", d(17)).task();
+        Task p = task("P", d(16)).period(d(16), d(20)).task();
+        TaskBook b = book(wash, p);
+        assertEquals(List.of(d(17)), b.dropRange(wash, d(17)));
+        assertEquals(List.of(d(17), d(20)), b.dropRange(p, d(17)));
+        b.placeAt(p, d(18), 10 * 60, EditScope.ONLY_THIS);
+        assertEquals(d(18), p.getDate());
+        assertEquals(LocalTime.of(10, 0), p.getStartTime());
+        assertEquals(d(16), p.getStartDay());
+        assertEquals(d(20), p.getDueDate());
+    }
+
+    @Test
+    void tEdit20ThisAndAfter() {
+        Task[] week = new Task[7];
+        for (int i = 0; i < 7; i++) {
+            week[i] = copy(16 + i).task();
+        }
+        book(week).placeAt(week[2], d(18), 7 * 60, EditScope.THIS_AND_AFTER);
+        for (int i = 0; i < 7; i++) {
+            assertEquals(d(16 + i), week[i].getDate());
+            assertEquals(i < 2 ? null : LocalTime.of(7, 0), week[i].getStartTime());
+        }
     }
 }

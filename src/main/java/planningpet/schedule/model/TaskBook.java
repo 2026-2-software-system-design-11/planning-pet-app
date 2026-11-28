@@ -1,6 +1,7 @@
 package planningpet.schedule.model;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -214,6 +215,23 @@ public final class TaskBook {
         }
         LocalDate from = task.getStartDay().isAfter(today) ? task.getStartDay() : today;
         return List.of(from, task.getDueDate());
+    }
+
+    /**
+     * 06 4번 끌어 놓기(D-99). 날짜를 day로 옮기고 앱 하루의 분 start를 시작 시각으로 넣는다(24:00부터는 다음 날, D-77). 걸리는 시간,
+     * 기간 첫날, 마감은 그대로다. THIS_AND_AFTER면 원래 날짜와 같거나 뒤인 끝내지 않은 사본에 시작 시각과 걸리는 시간만 넣고 날짜는
+     * 놓은 사본만 옮긴다(D-42). 놓을 수 있는 날인지는 부르는 쪽이 dropRange로 본다(07 seq-uc05-drag 1f).
+     */
+    public void placeAt(Task task, LocalDate day, int start, EditScope scope) {
+        LocalDate originalDate = task.getDate();
+        task.setDate(day);
+        task.setStart(LocalTime.of(start % Task.DAY / 60, start % 60), start >= Task.DAY);
+        if (scope == EditScope.THIS_AND_AFTER) {
+            for (Task t : laterCopies(task, originalDate)) {
+                t.setStart(task.getStartTime(), task.isNextDay());
+                t.setDurationMinutes(task.getDurationMinutes());
+            }
+        }
     }
 
     /**
