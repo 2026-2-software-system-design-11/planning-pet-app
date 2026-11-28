@@ -7,9 +7,12 @@ import java.awt.FontMetrics;
 import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JComponent;
 import planningpet.common.view.Theme;
@@ -25,6 +28,7 @@ final class TrendChart extends JComponent {
     /** 막대 채움. 예시의 옅은 민트와 오늘 칸의 진한 민트. */
     private static final Color BAR_TOP = new Color(0xCDF3E6);
     private static final Color BAR_BOTTOM = new Color(0xB4ECDA);
+    private static final Color LINE = new Color(0x22BE8E);
     private static final int LEFT = 46;
     private static final int RIGHT = 10;
     private static final int TOP = 44;
@@ -164,6 +168,35 @@ final class TrendChart extends JComponent {
                     : (int) (y1 - bh - 5);
             g.drawString(s, cx - fm.stringWidth(s) / 2, ty);
         }
+
+        // 선: 완료율. 셀 일정이 있는 칸만 잇는다.
+        List<double[]> pts = new ArrayList<>();
+        List<Integer> idx = new ArrayList<>();
+        for (int i = 0; i < buckets.size(); i++) {
+            Bucket b = buckets.get(i);
+            if (counted(b) && b.rate().total() > 0) {
+                pts.add(new double[] {x0 + col * (i + 0.5), yOf(b.rate().percent(), y0, y1)});
+                idx.add(i);
+            }
+        }
+        g.setColor(LINE);
+        g.setStroke(new BasicStroke(2.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        for (int i = 1; i < pts.size(); i++) {
+            g.draw(new Line2D.Double(pts.get(i - 1)[0], pts.get(i - 1)[1], pts.get(i)[0], pts.get(i)[1]));
+        }
+        g.setFont(Theme.bold(12));
+        fm = g.getFontMetrics();
+        for (int k = 0; k < pts.size(); k++) {
+            double[] p = pts.get(k);
+            double rr = 5;
+            g.setColor(Color.WHITE);
+            g.fill(new Ellipse2D.Double(p[0] - rr, p[1] - rr, rr * 2, rr * 2));
+            g.setColor(LINE);
+            g.setStroke(new BasicStroke(2.4f));
+            g.draw(new Ellipse2D.Double(p[0] - rr, p[1] - rr, rr * 2, rr * 2));
+            String s = buckets.get(idx.get(k)).rate().percent() + "%";
+            halo(g, s, (int) p[0] - fm.stringWidth(s) / 2, (int) (p[1] - rr - 6));
+        }
         g.dispose();
     }
 
@@ -181,6 +214,20 @@ final class TrendChart extends JComponent {
             }
         }
         return best;
+    }
+
+    /** 막대 위에 겹쳐도 읽히게 흰 테두리를 두른 글자. */
+    private static void halo(Graphics2D g, String s, int x, int y) {
+        g.setColor(new Color(255, 255, 255, 220));
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                if (dx != 0 || dy != 0) {
+                    g.drawString(s, x + dx, y + dy);
+                }
+            }
+        }
+        g.setColor(Theme.INK);
+        g.drawString(s, x, y);
     }
 
     private static int yOf(int percent, int y0, int y1) {

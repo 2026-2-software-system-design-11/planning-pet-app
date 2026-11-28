@@ -214,7 +214,7 @@ class TrendChartTest {
         scale(g);
         g.dispose();
         BufferedImage got = Snap.paint(chart(NOW, THIS_WEEK, stat1()), W, H);
-        same(want, got, new Rectangle(0, 0, 57, Y1 + 2), "눈금 글과 왼쪽 끝");
+        same(want, got, new Rectangle(0, 0, 55, Y1 + 2), "눈금 글과 왼쪽 끝");
         same(want, got, new Rectangle(376, 42, W + 4 - 376, Y1 + 2 - 42), "오른쪽 끝");
     }
 
@@ -371,5 +371,40 @@ class TrendChartTest {
         assertEquals(146, TrendChart.countMiddle(40, 156, 137), 1e-9, "모두 가까우면 가장 먼 자리");
         assertEquals(143.4, TrendChart.countMiddle(30, 156, 100), 1e-9, "낮은 막대 아래쪽");
         assertEquals(146, TrendChart.countMiddle(30, 156, 130), 1e-9, "낮은 막대는 위쪽 자리가 없음");
+    }
+
+    @Test
+    void eTrend13LineSkipsEmptyColumns() {
+        BufferedImage img = bars(d(19), 1, 2, 0, 0, 2, 2, 1, 2);
+        Color line = new Color(0x22BE8E);
+        assertTrue(near(line, img.getRGB(cx(1), 71)), "0 / 0 칸을 건너 이은 선");
+        assertEquals(0, alpha(img, cx(1), 150), "0 / 0 칸의 점 없음");
+        for (int y = 20; y < 156; y++) {
+            int c = img.getRGB(414, y);
+            assertTrue(c >>> 24 == 0 || (c >> 16 & 0xFF) >= 0x80, "오늘 뒤로 잇지 않음 " + y);
+        }
+        assertEquals(0, alpha(img, cx(4), 39), "오늘 뒤 칸의 점 없음");
+    }
+
+    @Test
+    void eTrend14PointsAndPercent() {
+        BufferedImage img = bars(d(19), 1, 2, 0, 0, 2, 2, 1, 2);
+        assertEquals(Color.WHITE.getRGB(), img.getRGB(cx(0), 100), "흰 점");
+        assertTrue(near(new Color(0x22BE8E), img.getRGB(cx(0) - 5, 100)), "점 테두리");
+        Rectangle text = new Rectangle(cx(0) - 16, 76, 32, 14);
+        assertTrue(has(img, text, Theme.INK.getRGB()), "점 위 50% 글");
+        assertTrue(has(img, text, Color.WHITE.getRGB()), "흰 테두리");
+    }
+
+    @Test
+    void eTrend15ZeroDoneOnlyPoint() {
+        BufferedImage img = bars(d(22), 1, 1, 2, 4, 4, 4, 0, 4);
+        assertEquals(Color.WHITE.getRGB(), img.getRGB(cx(3), 156), "0% 점");
+        assertEquals(0, alpha(img, cx(3) - 11, 153), "막대 없음");
+        for (int y = 146; y < 149; y++) {
+            for (int x = cx(3) - 2; x <= cx(3) + 2; x++) {
+                assertEquals(0, alpha(img, x, y), "끝낸 수 글 없음 (" + x + ", " + y + ")");
+            }
+        }
     }
 }
