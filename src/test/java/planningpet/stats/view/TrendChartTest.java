@@ -520,4 +520,40 @@ class TrendChartTest {
         assertEquals(List.of("11/17 (화)", "완료 0개 / 전체 1개", "완료율 0%"), c.tip(1));
         assertEquals(List.of("11/19 (목)", "셀 일정이 없어요"), c.tip(3), "셀 일정이 없는 지난 칸");
     }
+
+    /** 칸 i에 올려 w 폭에 그리면 r이 말풍선 상자다. 안쪽 네 끝은 흰색, 바깥은 흰색이 아니고 테두리는 0xCFE3EA와 흰색 사이다. */
+    private static void bubbleAt(TrendChart c, int i, int w, Rectangle r, String name) {
+        c.setHover(i);
+        BufferedImage img = Snap.paint(c, w, H);
+        int white = Color.WHITE.getRGB();
+        int x = r.x + r.width - 3;
+        int y = r.y + r.height / 2;
+        assertEquals(white, img.getRGB(r.x + 2, y), name + " 왼쪽 안");
+        assertEquals(white, img.getRGB(x, y), name + " 오른쪽 안");
+        assertEquals(white, img.getRGB(x, r.y + 3), name + " 위 안");
+        assertEquals(white, img.getRGB(x, r.y + r.height - 4), name + " 아래 안");
+        assertTrue(img.getRGB(r.x - 2, y) != white && img.getRGB(r.x + r.width + 1, y) != white, name + " 양옆 밖");
+        assertTrue(img.getRGB(x, r.y - 2) != white && img.getRGB(x, r.y + r.height + 1) != white, name + " 위아래 밖");
+        int edge = img.getRGB(r.x, y);
+        assertTrue(edge != white && (edge >> 16 & 0xFF) >= 0xCF && (edge >> 8 & 0xFF) >= 0xE3 && (edge & 0xFF) >= 0xEA, name + " 테두리");
+        assertTrue(has(img, new Rectangle(r.x + 12, r.y + 7, 20, 13), Theme.INK.getRGB()), name + " 첫 줄 글");
+    }
+
+    @Test
+    void eTip4BubblePlace() {
+        Graphics2D g = pen(blank());
+        FontMetrics fm = g.getFontMetrics(Theme.font(12));
+        g.dispose();
+        bubbleAt(barChart(d(22), 1, 2), 0, 700, new Rectangle(36, 21, 112, 59), "점 위");
+        bubbleAt(barChart(d(22), 1, 1), 0, 700, new Rectangle(37, 64, 110, 59), "점 아래");
+        TrendChart c = barChart(d(22), 9, 13);
+        c.setSize(700, H);
+        assertEquals(new Rectangle(32, 0, 119, 59), c.tipBox(fm, c.tip(0), 92, 79), "69% 점 79는 위");
+        assertEquals(new Rectangle(32, 98, 119, 59), c.tipBox(fm, c.tip(0), 92, 78), "70% 점 78은 아래");
+        TrendChart narrow = past();
+        bubbleAt(narrow, 0, 200, new Rectangle(2, 21, 112, 59), "왼쪽 끝 2");
+        bubbleAt(narrow, 6, 200, new Rectangle(98, 92, 100, 44), "오른쪽 끝 198, 바닥선 위");
+        narrow.setHover(-1);
+        assertFalse(has(Snap.paint(narrow, 200, H), new Rectangle(98, 92, 100, 44), Color.WHITE.getRGB()), "올리지 않으면 없음");
+    }
 }

@@ -8,8 +8,10 @@ import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
@@ -18,6 +20,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JComponent;
+import planningpet.common.view.Card;
 import planningpet.common.view.Theme;
 import planningpet.stats.model.Bucket;
 import planningpet.stats.model.Rate;
@@ -37,6 +40,8 @@ final class TrendChart extends JComponent {
     private static final int RIGHT = 10;
     private static final int TOP = 44;
     private static final int BOTTOM = 44;
+    /** 말풍선 꼬리 길이. */
+    private static final int TAIL = 8;
 
     private List<Bucket> buckets = List.of();
     /** 앱 날(06 1번). set 전에는 칸이 없어 읽지 않는다. */
@@ -271,7 +276,57 @@ final class TrendChart extends JComponent {
                 halo(g, s, (int) p[0] - fm.stringWidth(s) / 2, (int) (p[1] - rr - 6));
             }
         }
+        if (hover >= 0 && hover < buckets.size()) {
+            int k = idx.indexOf(hover);
+            double px = x0 + col * (hover + 0.5);
+            double py = k >= 0 ? pts.get(k)[1] : y1;
+            bubble(g, tip(hover), px, py);
+        }
         g.dispose();
+    }
+
+    /** 점 (px, py)에 다는 말풍선 상자. 점 위에 두고 위에 자리가 없으면 점 아래에 둔다. 양옆은 칸 끝에서 2 안이다. */
+    Rectangle tipBox(FontMetrics fm, List<String> lines, double px, double py) {
+        int bw = lines.stream().mapToInt(fm::stringWidth).max().orElse(0) + 24;
+        int bh = fm.getHeight() * lines.size() + 14;
+        int bx = (int) Math.max(2, Math.min(getWidth() - bw - 2, px - bw / 2.0));
+        boolean above = py - 12 - TAIL - bh >= 0;
+        return new Rectangle(bx, above ? (int) (py - 12 - TAIL - bh) : (int) (py + 12 + TAIL), bw, bh);
+    }
+
+    /** 점 위에 꼬리 달린 말풍선. 첫 줄은 굵게 쓴다. */
+    private void bubble(Graphics2D g, List<String> lines, double px, double py) {
+        g.setFont(Theme.font(12));
+        FontMetrics fm = g.getFontMetrics();
+        Rectangle r = tipBox(fm, lines, px, py);
+        boolean above = r.y < py;
+        Card.shadow(g, r.x, r.y, r.width, r.height, 12);
+        Path2D t = new Path2D.Double();
+        double tx = Math.max(r.x + 12, Math.min(r.x + r.width - 12, px));
+        if (above) {
+            t.moveTo(tx - 7, r.y + r.height - 1);
+            t.lineTo(tx, r.y + r.height + TAIL);
+            t.lineTo(tx + 7, r.y + r.height - 1);
+        } else {
+            t.moveTo(tx - 7, r.y + 1);
+            t.lineTo(tx, r.y - TAIL);
+            t.lineTo(tx + 7, r.y + 1);
+        }
+        t.closePath();
+        Area a = new Area(new RoundRectangle2D.Double(r.x, r.y, r.width, r.height, 12, 12));
+        a.add(new Area(t));
+        g.setColor(Color.WHITE);
+        g.fill(a);
+        g.setColor(new Color(0xCFE3EA));
+        g.setStroke(new BasicStroke(1.1f));
+        g.draw(a);
+        int y = r.y + 7 + fm.getAscent();
+        for (int i = 0; i < lines.size(); i++) {
+            g.setFont(i == 0 ? Theme.bold(12) : Theme.font(12));
+            g.setColor(Theme.INK);
+            g.drawString(lines.get(i), r.x + 12, y);
+            y += fm.getHeight();
+        }
     }
 
     /** 막대 안 숫자의 세로 가운데. 아래쪽에 두되 완료율 점과 겹치면 막대 위쪽이나 바닥 쪽으로 비킨다. */
