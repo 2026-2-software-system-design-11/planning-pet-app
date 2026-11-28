@@ -75,20 +75,31 @@ final class SummaryBox extends JComponent {
     private void band(Graphics2D g, int w, int bandH) {
         g.setColor(monthly ? MONTH_BAND : Theme.MINT_PALE);
         g.fill(new RoundRectangle2D.Double(9, 8, w - 14, bandH, 14, 14));
-        FontMetrics fm = g.getFontMetrics(Theme.bold(15));
-        FontMetrics fr = g.getFontMetrics(Theme.font(14));
-        int textW = 22 + 8 + fm.stringWidth(name + " ") + fr.stringWidth(range);
-        int x = 2 + (w - textW) / 2;
+        // 좁은 띠(O2, 05와 06이 정하지 않음, 페르소나 투표 전 잠정, 프로토타입과 일부러 다름): 덩이 양옆에 띄어쓰기
+        // 한 칸씩 남지 않으면 달력을 빼고, 그래도 남지 않으면 두 글을 한 단계 작게 한다. 계획 달성률 줄과 같은 꼴이다.
+        int room = w - 14 - 2 * g.getFontMetrics(Theme.bold(15)).stringWidth(" ");
+        boolean icon = bandText(g, true, 0) <= room;
+        int down = icon || bandText(g, false, 0) <= room ? 0 : 1;
+        FontMetrics fm = g.getFontMetrics(Theme.bold(15 - down));
+        int x = 2 + (w - bandText(g, icon, down)) / 2;
         int base = 8 + (bandH + fm.getAscent() - fm.getDescent()) / 2;
-        Icons.draw(g, Icons.Kind.CALENDAR, x, 8 + (bandH - 22) / 2, 22, monthly ? Theme.SATURDAY : Theme.ICON);
-        x += 30;
-        g.setFont(Theme.bold(15));
+        if (icon) {
+            Icons.draw(g, Icons.Kind.CALENDAR, x, 8 + (bandH - 22) / 2, 22, monthly ? Theme.SATURDAY : Theme.ICON);
+            x += 30;
+        }
+        g.setFont(Theme.bold(15 - down));
         g.setColor(Theme.INK);
         g.drawString(name + " ", x, base);
         x += fm.stringWidth(name + " ");
-        g.setFont(Theme.font(14));
+        g.setFont(Theme.font(14 - down));
         g.setColor(monthly ? Theme.INK : Theme.TASK_TEXT);
         g.drawString(range, x, base);
+    }
+
+    /** 띠 글 덩이 폭. icon이면 달력 22와 사이 8을 더하고, 글은 down 단계 작게 잰다. */
+    private int bandText(Graphics2D g, boolean icon, int down) {
+        return (icon ? 30 : 0) + g.getFontMetrics(Theme.bold(15 - down)).stringWidth(name + " ")
+                + g.getFontMetrics(Theme.font(14 - down)).stringWidth(range);
     }
 
     /** 아래 몸: 가운데 세로 선, 왼쪽 반의 달성률이나 빈 글, 오른쪽 반의 동전과 얻은 포인트. */

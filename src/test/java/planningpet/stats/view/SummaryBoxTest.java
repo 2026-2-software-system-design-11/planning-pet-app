@@ -184,4 +184,29 @@ class SummaryBoxTest {
         assertDoesNotThrow(() -> painted(false, WEEK, new Rate(0, 0), 0, 0, 0));
         assertDoesNotThrow(() -> painted(true, MONTH, new Rate(1, 2), 1234, 30, 20));
     }
+
+    /** 최소 창 186 상자의 띠(x 9~177, 폭 168). 덩이 폭은 Pretendard로 165, 175, 162다. */
+    @Test
+    void eSum8NarrowBand() {
+        for (String range : new String[] {WEEK, "(10/24 ~ 10/30)"}) {
+            BufferedImage img = painted(false, range, new Rate(1, 2), 0, 186, 172);
+            int[] m = marks(img, Theme.MINT_PALE, 168);
+            assertFalse(has(img, 12, 18, 174, 40, Theme.ICON, 12), range + " 달력을 뺀다");
+            assertTrue(m[0] > 12 && m[1] < 174, range + " 띠 안 " + m[0] + "~" + m[1]);
+            assertEquals(93, (m[0] + m[1]) / 2.0, 3, range + " 가운데 " + m[0] + "~" + m[1]);
+        }
+        BufferedImage month = painted(true, "(2030년 10월)", new Rate(1, 2), 0, 186, 172);
+        assertTrue(has(month, 12, 18, 174, 40, Theme.SATURDAY, 12), "162인 달은 달력이 남는다");
+    }
+
+    /** 164 상자의 띠는 폭 146이라 달력을 빼도 "(10/24 ~ 10/30)"(145)의 양옆이 모자란다. */
+    @Test
+    void eSum8SmallerWords() {
+        int[] full = marks(painted(false, "(10/24 ~ 10/30)", new Rate(1, 2), 0, 186, 172), Theme.MINT_PALE, 168);
+        BufferedImage img = painted(false, "(10/24 ~ 10/30)", new Rate(1, 2), 0, 164, 172);
+        int[] small = marks(img, Theme.MINT_PALE, 146);
+        assertFalse(has(img, 0, 18, 168, 40, Theme.ICON, 12), "달력을 뺀다");
+        assertTrue(small[1] - small[0] < full[1] - full[0] - 5, "한 단계 작은 글 " + small[0] + "~" + small[1]);
+        assertTrue(small[0] > 12 && small[1] < 152, "띠 안 " + small[0] + "~" + small[1]);
+    }
 }
