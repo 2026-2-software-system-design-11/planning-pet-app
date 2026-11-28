@@ -197,6 +197,26 @@ public final class TaskBook {
     }
 
     /**
+     * 06 4번 끌어 놓기의 놓을 시작(D-99). 놓은 자리의 앱 하루 분을 30분 단위로 내리고(음수는 0), 끝이 28:00을 넘으면 끝이 28:00인
+     * 가장 늦은 자리로 당긴다.
+     */
+    public int dropStart(int minute, int durationMinutes) {
+        return Math.min(Math.max(0, minute) / 30 * 30, Task.DAY_END - durationMinutes);
+    }
+
+    /**
+     * 06 4번 끌어 놓기의 놓을 날(D-99). 첫날은 today이고 기간 할 일은 기간 첫날이 today보다 뒤면 그 첫날이다. 기간 할 일이면
+     * [첫날, 마감] 둘, 아니면 [첫날] 하나다. 마감이 지난 기간 할 일은 첫날이 마감보다 뒤라 놓을 날이 없다.
+     */
+    public List<LocalDate> dropRange(Task task, LocalDate today) {
+        if (!task.period()) {
+            return List.of(today);
+        }
+        LocalDate from = task.getStartDay().isAfter(today) ? task.getStartDay() : today;
+        return List.of(from, task.getDueDate());
+    }
+
+    /**
      * 06 5번. ONLY_THIS는 task만, THIS_AND_AFTER는 같은 반복에서 날짜가 같거나 뒤인 끝내지 않은 사본도 지운다(끝낸 사본은 남긴다,
      * D-42). 받은 보상은 그대로 두고, 보상을 받았던 일정은 deletedRewarded에 남긴다(D-19).
      */
@@ -344,8 +364,8 @@ public final class TaskBook {
         return due == null ? null : "~" + due.getMonthValue() + "/" + due.getDayOfMonth() + "까지";
     }
 
-    /** 앱 하루의 분 start부터 end까지의 시각 글(timeText의 꼴). 겹침 물음 글(Overlap)도 쓴다. */
-    static String span(int start, int end) {
+    /** 앱 하루의 분 start부터 end까지의 시각 글(timeText의 꼴). 겹침 물음 글(Overlap)과 끄는 상자 글(C2d)도 쓴다. */
+    public static String span(int start, int end) {
         if (start >= Task.DAY) {
             return Task.hhmm(start) + "~" + Task.hhmm(end) + "(다음 날)";
         }
