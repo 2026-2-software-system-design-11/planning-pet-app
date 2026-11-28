@@ -75,6 +75,15 @@ public final class StatsScreen extends JPanel {
         return period;
     }
 
+    /**
+     * 메뉴의 통계를 누를 때마다 주간 이번 주로 돌아간다. O1 잠정 (b)이고 05, 06이 정하지 않음, 페르소나 투표 전 잠정이다. 프로토타입은
+     * 마지막에 본 기간을 남겨 프로토타입과 일부러 다름이다(docs/porting/stats-screen.md E-SPER-7). S9k의 Main.open이 메뉴에 건다.
+     */
+    public void shown() {
+        period = Period.week(data.today(), data.getWeekStart());
+        refresh();
+    }
+
     /** 주간(false)이나 월간(true)으로 바꾼다. 오늘이 든 기간이면 오늘을, 아니면 지금 기간의 첫날을 기준으로 잡는다. */
     public void setMonthly(boolean monthly) {
         if (monthly != period.monthly()) {

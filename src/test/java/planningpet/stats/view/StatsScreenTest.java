@@ -360,4 +360,19 @@ class StatsScreenTest {
         }
         assertEquals(new Rate(1, 2), s.weekBox.rate);
     }
+
+    @Test
+    void E_SPER_7_shownGoesBackToThisWeek() {
+        StatsScreen m = new StatsScreen(attended());
+        m.setMonthly(true);
+        m.step(-2);
+        m.shown();
+        assertFalse(m.period().monthly());
+        assertEquals("11/16 ~ 11/22", text(m));
+        assertEquals(new Rate(1, 2), m.donut.rate);
+        StatsScreen s = open();
+        s.step(3);
+        s.shown();
+        assertEquals("11/16 ~ 11/22", text(s));
+    }
 }
