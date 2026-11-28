@@ -39,8 +39,8 @@ import planningpet.shop.controller.ShopController;
 import planningpet.shop.model.ItemId;
 
 /**
- * 나의 방 상점 칸(분류 탭, 검색 칸, 카드 줄, 왼쪽 메뉴). 번호는 docs/porting/room.md S7e, S7e2, S7f의 2절. 고양이 나비만 있고 포인트와
- * 아이템은 없다.
+ * 나의 방 상점 칸(분류 탭, 검색 칸, 카드 줄, 왼쪽 메뉴, 미리보기 칸, 포인트 얻는 법). 번호는 docs/porting/room.md S7e, S7e2, S7f의 2절.
+ * 고양이 나비만 있고 포인트와 아이템은 없다.
  */
 @ExtendWith(ThemeOn.class)
 class ShopPanelTest {
@@ -398,5 +398,28 @@ class ShopPanelTest {
         assertTrue(data.getPlacedItems().isEmpty());
         shop.select(ItemId.SOFA);
         assertEquals(null, shop.previewRoom.getPreviewItem());
+    }
+
+    /** 포인트 얻는 법 줄. */
+    private JLabel guide() {
+        JPanel center = (JPanel) ((BorderLayout) shop.getLayout()).getLayoutComponent(BorderLayout.CENTER);
+        return (JLabel) ((BorderLayout) center.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
+    }
+
+    @Test
+    void E_SHOP_25_pointGuideOneOrTwoLines() {
+        JLabel guide = guide();
+        String text = "포인트 얻는 법: 할 일과 고정 일정 끝내기 +10P(하루 20번까지), 출석 +20P. 끝내면 경험치도 10 올라요";
+        assertEquals(List.of(text, text, Theme.regular(11), Theme.INK_SUB, 5), List.of(guide.getText(), guide.getToolTipText(),
+                guide.getFont(), guide.getForeground(), guide.getIconTextGap()));
+        assertIcon(Icons.Kind.INFO, 14, Theme.ICON, guide.getIcon());
+        int need = guide.getFontMetrics(guide.getFont()).stringWidth(text) + 19;
+        guide.setBounds(0, 0, need, 30);
+        assertEquals(text, guide.getText());
+        guide.setBounds(0, 0, need - 1, 30);
+        assertEquals("<html>포인트 얻는 법: 할 일과 고정 일정 끝내기 +10P(하루 20번까지), 출석 +20P.<br>끝내면 경험치도 10 올라요</html>",
+                guide.getText());
+        guide.setBounds(0, 0, need, 30);
+        assertEquals(text, guide.getText());
     }
 }

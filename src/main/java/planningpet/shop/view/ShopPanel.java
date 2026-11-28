@@ -28,6 +28,7 @@ import planningpet.common.view.Images;
 import planningpet.common.view.Pill;
 import planningpet.common.view.Switch;
 import planningpet.common.view.Theme;
+import planningpet.common.view.Ui;
 import planningpet.pet.view.RoomView;
 import planningpet.shop.model.Item;
 import planningpet.shop.model.ItemId;
@@ -35,13 +36,15 @@ import planningpet.shop.model.Shop;
 
 /**
  * 나의 방 아래 칸의 상점(D-53, 05 나의 방 "상점 칸"). 왼쪽 메뉴(꾸미기 상점, 보유한 아이템, 미리보기 스위치, 쇼핑백), 가운데 분류 탭과
- * 검색 칸, 카드 줄과 양옆 화살표, 오른쪽 미리보기 칸(머리와 고른 아이템을 놓은 방)이다. 미리보기 칸의 이름, 가격,
+ * 검색 칸, 카드 줄과 양옆 화살표, 포인트 얻는 법, 오른쪽 미리보기 칸(머리와 고른 아이템을 놓은 방)이다. 미리보기 칸의 이름, 가격,
  * 단추는 #617(S7f2), 단추가 하는 일은 #587(S7g)이 더한다(docs/porting/room.md S7e, S7e2, S7f).
  */
 public final class ShopPanel extends Card {
     static final List<String> TABS = List.of("전체", "가구", "장식", "장난감", "기타");
     static final List<Icons.Kind> TAB_ICONS = List.of(Icons.Kind.GRID, Icons.Kind.SOFA, Icons.Kind.PLANT, Icons.Kind.BALL,
             Icons.Kind.DOTS);
+    /** 상점 칸 맨 아래 글(D-45, 05 나의 방 "상점 칸"). */
+    static final String POINT_GUIDE = "포인트 얻는 법: 할 일과 고정 일정 끝내기 +10P(하루 20번까지), 출석 +20P. 끝내면 경험치도 10 올라요";
 
     private final AppData data;
     private final Shop shop;
@@ -145,7 +148,9 @@ public final class ShopPanel extends Card {
         return left;
     }
 
-    /** 가운데: 위에 분류 탭과 검색 칸, 아래에 카드 줄과 양옆 화살표. 화살표는 한 줄만큼 넘긴다(05 나의 방 10번). */
+    /**
+     * 가운데: 위에 분류 탭과 검색 칸, 아래에 카드 줄과 양옆 화살표, 맨 아래 포인트 얻는 법. 화살표는 한 줄만큼 넘긴다(05 나의 방 10번).
+     */
     private JComponent center() {
         JPanel top = new JPanel(new BorderLayout(8, 0));
         top.add(tabRow(), BorderLayout.CENTER);
@@ -165,7 +170,30 @@ public final class ShopPanel extends Card {
         JPanel c = new JPanel(new BorderLayout(0, 6));
         c.add(top, BorderLayout.NORTH);
         c.add(row, BorderLayout.CENTER);
+        c.add(guide(), BorderLayout.SOUTH);
         return c;
+    }
+
+    /** 포인트 얻는 법(11, 안내 아이콘). 한 줄에 다 들어가지 않으면 "끝내면 경험치도..."를 둘째 줄로 내려 D-45 문장을 다 보인다. */
+    private JLabel guide() {
+        JLabel guide = new JLabel(POINT_GUIDE, Icons.icon(Icons.Kind.INFO, 14, Theme.ICON), SwingConstants.LEFT) {
+            @Override
+            public void setBounds(int x, int y, int w, int h) {
+                super.setBounds(x, y, w, h);
+                int need = getFontMetrics(getFont()).stringWidth(POINT_GUIDE) + 14 + 5;
+                int cut = POINT_GUIDE.indexOf(". ") + 1;
+                String text = w >= need ? POINT_GUIDE : "<html>" + Ui.esc(POINT_GUIDE.substring(0, cut)) + "<br>"
+                        + Ui.esc(POINT_GUIDE.substring(cut + 1)) + "</html>";
+                if (!text.equals(getText())) {
+                    setText(text);
+                }
+            }
+        };
+        guide.setFont(Theme.regular(11));
+        guide.setForeground(Theme.INK_SUB);
+        guide.setIconTextGap(5);
+        guide.setToolTipText(POINT_GUIDE);
+        return guide;
     }
 
     /** 분류 탭 다섯(05 나의 방 8번). 처음은 전체이고 바꾸면 카드 줄이 처음부터 보인다. */
