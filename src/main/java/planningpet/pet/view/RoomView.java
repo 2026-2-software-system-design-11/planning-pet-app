@@ -27,7 +27,8 @@ import planningpet.shop.model.ItemId;
 /**
  * 나의 방의 방(D-13, D-52). 방 그림이 칸을 덮고 놓인 아이템을 아이템마다 정한 자리에 그린다. 미리보기 아이템(D-53)은 놓지 않았어도 그린다.
  * 함께 키우는 펫을 모두 그리고(D-48) 고른 펫 머리 위에 하트와 강조선, 말풍선을 둔다. 말풍선은 평소 하트 하나이고 한 번 말(Bubble의
- * roomLine)이 있으면 하트와 그 말이다(D-56). 미리보기 방은 펫과 말풍선을 그리지 않는다.
+ * roomLine)이 있으면 하트와 그 말이다(D-56). 누른 펫(pat)은 그 펫 위 말풍선에 하트와 한마디가 다음 데이터 변경까지 뜬다(D-80, 06
+ * 16번 PETTED). 미리보기 방은 펫과 말풍선을 그리지 않는다.
  */
 public final class RoomView extends JComponent {
     // 방 안 자리. 디자인 시스템 6절, 10절과 다름, 사용자 답 기다림(Q1, docs/pages/room.md). 프로토타입 값 그대로이고 고칠 때는 이 묶음만 고친다.
@@ -75,6 +76,9 @@ public final class RoomView extends JComponent {
     /** 미리보기 방(D-53)이면 펫과 말풍선을 그리지 않는다. */
     private final boolean preview;
     private ItemId previewItem;
+    /** 누른 펫과 그 말. 저장할 데이터가 아니라 이 view가 들고 있다가 데이터 변경에 비운다(07 Bubble). */
+    private PetKind patted;
+    private String patLine;
 
     /** 미리보기 방. 펫, 말풍선, 마우스가 없어 펫 말을 읽지 않는다. */
     public RoomView(AppData data) {
@@ -91,6 +95,25 @@ public final class RoomView extends JComponent {
         this.bubble = bubble;
         this.preview = preview;
         setLayout(null);
+        if (!preview) {
+            // 화면 전환 같은 다시 그리기로는 지우지 않는다(프로토타입과 같다).
+            data.onChange(() -> {
+                patted = null;
+                patLine = null;
+                repaint();
+            });
+        }
+    }
+
+    /** D-80: 그 펫이 하트와 한마디로 반응한다. 저장하지 않고 고른 펫과 메인 말도 바꾸지 않는다. 없는 종류면 그대로다. */
+    void pat(PetKind kind) {
+        PetState p = data.pet(kind);
+        if (p == null) {
+            return;
+        }
+        patted = kind;
+        patLine = p.pat();
+        repaint();
     }
 
     /** 놓지 않았어도 놓은 것처럼 그리는 아이템(미리보기 방, D-53). 없으면 null이다. */
@@ -159,15 +182,15 @@ public final class RoomView extends JComponent {
         }
     }
 
-    /** 말풍선에 보일 말. 없으면 null이고 하트 하나를 그린다. */
+    /** 말풍선에 보일 말. 누른 펫의 말이 먼저이고 없으면 null이라 하트 하나를 그린다. */
     String line() {
-        String line = bubble.getRoomLine();
+        String line = patLine != null ? patLine : bubble.getRoomLine();
         return line == null || line.isEmpty() ? null : line;
     }
 
-    /** 말풍선을 띄울 펫. 고른 펫이다. */
+    /** 말풍선을 띄울 펫. 누른 펫이 반응 중이면 그 펫, 아니면 고른 펫이다. */
     PetState talker() {
-        return data.activePet();
+        return patLine != null && data.pet(patted) != null ? data.pet(patted) : data.activePet();
     }
 
     /** 말풍선(디자인 시스템 5절): 흰 바탕, 옅은 그림자, 꼬리가 아래 (tipX, tipY)의 펫을 가리킨다. */

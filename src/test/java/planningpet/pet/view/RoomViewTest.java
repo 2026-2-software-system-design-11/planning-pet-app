@@ -275,4 +275,24 @@ class RoomViewTest {
         assertEquals(PetKind.CAT, room.talker().getKind());
         assertEquals(Theme.CARD_TOP.getRGB(), im.getRGB(322 + 25, 338));
     }
+
+    /** 한 번 말이 있어도 누른 펫의 말이 먼저다. 다시 그려도 남고 다음 데이터 변경에 둘 다 비워져 하트로 돌아간다. */
+    @Test
+    void eRbub3PatLineLasts() {
+        app.change("아이템 사기", () -> app.sayInRoom("쿠션 고마워!"));
+        room.pat(PetKind.CAT);
+        Snap.paint(room, 768, 512);
+        Snap.paint(room, 768, 512);
+        assertEquals("야옹, 좋아!", room.line());
+        app.change("다음 변경", () -> { });
+        assertNull(room.line());
+    }
+
+    /** 없는 종류(강아지)를 누르면 아무것도 바뀌지 않아 말풍선은 고양이 위 하트다. */
+    @Test
+    void ePat4MissingKind() {
+        room.pat(PetKind.DOG);
+        assertNull(room.line());
+        assertEquals(PetKind.CAT, room.talker().getKind());
+    }
 }
