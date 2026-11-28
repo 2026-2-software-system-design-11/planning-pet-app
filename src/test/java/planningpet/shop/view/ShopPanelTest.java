@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Set;
 import javax.swing.Icon;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
@@ -554,5 +555,22 @@ class ShopPanelTest {
         assertEquals(Set.of(ItemId.CUSHION), data.getPlacedItems());
         assertEquals(List.of("아이템 놓기와 치우기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
         assertEquals(List.of("쿠션", "보유 중", "방에서 치우기"), preview());
+    }
+
+    @Test
+    void E_BUY_1_question() {
+        assertEquals("액자를 120P에 살까요? 남는 포인트 0P", ShopPanel.buyPane(shop.item(ItemId.FRAME), 120).getMessage());
+        assertEquals("쿠션을 50P에 살까요? 남는 포인트 70P", ShopPanel.buyPane(shop.item(ItemId.CUSHION), 120).getMessage());
+        assertEquals("털실 공을 40P에 살까요? 남는 포인트 0P", ShopPanel.buyPane(shop.item(ItemId.YARN_BALL), 40).getMessage());
+        assertEquals("뼈다귀를 40P에 살까요? 남는 포인트 60P", ShopPanel.buyPane(shop.item(ItemId.BONE), 100).getMessage());
+    }
+
+    @Test
+    void E_BUY_2_paneLooks() {
+        JOptionPane p = ShopPanel.buyPane(shop.item(ItemId.FRAME), 120);
+        assertArrayEquals(new Object[] {"취소", "구매하기"}, p.getOptions());
+        assertEquals(List.of("구매하기", JOptionPane.QUESTION_MESSAGE, JOptionPane.DEFAULT_OPTION),
+                List.of(p.getInitialValue(), p.getMessageType(), p.getOptionType()));
+        assertEquals("아이템 사기", ShopPanel.BUY);
     }
 }

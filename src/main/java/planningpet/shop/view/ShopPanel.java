@@ -15,6 +15,7 @@ import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.JToggleButton;
@@ -22,6 +23,7 @@ import javax.swing.SwingConstants;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import planningpet.app.model.AppData;
+import planningpet.common.model.Words;
 import planningpet.common.view.Card;
 import planningpet.common.view.CircleButton;
 import planningpet.common.view.Icons;
@@ -48,6 +50,9 @@ public final class ShopPanel extends Card {
             Icons.Kind.DOTS);
     /** 상점 칸 맨 아래 글(D-45, 05 나의 방 "상점 칸"). */
     static final String POINT_GUIDE = "포인트 얻는 법: 할 일과 고정 일정 끝내기 +10P(하루 20번까지), 출석 +20P. 끝내면 경험치도 10 올라요";
+
+    /** 구매 확인 창의 제목(05 구매 확인 창, UC-15). */
+    static final String BUY = "아이템 사기";
 
     private final AppData data;
     private final Shop shop;
@@ -374,6 +379,23 @@ public final class ShopPanel extends Card {
         }
     }
 
+    /**
+     * 구매 확인 창의 내용(05 구매 확인 창, D-85): "{아이템}{을/를} {값}P에 살까요? 남는 포인트 {남는}P"와 취소, 구매하기. 처음 단추는
+     * 구매하기다(프로토타입 Ask와 같다. 05는 처음 단추를 적지 않았다).
+     */
+    static JOptionPane buyPane(Item item, int points) {
+        String name = item.id().label();
+        String message = name + Words.josa(name, "을", "를") + " " + item.price() + "P에 살까요? 남는 포인트 " + (points - item.price())
+                + "P";
+        String[] options = {"취소", "구매하기"};
+        return new JOptionPane(message, JOptionPane.QUESTION_MESSAGE, JOptionPane.DEFAULT_OPTION, null, options, options[1]);
+    }
+
+    /** 아이템 하나. 07의 Shop에 하나를 찾는 함수가 없어 전체 목록에서 찾는다(docs/porting/room.md S7f2). 없으면 null이다. */
+    Item item(ItemId id) {
+        return shop.find("전체", "", false).stream().filter(i -> i.id() == id).findFirst().orElse(null);
+    }
+
     /** 지금 데이터로 다시 채운다. 데이터가 바뀔 때도 부른다. */
     public void refresh() {
         refill();
@@ -418,7 +440,7 @@ public final class ShopPanel extends Card {
     private void refreshPreview() {
         previewCard.setVisible(previewToggle.isSelected());
         previewRoom.setPreviewItem(selected);
-        Item item = shop.find("전체", "", false).stream().filter(i -> i.id() == selected).findFirst().orElse(null);
+        Item item = item(selected);
         boolean owned = item != null && data.getOwnedItems().contains(selected);
         previewName.setText(item == null ? "아이템을 골라 보세요" : selected.label());
         previewName.setForeground(item == null ? Theme.INK_SUB : Theme.INK);
