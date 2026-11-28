@@ -45,6 +45,7 @@ import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.Pose;
 import planningpet.pet.model.Slot;
+import planningpet.pet.model.Wardrobe;
 import planningpet.pet.model.WearId;
 import planningpet.reward.model.DailyProgress;
 import planningpet.reward.model.Level;
@@ -127,7 +128,7 @@ final class CharacterScreen extends JPanel {
     final JPanel dress = new JPanel(new BorderLayout(10, 0));
     /** 칸 목록(목걸이, 액세서리, 모자, 의상 차례). */
     final JToggleButton[] slotButtons = new JToggleButton[Slot.values().length];
-    /** 고른 칸의 장신구 카드 줄(폭을 넷으로 나눈다). */
+    /** 고른 칸의 장신구 카드 줄. 넷이 안 되면 빈 칸으로 채운다. */
     final JPanel wears = new JPanel(new GridLayout(1, 4, 10, 0));
     /** 꾸미기 탭에서 고른 칸. 처음은 목걸이이고 창을 다시 열어도 그대로다(계획 Q3). */
     private Slot slot = Slot.NECK;
@@ -203,7 +204,7 @@ final class CharacterScreen extends JPanel {
         return lower;
     }
 
-    /** 꾸미기 탭: 왼쪽 칸 목록, 오른쪽 고른 칸의 장신구 카드 줄. */
+    /** 꾸미기 탭: 왼쪽 칸 목록, 오른쪽 고른 칸의 장신구 카드. 카드는 refresh가 채운다. */
     private JComponent dress() {
         JPanel list = new JPanel(new GridLayout(0, 1, 0, 4));
         ButtonGroup group = new ButtonGroup();
@@ -231,6 +232,17 @@ final class CharacterScreen extends JPanel {
         dress.add(listWrap, BorderLayout.WEST);
         dress.add(wearWrap, BorderLayout.CENTER);
         return dress;
+    }
+
+    /** 장신구 카드를 누르면 입혀 보고, 입혀 보는 카드면 벗겨 본다(D-51). 저장하지 않는다. */
+    private void tryOn(WearId w) {
+        Slot s = Wardrobe.slotOf(w);
+        if (draft.get(s) == w) {
+            draft.remove(s);
+        } else {
+            draft.put(s, w);
+        }
+        refresh();
     }
 
     private static JComponent text(JLabel l) {
@@ -512,6 +524,17 @@ final class CharacterScreen extends JPanel {
         for (Slot s : Slot.values()) {
             slotButtons[s.ordinal()].setSelected(s == slot);
         }
+        wears.removeAll();
+        for (WearId w : WearId.values()) {
+            if (Wardrobe.slotOf(w) == slot) {
+                wears.add(new WearCard(w, lv.getLevel(), w == draft.get(slot), () -> tryOn(w)));
+            }
+        }
+        for (int i = wears.getComponentCount(); i < 4; i++) {
+            wears.add(new JPanel());
+        }
+        wears.revalidate();
+        wears.repaint();
         stage.repaint();
         stateText.setText("<html>오늘 끝낸 일 <b>" + DailyProgress.of(data.getBook(), data.today()).getDone() + "개</b><br><br>친밀도 <b>"
                 + percent + "%</b> (함께한 날 " + Bond.days(data.getBook().rewardHistory(), p.getKind()) + "일)<br><br>누적 경험치 <b>"

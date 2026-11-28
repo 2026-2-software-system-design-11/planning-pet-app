@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import javax.swing.JToggleButton;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -16,6 +17,8 @@ import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
 import planningpet.pet.controller.PetController;
+import planningpet.pet.model.Slot;
+import planningpet.pet.model.WearId;
 
 /**
  * 캐릭터 창의 꾸미기 탭. 번호는 docs/porting/character.md S8g 2절. 고양이 나비(기본 목걸이)를 고른 앱 데이터에서 시작한다.
@@ -34,6 +37,20 @@ class CharacterDressTest {
         return s;
     }
 
+    /** 장신구 카드마다 글, 누를 수 있음, 입혀 보는 중, 툴팁. 빈 칸은 "빈 칸"이다. */
+    static List<String> cards(CharacterScreen s) {
+        return Arrays.stream(s.wears.getComponents()).map(c -> c instanceof WearCard w
+                ? w.getText() + " " + w.isEnabled() + " " + w.on + " " + w.getToolTipText() : "빈 칸").toList();
+    }
+
+    static WearCard card(CharacterScreen s, int i) {
+        return (WearCard) s.wears.getComponent(i);
+    }
+
+    static void slot(CharacterScreen s, Slot slot) {
+        s.slotButtons[slot.ordinal()].doClick(0);
+    }
+
     @Test
     void eDress1SlotListAndFirst() {
         CharacterScreen s = screen(0);
@@ -42,5 +59,32 @@ class CharacterDressTest {
         JToggleButton neck = s.slotButtons[0];
         assertEquals(List.of(Theme.bold(13), 18, Boolean.TRUE), List.of(neck.getFont(), neck.getIcon().getIconWidth(),
                 neck.getClientProperty(RoundButtonUI.NAV)));
+        assertEquals(List.of("기본 목걸이 true true 누르면 벗겨 봐요", "Lv.3 해금 false false 레벨 3이 되면 열려요",
+                "Lv.5 해금 false false 레벨 5가 되면 열려요", "Lv.10 해금 false false 레벨 10이 되면 열려요"), cards(s));
+    }
+
+    @Test
+    void eDress2SwitchSlotAndOrder() {
+        CharacterScreen s = screen(1600);
+        slot(s, Slot.HAT);
+        assertEquals(List.of(false, false, true, false), Arrays.stream(s.slotButtons).map(JToggleButton::isSelected).toList());
+        assertEquals(List.of("밀짚모자 true false 누르면 입혀 봐요", "베레모 true false 누르면 입혀 봐요", "왕관 true false 누르면 입혀 봐요",
+                "빈 칸"), cards(s));
+        slot(s, Slot.ACCESSORY);
+        assertEquals(List.of("꽃 핀", "리본 핀", "안경"), cards(s).subList(0, 3).stream().map(c -> c.split(" true")[0]).toList());
+        slot(s, Slot.CLOTHES);
+        assertEquals(List.of("스카프", "조끼", "망토"), cards(s).subList(0, 3).stream().map(c -> c.split(" true")[0]).toList());
+    }
+
+    @Test
+    void eDress4TryOnAndTakeOff() {
+        CharacterScreen s = screen(130);
+        card(s, 1).doClick(0);
+        assertEquals(Map.of(Slot.NECK, WearId.RIBBON_NECKLACE), s.draft);
+        assertEquals(List.of("기본 목걸이 true false 누르면 입혀 봐요", "리본 목걸이 true true 누르면 벗겨 봐요"), cards(s).subList(0, 2));
+        card(s, 1).doClick(0);
+        assertEquals(Map.of(), s.draft);
+        assertEquals(List.of(false, false), List.of(card(s, 0).on, card(s, 1).on));
+        assertEquals(List.of(0, Map.of(Slot.NECK, WearId.BASIC_NECKLACE)), List.of(store.saves, data.activePet().getWear()));
     }
 }
