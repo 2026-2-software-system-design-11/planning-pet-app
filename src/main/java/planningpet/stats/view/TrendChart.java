@@ -83,10 +83,18 @@ final class TrendChart extends JComponent {
         for (int i = 0; i < buckets.size(); i++) {
             Bucket b = buckets.get(i);
             int cx = (int) (x0 + col * (i + 0.5));
-            String top = md(b.from());
-            int dow = b.from().getDayOfWeek().getValue();
-            String bottom = "(" + WEEK.charAt(dow - 1) + ")";
-            Color bottomInk = dow == 6 ? Theme.SATURDAY : dow == 7 ? Theme.SUNDAY : Theme.INK;
+            String top;
+            String bottom;
+            Color bottomInk = Theme.INK;
+            if (monthly) {
+                top = md(b.from());
+                bottom = b.from().equals(b.to()) ? "" : "~ " + md(b.to());
+            } else {
+                top = md(b.from());
+                int dow = b.from().getDayOfWeek().getValue();
+                bottom = "(" + WEEK.charAt(dow - 1) + ")";
+                bottomInk = dow == 6 ? Theme.SATURDAY : dow == 7 ? Theme.SUNDAY : Theme.INK;
+            }
             g.setFont(Theme.font(12));
             fm = g.getFontMetrics();
             g.setColor(Theme.INK);

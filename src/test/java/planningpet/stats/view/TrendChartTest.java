@@ -16,6 +16,7 @@ import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.time.DayOfWeek;
+import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
@@ -40,6 +41,9 @@ class TrendChartTest {
     private static final String NOW = "2026-11-17T12:00";
     private static final Period THIS_WEEK = Period.week(d(16), DayOfWeek.MONDAY);
     private static final int[] WEEK_CX = {70, 119, 167, 216, 265, 313, 362};
+    private static final int[] MONTH_CX = {74, 131, 188, 244, 301, 358};
+    private static final String[] NOV_TOP = {"11/1", "11/2", "11/9", "11/16", "11/23", "11/30"};
+    private static final String[] NOV_BOTTOM = {"", "~ 11/8", "~ 11/15", "~ 11/22", "~ 11/29", ""};
 
     /** now에 멈춘 앱 데이터에서 기간 p의 추이를 넣은 칸. 오늘은 그 앱 데이터의 오늘이다. */
     private static TrendChart chart(String now, Period p, Task... tasks) {
@@ -92,6 +96,13 @@ class TrendChartTest {
         }
     }
 
+    /** 칸 가운데 cx[i]에 월간 날짜 글 top[i]와 bottom[i]. */
+    private static void month(Graphics2D g, int[] cx, String[] top, String[] bottom) {
+        for (int i = 0; i < cx.length; i++) {
+            date(g, cx[i], top[i], Theme.INK, bottom[i], Theme.INK);
+        }
+    }
+
     /** 왼쪽 백분율 눈금(11, INK_SUB, 오른쪽 끝 36), 0xEEF5F8 눈금선 다섯, TRACK 1.4 세로선과 바닥선. */
     private static void scale(Graphics2D g) {
         g.setFont(Theme.font(11));
@@ -127,6 +138,21 @@ class TrendChartTest {
     }
 
     @Test
+    void eTrend2MonthDatesTStat4() {
+        BufferedImage want = blank();
+        Graphics2D g = pen(want);
+        month(g, MONTH_CX, NOV_TOP, NOV_BOTTOM);
+        g.dispose();
+        same(want, Snap.paint(chart("2026-12-05T12:00", Period.month(d(1))), W, H), BELOW, "2026년 11월");
+        want = blank();
+        g = pen(want);
+        month(g, new int[] {88, 173, 259, 344}, new String[] {"2/1", "2/8", "2/15", "2/22"},
+                new String[] {"~ 2/7", "~ 2/14", "~ 2/21", "~ 2/28"});
+        g.dispose();
+        same(want, Snap.paint(chart("2027-03-05T12:00", Period.month(LocalDate.of(2027, 2, 1))), W, H), BELOW, "2027년 2월");
+    }
+
+    @Test
     void eTrend5ScaleAndBaseline() {
         BufferedImage want = blank();
         Graphics2D g = pen(want);
@@ -152,5 +178,28 @@ class TrendChartTest {
         assertEquals(new Dimension(200, 150), c.getMinimumSize());
         assertDoesNotThrow(() -> Snap.paint(c, 40, 60));
         assertDoesNotThrow(() -> Snap.paint(c, 0, 0));
+    }
+
+    /** 칸 i의 날짜 글이 칸 폭 안에 있고 칠한 가로 범위의 가운데가 cx[i]다. */
+    @Test
+    void eTrend8ColumnWidth() {
+        for (Period p : new Period[] {THIS_WEEK, Period.month(d(1))}) {
+            int[] cx = p.monthly() ? MONTH_CX : WEEK_CX;
+            BufferedImage img = Snap.paint(chart("2026-12-05T12:00", p), W, H);
+            double col = (W - 56.0) / cx.length;
+            for (int i = 0; i < cx.length; i++) {
+                int left = Integer.MAX_VALUE;
+                int right = -1;
+                for (int y = BELOW.y; y < H; y++) {
+                    for (int x = (int) (46 + col * i); x < 46 + col * (i + 1); x++) {
+                        if (img.getRGB(x, y) >>> 24 > 0) {
+                            left = Math.min(left, x);
+                            right = Math.max(right, x + 1);
+                        }
+                    }
+                }
+                assertEquals(cx[i], (left + right) / 2.0, 1.5, (p.monthly() ? "월간 " : "주간 ") + i);
+            }
+        }
     }
 }
