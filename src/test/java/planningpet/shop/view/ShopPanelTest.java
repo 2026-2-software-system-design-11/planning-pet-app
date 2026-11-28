@@ -16,10 +16,14 @@ import javax.swing.JPanel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
+import planningpet.app.model.MemoryStore;
 import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
+import planningpet.shop.controller.ShopController;
+import planningpet.shop.model.ItemId;
 
 /** 나의 방 상점 칸 가운데의 카드 줄. 번호는 docs/porting/room.md S7e 2절. 고양이 나비만 있고 포인트와 아이템은 없다. */
 @ExtendWith(ThemeOn.class)
@@ -43,6 +47,17 @@ class ShopPanelTest {
         List<String> out = new ArrayList<>();
         for (Component c : shop.cards.getComponents()) {
             if (c instanceof ShopCard k) {
+                out.add(k.getText());
+            }
+        }
+        return String.join(", ", out);
+    }
+
+    /** 고른 카드의 글. */
+    private String picked() {
+        List<String> out = new ArrayList<>();
+        for (Component c : shop.cards.getComponents()) {
+            if (c instanceof ShopCard k && k.isSelected()) {
                 out.add(k.getText());
             }
         }
@@ -97,5 +112,19 @@ class ShopPanelTest {
         assertSame(JPanel.class, shop.cards.getComponent(2).getClass());
         assertEquals(106, full);
         assertEquals(full, shop.cards.getComponent(0).getWidth());
+    }
+
+    @Test
+    void E_SHOP_21_pressSelectsAndPressAgainClears() {
+        width(340);
+        ((ShopCard) shop.cards.getComponent(2)).doClick();
+        assertEquals("쿠션 50P", picked());
+        ((ShopCard) shop.cards.getComponent(2)).doClick();
+        assertEquals("", picked());
+        ((ShopCard) shop.cards.getComponent(2)).doClick();
+        data.setPoints(120);
+        new ShopController(data, new AppController(data, new MemoryStore(), e -> { })).buy(ItemId.CUSHION);
+        assertEquals("털실 공 40P, 뼈다귀 40P, 쿠션 보유 중 ✓", shown());
+        assertEquals("쿠션 보유 중 ✓", picked());
     }
 }

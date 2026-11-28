@@ -12,6 +12,7 @@ import planningpet.common.view.CircleButton;
 import planningpet.common.view.Icons;
 import planningpet.common.view.Theme;
 import planningpet.shop.model.Item;
+import planningpet.shop.model.ItemId;
 import planningpet.shop.model.Shop;
 
 /**
@@ -35,6 +36,8 @@ public final class ShopPanel extends Card {
     private int shownPer;
     final CircleButton prev = new CircleButton(Icons.Kind.LEFT, 30, "앞 아이템", true);
     final CircleButton next = new CircleButton(Icons.Kind.RIGHT, 30, "다음 아이템", true);
+    /** 고른 아이템. 없으면 null이다. */
+    private ItemId selected;
     /** 카드 줄 맨 앞 아이템의 차례. */
     private int first;
 
@@ -72,6 +75,12 @@ public final class ShopPanel extends Card {
         return Math.max(2, (w + 10) / (ShopCard.W + 10));
     }
 
+    /** 고른다. 이미 고른 카드를 다시 누르면 고르기를 푼다(05 나의 방 10번). */
+    void select(ItemId item) {
+        selected = item == null || item == selected ? null : item;
+        refresh();
+    }
+
     /** 지금 데이터로 다시 채운다. 데이터가 바뀔 때도 부른다. */
     public void refresh() {
         refill();
@@ -86,6 +95,8 @@ public final class ShopPanel extends Card {
         for (Item item : list.subList(first, Math.min(list.size(), first + per))) {
             ShopCard card = new ShopCard(item, data.getOwnedItems().contains(item.id()),
                     data.getPlacedItems().contains(item.id()));
+            card.setSelected(item.id() == selected);
+            card.addActionListener(e -> select(item.id()));
             cards.add(card);
         }
         // 마지막 쪽의 남는 자리를 빈 칸으로 채워 카드 폭을 다른 쪽과 같게 둔다.
