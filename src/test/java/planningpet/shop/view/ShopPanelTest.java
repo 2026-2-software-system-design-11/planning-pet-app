@@ -156,6 +156,7 @@ class ShopPanelTest {
         assertEquals(3, ((GridLayout) shop.cards.getLayout()).getColumns());
         assertSame(JPanel.class, shop.cards.getComponent(1).getClass());
         assertSame(JPanel.class, shop.cards.getComponent(2).getClass());
+        assertEquals(List.of(false, false), List.of(shop.cards.getComponent(1).isOpaque(), shop.cards.getComponent(2).isOpaque()));
         assertEquals(106, full);
         assertEquals(full, shop.cards.getComponent(0).getWidth());
     }
