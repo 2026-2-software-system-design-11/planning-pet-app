@@ -1,0 +1,51 @@
+package planningpet.app.model;
+
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import planningpet.common.model.Rules;
+import planningpet.schedule.model.Category;
+import planningpet.schedule.model.Kind;
+import planningpet.schedule.model.Repeat;
+import planningpet.schedule.model.Task;
+import planningpet.schedule.model.TaskBook;
+import planningpet.schedule.model.TaskDraft;
+
+/** 06 31번(D-74). 첫 실행의 "예시로 둘러보기"가 넣는 예시 일정. 목 데이터를 오늘과 이번 주 날짜에 맞춘 것이다. */
+public final class Examples {
+    private Examples() {
+    }
+
+    /**
+     * 오늘이 든 주에 맞춰 예시 수업을 넣고 그 id를 sampleIds에 넣는다. 포인트, 경험치, 아이템, 출석은 건드리지 않는다. 저장과 알림은
+     * 부르는 쪽의 change가 한다.
+     */
+    public static void fill(AppData data) {
+        TaskBook book = data.getBook();
+        LocalDate today = data.today();
+        LocalDate week = Rules.weekStart(today, data.getWeekStart());
+        Set<String> ids = new LinkedHashSet<>(data.getSampleIds());
+        // D-94: 수업은 그 주 첫날부터 4주 요일 반복이라 어느 요일에 시작해도 앞으로의 주에 보인다.
+        lecture(book, ids, "자료구조", week, 9, DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY);
+        lecture(book, ids, "운영체제", week, 10, DayOfWeek.TUESDAY, DayOfWeek.THURSDAY);
+        data.setSamples(ids, new LinkedHashMap<>(data.getSampleLooks()));
+    }
+
+    /** 고정 일정(학업) 75분을 그 주 첫날부터 4주 동안 고른 요일마다 넣는다. */
+    private static void lecture(TaskBook book, Set<String> ids, String title, LocalDate week, int hour,
+            DayOfWeek... days) {
+        add(book, ids, new TaskDraft(Kind.FIXED, title, Category.STUDY, week, null, LocalTime.of(hour, 0), 75, "",
+                Repeat.weekly(days), week.plusDays(27), false, null, null, false));
+    }
+
+    /** 일정(반복이면 사본마다)을 넣고 그 id를 ids에 적는다. 첫 사본을 돌려준다. */
+    private static Task add(TaskBook book, Set<String> ids, TaskDraft draft) {
+        List<Task> made = book.add(draft);
+        made.forEach(t -> ids.add(t.getId()));
+        return made.get(0);
+    }
+}
