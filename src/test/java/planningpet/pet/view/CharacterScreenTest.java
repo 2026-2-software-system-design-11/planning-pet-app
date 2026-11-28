@@ -14,6 +14,10 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
@@ -38,8 +42,8 @@ import planningpet.schedule.model.Task;
 import planningpet.schedule.model.Tasks;
 
 /**
- * 캐릭터 창의 왼쪽 열(펫 탭, 화살표, 큰 펫 무대, 자세 칸)과 오른쪽 카드. 번호는 docs/porting/character.md S8e, S8e2, S8f 2절. 고양이 나비(경험치 0)를 고른 앱
- * 데이터에서 시작한다.
+ * 캐릭터 창의 왼쪽 열(펫 탭, 화살표, 큰 펫 무대, 자세 칸)과 오른쪽 카드, 이름 변경 창. 번호는 docs/porting/character.md S8e, S8e2,
+ * S8f, S8h 2절. 고양이 나비(경험치 0)를 고른 앱 데이터에서 시작한다.
  */
 @ExtendWith(ThemeOn.class)
 class CharacterScreenTest {
@@ -48,6 +52,10 @@ class CharacterScreenTest {
     final MemoryStore store = new MemoryStore();
     final List<String> errors = new ArrayList<>();
     AppController app;
+    /** 이름 변경 창이 받은 제목. 창은 띄우지 않고 칸에 typed를 쓴 뒤 answer 단추를 고른 것으로 본다. */
+    final List<String> asked = new ArrayList<>();
+    String typed;
+    int answer;
 
     /** 강아지 바둑이(경험치 0)를 더하고 창 안을 만들어 그린 상태로 돌려준다. */
     CharacterScreen withDog() {
@@ -59,6 +67,16 @@ class CharacterScreenTest {
         app = new AppController(data, store, errors::add);
         CharacterScreen s = new CharacterScreen(data, new PetController(data, app));
         s.refresh();
+        return s;
+    }
+
+    CharacterScreen renaming() {
+        CharacterScreen s = screen();
+        s.ask = (title, pane) -> {
+            asked.add(title);
+            CharacterScreen.nameField(pane).setText(typed);
+            return answer;
+        };
         return s;
     }
 
@@ -394,5 +412,66 @@ class CharacterScreenTest {
         assertEquals("WWWWWWWWWW", s.name.getToolTipText());
         Rectangle tag = SwingUtilities.convertRectangle(s.kindTag.getParent(), s.kindTag.getBounds(), s.nameLine);
         assertTrue(tag.x + tag.width <= s.rename.getX(), tag + " " + s.rename.getBounds());
+    }
+
+    @Test
+    void eRename1Pane() {
+        JOptionPane pane = CharacterScreen.renamePane(data.activePet());
+        JTextField field = CharacterScreen.nameField(pane);
+        JLabel hint = (JLabel) ((JPanel) pane.getMessage()).getComponent(1);
+        int focus = field.getAncestorListeners().length - new JTextField().getAncestorListeners().length;
+        assertEquals(List.of("나비", 12, 1, "10자까지. 비워 두면 나비로 불러요", Theme.INK_DIM, JOptionPane.PLAIN_MESSAGE),
+                List.of(field.getText(), field.getColumns(), focus, hint.getText(), hint.getForeground(), pane.getMessageType()));
+        assertEquals(List.of(List.of("취소", "저장"), "저장"), List.of(Arrays.asList(pane.getOptions()), pane.getInitialValue()));
+        JOptionPane dog = CharacterScreen.renamePane(new PetState(PetKind.DOG, "콩"));
+        assertEquals("10자까지. 비워 두면 바둑이로 불러요", ((JLabel) ((JPanel) dog.getMessage()).getComponent(1)).getText());
+    }
+
+    @Test
+    void eRename2Answers() {
+        CharacterScreen s = renaming();
+        typed = "보리";
+        for (int a : new int[] {0, -1}) {
+            answer = a;
+            s.rename.doClick(0);
+        }
+        assertEquals(List.of("나비", 0), List.of(data.activePet().getName(), store.saves));
+        answer = 1;
+        s.rename.doClick(0);
+        assertEquals(List.of("보리", 1, "보리"), List.of(data.activePet().getName(), store.saves, s.name.getText()));
+        store.failing = true;
+        typed = "콩";
+        s.rename.doClick(0);
+        assertEquals(List.of("보리", List.of("펫 이름 바꾸기 저장에 실패해서 바꾸기 전으로 돌렸어요.")), List.of(data.activePet().getName(), errors));
+        assertEquals(List.of("이름 변경", "이름 변경", "이름 변경", "이름 변경"), asked);
+    }
+
+    @Test
+    void eRename3FieldLimit() {
+        JTextField field = CharacterScreen.nameField(CharacterScreen.renamePane(data.activePet()));
+        field.setText("가나다라마바사아자차카");
+        assertEquals("가나다라마바사아자차", field.getText());
+        field.setText("😀".repeat(11));
+        assertEquals("😀".repeat(10), field.getText());
+    }
+
+    @Test
+    void tPet3BlankNameIsDefault() {
+        data.activePet().setName("콩");
+        CharacterScreen s = renaming();
+        typed = "  ";
+        answer = 1;
+        s.rename.doClick(0);
+        assertEquals(List.of("나비", "나비"), List.of(data.activePet().getName(), s.name.getText()));
+    }
+
+    @Test
+    void tPet7RenameSays() {
+        data.activePet().setName("콩");
+        CharacterScreen s = renaming();
+        typed = "보리";
+        answer = 1;
+        s.rename.doClick(0);
+        assertEquals(List.of("보리", "이제 내 이름은 보리야."), List.of(data.activePet().getName(), app.getBubble().getLine()));
     }
 }

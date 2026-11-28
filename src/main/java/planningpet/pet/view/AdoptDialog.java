@@ -79,7 +79,7 @@ public final class AdoptDialog {
         ask.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 6));
         body.add(PickDialog.center(ask));
         body.add(Box.createVerticalStrut(14));
-        hint = Ui.hint("비워 두면 " + (kind == PetKind.DOG ? "바둑이" : "나비") + "로 불러요");
+        hint = Ui.hint("비워 두면 " + PetState.defaultName(kind) + "로 불러요");
         body.add(PickDialog.center(nameRow()));
         body.add(Box.createVerticalStrut(18));
         body.add(buttons());

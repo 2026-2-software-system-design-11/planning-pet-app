@@ -31,6 +31,7 @@ import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
 import planningpet.app.model.AppData;
@@ -58,7 +59,7 @@ import planningpet.shop.model.ItemId;
 /**
  * 캐릭터 창 안(05 캐릭터 창, D-47~D-51, D-58). 큰 카드에 왼쪽 열(펫 탭, 방 속 큰 펫과 화살표, 자세 다섯 칸)과 오른쪽 카드(이름,
  * 레벨, 친밀도, 경험치, 성장 단계, 상태와 꾸미기와 정보 탭, 꾸미기 적용)를 둔다. 데이터가 바뀌면 다시 그린다(docs/porting/character.md
- * S8e, S8e2, S8f, S8g).
+ * S8e, S8e2, S8f, S8g, S8h).
  */
 final class CharacterScreen extends JPanel {
     private final AppData data;
@@ -335,6 +336,38 @@ final class CharacterScreen extends JPanel {
                 options[0]);
     }
 
+    /** 이름 변경 창의 제목(05). */
+    static final String RENAME = "이름 변경";
+
+    /**
+     * 이름 변경 창의 내용(05): 지금 이름이 든 칸(12열, 10자까지, 창이 뜨면 초점), 흐린 안내, 취소와 저장. 처음 단추는 저장이다
+     * (계획 Q4).
+     */
+    static JOptionPane renamePane(PetState p) {
+        JTextField field = new JTextField(p.getName(), 12);
+        Ui.limit(field, 10);
+        Ui.focusWhenShown(field);
+        JPanel panel = new JPanel(new BorderLayout(0, 4));
+        panel.add(field, BorderLayout.NORTH);
+        panel.add(Ui.hint("10자까지. 비워 두면 " + PetState.defaultName(p.getKind()) + "로 불러요"), BorderLayout.SOUTH);
+        String[] options = {"취소", "저장"};
+        return new JOptionPane(panel, JOptionPane.PLAIN_MESSAGE, JOptionPane.DEFAULT_OPTION, null, options, options[1]);
+    }
+
+    /** 이름 변경 창 내용의 이름 칸. */
+    static JTextField nameField(JOptionPane pane) {
+        return (JTextField) ((JPanel) pane.getMessage()).getComponent(0);
+    }
+
+    /** 저장(1)이면 칸의 글로 rename을 부른다(06 30번). 취소와 창 닫기(-1)는 바꾸지 않는다. 저장 실패는 rename이 되돌리고 알린다. */
+    private void askRename() {
+        PetState p = data.activePet();
+        JOptionPane pane = renamePane(p);
+        if (ask.applyAsInt(RENAME, pane) == 1) {
+            pets.rename(p.getKind(), nameField(pane).getText());
+        }
+    }
+
     /** width 폭의 이름 줄에서 단추, 발자국과 그 사이, 띄움 8, 작은 종류를 뺀 폭에 이름을 맞춘다. */
     private void fitName(int width) {
         int room = width - rename.getPreferredSize().width - name.getIcon().getIconWidth() - name.getIconTextGap() - 8
@@ -384,6 +417,7 @@ final class CharacterScreen extends JPanel {
         rename.setIcon(Icons.icon(Icons.Kind.PENCIL, 16, Theme.ICON));
         rename.setIconTextGap(6);
         rename.setBorder(BorderFactory.createEmptyBorder(6, 12, 8, 14));
+        rename.addActionListener(e -> askRename());
         kindTag.setFont(Theme.font(14));
         kindTag.setForeground(Theme.INK_SUB);
         JPanel nameRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
