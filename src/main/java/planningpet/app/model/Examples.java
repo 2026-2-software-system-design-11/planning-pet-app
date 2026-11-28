@@ -6,6 +6,7 @@ import java.time.LocalTime;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import planningpet.common.model.Rules;
 import planningpet.schedule.model.Category;
@@ -22,8 +23,8 @@ public final class Examples {
     }
 
     /**
-     * 오늘과 오늘이 든 주에 맞춰 예시 일정을 넣고 그 id를 sampleIds에 넣는다. 포인트, 경험치, 아이템, 출석은 건드리지 않는다. 저장과
-     * 알림은 부르는 쪽의 change가 한다.
+     * 오늘과 오늘이 든 주에 맞춰 예시 일정을 넣고 그 id를 sampleIds에, 넣을 때의 모양을 sampleLooks에 넣는다. 포인트, 경험치,
+     * 아이템, 출석은 건드리지 않는다. 저장과 알림은 부르는 쪽의 change가 한다.
      */
     public static void fill(AppData data) {
         TaskBook book = data.getBook();
@@ -40,7 +41,15 @@ public final class Examples {
         task(book, ids, "은행 서류", today.plusDays(1), null, 30, "", Category.OTHER);
         add(book, ids, new TaskDraft(Kind.TASK, "E사 지원서", Category.PROJECT, today,
                 DefaultDates.dueFor(today, data.getWeekStart()), null, 120, "", null, null, false, null, null, false));
-        data.setSamples(ids, new LinkedHashMap<>(data.getSampleLooks()));
+        // D-94: 넣을 때의 모양을 적어 두고, 사용자가 고친 예시는 예시 지우기가 남긴다.
+        Map<String, SampleLook> looks = new LinkedHashMap<>(data.getSampleLooks());
+        book.getTasks().stream().filter(t -> ids.contains(t.getId())).forEach(t -> looks.put(t.getId(), look(t)));
+        data.setSamples(ids, looks);
+    }
+
+    /** 고친 예시인지 견주는 모양: 제목, 시작 시각(다음 날 포함), 메모, 날짜(D-94). */
+    static SampleLook look(Task t) {
+        return new SampleLook(t.getTitle(), t.getStartTime(), t.isNextDay(), t.getMemo(), t.getDate());
     }
 
     /** 고정 일정(학업) 75분을 그 주 첫날부터 4주 동안 고른 요일마다 넣는다. */

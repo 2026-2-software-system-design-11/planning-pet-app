@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.schedule.model.Tasks.d;
 
 import java.time.DayOfWeek;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -80,6 +81,22 @@ class ExamplesTest {
         assertEquals("자료구조 2026-11-23", lectures(sun).get(0));
         assertEquals("운영체제 2026-12-17", lectures(sun).get(15));
         assertEquals(d(28), find(sun, "E사 지원서").getDueDate());
+    }
+
+    @Test
+    void E_EX_2_sampleLooks() {
+        AppData data = filled("2026-11-18T10:00", DayOfWeek.MONDAY);
+        assertEquals(data.getSampleIds(), data.getSampleLooks().keySet());
+        for (Task t : data.getBook().getTasks()) {
+            assertEquals(new SampleLook(t.getTitle(), t.getStartTime(), t.isNextDay(), t.getMemo(), t.getDate()),
+                    data.getSampleLooks().get(t.getId()), t.getTitle());
+        }
+        assertEquals(new SampleLook("자소서 초안", LocalTime.of(14, 0), false, "1번 문항 먼저 쓰기", d(18)),
+                data.getSampleLooks().get(find(data, "자소서 초안").getId()));
+        assertEquals(new SampleLook("E사 지원서", null, false, "", d(18)),
+                data.getSampleLooks().get(find(data, "E사 지원서").getId()));
+        assertEquals(new SampleLook("은행 서류", null, false, "", d(19)),
+                data.getSampleLooks().get(find(data, "은행 서류").getId()));
     }
 
     @Test
