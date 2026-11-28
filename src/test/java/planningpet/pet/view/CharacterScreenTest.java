@@ -21,6 +21,7 @@ import planningpet.app.model.MemoryStore;
 import planningpet.common.view.Images;
 import planningpet.common.view.Pill;
 import planningpet.common.view.Snap;
+import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
 import planningpet.pet.controller.PetController;
 import planningpet.pet.model.PetKind;
@@ -30,15 +31,16 @@ import planningpet.pet.model.Slot;
 import planningpet.pet.model.WearId;
 
 /**
- * 캐릭터 창 왼쪽 열의 펫 탭, 화살표, 큰 펫 무대, 자세 칸. 번호는 docs/porting/character.md S8e, S8e2 2절. 고양이 나비(경험치 0)를 고른 앱
+ * 캐릭터 창의 왼쪽 열(펫 탭, 화살표, 큰 펫 무대, 자세 칸)과 오른쪽 카드. 번호는 docs/porting/character.md S8e, S8e2, S8f 2절. 고양이 나비(경험치 0)를 고른 앱
  * 데이터에서 시작한다.
  */
 @ExtendWith(ThemeOn.class)
 class CharacterScreenTest {
-    final AppData data = Apps.data("2026-11-18T10:00");
+    /** 일정이 든 데이터가 필요한 테스트는 screen() 전에 바꾼다. */
+    AppData data = Apps.data("2026-11-18T10:00");
     final MemoryStore store = new MemoryStore();
     final List<String> errors = new ArrayList<>();
-    final PetController pets = new PetController(data, new AppController(data, store, errors::add));
+    AppController app;
 
     /** 강아지 바둑이(경험치 0)를 더하고 창 안을 만들어 그린 상태로 돌려준다. */
     CharacterScreen withDog() {
@@ -47,7 +49,8 @@ class CharacterScreenTest {
     }
 
     CharacterScreen screen() {
-        CharacterScreen s = new CharacterScreen(data, pets);
+        app = new AppController(data, store, errors::add);
+        CharacterScreen s = new CharacterScreen(data, new PetController(data, app));
         s.refresh();
         return s;
     }
@@ -227,5 +230,24 @@ class CharacterScreenTest {
         assertEquals(new Rectangle(0, 0, 304, 58), two.petTabs.getBounds());
         assertEquals(List.of(new Rectangle(0, 0, 148, 58), new Rectangle(156, 0, 148, 58)),
                 tabs(two).stream().map(Pill::getBounds).toList());
+    }
+
+    @Test
+    void eChr13NameRowAndLevel() {
+        CharacterScreen s = screen();
+        assertEquals(List.of("나비", "고양이", "이름 변경", "Lv. 1"),
+                List.of(s.name.getText(), s.kindTag.getText(), s.rename.getText(), s.level.getText()));
+        assertEquals(List.of(Theme.heavy(22), Theme.font(14), Theme.bold(13), Theme.heavy(30)),
+                List.of(s.name.getFont(), s.kindTag.getFont(), s.rename.getFont(), s.level.getFont()));
+        assertEquals(List.of(24, 8, 16), List.of(s.name.getIcon().getIconWidth(), s.name.getIconTextGap(),
+                s.rename.getIcon().getIconWidth()));
+        assertEquals(Theme.INK_SUB, s.kindTag.getForeground());
+        assertEquals(420, s.right.getPreferredSize().width);
+        PetState dog = new PetState(PetKind.DOG, "바둑이");
+        dog.setExp(130);
+        data.addPet(dog);
+        data.setActiveKind(PetKind.DOG);
+        s.refresh();
+        assertEquals(List.of("바둑이", "강아지", "Lv. 3"), List.of(s.name.getText(), s.kindTag.getText(), s.level.getText()));
     }
 }

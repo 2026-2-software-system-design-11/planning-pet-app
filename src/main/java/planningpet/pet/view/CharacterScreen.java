@@ -4,9 +4,11 @@ import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.RenderingHints;
 import java.awt.geom.RoundRectangle2D;
@@ -16,8 +18,11 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import javax.swing.BorderFactory;
+import javax.swing.Box;
 import javax.swing.ButtonGroup;
+import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JToggleButton;
 import planningpet.app.model.AppData;
@@ -37,8 +42,8 @@ import planningpet.reward.model.Level;
 import planningpet.shop.model.ItemId;
 
 /**
- * 캐릭터 창 안(05 캐릭터 창, D-47~D-51, D-58). 큰 카드에 왼쪽 열(펫 탭, 방 속 큰 펫과 화살표, 자세 다섯 칸)을 둔다. 오른쪽
- * 카드는 S8f가 더한다. 데이터가 바뀌면 다시 그린다(docs/porting/character.md S8e, S8e2).
+ * 캐릭터 창 안(05 캐릭터 창, D-47~D-51, D-58). 큰 카드에 왼쪽 열(펫 탭, 방 속 큰 펫과 화살표, 자세 다섯 칸)과 오른쪽 카드(이름,
+ * 레벨)를 둔다. 데이터가 바뀌면 다시 그린다(docs/porting/character.md S8e, S8e2, S8f).
  */
 final class CharacterScreen extends JPanel {
     private final AppData data;
@@ -66,6 +71,13 @@ final class CharacterScreen extends JPanel {
     final JComponent stage = stage();
     /** 왼쪽 열(펫 탭, 방 카드, 자세 칸). */
     final JPanel left = new JPanel(new BorderLayout(0, 10));
+    /** 오른쪽 카드(폭 420). */
+    final JPanel right = new Card(new BorderLayout(0, 10), 20);
+    /** 이름 줄의 이름(발자국)과 그 옆 작은 종류(D-81). */
+    final JLabel name = new JLabel();
+    final JLabel kindTag = new JLabel();
+    final JButton rename = new JButton("이름 변경");
+    final JLabel level = new JLabel();
 
     CharacterScreen(AppData data, PetController pets) {
         super(new BorderLayout());
@@ -74,6 +86,7 @@ final class CharacterScreen extends JPanel {
         Card main = new Card(new BorderLayout(Theme.GAP + 4, 0), 24);
         main.setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
         main.add(left(), BorderLayout.CENTER);
+        main.add(right(), BorderLayout.EAST);
         add(main);
         // 창(D-58)은 메인 창 밖이라 앱 틀의 투명 처리가 닿지 않는다. 다시 그린 부품도 투명하게 한다.
         data.onChange(() -> {
@@ -96,6 +109,44 @@ final class CharacterScreen extends JPanel {
         poses.setPreferredSize(new Dimension(0, 100));
         left.add(poses, BorderLayout.SOUTH);
         return left;
+    }
+
+    private JComponent right() {
+        right.setBorder(BorderFactory.createEmptyBorder(12, 16, 14, 16));
+        JPanel upper = new JPanel(new BorderLayout(0, 10));
+        upper.add(head(), BorderLayout.NORTH);
+        right.add(upper, BorderLayout.NORTH);
+        right.setPreferredSize(new Dimension(420, 0));
+        return right;
+    }
+
+    /** 이름 줄(이름, 작은 종류, "이름 변경")과 "Lv. n"을 줄로 놓는다. */
+    private JComponent head() {
+        name.setFont(Theme.heavy(22));
+        name.setIcon(Icons.icon(Icons.Kind.PAW, 24, Theme.ICON));
+        name.setIconTextGap(8);
+        rename.setFont(Theme.bold(13));
+        rename.setIcon(Icons.icon(Icons.Kind.PENCIL, 16, Theme.ICON));
+        rename.setIconTextGap(6);
+        rename.setBorder(BorderFactory.createEmptyBorder(6, 12, 8, 14));
+        kindTag.setFont(Theme.font(14));
+        kindTag.setForeground(Theme.INK_SUB);
+        JPanel nameRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        nameRow.add(name);
+        nameRow.add(Box.createHorizontalStrut(8));
+        nameRow.add(kindTag);
+        JPanel nameWrap = new JPanel(new GridBagLayout());
+        nameWrap.add(nameRow);
+        JPanel top = new JPanel(new BorderLayout());
+        top.add(nameWrap, BorderLayout.WEST);
+        top.add(rename, BorderLayout.EAST);
+        level.setFont(Theme.heavy(30));
+        JPanel lv = new JPanel(new BorderLayout());
+        lv.add(level, BorderLayout.WEST);
+        JPanel head = new JPanel(new GridLayout(0, 1, 0, 2));
+        head.add(top);
+        head.add(lv);
+        return head;
     }
 
     /** 큰 펫의 상자 한 변: 무대 폭의 0.62배와 높이의 0.74배 가운데 작은 쪽. */
@@ -206,7 +257,7 @@ final class CharacterScreen extends JPanel {
         return b;
     }
 
-    /** 입혀 보는 장신구를 고른 펫이 바뀌었을 때만 그 펫의 저장된 것으로 되돌리고, 펫 탭과 자세 칸을 다시 만든다. */
+    /** 입혀 보는 장신구를 고른 펫이 바뀌었을 때만 그 펫의 저장된 것으로 되돌리고, 펫 탭과 자세 칸을 다시 만들고 오른쪽 글을 채운다. */
     void refresh() {
         PetState p = data.activePet();
         if (p.getKind() != draftKind) {
@@ -245,6 +296,10 @@ final class CharacterScreen extends JPanel {
             poses.add(poseCard(p, pose));
         }
         poses.revalidate();
+        Level lv = Level.of(p.getExp());
+        name.setText(p.getName());
+        kindTag.setText(p.getKind().label());
+        level.setText("Lv. " + lv.getLevel());
         stage.repaint();
     }
 }
