@@ -1,5 +1,7 @@
 package planningpet.stats.view;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -7,10 +9,16 @@ import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
 import java.awt.Dimension;
+import java.awt.FontMetrics;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
 import java.time.DayOfWeek;
 import org.junit.jupiter.api.Test;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
+import planningpet.common.view.Snap;
+import planningpet.common.view.Theme;
 import planningpet.schedule.model.Category;
 import planningpet.schedule.model.Task;
 import planningpet.stats.model.Period;
@@ -21,6 +29,10 @@ import planningpet.stats.model.Stats;
  * 그림을 프로토타입과 견주지 않고, 적힌 값으로 그린 글과 자리를 칸이 그린 픽셀과 맞춘다.
  */
 class TrendChartTest {
+    private static final int W = 397;
+    private static final int H = 200;
+    /** 바닥선. */
+    private static final int Y1 = H - 44;
     private static final String NOW = "2026-11-17T12:00";
     private static final Period THIS_WEEK = Period.week(d(16), DayOfWeek.MONDAY);
 
@@ -38,6 +50,46 @@ class TrendChartTest {
             task("c", d(17)).task(), task("d", d(18)).task()};
     }
 
+    private static BufferedImage blank() {
+        return new BufferedImage(W + 4, H + 4, BufferedImage.TYPE_INT_ARGB);
+    }
+
+    /** 칸처럼 매끄럽게 그리고 칸 안으로 자르는 그래픽. */
+    private static Graphics2D pen(BufferedImage img) {
+        Graphics2D g = img.createGraphics();
+        g.clipRect(0, 0, W, H);
+        StatsArt.smooth(g);
+        return g;
+    }
+
+    /** 두 그림이 r 안에서 픽셀이 모두 같다. */
+    private static void same(BufferedImage want, BufferedImage got, Rectangle r, String name) {
+        assertArrayEquals(want.getRGB(r.x, r.y, r.width, r.height, null, 0, r.width),
+                got.getRGB(r.x, r.y, r.width, r.height, null, 0, r.width), name);
+    }
+
+    /** 왼쪽 백분율 눈금(11, INK_SUB, 오른쪽 끝 36). */
+    private static void scale(Graphics2D g) {
+        g.setFont(Theme.font(11));
+        FontMetrics fm = g.getFontMetrics();
+        int[] ys = {156, 134, 111, 89, 66, 44};
+        for (int k = 0; k < ys.length; k++) {
+            String s = k * 20 + "%";
+            g.setColor(Theme.INK_SUB);
+            g.drawString(s, 36 - fm.stringWidth(s), ys[k] + fm.getAscent() / 2 - 1);
+        }
+    }
+
+    @Test
+    void eTrend5ScaleAndBaseline() {
+        BufferedImage want = blank();
+        Graphics2D g = pen(want);
+        scale(g);
+        g.dispose();
+        BufferedImage got = Snap.paint(chart(NOW, THIS_WEEK, stat1()), W, H);
+        same(want, got, new Rectangle(0, 0, 57, Y1 + 2), "눈금 글과 왼쪽 끝");
+    }
+
     @Test
     void eTrend6EmptyTextTStat6() {
         TrendChart none = chart(NOW, THIS_WEEK);
@@ -51,5 +103,7 @@ class TrendChartTest {
         TrendChart c = chart(NOW, THIS_WEEK, stat1());
         assertEquals(new Dimension(320, 200), c.getPreferredSize());
         assertEquals(new Dimension(200, 150), c.getMinimumSize());
+        assertDoesNotThrow(() -> Snap.paint(c, 40, 60));
+        assertDoesNotThrow(() -> Snap.paint(c, 0, 0));
     }
 }

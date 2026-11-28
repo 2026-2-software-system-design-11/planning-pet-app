@@ -1,9 +1,13 @@
 package planningpet.stats.view;
 
 import java.awt.Dimension;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.time.LocalDate;
 import java.util.List;
 import javax.swing.JComponent;
+import planningpet.common.view.Theme;
 import planningpet.stats.model.Bucket;
 
 /**
@@ -11,6 +15,10 @@ import planningpet.stats.model.Bucket;
  * 오늘이 든 칸은 아래 날짜를 알약으로 강조한다. 오늘 뒤의 칸은 세지 않으므로(D-55) 날짜를 흐리게 쓴다.
  */
 final class TrendChart extends JComponent {
+    private static final int LEFT = 46;
+    private static final int TOP = 44;
+    private static final int BOTTOM = 44;
+
     private List<Bucket> buckets = List.of();
     /** 앱 날(06 1번). set 전에는 칸이 없어 읽지 않는다. */
     private LocalDate today;
@@ -30,5 +38,31 @@ final class TrendChart extends JComponent {
 
     boolean empty() {
         return buckets.stream().allMatch(b -> b.rate().total() == 0);
+    }
+
+    @Override
+    protected void paintComponent(Graphics graphics) {
+        Graphics2D g = (Graphics2D) graphics.create();
+        StatsArt.smooth(g);
+        int w = getWidth();
+        int h = getHeight();
+        int x0 = LEFT;
+        int y0 = TOP;
+        int y1 = h - BOTTOM;
+
+        // 왼쪽 백분율 눈금.
+        g.setFont(Theme.font(11));
+        FontMetrics fm = g.getFontMetrics();
+        for (int p = 0; p <= 100; p += 20) {
+            int y = yOf(p, y0, y1);
+            String s = p + "%";
+            g.setColor(Theme.INK_SUB);
+            g.drawString(s, x0 - 10 - fm.stringWidth(s), y + fm.getAscent() / 2 - 1);
+        }
+        g.dispose();
+    }
+
+    private static int yOf(int percent, int y0, int y1) {
+        return (int) Math.round(y1 - (y1 - y0) * percent / 100.0);
     }
 }
