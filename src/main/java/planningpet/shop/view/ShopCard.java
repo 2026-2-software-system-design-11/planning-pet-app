@@ -1,6 +1,7 @@
 package planningpet.shop.view;
 
 import java.awt.BasicStroke;
+import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FontMetrics;
@@ -18,7 +19,8 @@ import planningpet.shop.model.Item;
 
 /**
  * 나의 방 상점 칸의 아이템 카드(D-53, 디자인 시스템 5절, 10절). 그림, 이름, 아래에 가격(동전과 "{가격}P") 또는 체크가 붙은 민트 알약
- * "보유 중". 글(getText)은 "책장 200P"나 "쿠션 보유 중"처럼 한 줄이고 놓였으면 뒤에 " ✓"가 붙는다.
+ * "보유 중". 고르면 연민트 바탕, 민트 테두리, 오른쪽 위 체크 배지가 붙는다. 글(getText)은 "책장 200P"나 "쿠션 보유 중"처럼
+ * 한 줄이고 놓였으면 뒤에 " ✓"가 붙는다.
  */
 public final class ShopCard extends JToggleButton {
     static final int W = 104;
@@ -56,11 +58,12 @@ public final class ShopCard extends JToggleButton {
         int w = getWidth() - 5;
         int h = getHeight() - 12;
         int r = 16;
+        boolean on = isSelected();
         Card.shadow(g, x, y, w, h, r);
-        g.setColor(Theme.CARD_TOP);
+        g.setColor(on ? Theme.MINT_PALE : getModel().isRollover() ? Theme.CARD_BOTTOM : Theme.CARD_TOP);
         g.fillRoundRect(x, y, w, h, r, r);
-        g.setColor(Theme.CARD_EDGE);
-        g.setStroke(new BasicStroke(1f));
+        g.setColor(on ? Theme.MINT : Theme.CARD_EDGE);
+        g.setStroke(new BasicStroke(on ? 2.2f : 1f));
         g.drawRoundRect(x, y, w, h, r, r);
         picture(g, Images.item(item.id()), x, y, w, h);
         String name = item.id().label();
@@ -93,6 +96,14 @@ public final class ShopCard extends JToggleButton {
             Icons.draw(g, Icons.Kind.COIN, left, py + 2, 16, Theme.COIN);
             g.setColor(Theme.INK);
             g.drawString(t, left + 20, py + 16);
+        }
+        if (on) {
+            int b = 22;
+            int bx = x + w - b + 6;
+            int by = y - 6;
+            g.setColor(Color.WHITE);
+            g.fillOval(bx - 2, by - 2, b + 4, b + 4);
+            Icons.draw(g, Icons.Kind.CHECK, bx, by, b, Theme.MINT_DEEP);
         }
         g.dispose();
     }

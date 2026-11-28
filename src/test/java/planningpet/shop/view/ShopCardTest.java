@@ -57,6 +57,39 @@ class ShopCardTest {
         assertEquals("방에 놓여 있어요", new ShopCard(CUSHION, true, true).getToolTipText());
     }
 
+    /** 고름과 마우스 올림을 정한 책장 카드를 104x150으로 그린다. */
+    private static BufferedImage card(boolean selected, boolean rollover) {
+        ShopCard card = new ShopCard(BOOKSHELF, false, false);
+        card.setSelected(selected);
+        card.getModel().setRollover(rollover);
+        return Snap.paint(card, 104, 150);
+    }
+
+    /** 고르면 바탕 MINT_PALE, 테두리 MINT 2.2(왼쪽 끝에서 두 열), 오른쪽 위 흰 원 안에 MINT_DEEP 체크 배지다. */
+    @Test
+    void eScard3Selected() {
+        BufferedImage on = card(true, false);
+        BufferedImage off = card(false, false);
+        assertEquals(Theme.MINT_PALE.getRGB(), on.getRGB(6, 100));
+        assertEquals(Theme.MINT.getRGB(), on.getRGB(2, 60));
+        assertTrue(on.getRGB(3, 60) != Theme.MINT_PALE.getRGB(), "굵은 테두리");
+        assertEquals(Theme.MINT_DEEP.getRGB(), on.getRGB(88, 13), "배지");
+        assertEquals(Color.WHITE.getRGB(), on.getRGB(84, 13), "배지 흰 테");
+        assertEquals(Theme.CARD_TOP.getRGB(), off.getRGB(6, 100));
+        assertEquals(Theme.CARD_EDGE.getRGB(), off.getRGB(2, 60));
+        assertEquals(Theme.CARD_TOP.getRGB(), off.getRGB(3, 60));
+        assertTrue(off.getRGB(88, 13) != Theme.MINT_DEEP.getRGB(), "배지 없음");
+    }
+
+    /** 마우스를 올리면 고르지 않은 카드는 바탕이 CARD_BOTTOM이고 테두리는 그대로다. 고른 카드는 MINT_PALE 그대로다. */
+    @Test
+    void eScard4Rollover() {
+        BufferedImage hover = card(false, true);
+        assertEquals(Theme.CARD_BOTTOM.getRGB(), hover.getRGB(6, 100));
+        assertEquals(Theme.CARD_EDGE.getRGB(), hover.getRGB(2, 60));
+        assertEquals(Theme.MINT_PALE.getRGB(), card(true, true).getRGB(6, 100));
+    }
+
     /**
      * 가격 줄의 위 끝은 120이다. 가격은 16 동전과 아주 굵은 14 글을 함께 가운데에 두고, 보유 중은 굵은 12 글 폭 + 36의 MINT_SOFT 알약에
      * ICON 선 체크다.
