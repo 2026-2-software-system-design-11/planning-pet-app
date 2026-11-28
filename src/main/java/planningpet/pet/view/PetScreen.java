@@ -1,15 +1,27 @@
 package planningpet.pet.view;
 
+import java.awt.BasicStroke;
 import java.awt.BorderLayout;
+import java.awt.CardLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
+import java.awt.GridLayout;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
 import java.util.HashSet;
 import java.util.function.BiConsumer;
 import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
+import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import planningpet.app.controller.AppController;
@@ -18,12 +30,18 @@ import planningpet.common.view.Bar;
 import planningpet.common.view.Card;
 import planningpet.common.view.CircleButton;
 import planningpet.common.view.Icons;
+import planningpet.common.view.Images;
 import planningpet.common.view.Pill;
 import planningpet.common.view.StatCard;
 import planningpet.common.view.Theme;
+import planningpet.common.view.Ui;
 import planningpet.pet.controller.PetController;
+import planningpet.pet.model.Bond;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
+import planningpet.pet.model.Slot;
+import planningpet.pet.model.WearId;
+import planningpet.reward.model.DailyProgress;
 import planningpet.reward.model.Level;
 import planningpet.shop.controller.ShopController;
 import planningpet.shop.model.ItemId;
@@ -33,7 +51,7 @@ import planningpet.shop.view.ShopPanel;
 /**
  * 나의 방(05 나의 방, UC-14, D-47, D-48, D-52, D-53). 배치는 2026-11-23 나의 방 예시를 따른다(디자인 시스템 10절). 가운데 줄은 방(왼쪽,
  * 위에 펫 칩과 "+")과 펫 패널(오른쪽), 아래 줄은 상점 칸이다. 방 화살표는 없다(D-80). 화면 머리 오른쪽에는 보유 포인트, 방 꾸미기 만족도,
- * 배치 아이템 카드를 둔다. 펫 패널 안은 S7j다(docs/porting/room.md S7i). 데이터 변경 알림에 refresh를 거는 일은 화면을 넣는 쪽(Main)이 한다.
+ * 배치 아이템 카드를 둔다. 펫 패널 안은 docs/porting/room.md S7j다. 데이터 변경 알림에 refresh를 거는 일은 화면을 넣는 쪽(Main)이 한다.
  */
 public final class PetScreen extends JPanel {
     /** 펫 패널 폭의 기준. 가운데 줄 폭의 4분의 1을 SIDE_W - 30부터 SIDE_W + 60 사이로 쓴다. */
@@ -43,7 +61,7 @@ public final class PetScreen extends JPanel {
     private final Shop rules;
     final RoomView room;
     final ShopPanel shop;
-    /** 방 카드(여백 5, 5, 7, 5)와 펫 패널 카드(여백 12, 12, 14, 12). 펫 패널 안은 S7j가 채운다. */
+    /** 방 카드(여백 5, 5, 7, 5)와 펫 패널 카드(여백 12, 12, 14, 12). */
     final Card roomCard;
     final Card side = new Card(new BorderLayout(0, 10), Theme.CARD_RADIUS);
     final JPanel middle;
@@ -55,6 +73,29 @@ public final class PetScreen extends JPanel {
     /** 방 위 펫 칩 줄(D-48). 펫마다 칩 하나이고 펫이 하나면 끝에 "+"다. */
     final JPanel chips = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
     final CircleButton adopt = new CircleButton(Icons.Kind.PLUS, 40, "펫 데려오기", false);
+    /** 펫 패널 맨 위 펫 탭(펫 칩과 같은 알약, D-81). 패널 안 폭을 똑같이 나눈다. */
+    final JPanel petTabs = new JPanel(new GridLayout(1, 0, 8, 0));
+    /** 흰 카드(모서리 14) 안 초상 104와 발자국, 이름, 작은 종류, 레벨, 경험치 글과 막대(05 나의 방, 06 10번). */
+    final Card whoCard = new Card(new BorderLayout(), 14);
+    final JComponent portrait = portrait();
+    final JLabel name = new JLabel();
+    final JLabel kindTag = new JLabel();
+    final JLabel level = new JLabel();
+    final JLabel expText = new JLabel();
+    final Bar expBar = new Bar(0, 10);
+    /** 상태, 꾸미기, 정보 탭(글 12)과 그 내용. 처음은 꾸미기이고 다시 채워도 고른 탭이 남는다(05 나의 방). */
+    final Pill[] infoTabs = {new Pill("상태", Icons.Kind.CHART, 12), new Pill("꾸미기", Icons.Kind.SHIRT, 12),
+        new Pill("정보", Icons.Kind.INFO, 12)};
+    private final CardLayout tabCards = new CardLayout();
+    final JPanel tabBody = new JPanel(tabCards);
+    /** 꾸미기 탭의 장신구 칸 넷(목걸이, 액세서리, 모자, 의상). 입은 칸은 MINT_PALE 바탕과 MINT 테두리 2다. */
+    final JPanel slots = new JPanel(new GridLayout(1, 4, 8, 0));
+    final JLabel stateText = new JLabel();
+    final JLabel infoText = new JLabel();
+    /** 펫 패널 맨 아래 "{이름} 꾸미기"(굵은 12, 게임패드, D-83). */
+    final JButton dressButton = new JButton();
+    /** 캐릭터 창을 꾸미기 탭으로 연다(D-83, D-93). S7k(#591)가 Main.open의 캐릭터 창 여는 함수로 채우고 테스트가 바꿔 끼운다. */
+    public Runnable openCharacter = () -> { };
     /** 데려오기 창을 띄우고 닫힐 때까지 기다린다. 창은 headless 검사에서 만들 수 없어 검사가 바꿔 끼운다. */
     public BiConsumer<AdoptDialog, JOptionPane> showAdopt = (d, pane) -> d.show(this, pane);
 
@@ -84,6 +125,8 @@ public final class PetScreen extends JPanel {
         roomCard.setBorder(BorderFactory.createEmptyBorder(5, 5, 7, 5));
         roomCard.add(room);
         side.setBorder(BorderFactory.createEmptyBorder(12, 12, 14, 12));
+        side.add(petTabs, BorderLayout.NORTH);
+        side.add(petBody(), BorderLayout.CENTER);
         middle = new JPanel(null) {
             @Override
             public void doLayout() {
@@ -102,6 +145,138 @@ public final class PetScreen extends JPanel {
         shop.setPreferredSize(new Dimension(0, 236));
         add(shop, BorderLayout.SOUTH);
         refresh();
+    }
+
+    /** 고른 펫의 초상: 저장된 자세, 장신구, 단계로 그린다(프로토타입 Pet.drawAt, 시각 0). */
+    private JComponent portrait() {
+        JComponent v = new JComponent() {
+            @Override
+            protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+                PetState p = data.activePet();
+                int size = Math.min(getWidth(), getHeight() - 4);
+                CharacterScreen.drawStage(g, p.getKind(), p.getPose(), p.getWear(), Level.of(p.getExp()).getStage(),
+                        getWidth() / 2, getHeight() - 4, size);
+                g.dispose();
+            }
+        };
+        v.setPreferredSize(new Dimension(104, 104));
+        return v;
+    }
+
+    /** 펫 탭 아래: 흰 카드(초상 왼쪽, 이름 줄과 레벨과 경험치 오른쪽). */
+    private JComponent petBody() {
+        name.setFont(Theme.bold(15));
+        name.setIcon(Icons.icon(Icons.Kind.PAW, 16, Theme.ICON));
+        name.setIconTextGap(6);
+        kindTag.setFont(Theme.font(11));
+        kindTag.setForeground(Theme.INK_SUB);
+        level.setFont(Theme.heavy(26));
+        expText.setFont(Theme.font(12));
+        expText.setForeground(Theme.INK_SUB);
+        JPanel nameRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        nameRow.add(name);
+        nameRow.add(Box.createHorizontalStrut(5));
+        nameRow.add(kindTag);
+        nameRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, nameRow.getPreferredSize().height + 4));
+        JPanel info = new JPanel();
+        info.setLayout(new BoxLayout(info, BoxLayout.Y_AXIS));
+        for (JComponent part : new JComponent[] {nameRow, level, expText}) {
+            part.setAlignmentX(Component.LEFT_ALIGNMENT);
+            info.add(part);
+        }
+        info.add(Box.createVerticalStrut(6));
+        expBar.setAlignmentX(Component.LEFT_ALIGNMENT);
+        expBar.setMaximumSize(new Dimension(Integer.MAX_VALUE, 10));
+        info.add(expBar);
+        JPanel infoWrap = new JPanel(new GridBagLayout());
+        GridBagConstraints k = new GridBagConstraints();
+        k.weightx = 1;
+        k.fill = GridBagConstraints.HORIZONTAL;
+        infoWrap.add(info, k);
+        JPanel who = new JPanel(new BorderLayout(10, 0));
+        who.add(portrait, BorderLayout.WEST);
+        who.add(infoWrap, BorderLayout.CENTER);
+        whoCard.setBorder(BorderFactory.createEmptyBorder(6, 8, 10, 12));
+        whoCard.add(who);
+        JPanel body = new JPanel(new BorderLayout(0, 10));
+        body.add(whoCard, BorderLayout.NORTH);
+        body.add(lower(), BorderLayout.CENTER);
+        return body;
+    }
+
+    /** 흰 카드 아래: 상태, 꾸미기, 정보 탭과 그 내용. */
+    private JComponent lower() {
+        ButtonGroup group = new ButtonGroup();
+        JPanel tabRow = new JPanel(new GridLayout(1, 3, 6, 0));
+        String[] names = {"상태", "꾸미기", "정보"};
+        for (int i = 0; i < infoTabs.length; i++) {
+            String n = names[i];
+            group.add(infoTabs[i]);
+            tabRow.add(infoTabs[i]);
+            infoTabs[i].addActionListener(e -> tabCards.show(tabBody, n));
+        }
+        infoTabs[1].setSelected(true);
+        for (JLabel l : new JLabel[] {stateText, infoText}) {
+            l.setFont(Theme.font(13));
+            l.setVerticalAlignment(JLabel.TOP);
+        }
+        tabBody.add(stateText, "상태");
+        tabBody.add(slots, "꾸미기");
+        tabBody.add(infoText, "정보");
+        tabCards.show(tabBody, "꾸미기");
+        dressButton.setFont(Theme.bold(12));
+        dressButton.setIcon(Icons.icon(Icons.Kind.GAMEPAD, 16, Theme.ICON));
+        dressButton.setBorder(BorderFactory.createEmptyBorder(6, 10, 8, 10));
+        dressButton.addActionListener(e -> openCharacter.run());
+        JPanel lower = new JPanel(new BorderLayout(0, 8));
+        lower.add(tabRow, BorderLayout.NORTH);
+        lower.add(tabBody, BorderLayout.CENTER);
+        lower.add(dressButton, BorderLayout.SOUTH);
+        return lower;
+    }
+
+    /** 장신구 칸 하나: 입은 장신구 그림, 없으면 칸 아이콘. 누르면 캐릭터 창을 꾸미기 탭으로 연다(D-93). */
+    private JComponent slot(Slot slot, WearId worn) {
+        Icons.Kind kind = switch (slot) {
+            case NECK -> Icons.Kind.COLLAR;
+            case ACCESSORY -> Icons.Kind.BOW;
+            case HAT -> Icons.Kind.HAT;
+            case CLOTHES -> Icons.Kind.SHIRT;
+        };
+        JButton b = new JButton() {
+            @Override
+            protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+                int s = Math.min(getWidth(), getHeight()) - 4;
+                int x = (getWidth() - s) / 2;
+                Card.shadow(g, x, 1, s, s, 14);
+                g.setColor(worn != null ? Theme.MINT_PALE : Theme.CARD_TOP);
+                g.fillRoundRect(x, 1, s, s, 14, 14);
+                g.setColor(worn != null ? Theme.MINT : Theme.CARD_EDGE);
+                g.setStroke(new BasicStroke(worn != null ? 2f : 1f));
+                g.drawRoundRect(x, 1, s, s, 14, 14);
+                BufferedImage im = worn == null ? null : Images.wear(worn);
+                int p = s * 3 / 5;
+                if (im != null) {
+                    Images.fit(g, im, x + (s - p) / 2, 1 + (s - p) / 2, p, p);
+                } else {
+                    Icons.draw(g, kind, x + (s - p) / 2, 1 + (s - p) / 2, p, worn != null ? Theme.ICON : Theme.MINT_LINE);
+                }
+                g.dispose();
+            }
+        };
+        b.setContentAreaFilled(false);
+        b.setBorderPainted(false);
+        b.setFocusPainted(false);
+        b.setToolTipText(slot.label() + ": " + (worn == null ? "안 입었어요" : worn.label()));
+        b.setPreferredSize(new Dimension(56, 58));
+        b.addActionListener(e -> openCharacter.run());
+        return b;
     }
 
     /** 칩의 얼굴 그림을 보이거나 뺀다(O3 잠정). */
@@ -149,7 +324,7 @@ public final class PetScreen extends JPanel {
         } while (d.answer(pane, pets));
     }
 
-    /** 지금 데이터로 머리 카드와 펫 칩을 다시 채우고 방을 다시 그린다. */
+    /** 지금 데이터로 머리 카드, 펫 칩, 펫 패널을 다시 채우고 방을 다시 그린다. */
     public void refresh() {
         pointStat.set("보유 포인트", String.format("%,dP", data.getPoints()));
         int joy = rules.satisfaction(data.getPlacedItems());
@@ -157,26 +332,55 @@ public final class PetScreen extends JPanel {
         joyBar.set(joy / 100.0);
         placedStat.set("배치 아이템", data.getPlacedItems().size() + " / " + ItemId.values().length);
         chips.removeAll();
+        petTabs.removeAll();
         ButtonGroup group = new ButtonGroup();
+        ButtonGroup tabGroup = new ButtonGroup();
         for (PetKind kind : PetKind.values()) {
             PetState q = data.pet(kind);
             if (q == null) {
                 continue;
             }
-            // D-81: 지은 이름과 레벨, 종류는 이름 옆에 작게.
-            Pill chip = new Pill(q.getName(), null, 13).small(kind.label())
-                    .picture(PetArt.face(kind, new HashSet<>(q.getWear().values())))
-                    .second("Lv. " + Level.of(q.getExp()).getLevel());
-            chip.setSelected(q == data.activePet());
             // D-80: 펫 칩은 그 펫을 고르기만 한다. 캐릭터 창은 홈 펫 카드, 장신구 칸, "{이름} 꾸미기"로 연다.
-            chip.addActionListener(e -> pets.select(kind));
-            group.add(chip);
-            chips.add(chip);
+            chips.add(petPill(q, group));
+            // 05 나의 방: 펫 탭의 글은 펫 칩과 같고 누르면 고르기만 한다.
+            petTabs.add(petPill(q, tabGroup));
         }
         if (data.getPets().size() < 2) {
             chips.add(adopt);
         }
         chips.revalidate();
+        petTabs.revalidate();
+        PetState p = data.activePet();
+        name.setText(p.getName());
+        kindTag.setText(p.getKind().label());
+        Level lv = Level.of(p.getExp());
+        level.setText("Lv. " + lv.getLevel());
+        expText.setText(lv.text());
+        expBar.set(lv.ratio());
+        dressButton.setText(p.getName() + " 꾸미기");
+        slots.removeAll();
+        for (Slot slot : Slot.values()) {
+            slots.add(slot(slot, p.getWear().get(slot)));
+        }
+        slots.revalidate();
+        // 06 27번의 값(D-49)과 오늘 끝낸 일. 이름은 HTML로 읽히지 않게 바꾼다.
+        stateText.setText("<html>오늘 끝낸 일 <b>" + DailyProgress.of(data.getBook(), data.today()).getDone() + "개</b><br>친밀도 <b>"
+                + Bond.percent(data.getBook().rewardHistory(), p.getKind()) + "%</b><br>함께한 날 <b>"
+                + Bond.days(data.getBook().rewardHistory(), p.getKind()) + "일</b></html>");
+        infoText.setText("<html>" + p.getKind().label() + " <b>" + Ui.esc(p.getName()) + "</b><br>자세 " + p.getPose().label() + "</html>");
+        portrait.repaint();
         room.repaint();
+    }
+
+    /** 펫 칩과 펫 탭 하나(D-81: 지은 이름과 레벨, 종류는 이름 옆에 작게). 누르면 그 펫을 고른다. */
+    private Pill petPill(PetState q, ButtonGroup group) {
+        PetKind kind = q.getKind();
+        Pill pill = new Pill(q.getName(), null, 13).small(kind.label())
+                .picture(PetArt.face(kind, new HashSet<>(q.getWear().values())))
+                .second("Lv. " + Level.of(q.getExp()).getLevel());
+        pill.setSelected(q == data.activePet());
+        pill.addActionListener(e -> pets.select(kind));
+        group.add(pill);
+        return pill;
     }
 }
