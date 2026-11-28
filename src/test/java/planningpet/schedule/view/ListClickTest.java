@@ -1,10 +1,12 @@
 package planningpet.schedule.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
 import java.awt.Component;
+import java.awt.IllegalComponentStateException;
 import java.awt.event.MouseEvent;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -80,5 +82,39 @@ class ListClickTest {
         Task q = task("Q", d(10)).period(d(10), d(16)).task();
         Input.mouse(row(rows("2026-11-18T10:00", q), q, d(16), true), MouseEvent.MOUSE_CLICKED);
         assertEquals(List.of(), heard);
+    }
+
+    @Test
+    void eLclick1RightButtonMenuStays() {
+        JPanel p = row(rows("2026-11-17T10:00", homework), homework, d(18), true);
+        for (Component c : List.of(p, p.getComponent(1))) {
+            MouseEvent menu = new MouseEvent(c, MouseEvent.MOUSE_PRESSED, 0, 0, 5, 5, 1, true, MouseEvent.BUTTON3);
+            assertThrows(IllegalComponentStateException.class, () -> c.dispatchEvent(menu));
+        }
+        assertEquals(List.of(), heard);
+    }
+
+    @Test
+    void eLclick2LockedRowsDoNothing() {
+        Task period = task("지원서", d(16)).minutes(60).period(d(16), d(22)).task();
+        TaskRows r = rows("2026-11-17T10:00", laundry, period);
+        Input.mouse(row(r, laundry, d(18), true), MouseEvent.MOUSE_CLICKED);
+        Input.mouse(row(r, laundry, d(18), false), MouseEvent.MOUSE_CLICKED);
+        Input.mouse(row(r, period, d(16), false), MouseEvent.MOUSE_CLICKED);
+        assertEquals(List.of(), heard);
+    }
+
+    @Test
+    void eLclick3OnlyLeftSingleClick() {
+        JPanel p = row(rows("2026-11-17T10:00", homework), homework, d(18), false);
+        click(p, MouseEvent.BUTTON2, 1);
+        click(p, MouseEvent.BUTTON3, 1);
+        click(p, MouseEvent.BUTTON1, 0);
+        click(p, MouseEvent.BUTTON1, 3);
+        Input.mouse(p, MouseEvent.MOUSE_PRESSED);
+        Input.mouse(p, MouseEvent.MOUSE_RELEASED);
+        assertEquals(List.of(), heard);
+        Input.mouse(p, MouseEvent.MOUSE_CLICKED);
+        assertEquals(List.of("시각 과제 2026-11-18"), heard);
     }
 }
