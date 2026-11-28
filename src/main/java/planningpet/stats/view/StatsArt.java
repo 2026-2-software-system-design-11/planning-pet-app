@@ -12,6 +12,8 @@ import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 import java.util.Map;
 import javax.swing.Icon;
+import planningpet.common.view.Icons;
+import planningpet.common.view.Theme;
 import planningpet.schedule.model.Category;
 
 /**
@@ -177,6 +179,13 @@ public final class StatsArt {
             }
         }
         g.dispose();
+    }
+
+    /** 카드 제목 오른쪽 위의 흐린 발자국 둘(디자인 시스템 10절). x는 큰 발자국의 왼쪽 끝이다. */
+    static void paws(Graphics2D g, int x, int y) {
+        Color c = new Color(Theme.MINT_SELECTED.getRed(), Theme.MINT_SELECTED.getGreen(), Theme.MINT_SELECTED.getBlue(), 150);
+        Icons.draw(g, Icons.Kind.PAW, x, y + 10, 22, c);
+        Icons.draw(g, Icons.Kind.PAW, x + 18, y, 18, c);
     }
 
     /** 점을 차례로 잇는 선. */
