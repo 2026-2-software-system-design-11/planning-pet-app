@@ -1,5 +1,6 @@
 package planningpet.pet.view;
 
+import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Component;
@@ -11,11 +12,13 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
 import java.util.HashSet;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
+import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -25,6 +28,7 @@ import planningpet.common.view.Bar;
 import planningpet.common.view.Card;
 import planningpet.common.view.CircleButton;
 import planningpet.common.view.Icons;
+import planningpet.common.view.Images;
 import planningpet.common.view.Pill;
 import planningpet.common.view.StatCard;
 import planningpet.common.view.Theme;
@@ -33,6 +37,8 @@ import planningpet.pet.controller.PetController;
 import planningpet.pet.model.Bond;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
+import planningpet.pet.model.Slot;
+import planningpet.pet.model.WearId;
 import planningpet.reward.model.DailyProgress;
 import planningpet.reward.model.Level;
 import planningpet.shop.controller.ShopController;
@@ -80,10 +86,12 @@ public final class PetScreen extends JPanel {
         new Pill("정보", Icons.Kind.INFO, 12)};
     private final CardLayout tabCards = new CardLayout();
     final JPanel tabBody = new JPanel(tabCards);
-    /** 꾸미기 탭의 장신구 칸 넷. */
+    /** 꾸미기 탭의 장신구 칸 넷(목걸이, 액세서리, 모자, 의상). 입은 칸은 MINT_PALE 바탕과 MINT 테두리 2다. */
     final JPanel slots = new JPanel(new GridLayout(1, 4, 8, 0));
     final JLabel stateText = new JLabel();
     final JLabel infoText = new JLabel();
+    /** 캐릭터 창을 꾸미기 탭으로 연다(D-83, D-93). S7k(#591)가 Main.open의 캐릭터 창 여는 함수로 채우고 테스트가 바꿔 끼운다. */
+    public Runnable openCharacter = () -> { };
 
     public PetScreen(AppData data, AppController app, PetController pets) {
         super(new BorderLayout(0, Theme.GAP));
@@ -218,6 +226,47 @@ public final class PetScreen extends JPanel {
         return lower;
     }
 
+    /** 장신구 칸 하나: 입은 장신구 그림, 없으면 칸 아이콘. 누르면 캐릭터 창을 꾸미기 탭으로 연다(D-93). */
+    private JComponent slot(Slot slot, WearId worn) {
+        Icons.Kind kind = switch (slot) {
+            case NECK -> Icons.Kind.COLLAR;
+            case ACCESSORY -> Icons.Kind.BOW;
+            case HAT -> Icons.Kind.HAT;
+            case CLOTHES -> Icons.Kind.SHIRT;
+        };
+        JButton b = new JButton() {
+            @Override
+            protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+                int s = Math.min(getWidth(), getHeight()) - 4;
+                int x = (getWidth() - s) / 2;
+                Card.shadow(g, x, 1, s, s, 14);
+                g.setColor(worn != null ? Theme.MINT_PALE : Theme.CARD_TOP);
+                g.fillRoundRect(x, 1, s, s, 14, 14);
+                g.setColor(worn != null ? Theme.MINT : Theme.CARD_EDGE);
+                g.setStroke(new BasicStroke(worn != null ? 2f : 1f));
+                g.drawRoundRect(x, 1, s, s, 14, 14);
+                BufferedImage im = worn == null ? null : Images.wear(worn);
+                int p = s * 3 / 5;
+                if (im != null) {
+                    Images.fit(g, im, x + (s - p) / 2, 1 + (s - p) / 2, p, p);
+                } else {
+                    Icons.draw(g, kind, x + (s - p) / 2, 1 + (s - p) / 2, p, worn != null ? Theme.ICON : Theme.MINT_LINE);
+                }
+                g.dispose();
+            }
+        };
+        b.setContentAreaFilled(false);
+        b.setBorderPainted(false);
+        b.setFocusPainted(false);
+        b.setToolTipText(slot.label() + ": " + (worn == null ? "안 입었어요" : worn.label()));
+        b.setPreferredSize(new Dimension(56, 58));
+        b.addActionListener(e -> openCharacter.run());
+        return b;
+    }
+
     /** 칩의 얼굴 그림을 보이거나 뺀다(O3 잠정). */
     private void faces(boolean on) {
         for (Component k : chips.getComponents()) {
@@ -279,6 +328,11 @@ public final class PetScreen extends JPanel {
         level.setText("Lv. " + lv.getLevel());
         expText.setText(lv.text());
         expBar.set(lv.ratio());
+        slots.removeAll();
+        for (Slot slot : Slot.values()) {
+            slots.add(slot(slot, p.getWear().get(slot)));
+        }
+        slots.revalidate();
         // 06 27번의 값(D-49)과 오늘 끝낸 일. 이름은 HTML로 읽히지 않게 바꾼다.
         stateText.setText("<html>오늘 끝낸 일 <b>" + DailyProgress.of(data.getBook(), data.today()).getDone() + "개</b><br>친밀도 <b>"
                 + Bond.percent(data.getBook().rewardHistory(), p.getKind()) + "%</b><br>함께한 날 <b>"

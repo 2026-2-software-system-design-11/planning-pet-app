@@ -13,6 +13,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import javax.swing.JButton;
 import javax.swing.JComponent;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -292,5 +293,44 @@ class PetScreenTest {
         screen.refresh();
         assertEquals("<html>고양이 <b>&lt;b&gt;콩&lt;/b&gt;&amp;</b><br>자세 자기</html>", screen.infoText.getText());
         assertEquals(Theme.font(13), screen.infoText.getFont());
+    }
+
+    /** 장신구 칸 하나를 56x58로 그린다. */
+    private BufferedImage slotImage(int i) {
+        return Snap.paint((JComponent) screen.slots.getComponent(i), 56, 58);
+    }
+
+    /** 장신구 칸 넷(칸마다 56x58). 입은 칸은 MINT_PALE 바탕과 MINT 테두리 2, 안 입은 칸은 흰 바탕과 CARD_EDGE 테두리 1이다. */
+    @Test
+    void ePanel5Slots() {
+        assertEquals(4, screen.slots.getComponentCount());
+        assertEquals(List.of(56, 58), List.of(screen.slots.getComponent(0).getPreferredSize().width,
+                screen.slots.getComponent(0).getPreferredSize().height));
+        BufferedImage neck = slotImage(0);
+        assertEquals(List.of(Theme.MINT_PALE.getRGB(), Theme.MINT.getRGB()), List.of(neck.getRGB(28, 5), neck.getRGB(28, 1)));
+        assertTrue(neck.getRGB(28, 2) != Theme.MINT_PALE.getRGB(), "테두리 2");
+        for (int i = 1; i < 4; i++) {
+            BufferedImage empty = slotImage(i);
+            assertEquals(List.of(Theme.CARD_TOP.getRGB(), Theme.CARD_EDGE.getRGB(), Theme.CARD_TOP.getRGB()),
+                    List.of(empty.getRGB(28, 5), empty.getRGB(28, 1), empty.getRGB(28, 2)), "칸 " + i);
+        }
+    }
+
+    /** 칸 툴팁은 목걸이, 액세서리, 모자, 의상 차례로 "{칸}: {장신구}", 안 입은 칸은 "안 입었어요"다. */
+    @Test
+    void ePanel6SlotTips() {
+        data.activePet().setWear(Map.of(Slot.NECK, WearId.BASIC_NECKLACE, Slot.HAT, WearId.STRAW_HAT));
+        screen.refresh();
+        assertEquals(List.of("목걸이: 기본 목걸이", "액세서리: 안 입었어요", "모자: 밀짚모자", "의상: 안 입었어요"),
+                Arrays.stream(screen.slots.getComponents()).map(c -> ((JComponent) c).getToolTipText()).toList());
+    }
+
+    /** 장신구 칸을 누르면 캐릭터 창을 꾸미기 탭으로 여는 함수를 부른다. 데이터는 바꾸지 않는다. */
+    @Test
+    void ePanel7SlotOpens() {
+        List<String> opened = new ArrayList<>();
+        screen.openCharacter = () -> opened.add("꾸미기");
+        ((JButton) screen.slots.getComponent(2)).doClick(0);
+        assertEquals(List.of(List.of("꾸미기"), 0), List.of(opened, store.saves));
     }
 }
