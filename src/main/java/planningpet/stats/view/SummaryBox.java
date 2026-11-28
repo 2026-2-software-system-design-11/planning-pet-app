@@ -1,11 +1,13 @@
 package planningpet.stats.view;
 
 import java.awt.Color;
+import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.geom.RoundRectangle2D;
 import javax.swing.JComponent;
 import planningpet.common.view.Card;
+import planningpet.common.view.Icons;
 import planningpet.common.view.Theme;
 import planningpet.stats.model.Rate;
 
@@ -57,9 +59,23 @@ final class SummaryBox extends JComponent {
         g.dispose();
     }
 
-    /** 위 띠. */
+    /** 위 띠: 달력, 굵은 이름, 기간 글을 한 덩이로 가로 가운데에 둔다. */
     private void band(Graphics2D g, int w, int bandH) {
         g.setColor(monthly ? MONTH_BAND : Theme.MINT_PALE);
         g.fill(new RoundRectangle2D.Double(9, 8, w - 14, bandH, 14, 14));
+        FontMetrics fm = g.getFontMetrics(Theme.bold(15));
+        FontMetrics fr = g.getFontMetrics(Theme.font(14));
+        int textW = 22 + 8 + fm.stringWidth(name + " ") + fr.stringWidth(range);
+        int x = 2 + (w - textW) / 2;
+        int base = 8 + (bandH + fm.getAscent() - fm.getDescent()) / 2;
+        Icons.draw(g, Icons.Kind.CALENDAR, x, 8 + (bandH - 22) / 2, 22, monthly ? Theme.SATURDAY : Theme.ICON);
+        x += 30;
+        g.setFont(Theme.bold(15));
+        g.setColor(Theme.INK);
+        g.drawString(name + " ", x, base);
+        x += fm.stringWidth(name + " ");
+        g.setFont(Theme.font(14));
+        g.setColor(monthly ? Theme.INK : Theme.TASK_TEXT);
+        g.drawString(range, x, base);
     }
 }
