@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Set;
 import planningpet.common.model.Rules;
 import planningpet.schedule.model.Category;
+import planningpet.schedule.model.DefaultDates;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
@@ -21,8 +22,8 @@ public final class Examples {
     }
 
     /**
-     * 오늘이 든 주에 맞춰 예시 수업을 넣고 그 id를 sampleIds에 넣는다. 포인트, 경험치, 아이템, 출석은 건드리지 않는다. 저장과 알림은
-     * 부르는 쪽의 change가 한다.
+     * 오늘과 오늘이 든 주에 맞춰 예시 일정을 넣고 그 id를 sampleIds에 넣는다. 포인트, 경험치, 아이템, 출석은 건드리지 않는다. 저장과
+     * 알림은 부르는 쪽의 change가 한다.
      */
     public static void fill(AppData data) {
         TaskBook book = data.getBook();
@@ -32,6 +33,13 @@ public final class Examples {
         // D-94: 수업은 그 주 첫날부터 4주 요일 반복이라 어느 요일에 시작해도 앞으로의 주에 보인다.
         lecture(book, ids, "자료구조", week, 9, DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY);
         lecture(book, ids, "운영체제", week, 10, DayOfWeek.TUESDAY, DayOfWeek.THURSDAY);
+        // 06 31번: 끝낸 예시에도 보상은 없다. 받은 포인트와 경험치가 0이라 받은 날은 null이다.
+        task(book, ids, "알고리즘 과제 2번", today, LocalTime.of(10, 0), 60, "", Category.STUDY).finish(today, 0, 0, null);
+        task(book, ids, "자소서 초안", today, LocalTime.of(14, 0), 90, "1번 문항 먼저 쓰기", Category.PROJECT);
+        task(book, ids, "토익 단어", today, null, 30, "", Category.STUDY);
+        task(book, ids, "은행 서류", today.plusDays(1), null, 30, "", Category.OTHER);
+        add(book, ids, new TaskDraft(Kind.TASK, "E사 지원서", Category.PROJECT, today,
+                DefaultDates.dueFor(today, data.getWeekStart()), null, 120, "", null, null, false, null, null, false));
         data.setSamples(ids, new LinkedHashMap<>(data.getSampleLooks()));
     }
 
@@ -40,6 +48,12 @@ public final class Examples {
             DayOfWeek... days) {
         add(book, ids, new TaskDraft(Kind.FIXED, title, Category.STUDY, week, null, LocalTime.of(hour, 0), 75, "",
                 Repeat.weekly(days), week.plusDays(27), false, null, null, false));
+    }
+
+    private static Task task(TaskBook book, Set<String> ids, String title, LocalDate date, LocalTime start,
+            int minutes, String memo, Category category) {
+        return add(book, ids, new TaskDraft(Kind.TASK, title, category, date, null, start, minutes, memo, null, null,
+                false, null, null, false));
     }
 
     /** 일정(반복이면 사본마다)을 넣고 그 id를 ids에 적는다. 첫 사본을 돌려준다. */

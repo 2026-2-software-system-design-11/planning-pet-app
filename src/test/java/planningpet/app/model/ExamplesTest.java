@@ -1,13 +1,19 @@
 package planningpet.app.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.schedule.model.Tasks.d;
 
 import java.time.DayOfWeek;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
+import planningpet.schedule.model.DayPlan;
 import planningpet.schedule.model.Kind;
+import planningpet.schedule.model.Task;
 
 /** 06 31번의 fill 몫과 docs/porting/examples.md C5a의 E-EX 경계. */
 class ExamplesTest {
@@ -19,11 +25,38 @@ class ExamplesTest {
         return data;
     }
 
+    private static Task find(AppData data, String title) {
+        return data.getBook().getTasks().stream().filter(t -> t.getTitle().equals(title)).findFirst().orElseThrow();
+    }
+
     /** 고정 일정 사본의 "제목 날짜", 날짜 순. */
     private static List<String> lectures(AppData data) {
         return data.getBook().getTasks().stream().filter(t -> t.getKind() == Kind.FIXED)
                 .sorted((a, b) -> a.getDate().compareTo(b.getDate()))
                 .map(t -> t.getTitle() + " " + t.getDate()).toList();
+    }
+
+    private static List<String> titles(List<Task> tasks) {
+        return tasks.stream().map(Task::getTitle).toList();
+    }
+
+    @Test
+    void T_EX_1_fill() {
+        AppData data = filled("2026-11-18T10:00", DayOfWeek.MONDAY);
+        List<Task> tasks = data.getBook().getTasks();
+        assertEquals(21, tasks.size());
+        assertEquals(tasks.stream().map(Task::getId).collect(Collectors.toSet()), data.getSampleIds());
+        List<String> fixed = lectures(data);
+        assertEquals(16, fixed.size());
+        assertEquals("자료구조 2026-11-16", fixed.get(0));
+        assertEquals("운영체제 2026-12-10", fixed.get(15));
+        DayPlan plan = data.getBook().dayPlan(d(18));
+        assertEquals(List.of("자료구조", "알고리즘 과제 2번", "자소서 초안"), titles(plan.timed()));
+        assertEquals(List.of("토익 단어"), titles(plan.untimed()));
+        assertEquals(List.of("E사 지원서"), titles(plan.period()));
+        assertEquals(List.of(), plan.dueToday());
+        assertEquals(d(22), find(data, "E사 지원서").getDueDate());
+        assertEquals(0, data.getPoints());
     }
 
     @Test
@@ -42,8 +75,47 @@ class ExamplesTest {
         AppData wed = filled("2026-11-18T10:00", DayOfWeek.SUNDAY);
         assertEquals("자료구조 2026-11-16", lectures(wed).get(0));
         assertEquals("운영체제 2026-12-10", lectures(wed).get(15));
+        assertEquals(d(21), find(wed, "E사 지원서").getDueDate());
         AppData sun = filled("2026-11-22T10:00", DayOfWeek.SUNDAY);
         assertEquals("자료구조 2026-11-23", lectures(sun).get(0));
         assertEquals("운영체제 2026-12-17", lectures(sun).get(15));
+        assertEquals(d(28), find(sun, "E사 지원서").getDueDate());
+    }
+
+    @Test
+    void E_EX_3_finishedSampleHasNoReward() {
+        AppData data = Apps.data("2026-11-18T10:00");
+        data.setPoints(30);
+        data.setRewardCount(d(18), 3);
+        data.setAttendanceDay(d(17));
+        Examples.fill(data);
+        Task algo = find(data, "알고리즘 과제 2번");
+        assertTrue(algo.isDone());
+        assertEquals(d(18), algo.getDoneDay());
+        assertEquals("0 0", algo.getRewardPoints() + " " + algo.getRewardExp());
+        assertNull(algo.getRewardDay());
+        assertNull(algo.getRewardPet());
+        assertEquals(1, data.getBook().getTasks().stream().filter(Task::isDone).count());
+        assertEquals("30 3 0", data.getPoints() + " " + data.getRewardCount() + " " + data.activePet().getExp());
+        assertEquals(d(17), data.getAttendanceDay());
+        assertEquals(Set.of(), data.getOwnedItems());
+    }
+
+    @Test
+    void E_EX_4_appDayEnd() {
+        AppData data = filled("2026-11-19T03:59", DayOfWeek.MONDAY);
+        assertEquals(d(18), find(data, "알고리즘 과제 2번").getDate());
+        assertEquals(d(18), find(data, "알고리즘 과제 2번").getDoneDay());
+        assertEquals(d(19), find(data, "은행 서류").getDate());
+        assertEquals(d(22), find(data, "E사 지원서").getDueDate());
+        assertEquals("자료구조 2026-11-16", lectures(data).get(0));
+    }
+
+    @Test
+    void E_EX_5_lastDayOfWeek() {
+        AppData mon = filled("2026-11-22T10:00", DayOfWeek.MONDAY);
+        assertEquals(d(22), find(mon, "E사 지원서").getDate());
+        assertEquals(d(29), find(mon, "E사 지원서").getDueDate());
+        assertEquals(d(28), find(filled("2026-11-21T10:00", DayOfWeek.SUNDAY), "E사 지원서").getDueDate());
     }
 }
