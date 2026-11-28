@@ -117,6 +117,7 @@
 | S7c2 | 스위치 | `common.view`의 `Switch`(크기, 아이콘과 글, 트랙과 손잡이, 켬과 끔, 마우스 올림 바탕, 비활성 색, 초점 고리, 손 커서, #603). 상점 칸 왼쪽 메뉴에 붙이는 일은 S7f(#586) | 없음(05 나의 방 입력 항목 7, 디자인 시스템 5절, D-82) | [docs/porting/room.md](porting/room.md) |
 | S7e | 상점 칸 가운데의 카드 줄 | `shop.view.ShopPanel`의 칸 틀, 카드 줄(한 줄 카드 수, 데이터 변경 때 다시 채우기), 화살표 넘기기, 남는 자리 채우기, 카드 고르기와 다시 눌러 풀기(#585). 분류 탭과 검색 칸은 S7e2(#599), 목록이 줄면 마지막 쪽은 S7f(#586) | 없음(05 나의 방 10번, 디자인 시스템 10절) | [docs/porting/room.md](porting/room.md) |
 | S7e2 | 상점 칸 가운데의 분류 탭과 검색 칸 | `shop.view.ShopPanel`의 분류 탭 다섯(좁으면 아이콘을 다 뺌, 바꾸면 처음부터), 검색 칸(돋보기, 흐린 글, 폭 110~170), 카드 자리의 안내 글 `showEmpty`와 "맞는 아이템이 없어요."(#599) | 20번 T-SHOP-9의 화면 몫 | [docs/porting/room.md](porting/room.md) |
+| S7f | 상점 칸 왼쪽 메뉴, 미리보기 칸 틀, 포인트 얻는 법 | `shop.view.ShopPanel`의 왼쪽 메뉴(꾸미기 상점과 보유한 아이템 탭, 미리보기 스위치, 쇼핑백), 가진 것이 없을 때의 글, 목록이 줄면 마지막 쪽, 미리보기 칸 틀(머리, 닫기, 미리보기 방, 숨기기와 다시 켜기), 포인트 얻는 법(한 줄과 두 줄, #586). 미리보기 칸 내용은 S7f2(#617) | 20번 T-SHOP-10의 화면 몫 | [docs/porting/room.md](porting/room.md) |
 | S7h | 펫 데려오기 창 내용 | `pet.view.AdoptDialog`의 창 내용(머리 띠, 펫 자리, 물음, 이름 줄, 단추 줄)과 `pane`(#588). 펫 자리의 시계와 띄우기, 답은 S7i | 없음(05 펫 데려오기 창, 디자인 시스템 10절) | [docs/porting/room.md](porting/room.md) |
 | S7 | 나의 방 | `PetScreen`, `RoomView`, `ShopPanel`, `ShopController` | 20번 | [docs/porting/room.md](porting/room.md) |
 | S8a | 펫 controller 넷 | `PetState.setName`, `PetController.step`, `rename`, `pose`, `applyWear`(#540) | 28번 T-WEAR-1, T-WEAR-3, 30번 T-PET-2~4, T-PET-7 | [docs/porting/character.md](porting/character.md) |
