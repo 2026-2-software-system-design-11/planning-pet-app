@@ -18,6 +18,8 @@ import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
@@ -25,12 +27,14 @@ import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.schedule.model.Category;
 import planningpet.schedule.model.Task;
+import planningpet.stats.model.Bucket;
 import planningpet.stats.model.Period;
+import planningpet.stats.model.Rate;
 import planningpet.stats.model.Stats;
 
 /**
- * 추이 칸 틀. 번호는 docs/porting/stats-screen.md S9c 2절. 따로 적지 않으면 칸은 397x200이다.
- * 그림을 프로토타입과 견주지 않고, 적힌 값으로 그린 글과 자리를 칸이 그린 픽셀과 맞춘다.
+ * 추이 칸. 번호는 docs/porting/stats-screen.md S9c, S9d 2절. 따로 적지 않으면 칸은 397x200이다.
+ * 그림을 프로토타입과 견주지 않고, S9c는 적힌 값으로 그린 글과 자리를, S9d는 적힌 자리의 점 색을 본다.
  */
 class TrendChartTest {
     private static final int W = 397;
@@ -210,7 +214,7 @@ class TrendChartTest {
         scale(g);
         g.dispose();
         BufferedImage got = Snap.paint(chart(NOW, THIS_WEEK, stat1()), W, H);
-        same(want, got, new Rectangle(0, 0, 57, Y1 + 2), "눈금 글과 왼쪽 끝");
+        same(want, got, new Rectangle(0, 0, 55, Y1 + 2), "눈금 글과 왼쪽 끝");
         same(want, got, new Rectangle(376, 42, W + 4 - 376, Y1 + 2 - 42), "오른쪽 끝");
     }
 
@@ -269,6 +273,162 @@ class TrendChartTest {
                 }
                 assertEquals(cx[i], (left + right) / 2.0, 1.5, (p.monthly() ? "월간 " : "주간 ") + i);
             }
+        }
+    }
+
+    /** 11-16(월)부터 일곱 날 칸을 700x200에 그린다. rates는 칸마다 끝낸 수와 셀 일정 수이고 모자란 칸은 0 / 0이다. */
+    private static BufferedImage bars(LocalDate today, int... rates) {
+        List<Bucket> list = new ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            Rate r = 2 * i < rates.length ? new Rate(rates[2 * i], rates[2 * i + 1]) : new Rate(0, 0);
+            list.add(new Bucket(d(16 + i), d(16 + i), r));
+        }
+        TrendChart c = new TrendChart();
+        c.set(list, today, false);
+        return Snap.paint(c, 700, H);
+    }
+
+    /** 700 폭 칸 i의 가운데. 칸 폭은 92, 막대 폭은 44다. */
+    private static int cx(int i) {
+        return 92 + 92 * i;
+    }
+
+    /** 점이 c와 채널마다 3 안으로 같고 불투명하다. */
+    private static boolean near(Color c, int argb) {
+        return argb >>> 24 == 255 && Math.abs((argb >> 16 & 0xFF) - c.getRed()) <= 3
+                && Math.abs((argb >> 8 & 0xFF) - c.getGreen()) <= 3 && Math.abs((argb & 0xFF) - c.getBlue()) <= 3;
+    }
+
+    /** 옅은 막대 채움(0xCDF3E6에서 0xB4ECDA) 사이의 불투명한 색이다. */
+    private static boolean bar(BufferedImage img, int x, int y) {
+        int c = img.getRGB(x, y);
+        int r = c >> 16 & 0xFF;
+        int gr = c >> 8 & 0xFF;
+        return c >>> 24 == 255 && r >= 0xB2 && r <= 0xCF && gr >= 0xEA && gr <= 0xF5;
+    }
+
+    /** r 안에 argb와 똑같은 점이 있다. */
+    private static boolean has(BufferedImage img, Rectangle r, int argb) {
+        for (int y = r.y; y < r.y + r.height; y++) {
+            for (int x = r.x; x < r.x + r.width; x++) {
+                if (img.getRGB(x, y) == argb) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static int alpha(BufferedImage img, int x, int y) {
+        return img.getRGB(x, y) >>> 24;
+    }
+
+    @Test
+    void eTrend9BarHeight() {
+        BufferedImage img = bars(d(22), 1, 1, 2, 4, 4, 4, 0, 4);
+        double[] tops = {137.52, 119.04, 82.08};
+        for (int i = 0; i < tops.length; i++) {
+            assertTrue(bar(img, cx(i) - 11, (int) tops[i] + 2), "막대 " + i + " 위 끝 아래");
+            assertEquals(0, alpha(img, cx(i) - 11, (int) tops[i] - 2), "막대 " + i + " 위 끝 위");
+        }
+        BufferedImage none = bars(d(22), 0, 3, 0, 2);
+        for (int y = 45; y < 150; y++) {
+            for (int x = 47; x < 690; x++) {
+                assertFalse(bar(none, x, y), "끝낸 수가 모두 0 (" + x + ", " + y + ")");
+            }
+        }
+    }
+
+    @Test
+    void eTrend10BarColors() {
+        BufferedImage img = bars(d(17), 2, 2, 2, 2);
+        assertTrue(near(new Color(0xB4ECDA), img.getRGB(cx(0) - 11, 155)), "다른 칸 아래");
+        assertTrue(near(new Color(0xCDF3E6), img.getRGB(cx(0) - 11, 84)), "다른 칸 위");
+        assertTrue(near(Theme.MINT_DEEP, img.getRGB(cx(1) - 11, 155)), "오늘 칸 아래");
+        assertTrue(near(Theme.MINT_TOP, img.getRGB(cx(1) - 11, 84)), "오늘 칸 위");
+    }
+
+    @Test
+    void eTrend11CountText() {
+        int ink = Theme.INK.getRGB();
+        BufferedImage low = bars(d(22), 1, 1, 2, 4, 4, 4, 0, 4);
+        assertTrue(has(low, new Rectangle(cx(0) - 6, 118, 13, 15), ink), "낮은 막대 위");
+        assertFalse(has(low, new Rectangle(cx(0) - 6, 139, 13, 17), ink), "낮은 막대 안");
+        assertTrue(has(low, new Rectangle(cx(1) - 6, 134, 13, 13), ink), "36.96 막대 안");
+        assertTrue(has(low, new Rectangle(cx(2) - 6, 128, 13, 15), ink), "높은 막대 안");
+        assertTrue(has(bars(d(22), 1, 2, 3, 3), new Rectangle(cx(0) - 6, 139, 13, 14), ink), "24.64 막대 안");
+        BufferedImage today = bars(d(17), 2, 2, 2, 2);
+        assertTrue(has(today, new Rectangle(cx(0) - 6, 128, 13, 15), ink), "다른 칸 막대 안");
+        assertTrue(has(today, new Rectangle(cx(1) - 6, 128, 13, 15), Color.WHITE.getRGB()), "오늘 칸 막대 안의 흰 글");
+        assertFalse(has(today, new Rectangle(cx(1) - 6, 128, 13, 15), ink), "오늘 칸 막대 안에 INK 없음");
+    }
+
+    @Test
+    void eTrend12CountMovesOffPoint() {
+        assertEquals(136, TrendChart.countMiddle(60, 156, 44), 1e-9, "점과 멀면 아래쪽");
+        assertEquals(110, TrendChart.countMiddle(60, 156, 136), 1e-9, "막대 위쪽으로");
+        assertEquals(146, TrendChart.countMiddle(60, 156, 123), 1e-9, "바닥 쪽으로");
+        assertEquals(146, TrendChart.countMiddle(40, 156, 137), 1e-9, "모두 가까우면 가장 먼 자리");
+        assertEquals(143.4, TrendChart.countMiddle(30, 156, 100), 1e-9, "낮은 막대 아래쪽");
+        assertEquals(146, TrendChart.countMiddle(30, 156, 130), 1e-9, "낮은 막대는 위쪽 자리가 없음");
+    }
+
+    @Test
+    void eTrend13LineSkipsEmptyColumns() {
+        BufferedImage img = bars(d(19), 1, 2, 0, 0, 2, 2, 1, 2);
+        Color line = new Color(0x22BE8E);
+        assertTrue(near(line, img.getRGB(cx(1), 71)), "0 / 0 칸을 건너 이은 선");
+        assertEquals(0, alpha(img, cx(1), 150), "0 / 0 칸의 점 없음");
+        for (int y = 20; y < 156; y++) {
+            int c = img.getRGB(414, y);
+            assertTrue(c >>> 24 == 0 || (c >> 16 & 0xFF) >= 0x80, "오늘 뒤로 잇지 않음 " + y);
+        }
+        assertEquals(0, alpha(img, cx(4), 39), "오늘 뒤 칸의 점 없음");
+    }
+
+    @Test
+    void eTrend14PointsAndPercent() {
+        BufferedImage img = bars(d(19), 1, 2, 0, 0, 2, 2, 1, 2);
+        assertEquals(Color.WHITE.getRGB(), img.getRGB(cx(0), 100), "흰 점");
+        assertTrue(near(new Color(0x22BE8E), img.getRGB(cx(0) - 5, 100)), "점 테두리");
+        Rectangle text = new Rectangle(cx(0) - 16, 76, 32, 14);
+        assertTrue(has(img, text, Theme.INK.getRGB()), "점 위 50% 글");
+        assertTrue(has(img, text, Color.WHITE.getRGB()), "흰 테두리");
+    }
+
+    @Test
+    void eTrend15ZeroDoneOnlyPoint() {
+        BufferedImage img = bars(d(22), 1, 1, 2, 4, 4, 4, 0, 4);
+        assertEquals(Color.WHITE.getRGB(), img.getRGB(cx(3), 156), "0% 점");
+        assertEquals(0, alpha(img, cx(3) - 11, 153), "막대 없음");
+        for (int y = 146; y < 149; y++) {
+            for (int x = cx(3) - 2; x <= cx(3) + 2; x++) {
+                assertEquals(0, alpha(img, x, y), "끝낸 수 글 없음 (" + x + ", " + y + ")");
+            }
+        }
+    }
+
+    /** 오른쪽 끝이 right인 범례의 점은 (right - 153, 5)에서 10x10이다(글 폭 49와 56, Pretendard). */
+    @Test
+    void eTrend16Legend() {
+        Color line = new Color(0x22BE8E);
+        for (TrendChart c : new TrendChart[] {chart(NOW, THIS_WEEK, stat1()), chart(NOW, THIS_WEEK)}) {
+            BufferedImage img = Snap.paint(c, W, H);
+            assertTrue(near(line, img.getRGB(235, 10)), "점");
+            assertEquals(Color.WHITE.getRGB(), img.getRGB(239, 10), "점 안의 흰 점");
+            assertEquals(0, alpha(img, 233, 10), "점 왼쪽");
+            assertTrue(bar(img, 319, 10), "막대 네모");
+            int right = -1;
+            for (int y = 0; y < 20; y++) {
+                for (int x = 0; x < W; x++) {
+                    right = alpha(img, x, y) > 0 ? Math.max(right, x) : right;
+                }
+            }
+            assertTrue(right > 380 && right < 387, "글 오른쪽 끝 " + right);
+        }
+        BufferedImage narrow = Snap.paint(chart(NOW, THIS_WEEK), 150, H);
+        for (int x = 0; x < 150; x++) {
+            assertFalse(near(line, narrow.getRGB(x, 10)), "왼쪽으로 나간 점 " + x);
         }
     }
 }
