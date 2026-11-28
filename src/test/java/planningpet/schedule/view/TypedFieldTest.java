@@ -86,6 +86,26 @@ class TypedFieldTest {
     }
 
     @Test
+    void eTfld4BlankGoesBack() {
+        assertTrue(type(minutes, ""));
+        assertEquals(30, minutes.getValue());
+        assertEquals(null, shown(typedMinutes));
+        assertTrue(type(minutes, "27"));
+        assertTrue(type(minutes, ""));
+        assertEquals(25, minutes.getValue());
+        assertNotice(typedMinutes, "5분 단위로 맞췄어요(25분)", Theme.INK_DIM);
+        assertTrue(type(start, "밤 4시"));
+        assertTrue(type(start, " "));
+        assertEquals("04:00", start.getValue());
+        assertNotice(typedStart, "19일(목) 04:00으로 읽었어요", Theme.INK_DIM);
+        assertEquals(1, typedStart.days("04:00"));
+        assertFalse(type(minutes, "30abc"));
+        assertTrue(type(minutes, ""));
+        assertEquals(25, minutes.getValue());
+        assertNotice(typedMinutes, Typed.MINUTES_BAD, Theme.SUNDAY);
+    }
+
+    @Test
     void eTfld7Wrap() {
         String plain = "하루는 새벽 4시에 끝나서 03:55(다음 날)로 맞췄어요";
         assertTrue(type(start, "04:10(다음 날)"));
