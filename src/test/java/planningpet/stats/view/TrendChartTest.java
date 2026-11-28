@@ -14,6 +14,7 @@ import java.awt.Dimension;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
+import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -87,20 +88,41 @@ class TrendChartTest {
         g.drawString(bottom, cx - fm.stringWidth(bottom) / 2, Y1 + 4 + fm.getAscent() * 2 + 5);
     }
 
-    /** 11월 first일부터 일곱 날의 주간 날짜 글. 요일 글은 days 차례다. */
-    private static void week(Graphics2D g, int first, String days) {
+    private static Color fade(Color c) {
+        return new Color(c.getRed(), c.getGreen(), c.getBlue(), 102);
+    }
+
+    /** 11월 first일부터 일곱 날의 주간 날짜 글. 요일 글은 days 차례이고 dimFrom번째 칸부터 흐리다. */
+    private static void week(Graphics2D g, int first, String days, int dimFrom) {
         for (int i = 0; i < 7; i++) {
             char day = days.charAt(i);
             Color ink = day == '토' ? Theme.SATURDAY : day == '일' ? Theme.SUNDAY : Theme.INK;
-            date(g, WEEK_CX[i], "11/" + (first + i), Theme.INK, "(" + day + ")", ink);
+            boolean dim = i >= dimFrom;
+            date(g, WEEK_CX[i], "11/" + (first + i), dim ? Theme.INK_DIM : Theme.INK, "(" + day + ")", dim ? fade(ink) : ink);
         }
     }
 
-    /** 칸 가운데 cx[i]에 월간 날짜 글 top[i]와 bottom[i]. */
-    private static void month(Graphics2D g, int[] cx, String[] top, String[] bottom) {
+    /** 칸 가운데 cx[i]에 월간 날짜 글 top[i]와 bottom[i]. dimFrom번째 칸부터 흐리다. */
+    private static void month(Graphics2D g, int[] cx, String[] top, String[] bottom, int dimFrom) {
         for (int i = 0; i < cx.length; i++) {
-            date(g, cx[i], top[i], Theme.INK, bottom[i], Theme.INK);
+            boolean dim = i >= dimFrom;
+            date(g, cx[i], top[i], dim ? Theme.INK_DIM : Theme.INK, bottom[i], dim ? Theme.INK_DIM : Theme.INK);
         }
+    }
+
+    /** 칸 가운데 cx에 깐 폭 pw의 오늘 칸 알약(위 바닥선 + 4, 높이 38, 모서리 14). */
+    private static void pill(Graphics2D g, int cx, int pw) {
+        g.setColor(Theme.NAV_PILL);
+        g.fill(new RoundRectangle2D.Double(cx - pw / 2.0, Y1 + 4, pw, 38, 14, 14));
+    }
+
+    /** 알약 세로 가운데 줄에서 left부터 right 앞까지의 끝 픽셀은 NAV_PILL이고 그 바깥 픽셀은 비었다. */
+    private static void pillAt(BufferedImage img, int left, int right, String name) {
+        int y = Y1 + 23;
+        assertEquals(Theme.NAV_PILL.getRGB(), img.getRGB(left, y), name + " 왼쪽 끝");
+        assertEquals(Theme.NAV_PILL.getRGB(), img.getRGB(right - 1, y), name + " 오른쪽 끝");
+        assertEquals(0, img.getRGB(left - 1, y) >>> 24, name + " 왼쪽 밖");
+        assertEquals(0, img.getRGB(right, y) >>> 24, name + " 오른쪽 밖");
     }
 
     /** 왼쪽 백분율 눈금(11, INK_SUB, 오른쪽 끝 36), 0xEEF5F8 눈금선 다섯, TRACK 1.4 세로선과 바닥선. */
@@ -127,12 +149,12 @@ class TrendChartTest {
     void eTrend1WeekDatesAndDayColors() {
         BufferedImage want = blank();
         Graphics2D g = pen(want);
-        week(g, 16, "월화수목금토일");
+        week(g, 16, "월화수목금토일", 7);
         g.dispose();
         same(want, Snap.paint(chart("2026-11-25T12:00", THIS_WEEK), W, H), BELOW, "월요일 시작");
         want = blank();
         g = pen(want);
-        week(g, 15, "일월화수목금토");
+        week(g, 15, "일월화수목금토", 7);
         g.dispose();
         same(want, Snap.paint(chart("2026-11-25T12:00", Period.week(d(16), DayOfWeek.SUNDAY)), W, H), BELOW, "일요일 시작");
     }
@@ -141,15 +163,44 @@ class TrendChartTest {
     void eTrend2MonthDatesTStat4() {
         BufferedImage want = blank();
         Graphics2D g = pen(want);
-        month(g, MONTH_CX, NOV_TOP, NOV_BOTTOM);
+        month(g, MONTH_CX, NOV_TOP, NOV_BOTTOM, 6);
         g.dispose();
         same(want, Snap.paint(chart("2026-12-05T12:00", Period.month(d(1))), W, H), BELOW, "2026년 11월");
         want = blank();
         g = pen(want);
         month(g, new int[] {88, 173, 259, 344}, new String[] {"2/1", "2/8", "2/15", "2/22"},
-                new String[] {"~ 2/7", "~ 2/14", "~ 2/21", "~ 2/28"});
+                new String[] {"~ 2/7", "~ 2/14", "~ 2/21", "~ 2/28"}, 4);
         g.dispose();
         same(want, Snap.paint(chart("2027-03-05T12:00", Period.month(LocalDate.of(2027, 2, 1))), W, H), BELOW, "2027년 2월");
+    }
+
+    @Test
+    void eTrend3LaterColumnsDimTStat3() {
+        BufferedImage want = blank();
+        Graphics2D g = pen(want);
+        pill(g, 119, 42);
+        week(g, 16, "월화수목금토일", 2);
+        g.dispose();
+        same(want, Snap.paint(chart(NOW, THIS_WEEK, stat1()), W, H), BELOW, "주간");
+        want = blank();
+        g = pen(want);
+        pill(g, 244, 50);
+        month(g, MONTH_CX, NOV_TOP, NOV_BOTTOM, 4);
+        g.dispose();
+        same(want, Snap.paint(chart(NOW, Period.month(d(1)), stat1()), W, H), BELOW, "월간");
+    }
+
+    @Test
+    void eTrend4TodayPill() {
+        pillAt(Snap.paint(chart(NOW, THIS_WEEK), W, H), 98, 140, "주간");
+        pillAt(Snap.paint(chart(NOW, Period.month(d(1))), W, H), 219, 269, "월간");
+        pillAt(Snap.paint(chart(NOW, THIS_WEEK), 600, H), 133, 191, "넓은 칸");
+        BufferedImage img = Snap.paint(chart("2026-11-25T12:00", THIS_WEEK), W, H);
+        for (int y = BELOW.y; y < H; y++) {
+            for (int x = 0; x < W; x++) {
+                assertTrue(img.getRGB(x, y) != Theme.NAV_PILL.getRGB(), "기간 밖 오늘 (" + x + ", " + y + ")");
+            }
+        }
     }
 
     @Test

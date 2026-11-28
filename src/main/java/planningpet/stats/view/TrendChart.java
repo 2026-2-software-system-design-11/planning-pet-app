@@ -6,6 +6,7 @@ import java.awt.Dimension;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.geom.RoundRectangle2D;
 import java.time.LocalDate;
 import java.util.List;
 import javax.swing.JComponent;
@@ -44,6 +45,14 @@ final class TrendChart extends JComponent {
         return buckets.stream().allMatch(b -> b.rate().total() == 0);
     }
 
+    private boolean counted(Bucket b) {
+        return !b.from().isAfter(today);
+    }
+
+    private boolean holdsToday(Bucket b) {
+        return !today.isBefore(b.from()) && !today.isAfter(b.to());
+    }
+
     private static String md(LocalDate d) {
         return d.getMonthValue() + "/" + d.getDayOfMonth();
     }
@@ -79,10 +88,15 @@ final class TrendChart extends JComponent {
         g.drawLine(x0, y0 - 6, x0, y1);
         g.drawLine(x0, y1, x1, y1);
 
-        // 아래 날짜.
+        // 아래 날짜. 오늘 칸은 알약을 깐다.
         for (int i = 0; i < buckets.size(); i++) {
             Bucket b = buckets.get(i);
             int cx = (int) (x0 + col * (i + 0.5));
+            if (holdsToday(b)) {
+                int pw = (int) Math.min(col - 6, 58);
+                g.setColor(Theme.NAV_PILL);
+                g.fill(new RoundRectangle2D.Double(cx - pw / 2.0, y1 + 4, pw, BOTTOM - 6, 14, 14));
+            }
             String top;
             String bottom;
             Color bottomInk = Theme.INK;
@@ -95,11 +109,12 @@ final class TrendChart extends JComponent {
                 bottom = "(" + WEEK.charAt(dow - 1) + ")";
                 bottomInk = dow == 6 ? Theme.SATURDAY : dow == 7 ? Theme.SUNDAY : Theme.INK;
             }
+            boolean later = !counted(b);
             g.setFont(Theme.font(12));
             fm = g.getFontMetrics();
-            g.setColor(Theme.INK);
+            g.setColor(later ? Theme.INK_DIM : Theme.INK);
             g.drawString(top, cx - fm.stringWidth(top) / 2, y1 + 4 + fm.getAscent() + 2);
-            g.setColor(bottomInk);
+            g.setColor(later ? fade(bottomInk) : bottomInk);
             g.drawString(bottom, cx - fm.stringWidth(bottom) / 2, y1 + 4 + fm.getAscent() * 2 + 5);
         }
         g.dispose();
@@ -107,5 +122,9 @@ final class TrendChart extends JComponent {
 
     private static int yOf(int percent, int y0, int y1) {
         return (int) Math.round(y1 - (y1 - y0) * percent / 100.0);
+    }
+
+    private static Color fade(Color c) {
+        return new Color(c.getRed(), c.getGreen(), c.getBlue(), 102);
     }
 }
