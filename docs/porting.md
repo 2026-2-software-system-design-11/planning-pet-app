@@ -154,6 +154,7 @@
 | S11b | 트레이 아이콘, 일정 시작 알림 | `Tray`의 30초 알림, 알림 누르기, 메뉴, 아이콘 달기, `MainScreen.showDay`, `Main`의 `setQuit`, `SingleInstance` 부르기(#524) | 17번, 24번, 25번(프로토타입 기준 없음) | [docs/porting/tray.md](porting/tray.md) |
 | S11c | 창 닫기와 실행 잇기 | `AppWindow.close`와 창 닫기 잇기, `Tray.notice`, `Main`의 `--autostart`, macOS Cmd+Q(#537) | 15번(T-BRF-3), 25번(프로토타입 기준 없음) | [docs/porting/tray.md](porting/tray.md) |
 | C1a | 쳐 넣은 걸리는 시간 읽기 | `schedule.model.Typed`의 `Read`(값, 칸 아래 글, 옮길 날 수)와 `rejected`, `MINUTES_BAD`, `minutes`(숫자와 "분", "{시}시간", "{시}시간 {분}분", "{시}시간 반", 소수 시간, "반시간", 10과 720 끝값, 5분 맞춤)(#631). 시작 시각은 C1b, 칸 아래 글은 C1c, C1d, 두 창에 잇기는 C1e, C1f | 32번 T-TYPE-1~T-TYPE-4 | [docs/porting/typed.md](porting/typed.md) |
+| C1b | 쳐 넣은 시작 시각 읽기 | `Typed`의 `START_BAD`, `start(text, day, due)`(채워 보이기 먼저, "(다음 날)" 꼬리, 콜론 시각과 콜론 없는 숫자, 앞에 0 없는 1~8시의 오후와 그 글, 5분 맞춤이 날을 넘지 않음, 하루 끝 03:55(다음 날), 때 말, "오전 12시"와 "오전 14시"의 글, "밤 4시"와 "밤 5시"의 옮길 날 1과 그 글, 달이 바뀌면 달을 붙임, 마감 다음 날이면 03:55와 마감 글), 채워 보일 값 `fill`(#632). 칸 아래 글은 C1c, C1d, 두 창에 잇기는 C1e, C1f | 32번 T-TYPE-5~T-TYPE-12 | [docs/porting/typed.md](porting/typed.md) |
 | C1 | 칸에 쳐 넣기 | `Typed` | 32번 | [docs/porting/typed.md](porting/typed.md) |
 | C2 | 끌어 놓기와 되돌리기 | `TaskBook.placeAt`, `dropRange`, `dropStart`, `TaskController.placeAt`, `undoPlace` | 4번의 끌어 놓기 | `docs/porting/drag.md` |
 | C3 | 설정 "목록 누르기" | `SettingsController.setListClickTime`, `TaskRows` | 데이터 절 `listClickTime` | `docs/porting/list-click.md` |
