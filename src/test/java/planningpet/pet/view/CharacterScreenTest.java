@@ -18,6 +18,7 @@ import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
+import planningpet.common.view.Images;
 import planningpet.common.view.Pill;
 import planningpet.common.view.Snap;
 import planningpet.common.view.ThemeOn;
@@ -206,6 +207,13 @@ class CharacterScreenTest {
         assertEquals(113, CharacterScreen.drawnHeight(cat, 222));
         // 방 그림, 러그, 펫, 털실 공, 하트를 그려도 멈추지 않고 무대 가운데가 칠해진다(그림 비교는 하지 않는다).
         assertTrue(Snap.paint(screen().stage, 400, 300).getRGB(200, 150) >>> 24 > 0);
+    }
+
+    /** 방 그림은 넘치는 높이의 65%를 위에서 자른다. 프로토타입과 일부러 다름(docs/porting.md 4절 S8c2, 디자인 시스템 6절). */
+    @Test
+    void eChr12RoomCropsTop() {
+        assertEquals(new Rectangle(0, -65, 600, 400), Images.coverBox(Images.ROOM, 0, 0, 600, 300, CharacterScreen.ROOM_TOP));
+        assertEquals(new Rectangle(-25, 0, 450, 300), Images.coverBox(Images.ROOM, 0, 0, 400, 300, CharacterScreen.ROOM_TOP));
     }
 
     /** 펫 탭 줄이 왼쪽 열 폭을 나눈다. 프로토타입과 일부러 다름(docs/porting.md 4절 S8e). 304는 최소 창의 왼쪽 열 폭이다. */

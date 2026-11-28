@@ -85,6 +85,16 @@ class ImagesTest {
         assertEquals("0 0 7 4", painted(g -> Images.cover(g, solid(3, 2), 0, 0, 7, 5)));
     }
 
+    /** 넘치는 높이의 몫만큼 위를 자르고 곱한 값은 0 쪽으로 버린다. 가로로 넘치는 그림은 몫과 관계없이 가운데다. */
+    @Test
+    void eImg6CoverTop() {
+        assertEquals("5 4 14 23", painted(g -> Images.cover(g, solid(10, 20), 5, 10, 10, 10, 0.65)));
+        assertEquals("5 5 14 24", painted(g -> Images.cover(g, solid(10, 20), 5, 10, 10, 10, 0.5)));
+        assertEquals("5 10 14 29", painted(g -> Images.cover(g, solid(10, 20), 5, 10, 10, 10, 0)));
+        assertEquals("5 0 14 19", painted(g -> Images.cover(g, solid(10, 20), 5, 10, 10, 10, 1)));
+        assertEquals("5 5 24 14", painted(g -> Images.cover(g, solid(20, 10), 10, 5, 10, 10, 0.65)));
+    }
+
     /** fit은 상자 안 가운데, fitBottom은 가로 가운데에 아래로 붙인다. 맞춘 크기와 남는 몫은 버림한다. */
     @Test
     void eImg4FitAndFitBottom() {

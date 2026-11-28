@@ -51,6 +51,11 @@ final class CharacterScreen extends JPanel {
     final JPanel petTabs = new JPanel(new GridLayout(1, 0, 8, 0));
     /** 자세 다섯 칸(D-50 차례). */
     final JPanel poses = new JPanel(new GridLayout(1, Pose.values().length, 10, 0));
+    /**
+     * 방 그림의 넘치는 높이에서 위로 자르는 몫(디자인 시스템 6절). 프로토타입과 일부러 다름: 프로토타입 캐릭터 창은 가운데(0.5)를
+     * 기준으로 자른다(docs/porting.md 4절 S8c2).
+     */
+    static final double ROOM_TOP = 0.65;
     /** 아직 적용하지 않은 장신구(D-51). draftKind의 펫 것이다. */
     final Map<Slot, WearId> draft = new EnumMap<>(Slot.class);
     private PetKind draftKind;
@@ -127,7 +132,7 @@ final class CharacterScreen extends JPanel {
                 int w = getWidth();
                 g.clip(new RoundRectangle2D.Double(0, 0, w, getHeight(), Theme.IMAGE_RADIUS, Theme.IMAGE_RADIUS));
                 if (Images.ROOM != null) {
-                    Images.cover(g, Images.ROOM, 0, 0, w, getHeight());
+                    Images.cover(g, Images.ROOM, 0, 0, w, getHeight(), ROOM_TOP);
                 }
                 PetState p = data.activePet();
                 int ground = ground(getHeight());
