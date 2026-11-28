@@ -2,21 +2,47 @@ package planningpet.stats.view;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.Component;
+import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
+import javax.swing.Icon;
 
 /**
  * 통계 화면만 쓰는 그림. 아이콘은 common.view.Icons와 같이 24 칸 격자에 둥근 선으로 그리고 크기만큼 늘린다(디자인 시스템 9절).
  * 디자인 시스템 9절 표에 없는 통계만의 그림이라 Icons에 넣지 않고 따로 둔다(docs/porting/stats-screen.md S9a).
  */
 public final class StatsArt {
+    /** 셀 일정이 없을 때 카드에 쓰는 말(05 통계, D-55). */
+    static final String NONE = "아직 셀 일정이 없어요";
+
     /** 그림의 종류. 카드 제목의 과녁, 원 조각, 화살표 둘과 "?" 원, 기간 꺾쇠 둘, 미완료 일정 줄의 고리다. */
     enum Kind { TARGET, PIE, SWAP, HELP, LEFT, RIGHT, RING }
 
     private StatsArt() {
+    }
+
+    /** Swing 부품에 붙이는 아이콘. */
+    static Icon icon(Kind kind, int size, Color color) {
+        return new Icon() {
+            @Override
+            public void paintIcon(Component c, Graphics g, int x, int y) {
+                draw((Graphics2D) g, kind, x, y, size, color);
+            }
+
+            @Override
+            public int getIconWidth() {
+                return size;
+            }
+
+            @Override
+            public int getIconHeight() {
+                return size;
+            }
+        };
     }
 
     /** (x, y)에서 size 크기로 그린다. 부르는 쪽의 그래픽 설정은 바꾸지 않는다. */
@@ -84,5 +110,12 @@ public final class StatsArt {
             p.lineTo(xy[i], xy[i + 1]);
         }
         return p;
+    }
+
+    /** 통계 부품이 같이 쓰는 매끄럽게 그리기 설정. 받은 그래픽에 건다. */
+    static void smooth(Graphics2D g) {
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
     }
 }

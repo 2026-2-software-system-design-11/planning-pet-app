@@ -1,5 +1,6 @@
 package planningpet.stats.view;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -12,7 +13,9 @@ import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.util.EnumSet;
 import java.util.Map;
+import javax.swing.Icon;
 import org.junit.jupiter.api.Test;
+import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 
 /** 통계 화면만 쓰는 그림. 번호는 docs/porting/stats-screen.md S9a 2절. 그림을 프로토타입과 견주지 않고 칠한 상자와 색을 본다. */
@@ -109,5 +112,34 @@ class StatsArtTest {
         assertEquals(before, g.getTransform());
         assertSame(aa, g.getRenderingHint(RenderingHints.KEY_ANTIALIASING));
         g.dispose();
+    }
+
+    @Test
+    void eSart3SmoothSetsHintsOnGiven() {
+        Graphics2D g = new BufferedImage(4, 4, BufferedImage.TYPE_INT_ARGB).createGraphics();
+        StatsArt.smooth(g);
+        assertSame(RenderingHints.VALUE_ANTIALIAS_ON, g.getRenderingHint(RenderingHints.KEY_ANTIALIASING));
+        assertSame(RenderingHints.VALUE_TEXT_ANTIALIAS_ON, g.getRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING));
+        assertSame(RenderingHints.VALUE_STROKE_PURE, g.getRenderingHint(RenderingHints.KEY_STROKE_CONTROL));
+        g.dispose();
+    }
+
+    @Test
+    void eSart4IconSizeAndPlace() {
+        for (StatsArt.Kind k : StatsArt.Kind.values()) {
+            Icon icon = StatsArt.icon(k, 20, Theme.MINT_DEEP);
+            assertEquals(20, icon.getIconWidth());
+            assertEquals(20, icon.getIconHeight());
+            BufferedImage painted = new BufferedImage(30, 30, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = painted.createGraphics();
+            icon.paintIcon(null, g, 6, 4);
+            g.dispose();
+            BufferedImage want = new BufferedImage(30, 30, BufferedImage.TYPE_INT_ARGB);
+            g = want.createGraphics();
+            StatsArt.draw(g, k, 6, 4, 20, Theme.MINT_DEEP);
+            g.dispose();
+            assertArrayEquals(Snap.pixels(want), Snap.pixels(painted), k.toString());
+        }
+        assertEquals(0, StatsArt.icon(StatsArt.Kind.RING, 0, Theme.MINT_DEEP).getIconWidth());
     }
 }
