@@ -18,7 +18,7 @@ import planningpet.stats.model.Rate;
  * "(끝낸 수 / 셀 일정 수)"를 쓴다. 크기 셈은 테스트가 보도록 static으로 뺐다(docs/porting/stats-screen.md S9b).
  */
 final class Donut extends JComponent {
-    private Rate rate = new Rate(0, 0);
+    Rate rate = new Rate(0, 0);
 
     Donut() {
         setPreferredSize(new Dimension(180, 180));

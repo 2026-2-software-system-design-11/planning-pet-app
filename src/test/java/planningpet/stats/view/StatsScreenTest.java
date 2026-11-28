@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static planningpet.schedule.model.Tasks.d;
+import static planningpet.schedule.model.Tasks.task;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -11,22 +13,38 @@ import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import java.util.List;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import planningpet.app.model.Apps;
 import planningpet.common.view.Card;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
+import planningpet.schedule.model.Category;
+import planningpet.schedule.model.Task;
+import planningpet.stats.model.Rate;
 
-/** 통계 화면 틀. 번호는 docs/porting/stats-screen.md S9h 2절. 그림을 견주지 않고 배치, 글, 점 색을 본다. */
+/** 통계 화면. 번호는 docs/porting/stats-screen.md S9h, S9i 2절. 그림을 견주지 않고 배치, 글, 점 색, 부품이 받은 값을 본다. */
 @ExtendWith(ThemeOn.class)
 class StatsScreenTest {
+    /** 일정 tasks가 있는 앱 데이터의 화면. 지금은 11-17(화) 12:00, 한 주 시작 월요일이다. 값은 refresh 뒤에 들어간다. */
+    private static StatsScreen open(Task... tasks) {
+        return new StatsScreen(Apps.data("2026-11-17T12:00", tasks));
+    }
+
+    /** 06 29번 T-STAT-1의 일정: 11-16 끝낸 할 일(운동), 11-16 할 일(기타), 11-17 할 일, 11-18 할 일. */
+    private static Task[] stat1() {
+        return new Task[] {task("a", d(16)).category(Category.EXERCISE).done(d(16)).task(), task("b", d(16)).task(),
+            task("c", d(17)).task(), task("d", d(18)).task()};
+    }
+
     /** 카드 판 w x h의 화면(여백 8, 8, 8, 12)을 창 없이 배치한다. */
     private static StatsScreen screen(int w, int h) {
-        StatsScreen s = new StatsScreen();
+        StatsScreen s = open();
         Snap.layOut(s, w + 20, h + 16);
         return s;
     }
@@ -58,7 +76,7 @@ class StatsScreenTest {
         StatsScreen big = screen(1200, 800);
         Rectangle[] wide = {new Rectangle(8, 8, 534, 423), new Rectangle(554, 8, 653, 423),
             new Rectangle(8, 443, 534, 364), new Rectangle(554, 443, 653, 364)};
-        StatsScreen none = new StatsScreen();
+        StatsScreen none = open();
         assertDoesNotThrow(() -> Snap.layOut(none, 0, 0));
         for (int i = 0; i < 4; i++) {
             assertEquals(small[i], cards(s)[i].getBounds());
@@ -71,7 +89,7 @@ class StatsScreenTest {
 
     @Test
     void E_SBOARD_2_titleRows() {
-        StatsScreen s = new StatsScreen();
+        StatsScreen s = open();
         String[] names = {"계획 달성률", "날짜별 일정 완료 추이", "일정 유형별 달성률", "주간과 월간 요약"};
         String[] helps = {StatsScreen.HELP_RATE, StatsScreen.HELP_TREND, StatsScreen.HELP_KIND, StatsScreen.HELP_SUM};
         for (int i = 0; i < 4; i++) {
@@ -112,7 +130,7 @@ class StatsScreenTest {
 
     @Test
     void E_SBOARD_4_donutAndRows() {
-        StatsScreen s = new StatsScreen();
+        StatsScreen s = open();
         Container rows = s.doneRow.getParent();
         Snap.layOut(s.rateData, 317, 204);
         assertEquals(new Rectangle(0, 23, 158, 158), s.donut.getBounds());
@@ -151,5 +169,17 @@ class StatsScreenTest {
         for (Card c : cards(s)) {
             assertEquals(255, img.getRGB(c.getX() + 30, c.getY() + c.getHeight() - 30) >>> 24);
         }
+    }
+
+    @Test
+    void T_STAT_1_valuesOfThisWeek() {
+        StatsScreen s = open(stat1());
+        s.refresh();
+        assertEquals(new Rate(1, 2), s.donut.rate);
+        assertEquals("50%", Donut.percent(s.donut.rate));
+        assertEquals("(1 / 2)", Donut.count(s.donut.rate));
+        assertEquals(List.of("1개", "1개", "2개"), List.of(s.doneRow.value, s.leftRow.value, s.totalRow.value));
+        assertTrue(s.rateData.isVisible());
+        assertFalse(s.rateEmpty.isVisible());
     }
 }
