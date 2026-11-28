@@ -1,6 +1,7 @@
 package planningpet.schedule.model;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -197,6 +198,43 @@ public final class TaskBook {
     }
 
     /**
+     * 06 4번 끌어 놓기의 놓을 시작(D-99). 놓은 자리의 앱 하루 분을 30분 단위로 내리고(음수는 0), 끝이 28:00을 넘으면 끝이 28:00인
+     * 가장 늦은 자리로 당긴다.
+     */
+    public int dropStart(int minute, int durationMinutes) {
+        return Math.min(Math.max(0, minute) / 30 * 30, Task.DAY_END - durationMinutes);
+    }
+
+    /**
+     * 06 4번 끌어 놓기의 놓을 날(D-99). 첫날은 today이고 기간 할 일은 기간 첫날이 today보다 뒤면 그 첫날이다. 기간 할 일이면
+     * [첫날, 마감] 둘, 아니면 [첫날] 하나다. 마감이 지난 기간 할 일은 첫날이 마감보다 뒤라 놓을 날이 없다.
+     */
+    public List<LocalDate> dropRange(Task task, LocalDate today) {
+        if (!task.period()) {
+            return List.of(today);
+        }
+        LocalDate from = task.getStartDay().isAfter(today) ? task.getStartDay() : today;
+        return List.of(from, task.getDueDate());
+    }
+
+    /**
+     * 06 4번 끌어 놓기(D-99). 날짜를 day로 옮기고 앱 하루의 분 start를 시작 시각으로 넣는다(24:00부터는 다음 날, D-77). 걸리는 시간,
+     * 기간 첫날, 마감은 그대로다. THIS_AND_AFTER면 원래 날짜와 같거나 뒤인 끝내지 않은 사본에 시작 시각과 걸리는 시간만 넣고 날짜는
+     * 놓은 사본만 옮긴다(D-42). 놓을 수 있는 날인지는 부르는 쪽이 dropRange로 본다(07 seq-uc05-drag 1f).
+     */
+    public void placeAt(Task task, LocalDate day, int start, EditScope scope) {
+        LocalDate originalDate = task.getDate();
+        task.setDate(day);
+        task.setStart(LocalTime.of(start % Task.DAY / 60, start % 60), start >= Task.DAY);
+        if (scope == EditScope.THIS_AND_AFTER) {
+            for (Task t : laterCopies(task, originalDate)) {
+                t.setStart(task.getStartTime(), task.isNextDay());
+                t.setDurationMinutes(task.getDurationMinutes());
+            }
+        }
+    }
+
+    /**
      * 06 5번. ONLY_THIS는 task만, THIS_AND_AFTER는 같은 반복에서 날짜가 같거나 뒤인 끝내지 않은 사본도 지운다(끝낸 사본은 남긴다,
      * D-42). 받은 보상은 그대로 두고, 보상을 받았던 일정은 deletedRewarded에 남긴다(D-19).
      */
@@ -344,8 +382,8 @@ public final class TaskBook {
         return due == null ? null : "~" + due.getMonthValue() + "/" + due.getDayOfMonth() + "까지";
     }
 
-    /** 앱 하루의 분 start부터 end까지의 시각 글(timeText의 꼴). 겹침 물음 글(Overlap)도 쓴다. */
-    static String span(int start, int end) {
+    /** 앱 하루의 분 start부터 end까지의 시각 글(timeText의 꼴). 겹침 물음 글(Overlap)과 끄는 상자 글(C2d)도 쓴다. */
+    public static String span(int start, int end) {
         if (start >= Task.DAY) {
             return Task.hhmm(start) + "~" + Task.hhmm(end) + "(다음 날)";
         }
