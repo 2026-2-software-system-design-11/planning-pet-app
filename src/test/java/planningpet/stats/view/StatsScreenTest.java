@@ -13,12 +13,15 @@ import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import java.time.DayOfWeek;
 import java.util.List;
+import java.util.Map;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.common.view.Card;
 import planningpet.common.view.Snap;
@@ -253,5 +256,57 @@ class StatsScreenTest {
         s.step(1);
         s.setMonthly(true);
         assertEquals("2026년 12월", text(s));
+    }
+
+    @Test
+    void T_STAT_6_emptyTextInFourPlaces() {
+        StatsScreen s = open();
+        s.refresh();
+        assertTrue(s.rateEmpty.isVisible());
+        assertFalse(s.rateData.isVisible());
+        assertTrue(s.trend.empty());
+        assertEquals(Map.of(), s.kinds.rates);
+        assertEquals(new Rate(0, 0), s.weekBox.rate);
+        assertEquals(new Rate(0, 0), s.monthBox.rate);
+    }
+
+    @Test
+    void T_STAT_9_previousWeekIsEmpty() {
+        StatsScreen s = open(task("P", d(9)).period(d(9), d(16)).task(), task("Q", d(16)).period(d(16), d(22)).task(),
+                task("R", d(10)).period(d(10), d(20)).done(d(16)).task());
+        s.refresh();
+        assertEquals(new Rate(1, 2), s.donut.rate);
+        assertTrue(s.rateData.isVisible());
+        s.step(-1);
+        assertEquals("11/9 ~ 11/15", text(s));
+        assertEquals(new Rate(0, 0), s.donut.rate);
+        assertTrue(s.rateEmpty.isVisible());
+    }
+
+    @Test
+    void T_STAT_10_sundayStart() {
+        AppData data = Apps.data("2026-11-17T12:00");
+        data.setWeekStart(DayOfWeek.SUNDAY);
+        StatsScreen s = new StatsScreen(data);
+        s.refresh();
+        assertEquals("11/15 ~ 11/21", text(s));
+        assertEquals(7, s.trend.buckets.size());
+        s.setMonthly(true);
+        assertEquals("2026년 11월", text(s));
+        assertEquals(5, s.trend.buckets.size());
+    }
+
+    @Test
+    void E_SPER_5_weekStartChangeMovesTheWeek() {
+        AppData data = Apps.data("2026-11-17T12:00");
+        StatsScreen s = new StatsScreen(data);
+        StatsScreen m = new StatsScreen(data);
+        m.setMonthly(true);
+        data.setWeekStart(DayOfWeek.SUNDAY);
+        s.refresh();
+        m.refresh();
+        assertEquals("11/15 ~ 11/21", text(s));
+        assertEquals(DayOfWeek.SUNDAY, s.period().from().getDayOfWeek());
+        assertEquals("2026년 11월", text(m));
     }
 }

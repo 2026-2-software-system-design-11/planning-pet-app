@@ -22,7 +22,7 @@ final class SummaryBox extends JComponent {
     private final boolean monthly;
     private String name = "";
     private String range = "";
-    private Rate rate = new Rate(0, 0);
+    Rate rate = new Rate(0, 0);
     private int points;
 
     SummaryBox(boolean monthly) {

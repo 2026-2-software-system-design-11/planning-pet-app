@@ -43,7 +43,7 @@ final class TrendChart extends JComponent {
     /** 말풍선 꼬리 길이. */
     private static final int TAIL = 8;
 
-    private List<Bucket> buckets = List.of();
+    List<Bucket> buckets = List.of();
     /** 앱 날(06 1번). set 전에는 칸이 없어 읽지 않는다. */
     private LocalDate today;
     private boolean monthly;
