@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import javax.swing.JOptionPane;
 import javax.swing.JToggleButton;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,18 +24,26 @@ import planningpet.pet.model.Slot;
 import planningpet.pet.model.WearId;
 
 /**
- * 캐릭터 창의 꾸미기 탭. 번호는 docs/porting/character.md S8g 2절. 고양이 나비(기본 목걸이)를 고른 앱 데이터에서 시작한다.
+ * 캐릭터 창의 꾸미기 탭과 꾸미기 적용 확인 창. 번호는 docs/porting/character.md S8g 2절과 S8g2 2절. 고양이 나비(기본 목걸이)를 고른
+ * 앱 데이터에서 시작하고, 물음 창은 띄우지 않고 answer를 고른 것으로 본다.
  */
 @ExtendWith(ThemeOn.class)
 class CharacterDressTest {
     final AppData data = Apps.data("2026-11-18T10:00");
     final MemoryStore store = new MemoryStore();
     final List<String> errors = new ArrayList<>();
+    /** 물음 창마다 받은 제목과 글. */
+    final List<String> asked = new ArrayList<>();
+    int answer;
 
     /** 고양이 경험치를 exp로 두고 창 안을 만든다. 레벨 1은 0, 3은 130, 10은 1600이다(D-20). */
     CharacterScreen screen(int exp) {
         data.activePet().setExp(exp);
         CharacterScreen s = new CharacterScreen(data, new PetController(data, new AppController(data, store, errors::add)));
+        s.ask = (title, pane) -> {
+            asked.add(title + " " + pane.getMessage());
+            return answer;
+        };
         s.refresh();
         return s;
     }
@@ -143,5 +152,33 @@ class CharacterDressTest {
         s.apply.doClick(0);
         assertEquals(Map.of(Slot.NECK, WearId.BASIC_NECKLACE, Slot.HAT, WearId.STRAW_HAT, Slot.CLOTHES, WearId.SCARF),
                 data.activePet().getWear());
+    }
+
+    @Test
+    void eLeave1SameAsksNothing() {
+        CharacterScreen s = screen(130);
+        assertTrue(s.confirmLeave());
+        card(s, 1).doClick(0);
+        card(s, 1).doClick(0);
+        card(s, 0).doClick(0);
+        assertTrue(s.confirmLeave());
+        assertEquals(List.of(), asked);
+    }
+
+    @Test
+    void eLeave2ApplyAndGoOn() {
+        CharacterScreen s = screen(130);
+        card(s, 1).doClick(0);
+        assertTrue(s.confirmLeave());
+        assertEquals(List.of("꾸미기 입혀 본 장신구를 적용할까요?"), asked);
+        assertEquals(List.of(1, Map.of(Slot.NECK, WearId.RIBBON_NECKLACE)), List.of(store.saves, data.activePet().getWear()));
+    }
+
+    @Test
+    void eLeave7PaneContent() {
+        JOptionPane pane = CharacterScreen.leavePane();
+        assertEquals(List.of("꾸미기", "입혀 본 장신구를 적용할까요?", JOptionPane.QUESTION_MESSAGE, "적용"),
+                List.of(CharacterScreen.LEAVE, pane.getMessage(), pane.getMessageType(), pane.getInitialValue()));
+        assertEquals(List.of("적용", "버리기", "취소"), Arrays.asList(pane.getOptions()));
     }
 }

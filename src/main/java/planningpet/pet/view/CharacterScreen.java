@@ -15,17 +15,21 @@ import java.awt.GridLayout;
 import java.awt.RenderingHints;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.ToIntBiFunction;
 import java.util.stream.Collectors;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
@@ -136,6 +140,16 @@ final class CharacterScreen extends JPanel {
     final JButton apply = new JButton("꾸미기 적용");
     final JLabel stateText = new JLabel();
     final JLabel infoText = new JLabel();
+    /** 꾸미기 적용 확인 창의 제목(05). */
+    static final String LEAVE = "꾸미기";
+    /** 제목과 내용으로 물음 창을 띄우고 고른 단추의 번호를 돌려준다(창을 닫으면 -1). 검사가 바꿔 끼운다. */
+    ToIntBiFunction<String, JOptionPane> ask = (title, pane) -> {
+        JDialog dialog = pane.createDialog(this, title);
+        pane.selectInitialValue();
+        dialog.setVisible(true);
+        dialog.dispose();
+        return Arrays.asList(pane.getOptions()).indexOf(pane.getValue());
+    };
 
     CharacterScreen(AppData data, PetController pets) {
         super(new BorderLayout());
@@ -289,6 +303,36 @@ final class CharacterScreen extends JPanel {
             }
         }
         return "";
+    }
+
+    /**
+     * D-61: 입혀 본 장신구가 저장된 것과 다르면 적용, 버리기, 취소를 묻는다. 창을 닫거나 다른 펫을 고르기 전에 부른다. 하던 일을 이어도
+     * 되면 true다. 취소, 물음 창 닫기, 적용의 저장 실패면 false이고 입혀 본 것을 그대로 둔다.
+     */
+    boolean confirmLeave() {
+        PetState p = data.activePet();
+        if (draft.equals(p.getWear())) {
+            return true;
+        }
+        int answer = ask.applyAsInt(LEAVE, leavePane());
+        if (answer == 0) {
+            pets.applyWear(p.getKind(), new EnumMap<>(draft));
+            return draft.equals(data.activePet().getWear());
+        }
+        if (answer == 1) {
+            draft.clear();
+            draft.putAll(p.getWear());
+            refresh();
+            return true;
+        }
+        return false;
+    }
+
+    /** 꾸미기 적용 확인 창의 내용(05). 처음 단추는 적용이다(계획 Q4). */
+    static JOptionPane leavePane() {
+        String[] options = {"적용", "버리기", "취소"};
+        return new JOptionPane("입혀 본 장신구를 적용할까요?", JOptionPane.QUESTION_MESSAGE, JOptionPane.DEFAULT_OPTION, null, options,
+                options[0]);
     }
 
     /** width 폭의 이름 줄에서 단추, 발자국과 그 사이, 띄움 8, 작은 종류를 뺀 폭에 이름을 맞춘다. */
