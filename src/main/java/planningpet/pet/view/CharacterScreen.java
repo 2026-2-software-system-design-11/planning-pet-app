@@ -2,6 +2,7 @@ package planningpet.pet.view;
 
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
+import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -47,7 +48,7 @@ import planningpet.shop.model.ItemId;
 
 /**
  * 캐릭터 창 안(05 캐릭터 창, D-47~D-51, D-58). 큰 카드에 왼쪽 열(펫 탭, 방 속 큰 펫과 화살표, 자세 다섯 칸)과 오른쪽 카드(이름,
- * 레벨, 친밀도, 경험치, 성장 단계)를 둔다. 데이터가 바뀌면 다시 그린다(docs/porting/character.md S8e, S8e2, S8f).
+ * 레벨, 친밀도, 경험치, 성장 단계, 상태와 꾸미기와 정보 탭)를 둔다. 데이터가 바뀌면 다시 그린다(docs/porting/character.md S8e, S8e2, S8f).
  */
 final class CharacterScreen extends JPanel {
     private final AppData data;
@@ -98,6 +99,15 @@ final class CharacterScreen extends JPanel {
     final Bar expBar = new Bar(0, 12);
     /** 성장 단계 그림(D-50). */
     final JComponent stages = growth();
+    /** 상태, 꾸미기, 정보 탭(05 캐릭터 창 5번). 탭 글이 내용 판의 이름이다. */
+    final Pill[] tabs = {new Pill("상태", Icons.Kind.CHART, 14), new Pill("꾸미기", Icons.Kind.SHIRT, 14),
+        new Pill("정보", Icons.Kind.INFO, 14)};
+    private final CardLayout tabCards = new CardLayout();
+    private final JPanel tabBody = new JPanel(tabCards);
+    /** 꾸미기 탭의 내용 판. 칸 목록과 장신구 카드는 S8g가 넣는다. */
+    final JPanel dress = new JPanel(new BorderLayout());
+    final JLabel stateText = new JLabel();
+    final JLabel infoText = new JLabel();
 
     CharacterScreen(AppData data, PetController pets) {
         super(new BorderLayout());
@@ -143,8 +153,60 @@ final class CharacterScreen extends JPanel {
         growthCard.add(stages, BorderLayout.CENTER);
         upper.add(growthCard, BorderLayout.CENTER);
         right.add(upper, BorderLayout.NORTH);
+        right.add(lower(), BorderLayout.CENTER);
         right.setPreferredSize(new Dimension(420, 0));
         return right;
+    }
+
+    /** 탭 줄과 그 아래 고른 탭의 내용. 처음은 상태 탭이다. */
+    private JComponent lower() {
+        ButtonGroup group = new ButtonGroup();
+        JPanel tabRow = new JPanel(new GridLayout(1, 3, 8, 0));
+        for (Pill t : tabs) {
+            group.add(t);
+            tabRow.add(t);
+            t.addActionListener(e -> tabCards.show(tabBody, t.getText()));
+        }
+        tabs[0].setSelected(true);
+        tabBody.add(text(stateText), "상태");
+        tabBody.add(dress, "꾸미기");
+        tabBody.add(text(infoText), "정보");
+        tabCards.show(tabBody, "상태");
+        JPanel lower = new JPanel(new BorderLayout(0, 10));
+        lower.add(tabRow, BorderLayout.NORTH);
+        lower.add(tabBody, BorderLayout.CENTER);
+        return lower;
+    }
+
+    private static JComponent text(JLabel l) {
+        l.setFont(Theme.font(14));
+        l.setVerticalAlignment(SwingConstants.TOP);
+        l.setBorder(BorderFactory.createEmptyBorder(6, 8, 0, 8));
+        return l;
+    }
+
+    /**
+     * 캐릭터 창을 열 때 부른다(D-58). 입혀 보던 장신구를 버리고 저장된 것에서 시작한다. 늘 상태 탭으로 열고, dress(장신구 칸,
+     * "{이름} 꾸미기")면 꾸미기 탭으로 연다(D-93).
+     */
+    void opened(boolean dress) {
+        draftKind = null;
+        Pill tab = tabs[dress ? 1 : 0];
+        if (!tab.isSelected()) {
+            tab.doClick(0);
+        }
+        refresh();
+        Theme.clear(this);
+    }
+
+    /** 지금 고른 탭 이름(상태, 꾸미기, 정보). */
+    String tab() {
+        for (Pill t : tabs) {
+            if (t.isSelected()) {
+                return t.getText();
+            }
+        }
+        return "";
     }
 
     /** 성장 단계: 같은 앉은 그림의 세 크기를 화살표로 잇고 지금 단계에 연민트 바탕을 깐다(D-50). 저장된 장신구로 그린다. */

@@ -10,6 +10,7 @@ import java.awt.Dimension;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -315,5 +316,37 @@ class CharacterScreenTest {
         assertEquals(List.of(false, false, true), paleCells(s));
         assertEquals(new Dimension(0, 84), s.stages.getPreferredSize());
         assertEquals("레벨 1~3, 4~6, 7~10에서 자라요", s.stages.getToolTipText());
+    }
+
+    /** 탭 글, 고른 탭, 보이는 내용 판(상태 글, 꾸미기 판, 정보 글 차례). */
+    static String tabs3(CharacterScreen s) {
+        return Arrays.stream(s.tabs).map(t -> t.getText() + (t.isSelected() ? "*" : "")).toList() + " " + s.tab() + " "
+                + List.of(s.stateText.isVisible(), s.dress.isVisible(), s.infoText.isVisible());
+    }
+
+    @Test
+    void eChr19SwitchTabs() {
+        CharacterScreen s = screen();
+        assertEquals("[상태*, 꾸미기, 정보] 상태 [true, false, false]", tabs3(s));
+        s.tabs[2].doClick(0);
+        assertEquals("[상태, 꾸미기, 정보*] 정보 [false, false, true]", tabs3(s));
+        s.tabs[1].doClick(0);
+        assertEquals("[상태, 꾸미기*, 정보] 꾸미기 [false, true, false]", tabs3(s));
+        s.tabs[0].doClick(0);
+        assertEquals("[상태*, 꾸미기, 정보] 상태 [true, false, false]", tabs3(s));
+    }
+
+    @Test
+    void eChr20Opened() {
+        CharacterScreen s = screen();
+        s.tabs[2].doClick(0);
+        s.draft.put(Slot.HAT, WearId.STRAW_HAT);
+        s.opened(false);
+        assertEquals("[상태*, 꾸미기, 정보] 상태 [true, false, false]", tabs3(s));
+        assertEquals(Map.of(Slot.NECK, WearId.BASIC_NECKLACE), s.draft);
+        s.draft.put(Slot.HAT, WearId.STRAW_HAT);
+        s.opened(true);
+        assertEquals("[상태, 꾸미기*, 정보] 꾸미기 [false, true, false]", tabs3(s));
+        assertEquals(Map.of(Slot.NECK, WearId.BASIC_NECKLACE), s.draft);
     }
 }
