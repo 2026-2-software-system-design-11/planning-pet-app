@@ -8,7 +8,7 @@ PR 하나의 크기 한도(1절) 때문에 둘로 나눠 옮긴다. 이 기록(�
 
 - **`Icons`는 창 틀이 쓰는 여덟 종만 옮긴다.** 프로토타입 `App`이 쓰는 것은 메뉴와 화면 머리의 `HOME`, `CALENDAR`, `ROOM`, `CHART`, `GEAR`, 부제 끝과 창 아이콘의 `PAW`, 수치 카드의 `FLAME`, `COIN`이다. 나머지 28종은 그것을 쓰는 화면의 단위가 같은 `Kind`와 `draw`에 더한다(예: 고르는 칸의 `DOWN`은 S4).
 - **창 바탕은 `common.view`의 `Backdrop`에 둔다.** 프로토타입은 `App`의 `root`에 이름 없는 패널로 그렸다. porting.md 1절 표가 창 바탕을 `common.view`에 두므로 이름 있는 패널로 뗀다. 만들 때 사이드바 부품을 받아 그 오른쪽 끝(프로토타입 `navWrap.getX() + navWrap.getWidth()`)으로 구름과 덤불의 크기와 자리를 잰다. 그림 파일은 `src/main/resources/assets/`에 두고 프로토타입과 같은 `/assets/이름.png` 경로로 읽는다([theme.md](theme.md)의 글꼴 파일과 같다). 그림 파일이 없을 때를 검사하려고 `Images.load`와 그림을 받는 `Backdrop` 생성자를 패키지 안에 연다(`Theme.load`와 같은 꼴).
-- **통계 화면의 자는 고양이는 S9가 더한다.** 프로토타입 `root`는 지금 화면이 통계면 구름과 덤불 대신 `StatsScreen.sleepingCat()`을 그린다. `StatsScreen`은 S9가 옮기므로 그 갈래도 S9의 일이다(porting.md 1절 표 S9 줄).
+- **통계 화면의 자는 고양이는 S9([stats-screen.md](stats-screen.md))가 더한다.** 프로토타입 `root`는 지금 화면이 통계면 구름과 덤불 대신 `StatsScreen.sleepingCat()`을 그린다. `StatsScreen`은 S9가 옮기므로 그 갈래도 S9의 일이다(porting.md 1절 표 S9 줄).
 - **그림은 프로토타입이 그린 기준 그림과 픽셀로 맞춰 검사한다.** [theme.md](theme.md)와 같은 방법(`Snap`)이다. 운영체제마다 글자를 그리는 픽셀이 달라 수치 카드의 기준 그림은 빈 글로 그리고, 글이 든 그림은 이 맥에서만 프로토타입과 견줬다.
 
 ## 1. 화면에서 따라 할 단계
