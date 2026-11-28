@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Set;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import planningpet.app.controller.AppController;
@@ -374,5 +375,22 @@ class CharacterScreenTest {
         s.opened(true);
         assertEquals("[상태, 꾸미기*, 정보] 꾸미기 [false, true, false]", tabs3(s));
         assertEquals(Map.of(Slot.NECK, WearId.BASIC_NECKLACE), s.draft);
+    }
+
+    /** 이름이 단추 앞까지 들어가지 않으면 줄이고 툴팁에 전체 이름. 프로토타입과 일부러 다름(docs/porting.md 4절 S8f). 388은 오른쪽 카드 안 폭. */
+    @Test
+    void eChr21LongNameFits() {
+        data.activePet().setName("가나다라마바사아자차");
+        CharacterScreen s = screen();
+        Snap.layOut(s.nameLine, 388, 31);
+        assertEquals("가나다라마바사아자차", s.name.getText());
+        assertEquals(null, s.name.getToolTipText());
+        data.activePet().setName("WWWWWWWWWW");
+        s.refresh();
+        Snap.layOut(s.nameLine, 388, 31);
+        assertTrue(s.name.getText().endsWith("…"), s.name.getText());
+        assertEquals("WWWWWWWWWW", s.name.getToolTipText());
+        Rectangle tag = SwingUtilities.convertRectangle(s.kindTag.getParent(), s.kindTag.getBounds(), s.nameLine);
+        assertTrue(tag.x + tag.width <= s.rename.getX(), tag + " " + s.rename.getBounds());
     }
 }

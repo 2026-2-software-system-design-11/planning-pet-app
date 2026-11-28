@@ -85,6 +85,20 @@ final class CharacterScreen extends JPanel {
     final JLabel name = new JLabel();
     final JLabel kindTag = new JLabel();
     final JButton rename = new JButton("이름 변경");
+    /**
+     * 이름 줄. 이름이 "이름 변경" 단추 앞까지 들어가지 않으면 끝을 "…"로 줄이고 툴팁에 전체 이름을 보인다(Ui.fit, 홈 펫 카드와 같은
+     * 꼴). 프로토타입과 일부러 다름: 프로토타입은 줄이지 않아 10자 안의 넓은 이름("WWWWWWWWWW")이 단추와 13 겹쳤다(docs/porting.md
+     * 4절 S8f). 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
+     */
+    final JPanel nameLine = new JPanel(new BorderLayout()) {
+        @Override
+        public void doLayout() {
+            fitName(getWidth());
+            super.doLayout();
+        }
+    };
+    /** 줄이기 전 이름. */
+    private String fullName = "";
     final JLabel level = new JLabel();
     /** 친밀도 알약의 글(06 27번)과 그 분홍 바탕. */
     final JLabel bond = new JLabel();
@@ -212,6 +226,15 @@ final class CharacterScreen extends JPanel {
         return "";
     }
 
+    /** width 폭의 이름 줄에서 단추, 발자국과 그 사이, 띄움 8, 작은 종류를 뺀 폭에 이름을 맞춘다. */
+    private void fitName(int width) {
+        int room = width - rename.getPreferredSize().width - name.getIcon().getIconWidth() - name.getIconTextGap() - 8
+                - kindTag.getPreferredSize().width;
+        String shown = Ui.fit(fullName, name.getFontMetrics(name.getFont()), room);
+        name.setText(shown);
+        name.setToolTipText(shown.equals(fullName) ? null : fullName);
+    }
+
     /** 성장 단계: 같은 앉은 그림의 세 크기를 화살표로 잇고 지금 단계에 연민트 바탕을 깐다(D-50). 저장된 장신구로 그린다. */
     private JComponent growth() {
         JComponent v = new JComponent() {
@@ -260,9 +283,8 @@ final class CharacterScreen extends JPanel {
         nameRow.add(kindTag);
         JPanel nameWrap = new JPanel(new GridBagLayout());
         nameWrap.add(nameRow);
-        JPanel top = new JPanel(new BorderLayout());
-        top.add(nameWrap, BorderLayout.WEST);
-        top.add(rename, BorderLayout.EAST);
+        nameLine.add(nameWrap, BorderLayout.WEST);
+        nameLine.add(rename, BorderLayout.EAST);
         level.setFont(Theme.heavy(30));
         bond.setFont(Theme.bold(14));
         bond.setForeground(new Color(0xD8414E));
@@ -287,7 +309,7 @@ final class CharacterScreen extends JPanel {
         barWrap.add(expBar, k);
         exp.add(barWrap, BorderLayout.CENTER);
         JPanel head = new JPanel(new GridLayout(0, 1, 0, 2));
-        head.add(top);
+        head.add(nameLine);
         head.add(lv);
         head.add(exp);
         return head;
@@ -441,7 +463,8 @@ final class CharacterScreen extends JPanel {
         }
         poses.revalidate();
         Level lv = Level.of(p.getExp());
-        name.setText(p.getName());
+        fullName = p.getName();
+        name.setText(fullName);
         kindTag.setText(p.getKind().label());
         level.setText("Lv. " + lv.getLevel());
         int percent = Bond.percent(data.getBook().rewardHistory(), p.getKind());
