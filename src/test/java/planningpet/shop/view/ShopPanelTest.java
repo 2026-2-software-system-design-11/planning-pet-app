@@ -1,11 +1,13 @@
 package planningpet.shop.view;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.GridLayout;
@@ -14,8 +16,11 @@ import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import javax.swing.Icon;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,7 +37,10 @@ import planningpet.common.view.ThemeOn;
 import planningpet.shop.controller.ShopController;
 import planningpet.shop.model.ItemId;
 
-/** 나의 방 상점 칸 가운데(분류 탭, 검색 칸, 카드 줄). 번호는 docs/porting/room.md S7e와 S7e2의 2절. 고양이 나비만 있고 포인트와 아이템은 없다. */
+/**
+ * 나의 방 상점 칸(분류 탭, 검색 칸, 카드 줄, 왼쪽 메뉴). 번호는 docs/porting/room.md S7e, S7e2, S7f의 2절. 고양이 나비만 있고 포인트와
+ * 아이템은 없다.
+ */
 @ExtendWith(ThemeOn.class)
 class ShopPanelTest {
     private final AppData data = Apps.data("2026-11-16T10:00");
@@ -261,5 +269,43 @@ class ShopPanelTest {
         assertEquals(Theme.INK_SUB, empty.getForeground());
         assertFalse(shop.prev.isEnabled());
         assertFalse(shop.next.isEnabled());
+    }
+
+    /** 아이콘을 그린 픽셀. 같은 종류, 크기, 색인지 견줄 때 쓴다. */
+    private static int[] drawn(Icon icon) {
+        BufferedImage im = new BufferedImage(icon.getIconWidth(), icon.getIconHeight(), BufferedImage.TYPE_INT_ARGB);
+        icon.paintIcon(null, im.getGraphics(), 0, 0);
+        return Snap.pixels(im);
+    }
+
+    private static void assertIcon(Icons.Kind kind, int size, Color color, Icon icon) {
+        assertArrayEquals(drawn(Icons.icon(kind, size, color)), drawn(icon), kind.name());
+    }
+
+    @Test
+    void E_SHOP_22_menuTabs() {
+        assertEquals(List.of("꾸미기 상점", "보유한 아이템"), List.of(shop.shopMode.getText(), shop.ownedMode.getText()));
+        for (JToggleButton b : List.of(shop.shopMode, shop.ownedMode)) {
+            assertEquals(List.of(Theme.bold(13), SwingConstants.LEFT, 8, new Insets(9, 14, 11, 12)),
+                    List.of(b.getFont(), b.getHorizontalAlignment(), b.getIconTextGap(), b.getInsets()));
+        }
+        assertTrue(shop.shopMode.isSelected());
+        assertIcon(Icons.Kind.CART, 20, Color.WHITE, shop.shopMode.getIcon());
+        assertIcon(Icons.Kind.BOX, 20, Theme.ICON, shop.ownedMode.getIcon());
+        shop.ownedMode.doClick();
+        shop.ownedMode.doClick();
+        assertTrue(shop.ownedMode.isSelected());
+        assertFalse(shop.shopMode.isSelected());
+        assertIcon(Icons.Kind.CART, 20, Theme.ICON, shop.shopMode.getIcon());
+        assertIcon(Icons.Kind.BOX, 20, Color.WHITE, shop.ownedMode.getIcon());
+    }
+
+    @Test
+    void T_SHOP_10_ownedOnly() {
+        data.setOwnedItems(Set.of(ItemId.CUSHION));
+        shop.ownedMode.doClick();
+        assertEquals("쿠션 보유 중", shown());
+        shop.shopMode.doClick();
+        assertEquals(6, shop.cards.getComponentCount());
     }
 }

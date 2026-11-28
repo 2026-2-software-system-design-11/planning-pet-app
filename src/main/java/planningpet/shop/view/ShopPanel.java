@@ -1,6 +1,7 @@
 package planningpet.shop.view;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Graphics;
@@ -15,6 +16,7 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
+import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -29,8 +31,8 @@ import planningpet.shop.model.ItemId;
 import planningpet.shop.model.Shop;
 
 /**
- * 나의 방 아래 칸의 상점(D-53, 05 나의 방 "상점 칸"). 가운데는 분류 탭과 검색 칸, 카드 줄과 양옆 화살표다. 왼쪽 메뉴와 오른쪽 미리보기
- * 칸은 #586(S7f)이 더한다(docs/porting/room.md S7e, S7e2).
+ * 나의 방 아래 칸의 상점(D-53, 05 나의 방 "상점 칸"). 왼쪽 메뉴(꾸미기 상점, 보유한 아이템), 가운데 분류 탭과 검색 칸, 카드 줄과 양옆
+ * 화살표다. 미리보기 칸은 #586(S7f)과 #617(S7f2)이 더한다(docs/porting/room.md S7e, S7e2, S7f).
  */
 public final class ShopPanel extends Card {
     static final List<String> TABS = List.of("전체", "가구", "장식", "장난감", "기타");
@@ -39,6 +41,8 @@ public final class ShopPanel extends Card {
 
     private final AppData data;
     private final Shop shop;
+    final JToggleButton shopMode = new JToggleButton("꾸미기 상점", true);
+    final JToggleButton ownedMode = new JToggleButton("보유한 아이템");
     final Pill[] tabs = new Pill[TABS.size()];
     /** 아이템 검색 칸. 비었을 때만 흐린 "아이템 검색..."을 그린다(초점이 있어도 그린다, 프로토타입과 같다). */
     final JTextField search = new JTextField() {
@@ -80,8 +84,36 @@ public final class ShopPanel extends Card {
         this.data = data;
         this.shop = new Shop(data);
         setBorder(BorderFactory.createEmptyBorder(10, 12, 12, 12));
+        add(menu(), BorderLayout.WEST);
         add(center(), BorderLayout.CENTER);
         data.onChange(this::refresh);
+    }
+
+    /**
+     * 왼쪽 메뉴(폭 146): 하나만 눌리는 탭 둘(05 나의 방 입력 항목 6). 탭을 바꾸면 카드 줄이 처음부터 보인다. 고른 탭의 아이콘은 흰색이다.
+     */
+    private JComponent menu() {
+        ButtonGroup modes = new ButtonGroup();
+        JPanel col = new JPanel(new GridLayout(0, 1, 0, 8));
+        for (JToggleButton b : List.of(shopMode, ownedMode)) {
+            Icons.Kind k = b == shopMode ? Icons.Kind.CART : Icons.Kind.BOX;
+            b.setFont(Theme.bold(13));
+            b.setHorizontalAlignment(SwingConstants.LEFT);
+            b.setIconTextGap(8);
+            b.setBorder(BorderFactory.createEmptyBorder(9, 14, 11, 12));
+            b.addChangeListener(e -> b.setIcon(Icons.icon(k, 20, b.isSelected() ? Color.WHITE : Theme.ICON)));
+            b.setIcon(Icons.icon(k, 20, b.isSelected() ? Color.WHITE : Theme.ICON));
+            b.addActionListener(e -> {
+                first = 0;
+                refresh();
+            });
+            modes.add(b);
+            col.add(b);
+        }
+        JPanel left = new JPanel(new BorderLayout(0, 8));
+        left.add(col, BorderLayout.NORTH);
+        left.setPreferredSize(new Dimension(146, 0));
+        return left;
     }
 
     /** 가운데: 위에 분류 탭과 검색 칸, 아래에 카드 줄과 양옆 화살표. 화살표는 한 줄만큼 넘긴다(05 나의 방 10번). */
@@ -213,7 +245,7 @@ public final class ShopPanel extends Card {
         for (int i = 0; i < tabs.length; i++) {
             tabs[i].setSelected(TABS.get(i).equals(category));
         }
-        List<Item> list = shop.find(category, search.getText(), false);
+        List<Item> list = shop.find(category, search.getText(), ownedMode.isSelected());
         int per = perPage();
         cards.removeAll();
         cards.setLayout(new GridLayout(1, per, 10, 0));
