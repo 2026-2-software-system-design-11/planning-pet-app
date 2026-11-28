@@ -19,12 +19,13 @@ import javax.swing.Icon;
 import org.junit.jupiter.api.Test;
 
 /**
- * 디자인 시스템 9절의 선 아이콘. 번호는 docs/porting/icons.md 2절과 character.md S8d2 2절. 기준 그림은 종마다 proto/icon-종-*.png이고,
- * 캐릭터 창의 여섯 종은 기준 그림 없이 동작으로 본다(E-ICON-7).
+ * 디자인 시스템 9절의 선 아이콘. 번호는 docs/porting/icons.md 2절, character.md S8d2 2절, room.md S7b 2절. 기준 그림은 종마다
+ * proto/icon-종-*.png이고, 캐릭터 창의 여섯 종(E-ICON-7)과 나의 방의 열한 종(E-ICON-8)은 기준 그림 없이 동작으로 본다.
  */
 class IconsTest {
     private static final EnumSet<Icons.Kind> NEW = EnumSet.of(Icons.Kind.INFO, Icons.Kind.LOCK, Icons.Kind.SHIRT, Icons.Kind.HAT,
-            Icons.Kind.BOW, Icons.Kind.COLLAR);
+            Icons.Kind.BOW, Icons.Kind.COLLAR, Icons.Kind.CART, Icons.Kind.SOFA, Icons.Kind.BOX, Icons.Kind.GAMEPAD, Icons.Kind.SEARCH,
+            Icons.Kind.BALL, Icons.Kind.GRID, Icons.Kind.DOTS, Icons.Kind.PLANT, Icons.Kind.CLOSE, Icons.Kind.EYE);
 
     /** 기준 그림이 있는 종. */
     private static List<Icons.Kind> drawn() {
@@ -121,14 +122,14 @@ class IconsTest {
     }
 
     @Test
-    void eIcon7OnlyNewKindsHaveNoPrototypeImage() {
+    void eIcon7And8OnlyNewKindsHaveNoPrototypeImage() {
         EnumSet<Icons.Kind> left = EnumSet.allOf(Icons.Kind.class);
         left.removeAll(drawn());
         assertEquals(NEW, left);
     }
 
     @Test
-    void eIcon7NewKindsStayInBoxWithGivenColor() {
+    void eIcon7And8NewKindsStayInBoxWithGivenColor() {
         for (Icons.Kind k : NEW) {
             for (int size : new int[] {24, 7, 1, 0}) {
                 BufferedImage img = new BufferedImage(30, 30, BufferedImage.TYPE_INT_ARGB);

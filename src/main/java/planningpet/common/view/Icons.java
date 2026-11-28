@@ -14,13 +14,14 @@ import javax.swing.Icon;
 
 /**
  * 디자인 시스템 9절의 선 아이콘 한 벌. 24 칸 격자에 그리고 크기만큼 늘린다. 선 굵기는 격자 2(크기의 1/12), 끝은 둥글다.
- * 창 틀, 고르기 창, 홈 화면, 캐릭터 창이 쓰는 것만 옮겼고, 다른 종은 그것을 쓰는 화면의 단위가 더한다
- * (docs/porting/icons.md, pick.md, home.md, character.md).
+ * 창 틀, 고르기 창, 홈 화면, 캐릭터 창, 나의 방이 쓰는 것만 옮겼고, 다른 종은 그것을 쓰는 화면의 단위가 더한다
+ * (docs/porting/icons.md, pick.md, home.md, character.md, room.md).
  */
 public final class Icons {
     /** 아이콘의 종류. */
-    public enum Kind { HOME, ROOM, CALENDAR, CHART, GEAR, PAW, COIN, INFO, CHECK, HEART, SPARK, FLAME, LEFT, RIGHT, DOWN, PLUS, PENCIL,
-        LOCK, SHIRT, HAT, BOW, COLLAR, TRASH, CLOCK, CHECKLIST }
+    public enum Kind { HOME, ROOM, CALENDAR, CHART, GEAR, PAW, COIN, CART, SOFA, INFO, CHECK, HEART, SPARK, FLAME, BOX,
+        GAMEPAD, SEARCH, LEFT, RIGHT, DOWN, PLUS, PENCIL, LOCK, SHIRT, HAT, BOW, COLLAR, BALL, GRID, DOTS, PLANT, CLOSE, EYE,
+        TRASH, CLOCK, CHECKLIST }
 
     private Icons() {
     }
@@ -96,12 +97,27 @@ public final class Icons {
                 g.draw(new Ellipse2D.Double(9, 9, 6, 6));
             }
             case PAW -> paw(g, 12, 13.5, 1.6);
+            case GAMEPAD -> {
+                g.draw(new RoundRectangle2D.Double(2.5, 7, 19, 11, 9, 9));
+                g.draw(path(7, 10.5, 7, 14.5));
+                g.draw(path(5, 12.5, 9, 12.5));
+                g.fill(new Ellipse2D.Double(15, 10, 2.4, 2.4));
+                g.fill(new Ellipse2D.Double(17, 13, 2.4, 2.4));
+            }
+            case SEARCH -> {
+                g.draw(new Ellipse2D.Double(4, 4, 12, 12));
+                g.draw(path(14.5, 14.5, 20, 20));
+            }
             case LEFT -> g.draw(path(15, 5, 8, 12, 15, 19));
             case RIGHT -> g.draw(path(9, 5, 16, 12, 9, 19));
             case DOWN -> g.draw(path(5, 9, 12, 16, 19, 9));
             case PLUS -> {
                 g.draw(path(12, 5, 12, 19));
                 g.draw(path(5, 12, 19, 12));
+            }
+            case CLOSE -> {
+                g.draw(path(6, 6, 18, 18));
+                g.draw(path(18, 6, 6, 18));
             }
             case PENCIL -> {
                 g.draw(path(4, 20, 5, 15.5, 15.5, 5, 19, 8.5, 8.5, 19, 4, 20));
@@ -127,6 +143,28 @@ public final class Icons {
                 g.draw(new Ellipse2D.Double(3, 6, 18, 8));
                 g.fill(new Ellipse2D.Double(10, 13, 4, 4));
             }
+            case BALL -> {
+                g.draw(new Ellipse2D.Double(3.5, 3.5, 17, 17));
+                g.draw(new Arc2D.Double(-3, 6, 14, 12, -60, 120, Arc2D.OPEN));
+                g.draw(new Arc2D.Double(13, 6, 14, 12, 120, 120, Arc2D.OPEN));
+            }
+            case GRID -> {
+                g.fill(new RoundRectangle2D.Double(4, 4, 7, 7, 2, 2));
+                g.fill(new RoundRectangle2D.Double(13, 4, 7, 7, 2, 2));
+                g.fill(new RoundRectangle2D.Double(4, 13, 7, 7, 2, 2));
+                g.fill(new RoundRectangle2D.Double(13, 13, 7, 7, 2, 2));
+            }
+            case DOTS -> {
+                g.fill(new Ellipse2D.Double(3, 10, 4, 4));
+                g.fill(new Ellipse2D.Double(10, 10, 4, 4));
+                g.fill(new Ellipse2D.Double(17, 10, 4, 4));
+            }
+            case PLANT -> {
+                g.draw(path(7, 15, 17, 15, 15.5, 21, 8.5, 21, 7, 15));
+                g.draw(path(12, 15, 12, 9));
+                g.draw(path(12, 11, 6, 6.5, 6.5, 11, 12, 11));
+                g.draw(path(12, 9, 17.5, 4, 17.5, 8.5, 12, 9));
+            }
             case INFO -> {
                 g.draw(new Ellipse2D.Double(3, 3, 18, 18));
                 g.draw(path(12, 11, 12, 16.5));
@@ -151,6 +189,10 @@ public final class Icons {
                 g.draw(path(7.8, 16.5, 9.3, 18, 11.6, 15.5));
                 g.draw(path(13.5, 16.8, 16.5, 16.8));
             }
+            case EYE -> {
+                g.draw(path(2.5, 12, 7, 6.5, 12, 5.5, 17, 6.5, 21.5, 12, 17, 17.5, 12, 18.5, 7, 17.5, 2.5, 12));
+                g.draw(new Ellipse2D.Double(9, 9, 6, 6));
+            }
             case COIN -> {
                 g.setColor(Theme.COIN_RIM);
                 g.fill(new Ellipse2D.Double(1, 1, 22, 22));
@@ -161,6 +203,22 @@ public final class Icons {
                 g.draw(new Arc2D.Double(5, 4.5, 14, 14, 100, 80, Arc2D.OPEN));
                 g.setColor(Theme.COIN_RIM);
                 paw(g, 12, 12.6, 0.82);
+            }
+            case CART -> {
+                g.draw(path(2.5, 4, 5.5, 4, 8, 15.5, 18.5, 15.5, 20.5, 8, 6.6, 8));
+                g.fill(new Ellipse2D.Double(7.6, 17.6, 3.2, 3.2));
+                g.fill(new Ellipse2D.Double(15.6, 17.6, 3.2, 3.2));
+            }
+            case SOFA -> {
+                g.draw(new RoundRectangle2D.Double(5.5, 6, 13, 8, 4, 4));
+                g.draw(new RoundRectangle2D.Double(2.5, 10, 19, 7.5, 4, 4));
+                g.draw(path(5, 17.5, 5, 20));
+                g.draw(path(19, 17.5, 19, 20));
+            }
+            case BOX -> {
+                g.draw(path(3.5, 8, 12, 4, 20.5, 8, 20.5, 17, 12, 21, 3.5, 17, 3.5, 8));
+                g.draw(path(3.5, 8, 12, 12, 20.5, 8));
+                g.draw(path(12, 12, 12, 21));
             }
             case CHECK -> {
                 g.fill(new Ellipse2D.Double(1, 1, 22, 22));
