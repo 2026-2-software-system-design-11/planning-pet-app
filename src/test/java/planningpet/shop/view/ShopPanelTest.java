@@ -40,17 +40,33 @@ import planningpet.shop.controller.ShopController;
 import planningpet.shop.model.ItemId;
 
 /**
- * 나의 방 상점 칸(분류 탭, 검색 칸, 카드 줄, 왼쪽 메뉴, 미리보기 칸, 포인트 얻는 법). 번호는 docs/porting/room.md S7e, S7e2, S7f의 2절.
+ * 나의 방 상점 칸(분류 탭, 검색 칸, 카드 줄, 왼쪽 메뉴, 미리보기 칸, 포인트 얻는 법, 단추가 하는 일). 번호는 docs/porting/room.md S7e,
+ * S7e2, S7f, S7f2, S7g의 2절.
  * 고양이 나비만 있고 포인트와 아이템은 없다.
  */
 @ExtendWith(ThemeOn.class)
 class ShopPanelTest {
     private final AppData data = Apps.data("2026-11-16T10:00");
+    private final MemoryStore store = new MemoryStore();
+    private final List<String> errors = new ArrayList<>();
+    private final AppController app = new AppController(data, store, errors::add);
     private ShopPanel shop;
 
     @BeforeEach
     void make() {
-        shop = new ShopPanel(data);
+        shop = new ShopPanel(data, new ShopController(data, app));
+    }
+
+    /** points 포인트로 item을 고르고 동작 단추를 누른다. */
+    private void press(int points, ItemId item) {
+        data.setPoints(points);
+        shop.select(item);
+        shop.action.doClick();
+    }
+
+    /** 미리보기 칸의 이름, 가격, 동작 단추 글. */
+    private List<String> preview() {
+        return List.of(shop.previewName.getText(), shop.previewPrice.getText(), shop.action.getText());
     }
 
     /** 카드 줄을 폭 w로 두고 창 없이 배치한다. */
@@ -516,5 +532,27 @@ class ShopPanelTest {
                 guide.getText());
         guide.setBounds(0, 0, need, 30);
         assertEquals(text, guide.getText());
+    }
+
+    @Test
+    void T_SHOP_6_actionPlacesAndRemoves() {
+        data.setOwnedItems(Set.of(ItemId.CUSHION));
+        data.setPlacedItems(Set.of(ItemId.CUSHION));
+        press(0, ItemId.CUSHION);
+        assertEquals(List.of(Set.of(), "방에 놓기"), List.of(data.getPlacedItems(), shop.action.getText()));
+        shop.action.doClick();
+        assertEquals(List.of(Set.of(ItemId.CUSHION), "방에서 치우기"), List.of(data.getPlacedItems(), shop.action.getText()));
+        assertEquals(2, store.saves);
+    }
+
+    @Test
+    void E_BUY_6_toggleSaveFails() {
+        data.setOwnedItems(Set.of(ItemId.CUSHION));
+        data.setPlacedItems(Set.of(ItemId.CUSHION));
+        store.failing = true;
+        press(0, ItemId.CUSHION);
+        assertEquals(Set.of(ItemId.CUSHION), data.getPlacedItems());
+        assertEquals(List.of("아이템 놓기와 치우기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
+        assertEquals(List.of("쿠션", "보유 중", "방에서 치우기"), preview());
     }
 }

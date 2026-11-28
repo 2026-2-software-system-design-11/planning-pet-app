@@ -32,6 +32,7 @@ import planningpet.common.view.Switch;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.pet.view.RoomView;
+import planningpet.shop.controller.ShopController;
 import planningpet.shop.model.Item;
 import planningpet.shop.model.ItemId;
 import planningpet.shop.model.Shop;
@@ -39,7 +40,7 @@ import planningpet.shop.model.Shop;
 /**
  * 나의 방 아래 칸의 상점(D-53, 05 나의 방 "상점 칸"). 왼쪽 메뉴(꾸미기 상점, 보유한 아이템, 미리보기 스위치, 쇼핑백), 가운데 분류 탭과
  * 검색 칸, 카드 줄과 양옆 화살표, 포인트 얻는 법, 오른쪽 미리보기 칸(고른 아이템을 놓은 방, 이름, 가격, 취소와 동작 단추)이다. 단추가
- * 하는 일(사기, 놓기, 되팔기, 취소)은 #587(S7g)이 잇는다(docs/porting/room.md S7e, S7e2, S7f).
+ * 하는 일(사기, 놓기, 되팔기, 취소)은 ShopController에 넘긴다(docs/porting/room.md S7e, S7e2, S7f, S7f2, S7g).
  */
 public final class ShopPanel extends Card {
     static final List<String> TABS = List.of("전체", "가구", "장식", "장난감", "기타");
@@ -50,6 +51,7 @@ public final class ShopPanel extends Card {
 
     private final AppData data;
     private final Shop shop;
+    private final ShopController controller;
     final JToggleButton shopMode = new JToggleButton("꾸미기 상점", true);
     final JToggleButton ownedMode = new JToggleButton("보유한 아이템");
     /** 미리보기 칸을 켜고 끈다. 위의 두 탭과 모양이 다른 스위치다(D-82). */
@@ -113,10 +115,11 @@ public final class ShopPanel extends Card {
     /** 카드 줄 맨 앞 아이템의 차례. */
     private int first;
 
-    public ShopPanel(AppData data) {
+    public ShopPanel(AppData data, ShopController controller) {
         super(new BorderLayout(Theme.GAP, 0), Theme.CARD_RADIUS);
         this.data = data;
         this.shop = new Shop(data);
+        this.controller = controller;
         setBorder(BorderFactory.createEmptyBorder(10, 12, 12, 12));
         previewRoom = new RoomView(data);
         add(menu(), BorderLayout.WEST);
@@ -327,6 +330,7 @@ public final class ShopPanel extends Card {
         }
         action.putClientProperty(RoundButtonUI.PRIMARY, Boolean.TRUE);
         action.setIconTextGap(5);
+        action.addActionListener(e -> act());
         sell.setFont(Theme.bold(12));
         sell.setBorder(BorderFactory.createEmptyBorder(5, 8, 7, 8));
         JPanel buttons = new JPanel(new GridLayout(1, 2, 8, 0));
@@ -358,6 +362,16 @@ public final class ShopPanel extends Card {
             previewToggle.setSelected(true);
         }
         refresh();
+    }
+
+    /** 동작 단추(05 나의 방 입력 항목 12): 가진 아이템이면 놓거나 치운다(UC-16). */
+    private void act() {
+        if (selected == null) {
+            return;
+        }
+        if (data.getOwnedItems().contains(selected)) {
+            controller.toggle(selected);
+        }
     }
 
     /** 지금 데이터로 다시 채운다. 데이터가 바뀔 때도 부른다. */
