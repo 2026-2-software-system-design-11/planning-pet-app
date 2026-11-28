@@ -75,6 +75,21 @@ public final class StatsScreen extends JPanel {
         return period;
     }
 
+    /** 주간(false)이나 월간(true)으로 바꾼다. 오늘이 든 기간이면 오늘을, 아니면 지금 기간의 첫날을 기준으로 잡는다. */
+    public void setMonthly(boolean monthly) {
+        if (monthly != period.monthly()) {
+            LocalDate base = period.contains(data.today()) ? data.today() : period.from();
+            period = monthly ? Period.month(base) : Period.week(base, data.getWeekStart());
+        }
+        refresh();
+    }
+
+    /** 앞(-1)이나 뒤(+1) 기간으로 옮긴다. */
+    public void step(int delta) {
+        period = period.step(delta);
+        refresh();
+    }
+
     /** 고른 기간의 값을 카드 넷에 넣는다. 요약 둘은 고른 기간과 관계없이 이번 주와 이번 달이다(06 29번). */
     public void refresh() {
         LocalDate today = data.today();
@@ -97,6 +112,11 @@ public final class StatsScreen extends JPanel {
                 stats.rate(month), stats.points(month));
         revalidate();
         repaint();
+    }
+
+    /** 기간 글. 월간 "2026년 11월", 주간 "11/16 ~ 11/22". */
+    static String periodText(Period p) {
+        return p.monthly() ? p.from().getYear() + "년 " + p.from().getMonthValue() + "월" : md(p.from()) + " ~ " + md(p.to());
     }
 
     /** 날짜 글 "11/16". */

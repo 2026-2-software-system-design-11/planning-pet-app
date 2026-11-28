@@ -42,6 +42,15 @@ class StatsScreenTest {
             task("c", d(17)).task(), task("d", d(18)).task()};
     }
 
+    /** 지금 now(앱 데이터의 시각)의 빈 화면. */
+    private static StatsScreen at(String now) {
+        return new StatsScreen(Apps.data(now));
+    }
+
+    private static String text(StatsScreen s) {
+        return StatsScreen.periodText(s.period());
+    }
+
     /** 카드 판 w x h의 화면(여백 8, 8, 8, 12)을 창 없이 배치한다. */
     private static StatsScreen screen(int w, int h) {
         StatsScreen s = open();
@@ -181,5 +190,68 @@ class StatsScreenTest {
         assertEquals(List.of("1개", "1개", "2개"), List.of(s.doneRow.value, s.leftRow.value, s.totalRow.value));
         assertTrue(s.rateData.isVisible());
         assertFalse(s.rateEmpty.isVisible());
+    }
+
+    @Test
+    void E_SPER_1_firstPeriodIsThisWeek() {
+        assertEquals("11/16 ~ 11/22", text(open()));
+        assertFalse(open().period().monthly());
+        assertEquals("11/16 ~ 11/22", text(at("2026-11-23T03:59")));
+        assertEquals("11/23 ~ 11/29", text(at("2026-11-23T04:00")));
+    }
+
+    @Test
+    void E_SPER_2_stepBackAndForth() {
+        StatsScreen s = open();
+        s.step(1);
+        assertEquals("11/23 ~ 11/29", text(s));
+        s.step(-2);
+        assertEquals("11/9 ~ 11/15", text(s));
+        StatsScreen m = open();
+        m.setMonthly(true);
+        m.step(1);
+        assertEquals("2026년 12월", text(m));
+        m.step(1);
+        assertEquals("2027년 1월", text(m));
+        m.step(-3);
+        assertEquals("2026년 10월", text(m));
+    }
+
+    @Test
+    void E_SPER_3_weekToMonthUsesTodayOrFirstDay() {
+        String[] months = {"2026년 11월", "2026년 11월", "2026년 12월"};
+        int[] steps = {0, 2, 3};
+        for (int i = 0; i < 3; i++) {
+            StatsScreen s = open();
+            s.step(steps[i]);
+            s.setMonthly(true);
+            assertEquals(months[i], text(s));
+            assertTrue(s.period().monthly());
+        }
+    }
+
+    @Test
+    void E_SPER_4_monthToWeekUsesTodayOrFirstDay() {
+        String[] weeks = {"11/16 ~ 11/22", "11/30 ~ 12/6", "9/28 ~ 10/4"};
+        int[] steps = {0, 1, -1};
+        for (int i = 0; i < 3; i++) {
+            StatsScreen s = open();
+            s.setMonthly(true);
+            s.step(steps[i]);
+            s.setMonthly(false);
+            assertEquals(weeks[i], text(s));
+        }
+    }
+
+    @Test
+    void E_SPER_6_sameModeKeepsPeriod() {
+        StatsScreen s = open();
+        s.step(-1);
+        s.setMonthly(false);
+        assertEquals("11/9 ~ 11/15", text(s));
+        s.setMonthly(true);
+        s.step(1);
+        s.setMonthly(true);
+        assertEquals("2026년 12월", text(s));
     }
 }
