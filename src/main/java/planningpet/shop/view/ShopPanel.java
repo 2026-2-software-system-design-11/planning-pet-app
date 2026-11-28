@@ -9,12 +9,16 @@ import java.awt.Graphics2D;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.RenderingHints;
+import java.util.Arrays;
 import java.util.List;
+import java.util.function.ToIntBiFunction;
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.JToggleButton;
@@ -22,6 +26,7 @@ import javax.swing.SwingConstants;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import planningpet.app.model.AppData;
+import planningpet.common.model.Words;
 import planningpet.common.view.Card;
 import planningpet.common.view.CircleButton;
 import planningpet.common.view.Icons;
@@ -32,6 +37,7 @@ import planningpet.common.view.Switch;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.pet.view.RoomView;
+import planningpet.shop.controller.ShopController;
 import planningpet.shop.model.Item;
 import planningpet.shop.model.ItemId;
 import planningpet.shop.model.Shop;
@@ -39,7 +45,7 @@ import planningpet.shop.model.Shop;
 /**
  * 나의 방 아래 칸의 상점(D-53, 05 나의 방 "상점 칸"). 왼쪽 메뉴(꾸미기 상점, 보유한 아이템, 미리보기 스위치, 쇼핑백), 가운데 분류 탭과
  * 검색 칸, 카드 줄과 양옆 화살표, 포인트 얻는 법, 오른쪽 미리보기 칸(고른 아이템을 놓은 방, 이름, 가격, 취소와 동작 단추)이다. 단추가
- * 하는 일(사기, 놓기, 되팔기, 취소)은 #587(S7g)이 잇는다(docs/porting/room.md S7e, S7e2, S7f).
+ * 하는 일(사기, 놓기, 되팔기, 취소)은 ShopController에 넘긴다(docs/porting/room.md S7e, S7e2, S7f, S7f2, S7g).
  */
 public final class ShopPanel extends Card {
     static final List<String> TABS = List.of("전체", "가구", "장식", "장난감", "기타");
@@ -48,8 +54,12 @@ public final class ShopPanel extends Card {
     /** 상점 칸 맨 아래 글(D-45, 05 나의 방 "상점 칸"). */
     static final String POINT_GUIDE = "포인트 얻는 법: 할 일과 고정 일정 끝내기 +10P(하루 20번까지), 출석 +20P. 끝내면 경험치도 10 올라요";
 
+    /** 구매 확인 창의 제목(05 구매 확인 창, UC-15). */
+    static final String BUY = "아이템 사기";
+
     private final AppData data;
     private final Shop shop;
+    private final ShopController controller;
     final JToggleButton shopMode = new JToggleButton("꾸미기 상점", true);
     final JToggleButton ownedMode = new JToggleButton("보유한 아이템");
     /** 미리보기 칸을 켜고 끈다. 위의 두 탭과 모양이 다른 스위치다(D-82). */
@@ -110,13 +120,22 @@ public final class ShopPanel extends Card {
     private String category = "전체";
     /** 고른 아이템. 없으면 null이다. */
     private ItemId selected;
+    /** 제목과 내용으로 물음 창을 띄우고 고른 단추의 번호를 돌려준다(창을 닫으면 -1). 검사가 바꿔 끼운다. */
+    ToIntBiFunction<String, JOptionPane> ask = (title, pane) -> {
+        JDialog dialog = pane.createDialog(this, title);
+        pane.selectInitialValue();
+        dialog.setVisible(true);
+        dialog.dispose();
+        return Arrays.asList(pane.getOptions()).indexOf(pane.getValue());
+    };
     /** 카드 줄 맨 앞 아이템의 차례. */
     private int first;
 
-    public ShopPanel(AppData data) {
+    public ShopPanel(AppData data, ShopController controller) {
         super(new BorderLayout(Theme.GAP, 0), Theme.CARD_RADIUS);
         this.data = data;
         this.shop = new Shop(data);
+        this.controller = controller;
         setBorder(BorderFactory.createEmptyBorder(10, 12, 12, 12));
         previewRoom = new RoomView(data);
         add(menu(), BorderLayout.WEST);
@@ -325,10 +344,16 @@ public final class ShopPanel extends Card {
             b.setFont(Theme.bold(13));
             b.setBorder(BorderFactory.createEmptyBorder(8, 8, 10, 8));
         }
+        cancel.addActionListener(e -> {
+            selected = null;
+            refresh();
+        });
         action.putClientProperty(RoundButtonUI.PRIMARY, Boolean.TRUE);
         action.setIconTextGap(5);
+        action.addActionListener(e -> act());
         sell.setFont(Theme.bold(12));
         sell.setBorder(BorderFactory.createEmptyBorder(5, 8, 7, 8));
+        sell.addActionListener(e -> sellSelected());
         JPanel buttons = new JPanel(new GridLayout(1, 2, 8, 0));
         buttons.add(cancel);
         buttons.add(action);
@@ -358,6 +383,51 @@ public final class ShopPanel extends Card {
             previewToggle.setSelected(true);
         }
         refresh();
+    }
+
+    /** 동작 단추(05 나의 방 입력 항목 12): 가진 아이템이면 놓거나 치우고, 아니면 구매 확인 창에서 구매하기(1)를 골랐을 때만 산다(D-85). */
+    private void act() {
+        if (selected == null) {
+            return;
+        }
+        if (data.getOwnedItems().contains(selected)) {
+            controller.toggle(selected);
+        } else if (ask.applyAsInt(BUY, buyPane(item(selected), data.getPoints())) == 1) {
+            controller.buy(selected);
+        }
+    }
+
+    /**
+     * 구매 확인 창의 내용(05 구매 확인 창, D-85): "{아이템}{을/를} {값}P에 살까요? 남는 포인트 {남는}P"와 취소, 구매하기. 처음 단추는
+     * 구매하기다(프로토타입 Ask와 같다. 05는 처음 단추를 적지 않았다).
+     */
+    static JOptionPane buyPane(Item item, int points) {
+        String name = item.id().label();
+        String message = name + Words.josa(name, "을", "를") + " " + item.price() + "P에 살까요? 남는 포인트 " + (points - item.price())
+                + "P";
+        String[] options = {"취소", "구매하기"};
+        return new JOptionPane(message, JOptionPane.QUESTION_MESSAGE, JOptionPane.DEFAULT_OPTION, null, options, options[1]);
+    }
+
+    /**
+     * 되팔기(05 나의 방 입력 항목 13, D-85): 고른 가진 아이템을 산 값 그대로 되팔고 고르기를 푼다. sell이 -1이면 고른 채 둔다(프로토타입과
+     * 같다). 저장에 실패했을 때 sell이 무엇을 돌려줄지와 그때의 고르기는 S4 O1을 기다린다(docs/pages/room.md O4).
+     */
+    private void sellSelected() {
+        ItemId item = selected;
+        if (item == null || !data.getOwnedItems().contains(item)) {
+            return;
+        }
+        selected = null;
+        if (controller.sell(item) < 0) {
+            selected = item;
+        }
+        refresh();
+    }
+
+    /** 아이템 하나. 07의 Shop에 하나를 찾는 함수가 없어 전체 목록에서 찾는다(docs/porting/room.md S7f2). 없으면 null이다. */
+    Item item(ItemId id) {
+        return shop.find("전체", "", false).stream().filter(i -> i.id() == id).findFirst().orElse(null);
     }
 
     /** 지금 데이터로 다시 채운다. 데이터가 바뀔 때도 부른다. */
@@ -404,7 +474,7 @@ public final class ShopPanel extends Card {
     private void refreshPreview() {
         previewCard.setVisible(previewToggle.isSelected());
         previewRoom.setPreviewItem(selected);
-        Item item = shop.find("전체", "", false).stream().filter(i -> i.id() == selected).findFirst().orElse(null);
+        Item item = item(selected);
         boolean owned = item != null && data.getOwnedItems().contains(selected);
         previewName.setText(item == null ? "아이템을 골라 보세요" : selected.label());
         previewName.setForeground(item == null ? Theme.INK_SUB : Theme.INK);
