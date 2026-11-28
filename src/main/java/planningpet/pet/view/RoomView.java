@@ -1,6 +1,7 @@
 package planningpet.pet.view;
 
 import java.awt.Color;
+import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Polygon;
@@ -17,6 +18,7 @@ import planningpet.common.view.Card;
 import planningpet.common.view.Icons;
 import planningpet.common.view.Images;
 import planningpet.common.view.Theme;
+import planningpet.pet.model.Bubble;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.reward.model.Level;
@@ -24,8 +26,8 @@ import planningpet.shop.model.ItemId;
 
 /**
  * 나의 방의 방(D-13, D-52). 방 그림이 칸을 덮고 놓인 아이템을 아이템마다 정한 자리에 그린다. 미리보기 아이템(D-53)은 놓지 않았어도 그린다.
- * 함께 키우는 펫을 모두 그리고(D-48) 고른 펫 머리 위에 하트와 강조선, 하트 하나 말풍선을 둔다(D-56). 미리보기 방은 펫과 말풍선을
- * 그리지 않는다.
+ * 함께 키우는 펫을 모두 그리고(D-48) 고른 펫 머리 위에 하트와 강조선, 말풍선을 둔다. 말풍선은 평소 하트 하나이고 한 번 말(Bubble의
+ * roomLine)이 있으면 하트와 그 말이다(D-56). 미리보기 방은 펫과 말풍선을 그리지 않는다.
  */
 public final class RoomView extends JComponent {
     // 방 안 자리. 디자인 시스템 6절, 10절과 다름, 사용자 답 기다림(Q1, docs/pages/room.md). 프로토타입 값 그대로이고 고칠 때는 이 묶음만 고친다.
@@ -68,17 +70,25 @@ public final class RoomView extends JComponent {
     /** 펫 발밑 그림자. 프로토타입이 Theme 밖에 적은 색이다. */
     static final Color SHADOW = new Color(0x9A, 0x6A, 0x45, 40);
     private final AppData data;
+    /** 펫 말(앱에서는 AppController.getBubble()). 방은 roomLine만 읽는다. */
+    private final Bubble bubble;
     /** 미리보기 방(D-53)이면 펫과 말풍선을 그리지 않는다. */
     private final boolean preview;
     private ItemId previewItem;
 
-    /** 미리보기 방. 펫과 말풍선을 그리지 않는다. */
+    /** 미리보기 방. 펫, 말풍선, 마우스가 없어 펫 말을 읽지 않는다. */
     public RoomView(AppData data) {
-        this(data, true);
+        this(data, null, true);
     }
 
-    public RoomView(AppData data, boolean preview) {
+    /** 나의 방의 방. */
+    public RoomView(AppData data, Bubble bubble) {
+        this(data, bubble, false);
+    }
+
+    public RoomView(AppData data, Bubble bubble, boolean preview) {
         this.data = data;
+        this.bubble = bubble;
         this.preview = preview;
         setLayout(null);
     }
@@ -122,9 +132,10 @@ public final class RoomView extends JComponent {
         g.dispose();
     }
 
-    /** 펫 하나면 가운데, 둘이면 고양이 왼쪽과 강아지 오른쪽이다. 저장된 자세와 장신구, 레벨의 단계 크기로 그린다. */
+    /** 펫 하나면 가운데, 둘이면 고양이 왼쪽과 강아지 오른쪽이다. 저장된 자세와 장신구, 레벨의 단계 크기로 그린다. 말풍선은 말하는 펫 위다. */
     private void pets(Graphics2D g, Rectangle f) {
         PetState active = data.activePet();
+        PetState talker = talker();
         int n = data.getPets().size();
         for (int i = 0; i < n; i++) {
             PetState p = petOf(i, n);
@@ -141,16 +152,32 @@ public final class RoomView extends JComponent {
                 Icons.draw(g, Icons.Kind.HEART, px - size * 11 / 20, top + size / 14, size / 6, Theme.HEART);
                 Icons.draw(g, Icons.Kind.HEART, px - size * 7 / 16, top - size / 20, size / 9, Theme.HEART);
                 Icons.draw(g, Icons.Kind.SPARK, px + size * 3 / 10, top - size / 30, size / 5, Theme.SPARK);
+            }
+            if (p == talker) {
                 bubble(g, px + size / 5, top - 4, f);
             }
         }
     }
 
+    /** 말풍선에 보일 말. 없으면 null이고 하트 하나를 그린다. */
+    String line() {
+        String line = bubble.getRoomLine();
+        return line == null || line.isEmpty() ? null : line;
+    }
+
+    /** 말풍선을 띄울 펫. 고른 펫이다. */
+    PetState talker() {
+        return data.activePet();
+    }
+
     /** 말풍선(디자인 시스템 5절): 흰 바탕, 옅은 그림자, 꼬리가 아래 (tipX, tipY)의 펫을 가리킨다. */
     private void bubble(Graphics2D g, int tipX, int tipY, Rectangle f) {
-        int heart = 22;
-        Rectangle b = bubbleBox(-1, tipX, tipY, 0, f.width);
-        int r = b.height;
+        g.setFont(Theme.bold(14));
+        FontMetrics fm = g.getFontMetrics();
+        String line = line();
+        int heart = line != null ? 14 : 22;
+        Rectangle b = bubbleBox(line != null ? fm.stringWidth(line) : -1, tipX, tipY, 0, f.width);
+        int r = line != null ? Theme.BUBBLE_RADIUS : b.height;
         Card.shadow(g, b.x, b.y, b.width, b.height, r);
         Polygon tail = new Polygon(new int[] {tipX - 7, tipX + 7, tipX}, new int[] {b.y + b.height - 3, b.y + b.height - 3, tipY}, 3);
         g.setColor(Theme.CARD_TOP);
@@ -158,7 +185,13 @@ public final class RoomView extends JComponent {
         g.fill(tail);
         g.setColor(Theme.CARD_EDGE);
         g.drawRoundRect(b.x, b.y, b.width, b.height, r, r);
-        Icons.draw(g, Icons.Kind.HEART, b.x + (b.width - heart) / 2, b.y + (b.height - heart) / 2 + 1, heart, Theme.HEART);
+        if (line != null) {
+            Icons.draw(g, Icons.Kind.HEART, b.x + 16, b.y + (b.height - heart) / 2, heart, Theme.HEART);
+            g.setColor(Theme.INK);
+            g.drawString(line, b.x + 16 + heart + 8, b.y + (b.height + fm.getAscent() - fm.getDescent()) / 2);
+        } else {
+            Icons.draw(g, Icons.Kind.HEART, b.x + (b.width - heart) / 2, b.y + (b.height - heart) / 2 + 1, heart, Theme.HEART);
+        }
     }
 
     /**

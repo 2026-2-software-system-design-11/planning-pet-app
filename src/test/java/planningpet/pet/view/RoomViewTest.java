@@ -7,14 +7,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import planningpet.app.model.AppData;
+import planningpet.app.controller.AppController;
 import planningpet.app.model.Apps;
+import planningpet.app.model.MemoryStore;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
+import planningpet.pet.controller.PetController;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.Pose;
@@ -25,7 +29,9 @@ import planningpet.shop.model.ItemId;
 /** 나의 방의 방 그림과 아이템, 펫. 번호는 docs/porting/room.md S7c, S7d 2절. 그림을 프로토타입과 견주지 않고 상자와 칠한 픽셀을 본다. */
 class RoomViewTest {
     private final AppData data = Apps.data("2026-11-16T10:00");
-    private final RoomView room = new RoomView(data, false);
+    private final List<String> errors = new ArrayList<>();
+    private final AppController app = new AppController(data, new MemoryStore(), errors::add);
+    private final RoomView room = new RoomView(data, app.getBubble());
 
     /** placed를 가지고 놓은 방을 768x512(방 그림의 절반, 그림 상자가 칸과 같다)로 그린다. */
     private BufferedImage paint(Set<ItemId> owned, Set<ItemId> placed) {
@@ -228,9 +234,25 @@ class RoomViewTest {
     @Test
     void tTalk12HeartOnly() {
         BufferedImage im = paint(Set.of(), Set.of());
+        assertNull(room.line());
         assertEquals(new Rectangle(401, 294, 44, 40), RoomView.bubbleBox(-1, 384 + 25, 348 - 4, 0, 768));
         assertEquals(Theme.CARD_TOP.getRGB(), im.getRGB(404, 314));
         assertTrue(count(im, 412, 304, 22, 22, Theme.HEART.getRGB()) > 0, "하트");
+    }
+
+    /** 강아지를 이름 " "로 데려오면 방 말풍선이 데려온 인사이고 고른 강아지 위다. 다시 그려도 남고 다음 변경에 하트로 돌아간다. */
+    @Test
+    void tTalk13AdoptedLine() {
+        BufferedImage cat = paint(Set.of(), Set.of());
+        new PetController(data, app).adopt(PetKind.DOG, " ");
+        assertEquals("안녕, 나는 바둑이야. 이제 경험치는 내가 받을게!", room.line());
+        assertEquals(PetKind.DOG, room.talker().getKind());
+        BufferedImage said = Snap.paint(room, 768, 512);
+        assertEquals("안녕, 나는 바둑이야. 이제 경험치는 내가 받을게!", room.line());
+        Snap.paint(room, 768, 512);
+        app.change("다음 변경", () -> { });
+        assertNull(room.line());
+        assertTrue(changed(cat, said) != null && List.of().equals(errors), String.valueOf(errors));
     }
 
     /** 말이 있으면 글 폭 + 54 x 36이고 꼬리 위 가운데, 하트 하나면 44x40이고 꼬리에서 8 왼쪽이다. 왼쪽 끝은 10부터 폭 - 상자 - 10까지다. */
@@ -241,5 +263,16 @@ class RoomViewTest {
         assertEquals(new Rectangle(604, 298, 154, 36), RoomView.bubbleBox(100, 760, 344, 0, 768));
         assertEquals(new Rectangle(10, 60, 44, 40), RoomView.bubbleBox(-1, 5, 110, 0, 768));
         assertEquals(new Rectangle(714, 60, 44, 40), RoomView.bubbleBox(-1, 765, 110, 0, 768));
+    }
+
+    /** 산 뒤 말은 고른 펫(고양이) 위 말풍선이다. 강아지가 있어도 고양이 머리 위에 흰 꼬리가 있다. */
+    @Test
+    void eRbub1BoughtLineOnActive() {
+        addDog();
+        app.change("아이템 사기", () -> app.sayInRoom("쿠션 고마워!"));
+        BufferedImage im = paint(Set.of(), Set.of());
+        assertEquals("쿠션 고마워!", room.line());
+        assertEquals(PetKind.CAT, room.talker().getKind());
+        assertEquals(Theme.CARD_TOP.getRGB(), im.getRGB(322 + 25, 338));
     }
 }
