@@ -7,6 +7,7 @@ import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
 import javax.swing.JToggleButton;
 import planningpet.common.view.Card;
@@ -23,10 +24,12 @@ public final class ShopCard extends JToggleButton {
     static final int W = 104;
     static final int H = 150;
     private final Item item;
+    private final boolean owned;
 
     public ShopCard(Item item, boolean owned, boolean placed) {
         super(item.id().label() + " " + (owned ? "보유 중" + (placed ? " ✓" : "") : item.price() + "P"));
         this.item = item;
+        this.owned = owned;
         setPreferredSize(new Dimension(W, H));
         setOpaque(false);
         setContentAreaFilled(false);
@@ -65,6 +68,32 @@ public final class ShopCard extends JToggleButton {
         FontMetrics fm = g.getFontMetrics();
         g.setColor(Theme.INK);
         g.drawString(name, x + (w - fm.stringWidth(name)) / 2, y + h - 36);
+        int py = y + h - 26;
+        if (owned) {
+            // 상점 예시(2026-11-23)의 "보유 중" 배지처럼 글 앞에 체크를 붙여 색이 아니라 모양으로도 가진 것을 보인다.
+            String t = "보유 중";
+            g.setFont(Theme.bold(12));
+            int tw = g.getFontMetrics().stringWidth(t) + 36;
+            int px = x + (w - tw) / 2;
+            g.setColor(Theme.MINT_SOFT);
+            g.fillRoundRect(px, py, tw, 20, 20, 20);
+            g.setColor(Theme.ICON);
+            g.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            Path2D.Double tick = new Path2D.Double();
+            tick.moveTo(px + 10, py + 10.5);
+            tick.lineTo(px + 13, py + 13.5);
+            tick.lineTo(px + 18.5, py + 7);
+            g.draw(tick);
+            g.drawString(t, px + 24, py + 15);
+        } else {
+            String t = item.price() + "P";
+            g.setFont(Theme.heavy(14));
+            int tw = g.getFontMetrics().stringWidth(t);
+            int left = x + (w - tw - 20) / 2;
+            Icons.draw(g, Icons.Kind.COIN, left, py + 2, 16, Theme.COIN);
+            g.setColor(Theme.INK);
+            g.drawString(t, left + 20, py + 16);
+        }
         g.dispose();
     }
 

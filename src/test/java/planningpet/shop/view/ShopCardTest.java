@@ -57,6 +57,25 @@ class ShopCardTest {
         assertEquals("방에 놓여 있어요", new ShopCard(CUSHION, true, true).getToolTipText());
     }
 
+    /**
+     * 가격 줄의 위 끝은 120이다. 가격은 16 동전과 아주 굵은 14 글을 함께 가운데에 두고, 보유 중은 굵은 12 글 폭 + 36의 MINT_SOFT 알약에
+     * ICON 선 체크다.
+     */
+    @Test
+    void eScard5PriceAndOwned() {
+        ShopCard shelf = new ShopCard(BOOKSHELF, false, false);
+        int left = 2 + (99 - shelf.getFontMetrics(Theme.heavy(14)).stringWidth("200P") - 20) / 2;
+        BufferedImage price = Snap.paint(shelf, 104, 150);
+        assertEquals(Theme.COIN.getRGB(), price.getRGB(left + 8, 134), "동전 아래쪽");
+        ShopCard cushion = new ShopCard(CUSHION, true, false);
+        int tw = cushion.getFontMetrics(Theme.bold(12)).stringWidth("보유 중") + 36;
+        int px = 2 + (99 - tw) / 2;
+        BufferedImage owned = Snap.paint(cushion, 104, 150);
+        assertEquals(Theme.MINT_SOFT.getRGB(), owned.getRGB(px + tw - 6, 130), "알약 오른쪽 끝");
+        assertTrue(owned.getRGB(px + 13, 133) != Theme.MINT_SOFT.getRGB(), "체크");
+        assertTrue(Snap.paint(new ShopCard(CUSHION, false, false), 104, 150).getRGB(px + tw - 6, 130) != Theme.MINT_SOFT.getRGB());
+    }
+
     @Test
     void eScard6Properties() {
         ShopCard card = new ShopCard(BOOKSHELF, false, false);
