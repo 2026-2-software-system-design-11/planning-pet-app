@@ -2,6 +2,7 @@ package planningpet.stats.view;
 
 import java.awt.Color;
 import java.awt.FontMetrics;
+import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.geom.RoundRectangle2D;
@@ -56,6 +57,12 @@ final class KindBars extends JComponent {
         g.fill(new RoundRectangle2D.Double(0, y - 4, w - 1, rowH * n + 8, 16, 16));
         g.setColor(PLATE_EDGE);
         g.draw(new RoundRectangle2D.Double(0, y - 4, w - 1, rowH * n + 8, 16, 16));
+        // 이름 칸은 가장 긴 "개인/취미", 백분율 칸은 "100%" 폭이라 줄마다 막대 자리가 같다.
+        int nameW = getFontMetrics(Theme.bold(15)).stringWidth("개인/취미");
+        int barX = 12 + 26 + 14 + nameW + 18;
+        g.setFont(Theme.heavy(17));
+        int pctW = g.getFontMetrics().stringWidth("100%");
+        int barW = Math.max(30, w - barX - pctW - 22);
         int i = 0;
         for (Category c : Category.values()) {
             Rate rate = rates.get(c);
@@ -73,6 +80,20 @@ final class KindBars extends JComponent {
             FontMetrics fm = g.getFontMetrics();
             g.setColor(Theme.INK);
             g.drawString(c.label(), 12 + 26 + 14, mid + fm.getAscent() / 2 - 2);
+            int bh = 14;
+            g.setColor(Theme.TRACK);
+            g.fill(new RoundRectangle2D.Double(barX, mid - bh / 2.0, barW, bh, bh, bh));
+            double share = rate.total() == 0 ? 0 : (double) rate.done() / rate.total();
+            if (share > 0) {
+                double fw = Math.max(bh, barW * share);
+                g.setPaint(new GradientPaint(barX, 0, look.top(), barX + barW, 0, look.bottom()));
+                g.fill(new RoundRectangle2D.Double(barX, mid - bh / 2.0, fw, bh, bh, bh));
+            }
+            g.setFont(Theme.heavy(17));
+            fm = g.getFontMetrics();
+            String pct = rate.percent() + "%";
+            g.setColor(Theme.INK);
+            g.drawString(pct, w - 8 - fm.stringWidth(pct), mid + fm.getAscent() / 2 - 2);
             y += rowH;
             i++;
         }

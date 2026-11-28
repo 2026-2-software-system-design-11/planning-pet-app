@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Color;
+import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -15,6 +16,7 @@ import planningpet.app.model.Apps;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.schedule.model.Category;
+import planningpet.schedule.model.Tasks;
 import planningpet.stats.model.Period;
 import planningpet.stats.model.Rate;
 import planningpet.stats.model.Stats;
@@ -87,6 +89,79 @@ class KindBarsTest {
             assertEquals(Category.values()[i], iconIn(img, mid), "줄 " + i);
             int[] name = box(img.getSubimage(40, mid - 12, 80, 24), Theme.INK, 40);
             assertEquals(52, 40 + name[0], 2, "줄 " + i + " 이름 왼쪽");
+        }
+    }
+
+    /** 막대 왼쪽: 아이콘 26과 사이 14 뒤의 "개인/취미" 폭 이름 칸과 사이 18. */
+    private static int barX() {
+        return 12 + 26 + 14 + new KindBars().getFontMetrics(Theme.bold(15)).stringWidth("개인/취미") + 18;
+    }
+
+    /** 아주 굵은 17 글의 폭. */
+    private static int heavy(String s) {
+        Graphics2D g = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics();
+        StatsArt.smooth(g);
+        int w = g.getFontMetrics(Theme.heavy(17)).stringWidth(s);
+        g.dispose();
+        return w;
+    }
+
+    private static boolean near(BufferedImage img, int x, int y, Color c, int tol) {
+        return box(img.getSubimage(x, y, 1, 1), c, tol)[2] > 0;
+    }
+
+    /** 백분율 칸(x 250부터)에 놓인 INK 글의 폭. */
+    private static int pctInk(BufferedImage img, int mid) {
+        int[] b = box(img.getSubimage(250, mid - 12, img.getWidth() - 250, 24), Theme.INK, 60);
+        return b[2] - b[0];
+    }
+
+    @Test
+    void T_STAT_2_onlyCategoriesWithTasks() {
+        AppData data = Apps.data("2026-11-17T12:00",
+                Tasks.task("운동", Tasks.d(16)).category(Category.EXERCISE).done(Tasks.d(16)).task(),
+                Tasks.task("기타", Tasks.d(16)).task(), Tasks.task("오늘", Tasks.d(17)).task(),
+                Tasks.task("내일", Tasks.d(18)).task());
+        BufferedImage img = painted(thisWeek(data), 317, 248);
+        int end = 317 - 22 - heavy("100%") - 7;
+        assertEquals(Category.EXERCISE, iconIn(img, 97), "첫 줄 운동");
+        assertTrue(near(img, end, 97, StatsArt.look(Category.EXERCISE).bottom(), 10), "운동 막대는 끝까지 찬다");
+        assertEquals(heavy("100%"), pctInk(img, 97), 5, "100%");
+        assertEquals(Category.OTHER, iconIn(img, 143), "둘째 줄 기타");
+        assertEquals(Theme.TRACK.getRGB(), img.getRGB(end, 143), "기타 막대는 바탕만");
+        assertEquals(heavy("0%"), pctInk(img, 143), 5, "0%");
+        assertEquals(0, img.getRGB(45, 189) >>> 24, "셋째 줄은 없다");
+    }
+
+    @Test
+    void eKind3BarFill() {
+        int x = barX();
+        int barW = 317 - x - heavy("100%") - 22;
+        StatsArt.Look study = StatsArt.look(Category.STUDY);
+        BufferedImage none = painted(Map.of(Category.STUDY, new Rate(0, 3)), 317, 248);
+        assertEquals(Theme.TRACK.getRGB(), none.getRGB(x + 7, 120), "0이면 바탕만");
+        BufferedImage little = painted(Map.of(Category.STUDY, new Rate(1, 50)), 317, 248);
+        assertTrue(near(little, x + 7, 120, study.top(), 8), "1 / 50은 높이 14만큼 찬다");
+        assertEquals(Theme.TRACK.getRGB(), little.getRGB(x + 20, 120), "14 뒤는 바탕");
+        BufferedImage full = painted(Map.of(Category.STUDY, new Rate(1, 1)), 317, 248);
+        assertTrue(near(full, x + 3, 120, study.top(), 8), "왼쪽 끝은 첫 색");
+        assertTrue(near(full, x + barW - 3, 120, study.bottom(), 8), "오른쪽 끝은 둘째 색");
+    }
+
+    @Test
+    void eKind5BarPlace() {
+        for (int w : new int[] {317, 220}) {
+            BufferedImage img = painted(Map.of(Category.STUDY, new Rate(1, 2)), w, 248);
+            int left = Integer.MAX_VALUE;
+            int right = -1;
+            for (int x = 80; x < w - 8 - heavy("50%") - 2; x++) {
+                if (img.getRGB(x, 120) != KindBars.PLATE.getRGB()) {
+                    left = Math.min(left, x);
+                    right = x + 1;
+                }
+            }
+            assertEquals(barX(), left, 1, w + " 막대 왼쪽");
+            assertEquals(Math.max(30, w - barX() - heavy("100%") - 22), right - left, 1, w + " 막대 폭");
         }
     }
 
