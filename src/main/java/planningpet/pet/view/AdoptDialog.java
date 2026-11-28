@@ -6,6 +6,9 @@ import java.awt.Dimension;
 import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -13,7 +16,9 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 import planningpet.common.view.Icons;
+import planningpet.common.view.RoundField;
 import planningpet.common.view.Theme;
+import planningpet.common.view.Ui;
 import planningpet.pet.model.PetKind;
 
 /**
@@ -34,6 +39,9 @@ public final class AdoptDialog {
     public final JPanel panel = new Backdrop();
     final JLabel head;
     final JLabel ask;
+    /** 이름 칸. 고르기 창의 이름 줄과 같은 부품이다(07 `AdoptDialog *-- RoundField`). */
+    public final RoundField name = new RoundField(null, null);
+    final JLabel hint;
 
     public AdoptDialog(PetKind kind) {
         this.kind = kind;
@@ -52,7 +60,43 @@ public final class AdoptDialog {
         // 배율이 1이 아닌 화면에서 글자 폭이 조금 늘어도 잘리지 않게 양옆에 여유를 둔다.
         ask.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 6));
         body.add(PickDialog.center(ask));
+        body.add(Box.createVerticalStrut(14));
+        hint = Ui.hint("비워 두면 " + (kind == PetKind.DOG ? "바둑이" : "나비") + "로 불러요");
+        body.add(PickDialog.center(nameRow()));
         panel.add(body, BorderLayout.CENTER);
+    }
+
+    /** 이름 줄: 연필과 "이름", 둥근 이름 칸, 칸 아래 그 종류의 기본 이름 안내(05). 고르기 창의 이름 줄과 같은 글과 부품이다. */
+    private JPanel nameRow() {
+        JPanel row = new JPanel(new GridBagLayout());
+        row.setOpaque(false);
+        Ui.limit(name, 10);
+        name.setFont(Theme.font(15));
+        name.setColumns(12);
+        name.getAccessibleContext().setAccessibleName("반려동물 이름");
+        JLabel label = new JLabel("이름", Icons.icon(Icons.Kind.PENCIL, 20, Theme.ICON), SwingConstants.LEFT);
+        label.setFont(Theme.bold(15));
+        label.setIconTextGap(6);
+        label.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 4));
+        label.setLabelFor(name);
+        hint.setBorder(BorderFactory.createEmptyBorder(0, 18, 0, 8));
+        GridBagConstraints c = new GridBagConstraints();
+        c.gridx = 0;
+        c.gridy = 0;
+        c.anchor = GridBagConstraints.WEST;
+        c.insets = new Insets(0, 0, 0, 12);
+        row.add(label, c);
+        c.gridx = 1;
+        c.weightx = 1;
+        c.fill = GridBagConstraints.HORIZONTAL;
+        c.insets = new Insets(0, 0, 0, 0);
+        row.add(name, c);
+        c.gridy = 1;
+        c.fill = GridBagConstraints.NONE;
+        c.insets = new Insets(4, 0, 0, 0);
+        row.add(hint, c);
+        row.setPreferredSize(new Dimension(W - 64, row.getPreferredSize().height));
+        return row;
     }
 
     /** 창 바탕: 흰색에서 아래로 아주 옅은 하늘빛(예시 본문 `#FCFCFC`에서 `#F5FAFE`). */
