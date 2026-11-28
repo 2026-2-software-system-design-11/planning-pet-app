@@ -113,6 +113,7 @@
 | S6 | 자동 배치 결과 창 | `AutoPlaceDialog`, `TaskController.applyPlacement` | 18번 | `docs/porting/auto-place-dialog.md` |
 | S7a | 상점 controller | `shop.controller.ShopController`의 `buy`, `sell`, `toggle`, 저장 실패 창 이름, 산 뒤 방 말(#581) | 20번 T-SHOP-1, T-SHOP-6, T-SHOP-11의 controller 몫, 22번 T-SAVE-2 | [docs/porting/room.md](porting/room.md) |
 | S7b | 아이콘 열하나, 아이템 그림, 아이템 카드 | `common.view`의 `Icons`의 `CART`, `SOFA`, `BOX`, `GAMEPAD`, `SEARCH`, `BALL`, `GRID`, `DOTS`, `PLANT`, `CLOSE`, `EYE`, `Images`의 아이템 그림 열하나와 그림 파일, `SHOP_BAG`과 `shop-bag.png`, `fitTop`, `shop.view.ShopCard`(#582) | 없음(디자인 시스템 5절, 6절, 9절, 10절) | [docs/porting/room.md](porting/room.md) |
+| S7e | 상점 칸 가운데의 카드 줄 | `shop.view.ShopPanel`의 칸 틀, 카드 줄(한 줄 카드 수, 데이터 변경 때 다시 채우기), 화살표 넘기기, 남는 자리 채우기, 카드 고르기와 다시 눌러 풀기(#585). 분류 탭과 검색 칸은 S7e2(#599), 목록이 줄면 마지막 쪽은 S7f(#586) | 없음(05 나의 방 10번, 디자인 시스템 10절) | [docs/porting/room.md](porting/room.md) |
 | S7h | 펫 데려오기 창 내용 | `pet.view.AdoptDialog`의 창 내용(머리 띠, 펫 자리, 물음, 이름 줄, 단추 줄)과 `pane`(#588). 펫 자리의 시계와 띄우기, 답은 S7i | 없음(05 펫 데려오기 창, 디자인 시스템 10절) | [docs/porting/room.md](porting/room.md) |
 | S7 | 나의 방 | `PetScreen`, `RoomView`, `ShopPanel`, `ShopController` | 20번 | [docs/porting/room.md](porting/room.md) |
 | S8a | 펫 controller 넷 | `PetState.setName`, `PetController.step`, `rename`, `pose`, `applyWear`(#540) | 28번 T-WEAR-1, T-WEAR-3, 30번 T-PET-2~4, T-PET-7 | [docs/porting/character.md](porting/character.md) |
