@@ -378,7 +378,7 @@ public final class ShopPanel extends Card {
     /**
      * 고른다. 이미 고른 카드를 다시 누르면 고르기를 푼다(05 나의 방 10번). 고르면 꺼 둔 미리보기 칸이 다시 켜진다(05 입력 항목 7).
      * 분류, 검색어, 왼쪽 메뉴를 바꿔 고른 아이템이 카드 줄에서 빠져도 고르기는 남는다(프로토타입과 같다. 05, 06이 정하지 않음, 페르소나
-     * 투표 전 잠정, docs/pages/room.md O5).
+     * 투표 전 잠정, README.md 나의 방 절 O5).
      */
     void select(ItemId item) {
         selected = item == null || item == selected ? null : item;
@@ -414,7 +414,7 @@ public final class ShopPanel extends Card {
 
     /**
      * 되팔기(05 나의 방 입력 항목 13, D-85): 고른 가진 아이템을 산 값 그대로 되팔고 고르기를 푼다. sell이 -1이면 고른 채 둔다(프로토타입과
-     * 같다). 저장에 실패했을 때 sell이 무엇을 돌려줄지와 그때의 고르기는 S4 O1을 기다린다(docs/pages/room.md O4).
+     * 같다). 저장에 실패했을 때 sell이 무엇을 돌려줄지와 그때의 고르기는 S4 O1을 기다린다(README.md 나의 방 절 O4).
      */
     private void sellSelected() {
         ItemId item = selected;

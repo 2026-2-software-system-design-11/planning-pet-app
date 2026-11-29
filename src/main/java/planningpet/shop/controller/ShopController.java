@@ -16,7 +16,7 @@ import planningpet.shop.model.Shop;
 public final class ShopController {
     /** 저장 실패 창의 이름. buy는 UC-15 이름이다(docs/porting/pet-controller.md의 꼴). */
     static final String BUY = "아이템 사기";
-    /** toggle과 sell은 둘 다 UC-16이라 함수마다 나눈다. 05, 06이 정하지 않음, 페르소나 투표 전 잠정(docs/pages/room.md O1). */
+    /** toggle과 sell은 둘 다 UC-16이라 함수마다 나눈다. 05, 06이 정하지 않음, 페르소나 투표 전 잠정(README.md 나의 방 절 O1). */
     static final String TOGGLE = "아이템 놓기와 치우기";
     static final String SELL = "되팔기";
 
