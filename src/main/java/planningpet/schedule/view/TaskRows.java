@@ -1,5 +1,6 @@
 package planningpet.schedule.view;
 
+import java.awt.AWTEvent;
 import java.awt.AlphaComposite;
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -15,6 +16,9 @@ import java.awt.Insets;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.Toolkit;
+import java.awt.event.AWTEventListener;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.font.FontRenderContext;
@@ -543,8 +547,17 @@ public final class TaskRows extends JPanel implements Scrollable {
             /** D-99: 끄는 동안 마우스가 시간표 끝에 머물면 굴린다. inView는 보이는 칸 좌표의 마우스 자리다. */
             private Point inView;
             private Component held;
+            /** 마지막 마우스 자리(held 좌표). */
+            private Point last;
             private final Timer roll = new Timer(30,
                     ev -> held.setCursor(dropOn.dragTo(dropOn.roll(inView, 30)) ? DragCursors.NO : DragCursors.GRAB));
+            /** D-99: 끄는 동안 Esc를 누르면 그만두고, 상자가 시간표 밖에 놓을 때처럼 줄 자리로 돌아간다. */
+            private final AWTEventListener esc = ev -> {
+                if (ev.getID() == KeyEvent.KEY_PRESSED && ((KeyEvent) ev).getKeyCode() == KeyEvent.VK_ESCAPE) {
+                    stop();
+                    DragReturn.start(parts[0], SwingUtilities.convertPoint(held, last, parts[0]), dropOn.boxSize(t));
+                }
+            };
 
             private void stop() {
                 on = false;
@@ -552,6 +565,7 @@ public final class TaskRows extends JPanel implements Scrollable {
                 lifted = null;
                 rolling = null;
                 roll.stop();
+                Toolkit.getDefaultToolkit().removeAWTEventListener(esc);
                 for (JComponent c : parts) {
                     c.setCursor(DragCursors.OPEN);
                 }
@@ -573,12 +587,14 @@ public final class TaskRows extends JPanel implements Scrollable {
                     on = true;
                     lifted = t;
                     parts[0].repaint();
+                    Toolkit.getDefaultToolkit().addAWTEventListener(esc, AWTEvent.KEY_EVENT_MASK);
                     dropOn.drag(t);
                     held = e.getComponent();
                     rolling = roll;
                     roll.start();
                 }
                 inView = SwingUtilities.convertPoint(e.getComponent(), e.getPoint(), dropOn.getParent());
+                last = e.getPoint();
                 e.getComponent().setCursor(dropOn.dragTo(onTable(e)) ? DragCursors.NO : DragCursors.GRAB);
             }
 

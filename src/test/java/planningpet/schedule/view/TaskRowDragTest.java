@@ -5,12 +5,18 @@ import static java.awt.event.MouseEvent.MOUSE_PRESSED;
 import static java.awt.event.MouseEvent.MOUSE_RELEASED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
+import java.awt.AWTEvent;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Point;
+import java.awt.Toolkit;
+import java.awt.event.AWTEventListener;
+import java.awt.event.KeyEvent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -131,6 +137,25 @@ class TaskRowDragTest {
             drag(title(0), new Point(30, 10));
             move(title(0), MOUSE_RELEASED, at(18));
             assertEquals(List.of(), screen.table.dimmed());
+            assertEquals(List.of(), got);
+        });
+    }
+
+    /** 끄는 동안 흐린 줄과 굴림 타이머, Esc, 이어서 놓기. */
+    @Test
+    void tEdit26DimRowAndEsc() throws Exception {
+        edt(() -> {
+            open("2026-11-17T10:00", task("과제", d(17)).task());
+            fake(null);
+            drag(title(0), at(18));
+            assertTrue(!dark(row(0)) && screen.untimed.rolling.isRunning());
+            javax.swing.Timer roll = screen.untimed.rolling;
+            for (AWTEventListener l : Toolkit.getDefaultToolkit().getAWTEventListeners(AWTEvent.KEY_EVENT_MASK)) {
+                l.eventDispatched(new KeyEvent(row(0), KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_ESCAPE, KeyEvent.CHAR_UNDEFINED));
+            }
+            assertEquals(List.of(List.of(), true, false, 1), List.of(screen.table.dimmed(), dark(row(0)), roll.isRunning(), returning()));
+            assertNull(screen.untimed.rolling);
+            move(title(0), MOUSE_RELEASED, at(18));
             assertEquals(List.of(), got);
         });
     }
