@@ -617,4 +617,37 @@ class TaskControllerTest {
         assertEquals(List.of(21, 21, 0, 0, line), List.of(titles().size(), data.getSampleIds().size(), store.saves, heard,
                 app.getBubble().getLine()));
     }
+
+    @Test
+    void eClear3RewardsStay() {
+        samples();
+        new RewardController(data, app).complete(titled("토익 단어"));
+        List<Integer> got = List.of(data.getPoints(), data.activePet().getExp());
+        tasks.clearSamples(sure(true));
+        assertEquals(got, List.of(data.getPoints(), data.activePet().getExp()));
+        assertEquals(List.of("토익 단어"), data.getBook().getDeletedRewarded().stream().map(Task::getTitle).toList());
+    }
+
+    @Test
+    void eClear5LineAfterClear() {
+        samples(task("과제", d(18)).task());
+        int lines = app.getBubble().getNewLines();
+        tasks.clearSamples(sure(true));
+        assertEquals("예시를 지웠어. 수업부터 넣어 볼까? " + (lines + 1),
+                app.getBubble().getLine() + " " + app.getBubble().getNewLines());
+        tasks.delete(titled("과제"), DeleteScope.ONLY_THIS);
+        // D-106: 다음 목록 변경은 그날 수 말로 다시 센다.
+        assertEquals("오늘은 할 일이 없어.", app.getBubble().getLine());
+    }
+
+    @Test
+    void eClear6SaveFails() {
+        samples();
+        String line = app.getBubble().getLine();
+        store.failing = true;
+        assertEquals(0, tasks.clearSamples(sure(true)));
+        assertEquals(List.of(21, 21, 21, line), List.of(titles().size(), data.getSampleIds().size(),
+                Examples.samples(data).size(), app.getBubble().getLine()));
+        assertEquals(List.of("예시 지우기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
+    }
 }
