@@ -5,14 +5,17 @@ import java.awt.Component;
 import java.awt.Dialog;
 import java.awt.FlowLayout;
 import java.awt.Window;
+import java.awt.event.KeyEvent;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JRootPane;
+import javax.swing.KeyStroke;
 import planningpet.app.model.AppData;
 import planningpet.common.model.Words;
 import planningpet.common.view.Ui;
@@ -77,9 +80,11 @@ public final class TaskDialog {
         return editing == null ? "일정 추가" : "일정 수정";
     }
 
-    /** 창 내용을 넣는다. */
+    /** 창 내용, 기본 단추 저장(Enter), Esc 닫기를 넣는다. 메모 칸의 Enter는 그 칸이 먼저 받아 줄바꿈이다(05 일정 입력 창). */
     void into(JRootPane root) {
         root.setContentPane(panel);
+        root.setDefaultButton(save);
+        root.registerKeyboardAction(e -> close.run(), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
     }
 
     /**

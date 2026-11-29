@@ -4,12 +4,20 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
+import static planningpet.schedule.view.TypedFieldTest.field;
 
 import java.awt.HeadlessException;
+import java.awt.event.FocusEvent;
+import java.awt.event.FocusListener;
+import java.awt.event.KeyEvent;
 import java.time.DayOfWeek;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.JComponent;
+import javax.swing.JFormattedTextField;
+import javax.swing.JRootPane;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -55,6 +63,21 @@ class TaskDialogTest {
         return data.getBook().getTasks().stream().filter(t -> t.getDate().equals(d(month, day))).findFirst().orElseThrow();
     }
 
+    /** 칸이 받는 키 바인딩을 부른다. 칸이 먹었으면 참이고, 거짓이면 창의 기본 단추와 Esc 닫기로 간다. */
+    private static boolean press(JComponent c, int key) {
+        KeyStroke ks = KeyStroke.getKeyStroke(key, 0);
+        Object name = c.getInputMap(JComponent.WHEN_FOCUSED).get(ks);
+        KeyEvent e = new KeyEvent(c, KeyEvent.KEY_PRESSED, 0, 0, key, KeyEvent.CHAR_UNDEFINED);
+        return name != null && SwingUtilities.notifyAction(c.getActionMap().get(name), ks, e, c, 0);
+    }
+
+    /** 칸이 초점을 받았다고 알린다. 글 칸의 동작은 마지막으로 초점을 받은 칸을 본다. */
+    private static void focus(JComponent c) {
+        for (FocusListener l : c.getFocusListeners()) {
+            l.focusGained(new FocusEvent(c, FocusEvent.FOCUS_GAINED));
+        }
+    }
+
     @Test
     void eTdlg1TitleAndWindow() {
         TaskDialog add = open(null);
@@ -72,6 +95,32 @@ class TaskDialogTest {
         assertEquals(List.of("취소", "저장"), List.of(add.cancel.getText(), add.save.getText()));
         add.cancel.doClick();
         assertEquals(1, closed);
+    }
+
+    @Test
+    void eTdlg3EnterAndEsc() {
+        TaskDialog add = open(null);
+        JRootPane root = new JRootPane();
+        add.into(root);
+        assertEquals(List.of(true, true), List.of(root.getContentPane() == add.panel, root.getDefaultButton() == add.save));
+        root.getActionForKeyStroke(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0)).actionPerformed(null);
+        assertEquals(1, closed);
+        focus(add.form.title);
+        assertEquals(List.of(false, false, true), List.of(press(add.form.title, KeyEvent.VK_ENTER),
+                press(add.form.title, KeyEvent.VK_ESCAPE), press(add.form.memo, KeyEvent.VK_ENTER)));
+        assertEquals("\n", add.form.memo.getText());
+    }
+
+    @Test
+    void eTdlg9EditedFieldTakesKeys() {
+        TaskForm f = open(null).form;
+        JFormattedTextField date = field(f.date);
+        focus(date);
+        assertEquals(List.of(false, false), List.of(press(date, KeyEvent.VK_ENTER), press(date, KeyEvent.VK_ESCAPE)));
+        date.setText("2026-11-20 (금)");
+        assertEquals(List.of(true, d(20)), List.of(press(date, KeyEvent.VK_ENTER), Ui.dateOf(f.date)));
+        date.setText("2026-11-21 (토)");
+        assertEquals(List.of(true, "2026-11-20 (금)"), List.of(press(date, KeyEvent.VK_ESCAPE), date.getText()));
     }
 
     @Test
