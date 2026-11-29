@@ -133,6 +133,23 @@ class TaskRowDragTest {
         });
     }
 
+    /** 놓을 수 없는 11-16, 11-21은 되돌리기 없는 3초 글, 11-18은 되돌리기와 5초다. */
+    @Test
+    void tEdit19PeriodDays() throws Exception {
+        edt(() -> {
+            open("2026-11-17T10:00", task("P", d(16)).period(d(16), d(20)).task());
+            List<Object> notes = new ArrayList<>();
+            for (int day : new int[] {16, 21, 18}) {
+                fake(day == 18 ? null : "까닭");
+                drag(title(0), at(day));
+                move(title(0), MOUSE_RELEASED, at(day));
+                notes.add(screen.table.note.undo.isVisible() + " " + screen.table.note.timer.getInitialDelay());
+            }
+            assertEquals(List.of("P 2026-11-16 848", "P 2026-11-21 848", "P 2026-11-18 848"), got);
+            assertEquals(List.of("false 3000", "false 3000", "true 5000"), notes);
+        });
+    }
+
     @Test
     void tEdit21PastDueNotDraggable() throws Exception {
         edt(() -> {
@@ -242,6 +259,37 @@ class TaskRowDragTest {
             drag(title(0), at(18));
             assertEquals(List.of(false, false), List.of(dark(row(0)), dark(row(1))));
             move(title(0), MOUSE_RELEASED, new Point(100, 562));
+        });
+    }
+
+    @Test
+    void eDrag2RightButton() throws Exception {
+        edt(() -> {
+            open("2026-11-17T10:00", task("과제", d(17)).task());
+            JComponent c = title(0);
+            c.dispatchEvent(new java.awt.event.MouseEvent(c, MOUSE_PRESSED, 0, java.awt.event.InputEvent.BUTTON3_DOWN_MASK, 10, 10, 1,
+                    false, java.awt.event.MouseEvent.BUTTON3));
+            Input.mouse(c, MOUSE_DRAGGED, 30, 10);
+            assertEquals(List.of(), screen.table.dimmed());
+            assertNull(screen.untimed.lifted);
+        });
+    }
+
+    /** 끌기를 시작하고 멈출 때 마감 날 줄까지 다시 그리라고 한다(프로토타입과 일부러 다름). */
+    @Test
+    void eDrag4RepaintBothRows() throws Exception {
+        edt(() -> {
+            open("2026-11-17T10:00", task("P", d(17)).period(d(17), d(20)).task());
+            for (int step = 0; step < 2; step++) {
+                try (Input.Dirty dirty = Input.dirty()) {
+                    if (step == 0) {
+                        drag(title(0), at(18));
+                    } else {
+                        move(title(0), MOUSE_RELEASED, new Point(100, 562));
+                    }
+                    assertTrue(dirty.who().contains(screen.untimed), "걸음 " + step);
+                }
+            }
         });
     }
 

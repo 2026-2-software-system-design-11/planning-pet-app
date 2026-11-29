@@ -570,7 +570,8 @@ public final class TaskRows extends JPanel implements Scrollable {
                     c.setCursor(DragCursors.OPEN);
                 }
                 dropOn.drag(null);
-                parts[0].repaint();
+                // 기간 할 일의 두 줄이 함께 흐렸다 진해지도록 목록 전체를 다시 그린다(프로토타입과 일부러 다름, docs/porting/drag.md E-DRAG-4).
+                TaskRows.this.repaint();
             }
 
             @Override
@@ -586,7 +587,7 @@ public final class TaskRows extends JPanel implements Scrollable {
                 if (!on) {
                     on = true;
                     lifted = t;
-                    parts[0].repaint();
+                    TaskRows.this.repaint();
                     Toolkit.getDefaultToolkit().addAWTEventListener(esc, AWTEvent.KEY_EVENT_MASK);
                     dropOn.drag(t);
                     held = e.getComponent();
