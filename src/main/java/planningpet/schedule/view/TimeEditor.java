@@ -1,31 +1,40 @@
 package planningpet.schedule.view;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Component;
+import java.awt.Dialog;
 import java.awt.Dimension;
 import java.awt.Point;
+import java.awt.event.KeyEvent;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.function.BiPredicate;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JRootPane;
 import javax.swing.JSpinner;
+import javax.swing.KeyStroke;
 import javax.swing.SpinnerListModel;
 import javax.swing.SwingUtilities;
 import planningpet.common.model.AppDay;
 import planningpet.common.view.Card;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
+import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DefaultDates;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.FieldError;
 import planningpet.schedule.model.Kind;
+import planningpet.schedule.model.Overlap;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
 import planningpet.schedule.model.Typed;
@@ -78,6 +87,9 @@ public final class TimeEditor {
     private final BiPredicate<Task, EditScope> onClear;
     /** 반복 사본의 시각 빼기 범위를 묻는다. 취소나 창 닫기는 null이다. 검사는 답을 바꿔 넣는다. */
     Function<Task, EditScope> askClear = t -> TaskDialog.chooseClear(panel, t);
+    /** of로 연 창의 저장이 묻는 겹침(D-87)과 반복 사본의 범위(D-42). 물음 창은 askClear처럼 창 위에 뜬다. 검사는 답을 바꿔 넣는다. */
+    Predicate<Overlap> askOverlap = o -> TaskDialog.askOverlap(panel, o);
+    Function<Task, EditScope> askScope = t -> TaskDialog.chooseScope(panel, t);
     /** 창을 닫는다. 띄우는 쪽(S5f)이 넣는다. */
     Runnable close = () -> { };
 
@@ -201,6 +213,54 @@ public final class TimeEditor {
         if (scope != null && onClear.test(task, scope)) {
             close.run();
         }
+    }
+
+    /**
+     * 07 seq-uc05: 저장은 TaskController.update, 시각 빼기는 clearTime이다. 저장에 실패하면 둘 다 거짓이라 창이 남고 고친 값이 칸에 그대로다
+     * (O1, 05, 06이 정하지 않음, 페르소나 투표 전 잠정).
+     */
+    public static TimeEditor of(Task task, LocalDate day, LocalDateTime now, TaskController tasks) {
+        TimeEditor[] e = new TimeEditor[1];
+        e[0] = new TimeEditor(task, day, now, (t, d) -> tasks.update(t, d, o -> e[0].askOverlap.test(o), () -> e[0].askScope.apply(t)),
+                tasks::clearTime);
+        return e[0];
+    }
+
+    /** 창을 여는가(프로토타입 TaskController.editTime). 끝낸 일과 창을 연 날이 오늘 전인 기간 할 일은 열지 않는다(D-94, D-99, T-EDIT-42). */
+    public static boolean opens(Task task, LocalDate day, LocalDate today) {
+        return !task.isDone() && !(task.period() && day.isBefore(today));
+    }
+
+    /** 창 내용. 앱에서 여는 검사가 칸과 단추를 찾는다. */
+    public JComponent content() {
+        return panel;
+    }
+
+    /** 창 내용, 기본 단추 저장(Enter), Esc 닫기를 넣는다(프로토타입 open). */
+    void into(JRootPane root) {
+        root.setContentPane(panel);
+        root.setDefaultButton(save);
+        root.registerKeyboardAction(e -> close.run(), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
+    }
+
+    /**
+     * 창(프로토타입 open): 메인 창 내용 root가 든 앱 창 위의 제목 줄 없는 앱 모달 창이고 바탕은 투명하다. 칸 아래 글이 늘고 줄면 크기를 다시
+     * 맞추고 누른 단추 anchor 아래에 둔다(spot). headless 검사는 창을 만들 수 없어 into와 spot을 본다.
+     */
+    public JDialog dialog(JComponent root, Component anchor) {
+        JDialog d = new JDialog(SwingUtilities.getWindowAncestor(root), Dialog.ModalityType.APPLICATION_MODAL);
+        d.setUndecorated(true);
+        try {
+            d.setBackground(new Color(0, 0, 0, 0));
+        } catch (UnsupportedOperationException | java.awt.IllegalComponentStateException ignored) {
+            // 창 투명을 못 쓰는 환경이면 모서리 밖이 바탕색으로 보인다(프로토타입과 같다).
+        }
+        into(d.getRootPane());
+        relayout = d::pack;
+        close = d::dispose;
+        d.pack();
+        d.setLocation(spot(anchor, d.getSize(), root, root.getLocationOnScreen()));
+        return d;
     }
 
     /**

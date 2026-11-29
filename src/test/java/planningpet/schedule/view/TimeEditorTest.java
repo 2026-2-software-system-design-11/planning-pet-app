@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
@@ -11,8 +12,10 @@ import static planningpet.schedule.model.Tasks.task;
 import java.awt.BorderLayout;
 import java.awt.Container;
 import java.awt.Dimension;
+import java.awt.HeadlessException;
 import java.awt.Insets;
 import java.awt.Point;
+import java.awt.event.KeyEvent;
 import java.awt.event.FocusEvent;
 import java.text.ParseException;
 import java.time.LocalDate;
@@ -24,7 +27,9 @@ import javax.swing.JButton;
 import javax.swing.JFormattedTextField;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JRootPane;
 import javax.swing.JSpinner;
+import javax.swing.KeyStroke;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import planningpet.common.view.Input;
@@ -39,7 +44,7 @@ import planningpet.schedule.model.TaskDraft;
 import planningpet.schedule.model.Typed;
 
 /**
- * 시각 고치기 창 내용. 번호는 docs/porting/schedule.md S5e 2절과 typed.md C1f 2절. 오늘은 11-18(수)이고 창은 띄우지 않는다.
+ * 시각 고치기 창. 번호는 docs/porting/schedule.md S5e, S5f 2절과 typed.md C1f 2절. 오늘은 11-18(수)이고 창은 띄우지 않는다.
  * 칸 아래 글의 폭이 글꼴에 달려 앞 검사가 남긴 Theme에 기대지 않게 앱처럼 Theme을 건다.
  */
 @ExtendWith(ThemeOn.class)
@@ -414,5 +419,26 @@ class TimeEditorTest {
         assertEquals(new Point(800, 78), TimeEditor.spot(anchor(inner, 680, 0, 26), size, root, new Point(100, 40)));
         assertEquals(new Point(800, 78), TimeEditor.spot(anchor(inner, 681, 0, 26), size, root, new Point(100, 40)));
         assertEquals(new Point(799, 78), TimeEditor.spot(anchor(inner, 679, 0, 26), size, root, new Point(100, 40)));
+    }
+
+    /** 창 내용, 기본 단추 저장, Esc 닫기. 창은 창 없이 만들 수 없다(E-TED-10). */
+    @Test
+    void eTed10Window() {
+        TimeEditor e = open(task("빨래", d(18)).task(), d(18));
+        JRootPane root = new JRootPane();
+        e.into(root);
+        root.getActionForKeyStroke(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0)).actionPerformed(null);
+        assertEquals(List.of(e.panel, e.save, List.of("닫음")), List.of(root.getContentPane(), root.getDefaultButton(), calls));
+        assertThrows(HeadlessException.class, () -> e.dialog(new JPanel(), new JButton()));
+    }
+
+    /** 끝낸 일과 창을 연 날이 오늘 전인 기간 할 일만 열지 않는다(E-TED-11, 프로토타입 editTime). */
+    @Test
+    void eTed11NotOpening() {
+        Task done = task("토익", d(18)).done(d(18)).task();
+        Task past = task("빨래", d(17)).task();
+        assertEquals(List.of(false, false, true, true, true), List.of(TimeEditor.opens(done, d(18), d(18)),
+                TimeEditor.opens(report(d(16), null), d(17), d(18)), TimeEditor.opens(report(d(16), null), d(18), d(18)),
+                TimeEditor.opens(past, d(17), d(18)), TimeEditor.opens(report(d(16), null), d(19), d(18))));
     }
 }
