@@ -172,4 +172,23 @@ class StatsArtTest {
         }
         assertEquals(0, StatsArt.icon(StatsArt.Kind.RING, 0, Theme.MINT_DEEP).getIconWidth());
     }
+
+    /**
+     * 자는 고양이는 300x200 투명 그림에 바깥 방석 0x9CC9EA와 안쪽 방석 0xC6E2F5를 깔고 그 위(y 136 위)에 고양이를 그린다. 통계 화면이 같은
+     * 그림을 넘긴다(stats-screen.md S9k E-BACK-9).
+     */
+    @Test
+    void eBack9SleepingCat() {
+        BufferedImage im = StatsArt.SLEEP_CAT;
+        long cat = 0;
+        for (int y = 0; y < 136; y++) {
+            for (int x = 0; x < 300; x++) {
+                cat += im.getRGB(x, y) >>> 24 == 255 ? 1 : 0;
+            }
+        }
+        assertEquals("300x200 0 9CC9EA C6E2F5 true", im.getWidth() + "x" + im.getHeight() + " " + (im.getRGB(0, 0) >>> 24) + " "
+                + Integer.toHexString(im.getRGB(30, 166) & 0xFFFFFF).toUpperCase() + " "
+                + Integer.toHexString(im.getRGB(45, 150) & 0xFFFFFF).toUpperCase() + " " + (cat > 5000));
+        assertSame(im, StatsScreen.sleepingCat());
+    }
 }

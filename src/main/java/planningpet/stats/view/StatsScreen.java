@@ -91,6 +91,11 @@ public final class StatsScreen extends JPanel {
         return head;
     }
 
+    /** 통계 화면일 때 창 바탕의 사이드바 아래에 그릴 자는 고양이(05 통계). Main.open이 AppWindow.backdrop으로 넘긴다. */
+    public static BufferedImage sleepingCat() {
+        return StatsArt.SLEEP_CAT;
+    }
+
     /** 지금 고른 기간. */
     public Period period() {
         return period;
