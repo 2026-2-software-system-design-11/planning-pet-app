@@ -60,6 +60,11 @@ public final class TaskRows extends JPanel implements Scrollable {
         void open(Task t, LocalDate day, Component anchor);
     }
 
+    /** D-99: 줄을 시간표에 놓으면 할 일, 놓은 날, 손을 놓은 자리의 앱 하루의 분을 받아 놓은 자리 옆 글을 돌려준다(없으면 null). */
+    public interface Placer {
+        String place(Task t, LocalDate day, int minute);
+    }
+
     private final AppData data;
     private final RewardController reward;
     private final Consumer<Task> onEdit;
@@ -80,6 +85,9 @@ public final class TaskRows extends JPanel implements Scrollable {
     public Runnable resort = () -> { };
     /** D-99: 일정관리 목록 줄을 끌어 놓을 시간표. 일정관리가 넣는다. 없으면 끌 수 없다(홈 목록). */
     TimetablePanel dropOn;
+    /** D-99: 시간표에 놓을 때 부르는 놓기와 놓은 글 상자의 "되돌리기". 일정관리가 넣는다(docs/porting/drag.md C2f). */
+    Placer place = (t, day, minute) -> null;
+    Runnable undo = () -> { };
     /** D-99: 끄는 중이라 흐리게 그리는 줄의 일. 끌지 않으면 null. 검사가 읽는다. */
     Task lifted;
     /** 끄는 동안 시간표를 굴리는 타이머(30ms마다). 끌지 않으면 null. 검사가 읽는다. */
@@ -581,10 +589,21 @@ public final class TaskRows extends JPanel implements Scrollable {
                     return;
                 }
                 Point p = onTable(e);
+                TimetablePanel.Spot spot = p == null ? null : dropOn.spotAt(p);
                 stop();
                 Point back = SwingUtilities.convertPoint(e.getComponent(), e.getPoint(), parts[0]);
-                if (p == null) {
+                if (spot == null) {
                     // 시간표 밖에 놓으면 바뀌는 것 없이 상자가 목록의 그 줄 자리로 돌아간다.
+                    DragReturn.start(parts[0], back, dropOn.boxSize(t));
+                    return;
+                }
+                // 놓을 수 없는 날이면 되돌리기 없는 까닭 글이다(07 placeAt은 글만 돌려준다, docs/porting/drag.md C2f).
+                Runnable u = dropOn.blocked(t, spot.day()) == null ? undo : null;
+                String text = place.place(t, spot.day(), spot.minute());
+                dropOn.dropped(text, u, t, p);
+                // 놓을 수 없는 날에 놓아도 상자가 줄 자리로 돌아간다(까닭 글은 dropped가 띄운다). 물음에서 취소해 글이 없으면 돌아가는
+                // 상자도 없다(열린 선택 O7, 05, 06이 정하지 않음, 페르소나 투표 전 잠정, docs/pages/schedule.md).
+                if (text != null && u == null) {
                     DragReturn.start(parts[0], back, dropOn.boxSize(t));
                 }
             }

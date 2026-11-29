@@ -4,15 +4,18 @@ import static java.awt.event.MouseEvent.MOUSE_DRAGGED;
 import static java.awt.event.MouseEvent.MOUSE_PRESSED;
 import static java.awt.event.MouseEvent.MOUSE_RELEASED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Point;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import javax.swing.JComponent;
+import javax.swing.JLayeredPane;
 import javax.swing.JRootPane;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
@@ -25,6 +28,7 @@ import planningpet.common.view.Input;
 import planningpet.common.view.Snap;
 import planningpet.common.view.ThemeOn;
 import planningpet.reward.controller.RewardController;
+import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Task;
 
 /**
@@ -36,6 +40,8 @@ class TaskRowDragTest {
     private AppData data;
     private ScheduleScreen screen;
     private JRootPane root;
+    /** 놓기 함수가 받은 "제목 날 분"과 되돌리기 함수가 불린 "되돌리기". */
+    private final List<String> got = new ArrayList<>();
 
     /** 앱 시각 now의 일정관리를 뿌리 판에 넣어 804 x 564로 배치하고 시간표 맨 위를 13:00에 둔다. */
     private void open(String now, Task... tasks) {
@@ -48,6 +54,18 @@ class TaskRowDragTest {
         screen.refresh();
         Snap.layOut(root, 804, 564);
         screen.scroll.getViewport().setViewPosition(new Point(0, 572));
+    }
+
+    /** 놓기 함수 자리에 받은 값을 적는 가짜를 넣는다. reason이 null이면 그 자리에 놓고 "놓았어요", 아니면 reason을 돌려준다. */
+    private void fake(String reason) {
+        screen.onPlace = (t, day, minute) -> {
+            got.add(t.getTitle() + " " + day + " " + minute);
+            if (reason == null) {
+                data.getBook().placeAt(t, day, data.getBook().dropStart(minute, t.getDurationMinutes()), EditScope.ONLY_THIS);
+            }
+            return reason == null ? "놓았어요" : reason;
+        };
+        screen.onUndo = () -> got.add("되돌리기");
     }
 
     private JComponent row(int i) {
@@ -78,6 +96,10 @@ class TaskRowDragTest {
         Input.mouse(c, id, q.x, q.y);
     }
 
+    private int returning() {
+        return root.getLayeredPane().getComponentsInLayer(JLayeredPane.DRAG_LAYER).length;
+    }
+
     /** 진한(알파 255) 화소가 있는가. 흐린 줄은 겹쳐 그린 칸마다 알파 0.4라 255에 닿지 않는다. */
     private static boolean dark(JComponent c) {
         return Arrays.stream(Snap.pixels(Snap.paint(c))).anyMatch(p -> p >>> 24 == 255);
@@ -85,6 +107,32 @@ class TaskRowDragTest {
 
     private static void edt(Runnable r) throws Exception {
         SwingUtilities.invokeAndWait(r);
+    }
+
+    @Test
+    void tEdit17PlaceGetsDayAndMinute() throws Exception {
+        edt(() -> {
+            open("2026-11-17T10:00", task("과제", d(17)).task());
+            fake(null);
+            drag(title(0), at(19));
+            move(title(0), MOUSE_RELEASED, at(19));
+            assertEquals(List.of("과제 2026-11-19 848"), got);
+            assertEquals(List.of("놓았어요", true, true), List.of(screen.table.note.text.getText(), screen.table.note.isVisible(),
+                    screen.table.note.undo.isVisible()));
+        });
+    }
+
+    @Test
+    void tEdit21PastDueNotDraggable() throws Exception {
+        edt(() -> {
+            open("2026-11-18T10:00", task("Q", d(10)).period(d(10), d(16)).task());
+            fake(null);
+            assertFalse(row(0).getCursor() == DragCursors.OPEN);
+            drag(title(0), new Point(30, 10));
+            move(title(0), MOUSE_RELEASED, at(18));
+            assertEquals(List.of(), screen.table.dimmed());
+            assertEquals(List.of(), got);
+        });
     }
 
     /** 기간 할 일의 첫날 줄을 끌면 마감 날 줄도 흐리다. */
@@ -95,6 +143,17 @@ class TaskRowDragTest {
             drag(title(0), at(18));
             assertEquals(List.of(false, false), List.of(dark(row(0)), dark(row(1))));
             move(title(0), MOUSE_RELEASED, new Point(100, 562));
+        });
+    }
+
+    /** 처음 놓기 함수는 글 없이 null이라 물음에서 취소한 때와 같다(열린 선택 O7 잠정). */
+    @Test
+    void eDrag3CancelledQuestion() throws Exception {
+        edt(() -> {
+            open("2026-11-17T10:00", task("과제", d(17)).task());
+            drag(title(0), at(18));
+            move(title(0), MOUSE_RELEASED, at(18));
+            assertEquals(List.of(false, 0, List.of()), List.of(screen.table.note.isVisible(), returning(), screen.table.dimmed()));
         });
     }
 }
