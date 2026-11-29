@@ -358,4 +358,16 @@ class TimeEditorTest {
         assertTrue(type(before.start, "밤 4시"));
         assertEquals(List.of(d(22), LocalTime.of(4, 0)), List.of(before.draft().date(), before.draft().startTime()));
     }
+
+    @Test
+    void eTed18ShortTextKeepsRedOneLine() {
+        TimeEditor e = open(task("운동", d(18)).at("10:00").task(), d(18));
+        for (String typed : List.of("x", "점심")) {
+            assertFalse(type(e.start, typed));
+            assertEquals(Typed.START_BAD, e.typedStart.notice.getText());
+        }
+        field(e.start).setText("a");
+        e.save.doClick();
+        assertEquals(List.of(Typed.START_BAD, List.of()), List.of(e.typedStart.notice.getText(), calls));
+    }
 }

@@ -38,6 +38,12 @@ public final class TimeEditor {
      * 저장까지 남는다. 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
      */
     static final boolean RECHECK = true;
+    /**
+     * 빨간 글은 접지 않는다(05 시각 고치기 창 1번, 2번 "빨간 글은 짧아 이 너비 안에 한 줄로 든다", S162). 프로토타입과 일부러 다름:
+     * 시작 칸은 친 글만큼 좁아져 "x"를 치면 빨간 글을 두 줄로 접었다. 그 글을 친 채 저장해 칸이 좁은 채 남으면 한 줄이 칸 묶음보다
+     * 조금 넓다. 그때 한 줄을 고른 것은 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
+     */
+    static final boolean RED_ONE_LINE = true;
     final JSpinner start = new JSpinner(new SpinnerListModel(Times.values()));
     /** 다음 날 새벽 값이면 칸 옆에 실제 날과 시각 "(토 01:30)"(D-77). */
     final JLabel realTime = new JLabel();
@@ -105,10 +111,10 @@ public final class TimeEditor {
         fields.add(new JLabel("<html><b>" + Ui.esc(task.getTitle()) + "</b></html>"), BorderLayout.NORTH);
         JPanel row = new JPanel(new BorderLayout(12, 0));
         JPanel startRow = Ui.flow(new JLabel("시작 시각"), start, realTime);
-        typedStart.wrap = () -> startRow.getPreferredSize().width;
+        typedStart.wrap = () -> folds(typedStart) ? startRow.getPreferredSize().width : 0;
         row.add(column(startRow, typedStart.notice), BorderLayout.WEST);
         JPanel minutesRow = Ui.flow(new JLabel("걸리는 시간"), minutes, new JLabel("분"));
-        typedMinutes.wrap = () -> minutesRow.getPreferredSize().width;
+        typedMinutes.wrap = () -> folds(typedMinutes) ? minutesRow.getPreferredSize().width : 0;
         row.add(column(minutesRow, typedMinutes.notice), BorderLayout.CENTER);
         fields.add(row, BorderLayout.CENTER);
         panel.add(fields, BorderLayout.NORTH);
@@ -124,6 +130,11 @@ public final class TimeEditor {
         for (JSpinner s : new JSpinner[] {start, minutes}) {
             s.addChangeListener(e -> recheck());
         }
+    }
+
+    /** 칸 아래 글을 접는가. 빨간 글은 접지 않는다(RED_ONE_LINE). */
+    private static boolean folds(TypedField t) {
+        return !(RED_ONE_LINE && Theme.SUNDAY.equals(t.notice.getForeground()));
     }
 
     /** 칸 묶음과 그 바로 아래 글. 묶음은 위에 붙는다. */
