@@ -36,6 +36,7 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
@@ -72,6 +73,7 @@ import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
 import planningpet.schedule.view.ScheduleScreen;
+import planningpet.schedule.view.TaskDialog;
 import planningpet.schedule.view.TaskRows;
 import planningpet.settings.view.SettingsScreen;
 import planningpet.stats.model.Rate;
@@ -98,6 +100,8 @@ class MainStartTest {
     private Runnable quitKey;
     /** 띄우라고 받은 캐릭터 창. */
     private CharacterDialog character;
+    /** 띄우라고 받은 일정 입력 창. */
+    private TaskDialog task;
     private final Main.Shell shell = new Main.Shell() {
         public void unreadable(Reason r, Path f) { calls.add("못 읽음 창 " + r + " " + f); }
 
@@ -139,6 +143,11 @@ class MainStartTest {
             calls.add("데려오기 창 " + parts(pane, JLabel.class).get(0).getText());
         }
 
+        public void task(TaskDialog t) {
+            task = t;
+            calls.add("입력 창");
+        }
+
         public void saveFailed(String text) { calls.add(text); }
 
         public void exit(int code) { calls.add("끝내기 " + code); }
@@ -162,9 +171,9 @@ class MainStartTest {
         UIManager.put("swing.boldMetal", null);
     }
 
-    /** 고양이 "나비", lastOpenDay 11-15, 연속 5일. */
-    private static AppData saved() {
-        AppData d = new AppData(CLOCK);
+    /** 고양이 "나비", lastOpenDay 11-15, 연속 5일, 일정 tasks. */
+    private static AppData saved(Task... tasks) {
+        AppData d = new AppData(CLOCK, List.of(tasks), List.of());
         d.addPet(new PetState(PetKind.CAT, "나비"));
         d.setActiveKind(PetKind.CAT);
         d.setLastOpenDay(LocalDate.of(2026, 11, 15));
@@ -439,6 +448,67 @@ class MainStartTest {
         data.activePet().setName("보리");
         data.changed();
         assertEquals(List.of("보리"), parts(content, JLabel.class).stream().map(JLabel::getText).filter("보리"::equals).toList());
+    }
+
+    /** data로 앱을 열고 1000x680에 놓은 홈. */
+    private MainScreen home(AppData data) {
+        Main.start(store(LoadResult.loaded(data), false), folder, CLOCK, shell, false);
+        Snap.layOut(root, 1000, 680);
+        return parts(root, MainScreen.class).get(0);
+    }
+
+    /** 글이나 툴팁이 name인 첫 단추. 목록 줄의 연필은 툴팁 "수정", 휴지통은 "삭제"다. */
+    private static AbstractButton button(Component c, String name) {
+        return parts(c, AbstractButton.class).stream().filter(b -> name.equals(b.getText()) || name.equals(b.getToolTipText())).findFirst()
+                .orElseThrow();
+    }
+
+    /** 받은 입력 창의 제목 칸(창 안 첫 글 칸)을 title로 고치고 저장한다. */
+    private void save(String title) {
+        parts(task.content(), JTextField.class).get(0).setText(title);
+        button(task.content(), "저장").doClick();
+    }
+
+    /** 홈 목록 줄의 제목 글. */
+    private static List<String> titles(MainScreen home) {
+        return parts(home, TaskRows.TitleLabel.class).stream().map(l -> l.getText().replaceAll("<[^>]+>", "")).toList();
+    }
+
+    /** 18일을 고르고 "일정 추가"로 연 창에서 저장하면 닫히고 18일 목록에 든다(docs/porting/task-dialog.md S4m E-WIRE-1). */
+    @Test
+    void eWire1AddButton() {
+        AppData data = saved();
+        MainScreen home = home(data);
+        home.showDay(d(18));
+        button(home, "일정 추가").doClick();
+        save("과제");
+        assertEquals(List.of("입력 창", "저장"), calls.subList(6, calls.size()));
+        assertEquals(List.of("과제 2026-11-18"), data.getBook().getTasks().stream().map(t -> t.getTitle() + " " + t.getDate()).toList());
+        assertEquals(List.of("과제"), titles(home));
+    }
+
+    /** 메인에서 20일을 고르고 넣으면 11-20이다(06 14번 T-DEF-1의 화면 몫). */
+    @Test
+    void tDef1HomeDay() {
+        AppData data = saved();
+        MainScreen home = home(data);
+        home.showDay(d(20));
+        button(home, "일정 추가").doClick();
+        save("과제");
+        assertEquals(List.of(d(20)), data.getBook().getTasks().stream().map(Task::getDate).toList());
+    }
+
+    /** "보고서" 줄의 연필과 두 번 누르기가 그 일정의 수정 창을 연다. 저장하면 목록 제목이 바뀐다(S4m E-WIRE-2). */
+    @Test
+    void eWire2PencilAndDoubleClick() {
+        MainScreen home = home(saved(task("보고서", d(16)).task()));
+        button(home, "수정").doClick();
+        assertEquals("보고서", parts(task.content(), JTextField.class).get(0).getText());
+        JLabel row = parts(home, TaskRows.TitleLabel.class).get(0);
+        row.dispatchEvent(new MouseEvent(row, MouseEvent.MOUSE_CLICKED, 0, 0, 5, 5, 2, false, MouseEvent.BUTTON1));
+        save("보고서 2");
+        assertEquals(List.of("입력 창", "입력 창", "저장"), calls.subList(6, calls.size()));
+        assertEquals(List.of("보고서 2"), titles(home));
     }
 
     /** 설정이 메뉴 "설정"으로 붙고 알림마다 다시 그리기가 Theme.clear보다 먼저 돈다(docs/porting/settings.md S10b E-SET-14). */
