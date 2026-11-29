@@ -20,8 +20,11 @@ import java.awt.image.BufferedImage;
 import java.text.ParseException;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.MatchResult;
+import java.util.regex.Pattern;
 import javax.swing.JButton;
 import javax.swing.JFormattedTextField;
 import javax.swing.JLabel;
@@ -38,7 +41,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * 입력칸과 칸 글, HTML 글자, 입력 창 칸의 도우미. 번호는 docs/porting/pick.md 2절, home.md S3d 2절(E-FIT), S3q 2절(E-ESC), task-dialog.md S4b 2절(E-UI), S4i 2절(E-LINE),
- * character.md S8d2 2절(E-UI-8), schedule.md S5d 2절(E-BUB-8).
+ * character.md S8d2 2절(E-UI-8), schedule.md S5d 2절(E-BUB-8), typed.md C1f 2절(T-TYPE-16).
  */
 class UiTest {
     private static final String TEN = "가나다라마바사아자차";
@@ -259,6 +262,30 @@ class UiTest {
     void eLine5BlendsColorAndEscapes() {
         assertEquals("<html><font color='#a3a6af'>a&lt;b<br>&amp;<br>c&gt;d</font></html>", wrap("a<b & c>d", 40, Theme.INK_DIM));
         assertEquals("<html><font color='#e55c64'>a&lt;b<br>&amp;<br>c&gt;d</font></html>", wrap("a<b & c>d", 40, Theme.SUNDAY));
+    }
+
+    @Test
+    void tType16KeepsBracketsAtEveryWidth() {
+        for (Font font : List.of(Theme.font(12), new JLabel().getFont())) {
+            JLabel l = new JLabel();
+            l.setFont(font);
+            FontMetrics fm = l.getFontMetrics(font);
+            for (String text : List.of("하루는 새벽 4시에 끝나서 03:55(다음 날)로 맞췄어요", "오전 12시는 밤 자정, 00:00(다음 날)로 읽었어요",
+                    "최대 720분(12시간)까지 넣을 수 있어요", "다음 날 04:00까지 끝나야 해요. 5분 단위로 정해 주세요. 걸리는 시간 25분이면 03:35(다음 날)이 맞아요")) {
+                // 가장 넓은 괄호 묶음("03:55(다음 날)로")의 폭부터 잰다. 묶음에 빈칸이 있으면 1px 좁은 폭에서도 접어 묶음 안 빈칸에서 바꾸는지 본다.
+                String widest = Pattern.compile("\\S*\\([^)]*\\)\\S*").matcher(text).results().map(MatchResult::group)
+                        .max(Comparator.comparingInt(fm::stringWidth)).orElseThrow();
+                int from = fm.stringWidth(widest);
+                for (int room = widest.contains(" ") ? from - 1 : from; room <= fm.stringWidth(text); room++) {
+                    List<String> lines = List.of(Ui.wrap(text, l, room).replaceAll("</?(html|font)[^>]*>", "").split("<br>"));
+                    for (String line : lines) {
+                        assertTrue(fm.stringWidth(line) <= room, line);
+                        assertTrue(room < from || line.chars().filter(c -> c == '(').count() == line.chars().filter(c -> c == ')').count(), line);
+                    }
+                    assertEquals(text, String.join(" ", lines));
+                }
+            }
+        }
     }
 
     private static final LocalDate NOV16 = LocalDate.of(2026, 11, 16);
