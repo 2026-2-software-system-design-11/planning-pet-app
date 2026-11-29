@@ -1,16 +1,21 @@
 package planningpet.schedule.view;
 
 import java.awt.Color;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import java.text.ParseException;
 import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
+import javax.swing.AbstractButton;
 import javax.swing.JFormattedTextField;
 import javax.swing.JLabel;
 import javax.swing.JSpinner;
+import javax.swing.SpinnerListModel;
 import javax.swing.text.AttributeSet;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.DefaultFormatterFactory;
+import javax.swing.text.Document;
 import javax.swing.text.DocumentFilter;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
@@ -18,13 +23,17 @@ import planningpet.schedule.model.Typed;
 
 /**
  * 칸에 쳐 넣은 글을 Typed로 읽어 넣고 맞췄으면 흐린 글, 받지 않았으면 빨간 글을 칸 아래에 보인다(D-98).
- * Typed가 돌려주는 값은 분이라 value가 칸 값으로 바꾼다(docs/porting/typed.md C1c).
+ * Typed가 돌려주는 값은 분이라 value가 칸 값으로 바꾼다(docs/porting/typed.md C1c). 목록 칸은 쳐 넣는 동안 채워 보이고,
+ * 받을 수 없는 글을 친 채 저장하면 막는다(C1d).
  */
 final class TypedField {
     final JLabel notice = new JLabel();
     private final Runnable relayout;
     private Object about; // 글이 말하는 칸 값
     private String plain = ""; // 접기 전 글
+    /** 목록 칸에 친 글과 그 글로 채워 보인 값. */
+    private String raw = "";
+    private String shown;
     /** 칸에 글을 쳐 넣어 읽은 적이 있는가. 일정 입력 창은 그 뒤 30분 안내를 숨긴다(D-98). */
     boolean typed;
     /** 마지막으로 읽은 값과 그때 옮길 날 수("밤 4시", D-98). */
@@ -34,24 +43,59 @@ final class TypedField {
     private Runnable undo;
     /** 0보다 크면 글을 이 너비(px) 안에서 낱말 사이로 접는다(시각 고치기 창, D-98). */
     IntSupplier wrap = () -> 0;
+    private final JFormattedTextField field;
+    /** 그 창의 저장 단추. 이 단추를 누르는 동안 포커스가 칸에서 단추로 옮겨 갈 때만 친 채 저장으로 본다(D-98). */
+    private AbstractButton save;
+    /** 포커스가 지금 칸에서 저장 단추로 옮겨 가는 중이다. JFormattedTextField는 포커스 리스너를 부른 뒤 글을 확정한다. */
+    private boolean toSave;
+    /** 저장 단추로 포커스가 옮겨 가며 친 글을 받지 않았다(D-98, 친 채 저장). */
+    private boolean rejectedBySave;
 
     /** reader는 칸에 친 글을 읽고, value는 읽은 분을 칸 값으로 바꾸고, relayout은 글이 바뀐 뒤 창 크기를 다시 맞춘다. */
     TypedField(JSpinner spinner, Function<String, Typed.Read> reader, IntFunction<Object> value, Runnable relayout) {
         this.relayout = relayout;
-        JFormattedTextField field = ((JSpinner.DefaultEditor) spinner.getEditor()).getTextField();
+        field = ((JSpinner.DefaultEditor) spinner.getEditor()).getTextField();
         notice.setFont(Theme.font(12));
         notice.setVerticalAlignment(JLabel.TOP);
         notice.setVisible(false);
         DocumentFilter filter = new DocumentFilter() {
             @Override
             public void replace(FilterBypass fb, int off, int len, String text, AttributeSet a) throws BadLocationException {
-                super.replace(fb, off, len, text, a);
+                // 목록 칸은 쳐 넣는 동안 친 글로 채운 값을 보인다("14"는 "14:00", "2"는 "14:00", D-98). 채운 값이 보이는 동안
+                // 다음 글자는 칸에 보이는 글이 아니라 친 글 뒤에 붙인다("2", "1"은 "21:00", D-98).
+                Document d = fb.getDocument();
+                String now = d.getText(0, d.getLength());
+                boolean filled = now.equals(shown) && off == raw.length() && off + len == now.length();
+                String typing = text == null || text.isEmpty() || off + len != now.length() ? null
+                        : (filled ? raw : now.substring(0, off)) + text;
+                String match = !(spinner.getModel() instanceof SpinnerListModel) || typing == null ? null : Typed.fill(typing);
+                shown = match;
+                raw = match == null ? "" : typing;
+                if (match != null) {
+                    fb.replace(0, now.length(), match, a);
+                    field.select(typing.length(), match.length());
+                } else if (filled && typing != null) {
+                    fb.replace(0, now.length(), typing, a);
+                } else {
+                    super.replace(fb, off, len, text, a);
+                }
                 edited(fb.getDocument().getText(0, fb.getDocument().getLength()), true);
             }
 
             @Override
             public void remove(FilterBypass fb, int off, int len) throws BadLocationException {
-                super.remove(fb, off, len);
+                // D-98: 채운 값이 보이는 동안 지우기는 친 글의 마지막 글자를 지우고 남은 글로 다시 채워 보인다("14" 뒤 Backspace는 "13:00").
+                String now = fb.getDocument().getText(0, fb.getDocument().getLength());
+                if (now.equals(shown) && !raw.isEmpty() && off == raw.length() && off + len == now.length()) {
+                    String left = raw.substring(0, raw.length() - 1);
+                    shown = Typed.fill(left);
+                    raw = shown == null ? "" : left;
+                    fb.replace(0, now.length(), shown == null ? left : shown, null);
+                    field.select(left.length(), field.getText().length());
+                } else {
+                    shown = null;
+                    super.remove(fb, off, len);
+                }
                 edited(fb.getDocument().getText(0, fb.getDocument().getLength()), true);
             }
         };
@@ -73,6 +117,9 @@ final class TypedField {
                 undo = null;
                 typed = true;
                 Typed.Read r = reader.apply(text);
+                // 실제 창에서는 저장을 누르면 포커스가 칸에서 저장 단추로 옮겨 가며 먼저 이 읽기가 돈다. 누르지 않고 포커스만
+                // 옮기면(Tab 포함, 저장 단추로도) 빨간 글만 띄우고, 그 뒤의 저장은 보이는 이전 값으로 한다(D-98).
+                rejectedBySave = r.rejected() && toSave;
                 Object read = r.rejected() ? now : value.apply(r.value());
                 show(r.notice(), r.rejected() ? Theme.SUNDAY : Theme.INK_DIM, read);
                 if (r.rejected()) {
@@ -94,6 +141,41 @@ final class TypedField {
             }
         }));
         spinner.addChangeListener(e -> edited(spinner.getValue(), false));
+        field.addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusGained(FocusEvent e) {
+                toSave = false;
+            }
+
+            @Override
+            public void focusLost(FocusEvent e) {
+                toSave = save != null && !e.isTemporary() && e.getOppositeComponent() == save && save.getModel().isPressed();
+            }
+        });
+    }
+
+    /** 창의 저장 단추를 알린다. 누름이 끝나면(저장을 부른 뒤나 단추 밖에서 뗌) 표시를 꺼서 그 뒤의 저장은 보이는 이전 값으로 한다(D-98). */
+    void saveWith(AbstractButton b) {
+        save = b;
+        b.getModel().addChangeListener(e -> rejectedBySave &= b.getModel().isPressed());
+    }
+
+    /**
+     * 저장 전에 부른다. 받을 수 없는 글을 친 채 저장을 누르면 true를 돌려 저장을 막고, 빨간 글을 보이고 커서를 이 칸에 둔다(D-98).
+     * 빨간 글이 이미 뜨고 칸이 이전 값으로 돌아간 뒤 저장을 누르면 막지 않고 그 값으로 저장한다(D-98).
+     */
+    boolean blocks() {
+        boolean bad = rejectedBySave;
+        rejectedBySave = false;
+        try {
+            field.commitEdit();
+        } catch (ParseException x) {
+            bad = true;
+        }
+        if (bad) {
+            field.requestFocusInWindow();
+        }
+        return bad;
     }
 
     /** 칸 아래 글을 지운다(칸이 꺼질 때). */
