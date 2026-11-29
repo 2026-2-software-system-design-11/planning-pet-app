@@ -46,6 +46,7 @@ import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
+import planningpet.schedule.model.Tasks;
 import planningpet.schedule.model.Typed;
 
 /**
@@ -511,11 +512,56 @@ class TimeEditorTest {
                 data.getBook().dayPlan(d(18)).timed().size(), data.getBook().dayPlan(d(19)).timed().size()));
     }
 
+    /** "운동" 11-16~11-22 07:00, 매일. */
+    private void daily(String at) {
+        Task[] copies = new Task[7];
+        for (int n = 16; n <= 22; n++) {
+            copies[n - 16] = task("운동", d(n)).seq(n).at("07:00").series("s1", Repeat.DAILY).task();
+        }
+        app(at, copies);
+    }
+
+    @Test
+    void tEdit12ClearCopies() {
+        daily("2026-11-16T06:00");
+        wired("운동", d(18), d(18)).clear.doClick();
+        scope = EditScope.THIS_AND_AFTER;
+        wired("운동", d(19), d(19)).clear.doClick();
+        assertEquals(List.of("운동 16 07:00 30", "운동 17 07:00 30", "운동 18 - 30", "운동 19 - 30", "운동 20 - 30", "운동 21 - 30",
+                "운동 22 - 30"), times());
+    }
+
+    @Test
+    void tEdit13ClearPeriod() {
+        app("2026-11-18T10:00", report(d(20), "14:00"));
+        wired("보고서", d(20), d(20)).clear.doClick();
+        Task p = data.getBook().getTasks().get(0);
+        assertEquals(List.of(d(18), false, d(16), d(22)), List.of(p.getDate(), p.timed(), p.getStartDay(), p.getDueDate()));
+    }
+
     @Test
     void tEdit22PastRowSavesToday() {
         app("2026-11-18T10:00", task("지원서", d(12)).period(d(12), d(20)).task());
         save(wired("지원서", d(12), d(18)), 840, 30);
         assertEquals(List.of(List.of("지원서 18 14:00 30"), d(20)), List.of(times(), data.getBook().getTasks().get(0).getDueDate()));
+    }
+
+    @Test
+    void tEdit43TimeEditorKeepsDoneCopy() {
+        Task[] copies = new Task[5];
+        for (int n = 16; n <= 20; n++) {
+            Tasks.Spec copy = task("영어 단어", d(n)).seq(n).at("21:00").series("S", Repeat.DAILY);
+            copies[n - 16] = (n == 18 ? copy.done(d(18)) : copy).task();
+        }
+        app("2026-11-18T10:00", copies);
+        scope = EditScope.THIS_AND_AFTER;
+        save(wired("영어 단어", d(17), d(17)), 1320, 30);
+        List<String> moved = times();
+        wired("영어 단어", d(17), d(17)).clear.doClick();
+        assertEquals(List.of("영어 단어 16 21:00 30", "영어 단어 17 22:00 30", "영어 단어 18 21:00 30", "영어 단어 19 22:00 30",
+                "영어 단어 20 22:00 30"), moved);
+        assertEquals(List.of("영어 단어 16 21:00 30", "영어 단어 17 - 30", "영어 단어 18 21:00 30", "영어 단어 19 - 30",
+                "영어 단어 20 - 30"), times());
     }
 
     /** 자기 자신과 재지 않고, 기간 할 일에 시각을 정할 때도 묻는다(T-OVL-4의 시각 고치기 창 몫). */
