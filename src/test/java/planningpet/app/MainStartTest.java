@@ -114,6 +114,8 @@ class MainStartTest {
     private AutoPlaceDialog autoPlace;
     /** 삭제 확인 창의 답. null은 취소다. */
     private DeleteScope deleteScope;
+    /** 예시 지우기 확인 창의 답. 거짓은 취소다. */
+    private boolean clearSamples;
     private final Main.Shell shell = new Main.Shell() {
         public void unreadable(Reason r, Path f) { calls.add("못 읽음 창 " + r + " " + f); }
 
@@ -163,6 +165,11 @@ class MainStartTest {
         public DeleteScope confirmDelete(Task t) {
             calls.add("삭제 확인 " + t.getTitle() + " " + t.getDate());
             return deleteScope;
+        }
+
+        public boolean confirmSamples(String question) {
+            calls.add("예시 확인 " + question);
+            return clearSamples;
         }
 
         public void time(TimeEditor t, Component anchor) {
@@ -384,12 +391,16 @@ class MainStartTest {
 
     /** 앱 창의 "예시 지우기"들. 홈의 것이 보이는지, 설정의 것이 켜졌는지와 옆 글(docs/porting/examples.md C5b). */
     private String samplesShown() {
-        JButton home = parts(parts(root, MainScreen.class).get(0), JButton.class).stream()
-                .filter(b -> b.getText().equals("예시 지우기")).findFirst().orElseThrow();
+        JButton home = sampleButton(parts(root, MainScreen.class).get(0));
         SettingsScreen settings = parts(root, SettingsScreen.class).get(0);
-        JButton clear = parts(settings, JButton.class).stream().filter(b -> b.getText().equals("예시 지우기")).findFirst().orElseThrow();
+        JButton clear = sampleButton(settings);
         return home.isVisible() + " " + clear.isEnabled() + " " + parts(settings, JLabel.class).stream().map(JLabel::getText)
                 .filter(t -> t != null && t.startsWith("예시 일정")).toList();
+    }
+
+    /** screen 안의 "예시 지우기" 단추. */
+    private static JButton sampleButton(Component screen) {
+        return parts(screen, JButton.class).stream().filter(b -> b.getText().equals("예시 지우기")).findFirst().orElseThrow();
     }
 
     @Test
@@ -882,5 +893,21 @@ class MainStartTest {
         schedule.onUndo.run();
         assertEquals(List.of("11/19 14:00~14:30에 놓았어요", List.of(d(19), "14:00"), d(17), false),
                 List.of(text, placed, hw.getDate(), hw.timed()));
+    }
+
+    /** 앱 창의 홈과 설정 "예시 지우기"가 확인 창을 거쳐 controller를 부른다(docs/porting/examples.md C5c E-MAIN-35). 물음은 TaskControllerTest가 본다. */
+    @Test
+    void eMain35ClearSamplesWired() {
+        AppData data = saved();
+        Examples.fill(data);
+        Main.start(store(LoadResult.loaded(data), false), folder, CLOCK, shell, false);
+        sampleButton(parts(root, MainScreen.class).get(0)).doClick();
+        String kept = samplesShown();
+        clearSamples = true;
+        sampleButton(parts(root, SettingsScreen.class).get(0)).doClick();
+        String asked = "예시 확인 예시 일정 21개를 지울까요? 새로 넣은 일정은 그대로 남아요.";
+        assertEquals(List.of(asked, asked), calls.stream().filter(c -> c.startsWith("예시 확인")).toList());
+        assertEquals(List.of("true true [예시 일정 21개가 남아 있어요]", "false false [예시 일정이 없어요]", 0),
+                List.of(kept, samplesShown(), data.getBook().getTasks().size()));
     }
 }

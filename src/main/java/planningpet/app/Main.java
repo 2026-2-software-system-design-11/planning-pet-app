@@ -112,6 +112,9 @@ public final class Main {
         /** 휴지통의 삭제 확인 창을 메인 창 내용 가운데에 띄우고 고른 범위를 돌려준다. 취소나 닫기는 null이다(D-41, D-42). */
         DeleteScope confirmDelete(Task task);
 
+        /** 예시 지우기 확인 창에 question을 묻고 지우기를 골랐으면 참이다(06 31번, docs/porting/examples.md C5c). */
+        boolean confirmSamples(String question);
+
         /** 시각 고치기 창을 누른 단추 anchor 아래에 띄우고 닫힐 때까지 기다린다(05 시각 고치기 창, 프로토타입 TimeEditor.open). */
         void time(TimeEditor time, Component anchor);
 
@@ -183,6 +186,7 @@ public final class Main {
         public void adopt(AdoptDialog adopt, JOptionPane pane) { adopt.show(root, pane); }
         public void task(TaskDialog task) { task.dialog(root).setVisible(true); }
         public DeleteScope confirmDelete(Task task) { return TaskDialog.confirmDelete(root, task); }
+        public boolean confirmSamples(String question) { return TaskDialog.confirmSamples(root, question); }
         public void time(TimeEditor time, Component anchor) { time.dialog(root, anchor).setVisible(true); }
         public void autoPlace(AutoPlaceDialog autoPlace) { autoPlace.dialog(root).setVisible(true); }
         public void saveFailed(String text) { AppWindow.saveFailed(text); }
@@ -219,7 +223,7 @@ public final class Main {
         AppWindow window = new AppWindow(data, app);
         RewardController reward = new RewardController(data, app);
         MainScreen home = new MainScreen(data, app, new HomeController(data, app), reward);
-        // 남은 예시(06 31번)는 데이터만 읽어 센다. "예시 지우기"를 누르는 clearSamples는 C5c(#646)다(docs/porting/examples.md).
+        // 남은 예시(06 31번)는 데이터만 읽어 센다. "예시 지우기"는 아래에서 설정과 같은 clearSamples를 잇는다(docs/porting/examples.md).
         home.samples = () -> !Examples.samples(data).isEmpty();
         window.watch(home::refresh);
         window.addScreen("홈", "오늘도 계획을 세우고, 조금씩 성장해요!", home);
@@ -285,6 +289,10 @@ public final class Main {
         SettingsScreen settings = new SettingsScreen(data, new SettingsController(data, app, os), os, folder);
         settings.shown = () -> window.current().equals("설정");
         settings.samples = () -> Examples.samples(data).size();
+        // 홈 띠와 설정의 "예시 지우기"는 같은 확인 창을 거쳐 controller가 지운다(docs/porting/examples.md C5c).
+        Runnable clearSamples = () -> tasks.clearSamples(shell::confirmSamples);
+        home.clearSamples = clearSamples;
+        settings.clearSamples = clearSamples;
         window.watch(settings::refresh);
         window.addScreen("설정", "플래닝펫을 내게 맞게 바꿔요.", settings);
         window.watch(() -> Theme.clear(window.root()));

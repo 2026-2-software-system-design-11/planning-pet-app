@@ -33,13 +33,15 @@ import planningpet.schedule.model.TaskDraft;
 
 /**
  * 일정 입력 창(05 일정 입력 창, UC-03, UC-05, UC-06). 추가와 수정에 같은 창을 쓴다. 창 내용은 창 없이 만들어 검사하고, 물음 창 넷(05 그 밖의
- * 창과 알림)은 고른 답을 07의 값으로 바꿔 controller에 넘긴다(docs/porting/task-dialog.md S4a, S4l).
+ * 창과 알림)은 고른 답을 07의 값으로 바꿔 controller에 넘긴다(docs/porting/task-dialog.md S4a, S4l). 예시 지우기 확인 창도 같은 꼴이다
+ * (docs/porting/examples.md C5c).
  */
 public final class TaskDialog {
     static final String OVERLAP = "시간이 겹쳐요";
     static final String SCOPE = "반복 일정 저장";
     static final String DELETE = "일정 삭제";
     static final String CLEAR = "시각 빼기";
+    static final String SAMPLES = "예시 지우기";
     private static final String[] SCOPES = {"이 일정만", "이후 반복 모두", "취소"};
     /**
      * S4 O2: 수정 창의 삭제가 저장에 실패하면 창을 남긴다(06 22번 "일정 입력 창은 이때 닫지 않고 입력값을 남긴다"). 거짓이면 지우기를 고른 뒤
@@ -192,6 +194,16 @@ public final class TaskDialog {
     /** 반복 사본의 시각 빼기 범위(D-72, 05 그 밖의 창과 알림). 취소나 창 닫기는 null. TimeEditor가 부른다. */
     static EditScope chooseClear(Component parent, Task task) {
         return editScope(choose(parent, CLEAR, clearPane(task)));
+    }
+
+    /** 예시 지우기 확인(D-74, 06 31번). 지우기를 고르면 참이고 취소나 창 닫기는 거짓이다. TaskController.clearSamples의 confirm으로 넘긴다. */
+    public static boolean confirmSamples(Component parent, String question) {
+        return choose(parent, SAMPLES, samplesPane(question)) == 0;
+    }
+
+    /** 예시 지우기 창 내용. 글은 clearSamples가 만든 물음이고 처음 골라 둔 단추는 취소다(프로토타입 Chooser). */
+    static JOptionPane samplesPane(String question) {
+        return pane(question, new String[] {"지우기", "취소"}, 1);
     }
 
     /** 겹침 창 내용. 글은 Overlap.question()이고 처음 골라 둔 단추는 넣기다(05). */

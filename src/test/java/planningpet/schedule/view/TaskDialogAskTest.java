@@ -115,4 +115,20 @@ class TaskDialogAskTest {
         // 답은 범위 창과 같은 번호다(E-ASK-5). 창 없이는 띄우려 할 때 창을 만들지 못한다.
         assertThrows(HeadlessException.class, () -> TaskDialog.chooseClear(null, task("운동", true)));
     }
+
+    @Test
+    void eClear4SamplesConfirm() {
+        assertEquals("예시 지우기", TaskDialog.SAMPLES);
+        String q = "예시 일정 20개를 지울까요? 새로 넣은 일정은 그대로 남아요. 고친 예시 1개는 남아요.";
+        JOptionPane pane = TaskDialog.samplesPane(q);
+        assertEquals(asked(q, List.of("지우기", "취소"), "취소"), shown(pane));
+        List<Integer> got = new ArrayList<>();
+        for (Object picked : new Object[] {"지우기", "취소", null}) {
+            pane.setValue(picked);
+            got.add(TaskDialog.answer(pane));
+        }
+        assertEquals(List.of(0, 1, -1), got);
+        // 창 없이는 띄우려 할 때 창을 만들지 못한다.
+        assertThrows(HeadlessException.class, () -> TaskDialog.confirmSamples(null, q));
+    }
 }

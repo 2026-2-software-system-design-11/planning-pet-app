@@ -54,7 +54,7 @@ public final class SettingsScreen extends JPanel {
     final JLabel sampleCount = Ui.hint("");
     /** 남은 예시 일정의 수(D-74). Main.open이 Examples.samples로 넣는다(C5b). */
     public IntSupplier samples = () -> 0;
-    /** "예시 지우기"를 누르면 부른다(D-74). 확인과 지우기는 C5가 넣는다. */
+    /** "예시 지우기"를 누르면 부른다(D-74). Main.open이 확인 창과 TaskController.clearSamples로 넣는다(C5c). */
     public Runnable clearSamples = () -> { };
     /** 앱 창이 이 화면을 고른 채인지. 아니면 refresh가 운영체제 등록을 읽지 않는다(docs/porting/settings.md S10c). Main이 넣는다. */
     public BooleanSupplier shown = () -> true;

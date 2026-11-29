@@ -47,7 +47,7 @@ public final class MainScreen extends JPanel {
     public BooleanSupplier samples = () -> false;
     /** "일정 추가"를 누르면 고른 날을 받는다. 일정 입력 창은 S4가 넣는다. */
     public Consumer<LocalDate> openAdd = day -> { };
-    /** "예시 지우기"를 누르면 부른다(D-74). 확인과 지우기는 C5가 넣는다. */
+    /** "예시 지우기"를 누르면 부른다(D-74). Main.open이 확인 창과 TaskController.clearSamples로 넣는다(C5c). */
     public Runnable clearSamples = () -> { };
     /** 펫 카드를 누르면 캐릭터 창을 연다(D-58, D-59). S8이 넣는다. */
     public Runnable openCharacter = () -> { };
