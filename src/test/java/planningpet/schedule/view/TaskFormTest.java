@@ -86,7 +86,8 @@ class TaskFormTest {
         assertEquals(List.of("종류 = 할 일 고정 일정", "제목 = JTextField", " = ''!", "유형 = JComboBox", "날짜 = JSpinner",
                 "기간 = 기간 안에 하기 '반복 일정은 기간을 정할 수 없어요'! '마감이 지난 일은 날짜를 바꿀 수 없어요'! '마감일'! JSpinner!",
                 " = ''!",
-                "시작 시각 = 정하기 JSpinner ''", " = ''!", "걸리는 시간 (분) = JSpinner ''", " = ''!", " = '안 바꾸면 30분으로 들어가요'",
+                "시작 시각 = 정하기 JSpinner ''", " = ''!", " = ''!", "걸리는 시간 (분) = JSpinner ''", " = ''!", " = ''!",
+                " = '안 바꾸면 30분으로 들어가요'",
                 "반복 = JComboBox 월 화 수 목 금 토 일", " = '반복 끝나는 날' JSpinner", " = ''!",
                 " = '기간 안에 하는 할 일은 반복할 수 없어요'!", "메모 = JScrollPane", " = ''!"), lines(f));
         assertEquals(List.of("제목", "마감", "시작 시각", "걸리는 시간", "메모", "반복"), List.copyOf(f.errors.keySet()));

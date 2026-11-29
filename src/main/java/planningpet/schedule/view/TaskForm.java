@@ -40,12 +40,13 @@ import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
+import planningpet.schedule.model.Typed;
 
 /**
  * 일정 입력 창의 칸(05 일정 입력 창 1~11번). 창 없이 만들 수 있다. 추가 창과 수정 창의 칸과 처음 값, 반복 사본의 반복 칸
  * showSeries, 칸끼리 켜고 끄기 sync(), 손댄 값 지키기와 날짜 따라가기, 칸에 쓴 값 draft(), 칸 아래 오류 글, 마감이 지난 일의 잠금이 있다
- * (docs/porting/task-dialog.md S4f~S4k).
- * 쳐 넣은 글 읽기(C1)의 칸 아래 글 줄은 두지 않는다.
+ * (docs/porting/task-dialog.md S4f~S4k). 시작 시각과 걸리는 시간 칸은 쳐 넣은 글을 TypedField로 읽어 칸 아래 글을 보이고, "밤 4시"면
+ * 날짜 칸을 옮기며, 친 채 저장을 막는다(docs/porting/typed.md C1e).
  */
 final class TaskForm {
     final JPanel panel = new JPanel(new GridBagLayout());
@@ -74,6 +75,15 @@ final class TaskForm {
     final JLabel endLabel = new JLabel();
     /** D-43: 추가 창에서 걸리는 시간이 30일 때만 보인다. */
     final JLabel minutesHint = Ui.hint("안 바꾸면 30분으로 들어가요");
+    /** 시작 시각 칸에 쳐 넣은 값을 맞췄거나 받지 않았을 때 칸 아래 글(D-98). */
+    private final TypedField startTyped;
+    final JLabel startNotice;
+    /** "밤 4시"로 날짜를 옮기기 전의 날(D-98). moving은 그 날짜를 옮기는 동안이다. */
+    private LocalDate nightFrom;
+    private boolean moving;
+    /** 걸리는 시간 칸에 쳐 넣은 값을 맞췄거나 받지 않았을 때 칸 아래 글(D-98). 쳐 넣은 뒤에는 30분 안내를 숨긴다. */
+    private final TypedField minutesTyped;
+    final JLabel minutesNotice;
     /** 7번 반복(D-64): 안 함, 매일, 요일. 요일 단추 days[i]는 월요일부터다(DayOfWeek.of(i + 1)). */
     final JComboBox<String> repeat = new JComboBox<>(new String[] {"안 함", "매일", "요일"});
     final JToggleButton[] days = new JToggleButton[7];
@@ -148,6 +158,14 @@ final class TaskForm {
         doneTask = t != null && t.isDone();
         // 프로토타입과 일부러 다름(E-FORM-13): setValue는 5분 단위가 아닌 값을 막으므로 칸을 저장해 둔 값으로 만든다(범위 밖도, E-UI-7).
         minutes = Ui.minutes(t == null ? 30 : t.getDurationMinutes());
+        startTyped = new TypedField(start, x -> moved(Typed.start(x, night() != null ? nightFrom : Ui.dateOf(this.date), null)),
+                Times::value, () -> relayout.run());
+        startNotice = startTyped.notice;
+        minutesTyped = new TypedField(minutes, Typed::minutes, m -> m, () -> {
+            sync();
+            relayout.run();
+        });
+        minutesNotice = minutesTyped.notice;
         clock = () -> now;
         Ui.limit(title, 100);
         Ui.limit(memo, 1000);
@@ -179,8 +197,11 @@ final class TaskForm {
         line("기간", Ui.flow(period, periodHint, lockHint, dueLabel, due));
         line("", errors.get("마감"));
         line("시작 시각", Ui.flow(timed, start, realTime));
+        // 칸 아래 글 줄은 이름 칸을 숨겨, 글이 없을 때 줄 여백도 차지하지 않는다.
+        line("", startNotice).setVisible(false);
         line("", errors.get("시작 시각"));
         line("걸리는 시간 (분)", Ui.flow(minutes, endLabel));
+        line("", minutesNotice).setVisible(false);
         line("", errors.get("걸리는 시간"));
         line("", minutesHint);
         JComponent[] repeatParts = new JComponent[8];
@@ -248,9 +269,14 @@ final class TaskForm {
             }
             sync();
         });
-        for (JSpinner s : new JSpinner[] {this.date, minutes}) {
-            s.addChangeListener(e -> sync());
-        }
+        this.date.addChangeListener(e -> {
+            // D-98: 사용자가 날짜 칸을 손으로 바꾸면 그 뒤로는 옮긴 날로 다시 돌려 놓아도 사용자가 고른 날이다.
+            if (!moving && !syncing) {
+                nightFrom = null;
+            }
+            sync();
+        });
+        minutes.addChangeListener(e -> sync());
         title.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) {
@@ -327,6 +353,15 @@ final class TaskForm {
         if (isFixed) {
             timed.setSelected(true);
         }
+        // D-98, D-101: "밤 4시"로 옮긴 날짜는 "정하기"를 끄거나 시작 칸을 다른 값으로 바꾸면 원래 날로 돌아간다.
+        // 기간 안에 하기를 켜서 앱이 정하기를 끈 것도 끈 것이라 기간과 고정 일정을 다룬 뒤에 본다(D-98).
+        if (!moving && night() != null && (!timed.isSelected() || startTyped.days(start.getValue()) == 0)) {
+            Ui.setDate(date, nightFrom);
+            nightFrom = null;
+            if (!timed.isSelected()) {
+                startTyped.clear();
+            }
+        }
         timed.setEnabled(!isFixed && !period.isSelected());
         timed.setToolTipText(period.isSelected() ? "기간 할 일의 시각은 목록에서 정해요" : null);
         start.setEnabled(timed.isSelected());
@@ -373,7 +408,7 @@ final class TaskForm {
         if (!dueTouched) {
             Ui.setDate(due, DefaultDates.dueFor(day, weekStart));
         }
-        minutesHint.setVisible(!editing && (int) minutes.getValue() == 30);
+        minutesHint.setVisible(!editing && (int) minutes.getValue() == 30 && !minutesTyped.typed);
         Integer s = startTime();
         endLabel.setText(s == null ? "" : Times.endHint(s, (int) minutes.getValue()));
         realTime.setText(s == null ? "" : Times.real(day, s));
@@ -391,6 +426,34 @@ final class TaskForm {
         } else if (dueShown != due.isVisible()) {
             relayout.run();
         }
+    }
+
+    /** "밤 4시"처럼 다음 날 시각으로 읽으면 날짜 칸을 그만큼 뒤로 옮긴다(D-98). */
+    private Typed.Read moved(Typed.Read r) {
+        if (r.days() > 0) {
+            // D-98: 다시 쳐도 처음 옮긴 날 그대로다.
+            nightFrom = night() != null ? nightFrom : Ui.dateOf(date);
+            moving = true;
+            Ui.setDate(date, nightFrom.plusDays(r.days()));
+            moving = false;
+        }
+        return r;
+    }
+
+    /** "밤 4시"로 옮긴 날짜가 그대로면 옮기기 전의 날, 아니면(사용자가 날짜를 바꾼 적이 있음) null. */
+    private LocalDate night() {
+        return nightFrom != null && Ui.dateOf(date).equals(nightFrom.plusDays(1)) ? nightFrom : null;
+    }
+
+    /** 받을 수 없는 글을 친 채 저장을 누르면 true. 칸 차례대로 첫 칸에 빨간 글과 커서를 둔다(D-98). */
+    boolean blocked() {
+        return timed.isSelected() && startTyped.blocks() || minutesTyped.blocks();
+    }
+
+    /** 창의 저장 단추를 알린다. 이 단추를 누르는 동안 포커스가 칸에서 단추로 옮겨 갈 때만 친 채 저장으로 본다(D-98). */
+    void saveWith(AbstractButton save) {
+        startTyped.saveWith(save);
+        minutesTyped.saveWith(save);
     }
 
     private void pick(DayOfWeek d) {
