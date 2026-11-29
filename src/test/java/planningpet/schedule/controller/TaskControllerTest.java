@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
+import java.time.DayOfWeek;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
@@ -14,7 +15,9 @@ import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
+import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Overlap;
+import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
 
@@ -49,9 +52,14 @@ class TaskControllerTest {
         return task("면접 준비", d(16)).at(at).minutes(60).draft();
     }
 
+    /** "자소서 초안" 11-16 14:00, 60분이 있는 앱(T-OVL-1의 처음 상태). */
+    private void draftOpen() {
+        open(task("자소서 초안", d(16)).at("14:00").minutes(60).task());
+    }
+
     @Test
     void T_OVL_1_asksThenCancelsOrAdds() {
-        open(task("자소서 초안", d(16)).at("14:00").minutes(60).task());
+        draftOpen();
         assertFalse(tasks.add(interview("14:30"), answer(false)));
         assertEquals(List.of("14:00~15:00 '자소서 초안'과 30분 겹쳐요. 그래도 넣을까요?"), asked);
         assertEquals(1, data.getBook().getTasks().size());
@@ -60,5 +68,57 @@ class TaskControllerTest {
         assertTrue(tasks.add(interview("14:30"), answer(true)));
         assertEquals(2, asked.size());
         assertEquals(2, data.getBook().getTasks().size());
+    }
+
+    @Test
+    void T_OVL_2_noOverlapNoQuestion() {
+        draftOpen();
+        assertTrue(tasks.add(task("면접 준비", d(16)).at("15:00").draft(), answer(false)));
+        assertTrue(tasks.add(interview("13:00"), answer(false)));
+        assertTrue(tasks.add(task("면접 준비", d(16)).minutes(60).draft(), answer(false)));
+        assertEquals(List.of(), asked);
+        assertEquals(4, data.getBook().getTasks().size());
+    }
+
+    @Test
+    void T_OVL_4_repeatAsksEarliestDay() {
+        open(task("과제", d(17)).at("18:30").minutes(60).task());
+        TaskDraft shift = task("알바", d(16)).kind(Kind.FIXED).at("18:00").minutes(240)
+                .series(null, Repeat.weekly(DayOfWeek.TUESDAY)).until(d(30)).draft();
+        assertTrue(tasks.add(shift, answer(true)));
+        assertEquals(List.of("18:30~19:30 '과제'와 60분 겹쳐요. 그래도 넣을까요?"), asked);
+        assertEquals(3, data.getBook().getTasks().size());
+    }
+
+    @Test
+    void E_TCTL_1_invalidChangesNothing() {
+        draftOpen();
+        assertFalse(tasks.add(task("", d(16)).at("14:30").minutes(60).draft(), answer(true)));
+        assertEquals(List.of(), asked);
+        assertEquals(1, data.getBook().getTasks().size());
+        assertEquals(0, store.saves);
+        assertEquals(0, heard);
+        assertEquals(List.of(), errors);
+        assertEquals("", app.getBubble().getLine());
+    }
+
+    @Test
+    void T_SAVE_3_failedSaveReturnsFalse() {
+        open();
+        store.failing = true;
+        assertFalse(tasks.add(task("과제", d(16)).draft(), answer(true)));
+        assertEquals(List.of(), data.getBook().getTasks());
+        assertEquals(1, data.getNextSeq());
+        assertEquals(List.of("일정 추가 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
+        assertEquals("", app.getBubble().getLine());
+    }
+
+    @Test
+    void E_TCTL_4_savesAndTellsOnce() {
+        open();
+        assertTrue(tasks.add(task("과제", d(16)).draft(), answer(true)));
+        assertEquals(1, store.saves);
+        assertEquals(1, heard);
+        assertEquals(List.of(), errors);
     }
 }

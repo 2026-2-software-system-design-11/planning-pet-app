@@ -32,6 +32,7 @@ public final class Tasks {
         private LocalDate doneDay;
         private String seriesId;
         private Repeat repeat;
+        private LocalDate repeatEnd;
         private LocalDate from;
         private LocalDate due;
         private int points;
@@ -64,6 +65,9 @@ public final class Tasks {
             return this;
         }
 
+        /** draft()의 반복 끝. */
+        public Spec until(LocalDate v) { repeatEnd = v; return this; }
+
         /** 기간 할 일. last가 null이면 기간이 없다. draft()는 date를 첫날로 써서 first를 쓰지 않는다. */
         public Spec period(LocalDate first, LocalDate last) {
             from = first;
@@ -88,7 +92,7 @@ public final class Tasks {
         }
 
         public TaskDraft draft() {
-            return new TaskDraft(kind, title, category, date, due, start, minutes, memo, repeat, null, nextDay, null,
+            return new TaskDraft(kind, title, category, date, due, start, minutes, memo, repeat, repeatEnd, nextDay, null,
                     today, false);
         }
     }
