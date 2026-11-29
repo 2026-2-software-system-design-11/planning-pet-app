@@ -37,7 +37,8 @@ import planningpet.schedule.model.TimetableLayout;
 
 /**
  * 일정관리의 일주일 시간표(07, 05 일정관리). 0시부터 다음 날 4시(28:00)까지 그린다(D-77). 옮기는 몫은 docs/porting/schedule.md
- * S5b, S5c2(누르기), S5d(자동 배치 뒤 진하게 보이기)와 docs/porting/drag.md C2d(끄는 동안). 놓기와 놓은 뒤는 C2의 다른 몫이다.
+ * S5b, S5c2(누르기), S5d(자동 배치 뒤 진하게 보이기)와 docs/porting/drag.md C2d(끄는 동안), C2e(놓은 뒤 글 상자 자리). 놓기는
+ * C2의 다른 몫이다.
  */
 public final class TimetablePanel extends JComponent {
     /** 한 시간의 높이. */
@@ -256,6 +257,32 @@ public final class TimetablePanel extends JComponent {
     /** 따라오는 상자의 크기: 날 칸 폭과 걸리는 시간만 한 높이. */
     Dimension boxSize(Task t) {
         return new Dimension((getWidth() - GUTTER) / 7 - 2, Math.max(t.getDurationMinutes() * HOUR / 60, 16));
+    }
+
+    /**
+     * D-99: 놓은 결과 글 text를 놓인 블록 t의 날 칸 옆에, 놓지 못했으면(undo가 null) 손을 놓은 시간표 좌표 at 옆에 보인다. text가
+     * null이면(물음에서 취소) 없다. 결과는 C2b의 놓기가 내고 C2f의 목록 줄이 넘긴다(docs/porting/drag.md C2e).
+     */
+    void dropped(String text, Runnable undo, Task t, Point at) {
+        int day = (getWidth() - GUTTER) / 7;
+        int x = GUTTER + (int) (t.getDate().toEpochDay() - monday.toEpochDay()) * day;
+        if (text != null && undo == null) {
+            note.open(text, null, at.x + 12, at.y + 12, at.x - 12, null);
+        } else if (text != null) {
+            int top = t.startMinute() * HOUR / 60;
+            // 당겨진 블록의 위 끝이 보이는 칸 위면 시간표를 굴려 블록 위 끝과 글 상자를 함께 보인다.
+            Rectangle seen = getVisibleRect();
+            if (top < seen.y) {
+                scrollRectToVisible(new Rectangle(0, top, 1, seen.height));
+            }
+            Slot s = TimetableLayout.of(timedOn(t.getDate())).stream().filter(o -> o.task() == t).findFirst()
+                    .orElse(new Slot(t, 0, 1));
+            note.open(text, undo, x + day + 2, top, x - 2, blockRect(x, t, s, day));
+            // 블록 위에 뜬 글 상자도 보이게 굴린다.
+            if (note.getY() < getVisibleRect().y) {
+                scrollRectToVisible(note.getBounds());
+            }
+        }
     }
 
     /** 자리 e의 블록. 겹치면 나중에 그린(위에 있는) 것이다. 없으면 null. */
