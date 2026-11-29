@@ -1,6 +1,8 @@
 package planningpet.schedule.controller;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -13,6 +15,7 @@ import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Overlap;
 import planningpet.schedule.model.Placement;
 import planningpet.schedule.model.Task;
+import planningpet.schedule.model.TaskBook;
 import planningpet.schedule.model.TaskDraft;
 
 /** 일정 controller(07). 일정 입력 창의 넣기, 고치기, 지우기를 받아 TaskBook을 바꾸고 22번 change로 감싼다(docs/porting/task-dialog.md S4d, S4e). */
@@ -27,6 +30,9 @@ public final class TaskController {
     static final String DELETE = "일정 삭제";
     /** 자동 배치 적용의 저장 실패 창 이름. 02 UC-11 이름이다. */
     static final String AUTO_PLACE = "할 일 자동 배치";
+    /** 끌어 놓기와 그 되돌리기의 저장 실패 창 이름. 05 일정관리의 낱말이다(O8, 05, 06이 정하지 않음, 페르소나 투표 전 잠정). */
+    static final String PLACE = "끌어 놓기";
+    static final String UNDO_PLACE = "되돌리기";
     private final AppData data;
     private final AppController app;
     private final PetTalk talk;
@@ -100,6 +106,50 @@ public final class TaskController {
     /** UC-06, 06 5번. 확인과 범위는 부르는 쪽이 먼저 묻는다(seq-uc06). 저장에 실패하면 change가 되돌리고 알린다. 펫은 말하지 않는다. */
     public void delete(Task task, DeleteScope scope) {
         app.change(DELETE, () -> data.getBook().delete(task, scope));
+    }
+
+    /**
+     * UC-05, 06 4번 끌어 놓기(D-99, seq-uc05-drag). minute은 손을 놓은 자리의 앱 하루의 분이고 dropStart로 놓을 시작을 구한다.
+     * 마감이 지난 기간 할 일은 글 없이 null, 놓을 수 없는 날이면 바꾸지 않고 까닭 글이다. 끝낸 일이면 null이고, 겹치면 ask, 반복
+     * 사본이면 chooseScope에 이 차례로 묻고 취소면 null이다. 놓으면 놓은 자리 옆 글(당겼으면 당긴 까닭)이고, 저장에 실패해
+     * 되돌렸으면 null이라 글 상자 없이 저장 실패 창만 보인다(S4 O1). 펫은 말하지 않는다(프로토타입 drop).
+     */
+    public String placeAt(Task task, LocalDate day, int minute, Predicate<Overlap> ask, Supplier<EditScope> chooseScope) {
+        LocalDate today = data.today();
+        TaskBook book = data.getBook();
+        if (task.pastDue(today)) {
+            return null;
+        }
+        List<LocalDate> range = book.dropRange(task, today);
+        if (day.isBefore(today)) {
+            return "지난 날에는 놓을 수 없어요";
+        }
+        if (day.isBefore(range.get(0)) || range.size() > 1 && day.isAfter(range.get(1))) {
+            return md(range.get(0)) + "부터 " + md(range.get(1)) + "까지 놓을 수 있어요";
+        }
+        int start = book.dropStart(minute, task.getDurationMinutes());
+        // 한 날만 보는 겹침: 놓을 날과 시작으로 만든 반복 없는 값이다(TimeEditor.draft와 같은 꼴, docs/porting/drag.md C2b).
+        TaskDraft at = new TaskDraft(task.getKind(), task.getTitle(), task.getCategory(), day, null,
+                LocalTime.of(start % Task.DAY / 60, start % 60), task.getDurationMinutes(), task.getMemo(), null, null,
+                start >= Task.DAY, null, null, true, true);
+        Overlap overlap = book.overlap(at, task);
+        if (task.isDone() || overlap != null && !ask.test(overlap)) {
+            return null;
+        }
+        EditScope scope = task.getSeriesId() == null ? EditScope.ONLY_THIS : chooseScope.get();
+        if (scope == null || !app.change(PLACE, () -> {
+            book.keep(task, scope);
+            book.placeAt(task, day, start, scope);
+        })) {
+            return null;
+        }
+        return Math.max(0, minute) / 30 * 30 > start
+                ? "다음 날 04:00까지 끝나야 해서 " + Task.hhmm(start) + (start >= Task.DAY ? "(다음 날)" : "") + "에 놓았어요"
+                : md(day) + " " + book.timeText(task) + "에 놓았어요";
+    }
+
+    private static String md(LocalDate d) {
+        return d.getMonthValue() + "/" + d.getDayOfMonth();
     }
 
     /**

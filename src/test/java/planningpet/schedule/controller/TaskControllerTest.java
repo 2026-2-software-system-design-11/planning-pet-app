@@ -2,6 +2,7 @@ package planningpet.schedule.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
@@ -417,5 +418,45 @@ class TaskControllerTest {
         assertTrue(p.missed(d(18)));
         tasks.applyPlacement(AutoPlacer.place(data.getBook(), d(16), LocalDateTime.parse("2026-11-18T10:00")));
         assertEquals(List.of(d(18), "10:00", false), List.of(p.getDate(), p.getStartTime().toString(), p.missed(d(18))));
+    }
+
+    /** 06 T-EDIT-17의 controller 몫: 11-19 14:07 자리에 놓으면 14:00, 30분이고 놓은 글이다(docs/porting/drag.md C2b). */
+    @Test
+    void tEdit17PlaceAt() {
+        Task hw = task("과제", d(17)).task();
+        open("2026-11-17T10:00", hw);
+        assertEquals("11/19 14:00~14:30에 놓았어요", tasks.placeAt(hw, d(19), 14 * 60 + 7, answer(true), scope(null)));
+        assertEquals(List.of(d(19), "14:00", 30, 1, 1), List.of(hw.getDate(), hw.getStartTime().toString(), hw.getDurationMinutes(), store.saves, heard));
+    }
+
+    /** 06 T-EDIT-18의 controller 몫: 03:40 자리는 당긴 글, 03:00 자리는 당기지 않은 놓은 글이다(drag.md C2b). */
+    @Test
+    void tEdit18PulledText() {
+        Task review = task("복습", d(17)).minutes(60).task();
+        open("2026-11-17T10:00", review);
+        assertEquals("다음 날 04:00까지 끝나야 해서 03:00(다음 날)에 놓았어요", tasks.placeAt(review, d(17), 27 * 60 + 40, answer(true), scope(null)));
+        assertEquals(List.of("03:00", true, 28 * 60), List.of(review.getStartTime().toString(), review.isNextDay(), review.endMinute()));
+        assertEquals("11/17 03:00~04:00(다음 날)에 놓았어요", tasks.placeAt(review, d(17), 27 * 60, answer(true), scope(null)));
+    }
+
+    /** 겹침 물음에서 취소하면 null이고 바뀌지 않으며 저장하지 않는다(drag.md C2b E-PLACE-1). */
+    @Test
+    void ePlace1OverlapCancel() {
+        Task hw = task("과제", d(17)).task();
+        open("2026-11-17T10:00", hw, task("알바", d(18)).kind(Kind.FIXED).at("22:00").minutes(120).task());
+        assertNull(tasks.placeAt(hw, d(18), 22 * 60 + 10, answer(false), scope(EditScope.ONLY_THIS)));
+        assertEquals(List.of("22:00~24:00 '알바'와 30분 겹쳐요. 그래도 넣을까요?"), asked);
+        assertEquals(List.of(d(17), false, 0, 0), List.of(hw.getDate(), hw.timed(), store.saves, heard));
+    }
+
+    /** 겹침을 먼저, 범위를 나중에 묻고 범위에서 취소하면 null이고 바뀌지 않는다(drag.md C2b E-PLACE-2). */
+    @Test
+    void ePlace2ScopeCancel() {
+        Task r17 = task("운동", d(17)).id("r17").series("S", Repeat.DAILY).task();
+        Task r18 = task("운동", d(18)).id("r18").series("S", Repeat.DAILY).task();
+        open("2026-11-17T10:00", r17, r18, task("알바", d(18)).kind(Kind.FIXED).at("07:00").task());
+        assertNull(tasks.placeAt(r17, d(18), 7 * 60, answer(true), scope(null)));
+        assertEquals(List.of("07:00~07:30 '알바'와 30분 겹쳐요. 그래도 넣을까요?", "범위"), asked);
+        assertEquals(List.of(d(17), false, false, 0), List.of(r17.getDate(), r17.timed(), r18.timed(), store.saves));
     }
 }
