@@ -23,7 +23,10 @@ import planningpet.schedule.model.TaskDraft;
 
 /** 일정 controller(07). 일정 입력 창의 넣기, 고치기, 지우기를 받아 TaskBook을 바꾸고 22번 change로 감싼다(docs/porting/task-dialog.md S4d, S4e). */
 public final class TaskController {
-    /** 넣기의 저장 실패 창 이름. 02 UC-03 이름이다(docs/porting/pet-controller.md와 같은 꼴). */
+    /**
+     * 넣기의 저장 실패 창 이름. 02 UC-03 이름이다(docs/porting/pet-controller.md와 같은 꼴). 홈 빠른 추가도 같은 add라 이 이름이다
+     * (docs/porting/quick-add.md O1, 05, 06이 정하지 않음, 페르소나 투표 전 잠정).
+     */
     static final String ADD = "일정 추가";
     /**
      * 고치기와 지우기의 저장 실패 창 이름. 02 UC-05, UC-06 이름이다. 시각 빼기도 UC-05라 UPDATE를 쓴다(O6, 05, 06이 정하지 않음,

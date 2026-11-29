@@ -16,6 +16,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
+import planningpet.app.model.Examples;
 import planningpet.app.model.MemoryStore;
 import planningpet.common.view.ThemeOn;
 import planningpet.home.controller.HomeController;
@@ -186,5 +187,66 @@ class QuickAddTest {
     void eQuick10AppDayEnd() {
         MainScreen m = screen("2026-11-15T03:59", task("토익 공부", d(14)).task());
         assertEquals("'새 일' 넣었구나! 오늘 남은 일 2개야. " + d(14), put(m, "새 일") + " " + data.getBook().getTasks().get(1).getDate());
+    }
+
+    /** 지난 날을 고른 채여도 그날에 넣는다(06 2번 "날짜는 제한이 없다"). */
+    @Test
+    void eQuick6PastDay() {
+        MainScreen m = screen();
+        m.showDay(d(10));
+        assertEquals("'새 일' 11/10에 넣었어. " + d(10), put(m, "새 일") + " " + data.getBook().getTasks().get(2).getDate());
+    }
+
+    /** UC-04 3a, 06 22번: 저장에 실패하면 일정과 순번과 말풍선이 그대로이고 칸에 제목이 남는다(O1 잠정 "일정 추가"). */
+    @Test
+    void eQuick7SaveFails() {
+        MainScreen m = screen();
+        store.failing = true;
+        String before = app.getBubble().getLine();
+        assertEquals(before, put(m, "새 일"));
+        assertEquals(List.of(List.of("보고서", "토익 공부"), 3L, "새 일", true, List.of("일정 추가 저장에 실패해서 바꾸기 전으로 돌렸어요.")),
+                List.of(titles(), data.getNextSeq(), m.quick.getText(), m.quickButton.isEnabled(), errors));
+    }
+
+    /** 칸이 받는 100자(한글, 이모지는 코드 포인트, E-SCREEN-11)는 다 들고 말풍선은 앞 14자와 "…"다(06 16번). */
+    @Test
+    void eQuick8HundredChars() {
+        MainScreen m = screen();
+        String said = put(m, "가".repeat(100));
+        put(m, "😀".repeat(100));
+        assertEquals("'" + "가".repeat(14) + "…' 넣었구나! 오늘 남은 일 3개야.", said);
+        assertEquals(List.of("가".repeat(100), "😀".repeat(100)), titles().subList(2, 4));
+    }
+
+    /** 시작 시각이 없어 10:00 "보고서"가 있어도 겹침을 묻지 않는다(04 UC-04). */
+    @Test
+    void eQuick9NoOverlapAsk() {
+        MainScreen m = screen();
+        put(m, "새 일");
+        assertEquals(List.of(3, 0), List.of(titles().size(), asked));
+    }
+
+    /** 같은 제목을 두 번 넣으면 둘이 생기고 순번이 하나씩 는다(06 3번). */
+    @Test
+    void eQuick11SameTitleTwice() {
+        MainScreen m = screen();
+        put(m, "새 일");
+        put(m, "새 일");
+        List<Task> all = data.getBook().getTasks();
+        assertEquals(List.of("새 일", "새 일", 3L, 4L, 5L, false), List.of(all.get(2).getTitle(), all.get(3).getTitle(),
+                all.get(2).getSeq(), all.get(3).getSeq(), data.getNextSeq(), all.get(2).getId().equals(all.get(3).getId())));
+    }
+
+    /** 예시가 든 데이터에서 넣은 일은 예시가 아니라 남은 예시 수와 예시 띠가 그대로다(06 31번, D-74). */
+    @Test
+    void eQuick12NotSample() {
+        MainScreen m = screen();
+        Examples.fill(data);
+        m.samples = () -> !Examples.samples(data).isEmpty();
+        int samples = Examples.samples(data).size();
+        put(m, "새 일");
+        Task made = data.getBook().getTasks().get(data.getBook().getTasks().size() - 1);
+        assertEquals(List.of("새 일", false, samples, true), List.of(made.getTitle(), data.getSampleIds().contains(made.getId()),
+                Examples.samples(data).size(), m.sampleBar.isVisible()));
     }
 }
