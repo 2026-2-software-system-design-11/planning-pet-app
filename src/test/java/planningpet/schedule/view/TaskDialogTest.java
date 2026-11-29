@@ -1,6 +1,7 @@
 package planningpet.schedule.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
@@ -31,6 +32,7 @@ import planningpet.common.view.Snap;
 import planningpet.common.view.ThemeOn;
 import planningpet.common.view.Ui;
 import planningpet.schedule.controller.TaskController;
+import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Repeat;
@@ -47,8 +49,9 @@ class TaskDialogTest {
     private int closed;
     private boolean insert;
     private EditScope scope;
+    private DeleteScope deleteScope;
 
-    /** 일정 have가 있는 앱에서 editing의 창(null이면 11-16 추가 창)을 연다. 물음은 asked에 적고 insert와 scope로 답한다. */
+    /** 일정 have가 있는 앱에서 editing의 창(null이면 11-16 추가 창)을 연다. 물음은 asked에 적고 insert, scope, deleteScope로 답한다. */
     private TaskDialog open(Task editing, Task... have) {
         data = Apps.data(NOW, have);
         return dialog(editing);
@@ -60,6 +63,7 @@ class TaskDialogTest {
         dialog.close = () -> closed++;
         dialog.ask = o -> asked.add(o.question()) && insert;
         dialog.scope = () -> asked.add("범위") ? scope : null;
+        dialog.confirm = t -> asked.add("삭제") ? deleteScope : null;
         return dialog;
     }
 
@@ -99,13 +103,17 @@ class TaskDialogTest {
 
     @Test
     void eTdlg2Buttons() {
-        TaskDialog add = open(null);
-        Snap.layOut(add.panel, 700, 600);
-        int cancel = SwingUtilities.convertPoint(add.cancel, 0, 0, add.panel).x;
-        int save = SwingUtilities.convertPoint(add.save, 0, 0, add.panel).x;
-        assertEquals(List.of(true, true), List.of(cancel + add.cancel.getWidth() < save, save + add.save.getWidth() > 680));
-        assertEquals(List.of("취소", "저장"), List.of(add.cancel.getText(), add.save.getText()));
-        add.cancel.doClick();
+        assertNull(open(null).delete);
+        Task t = task("과제", d(16)).task();
+        TaskDialog edit = open(t, t);
+        Snap.layOut(edit.panel, 700, 600);
+        int del = SwingUtilities.convertPoint(edit.delete, 0, 0, edit.panel).x;
+        assertEquals(List.of(true, true, "삭제"), List.of(del < 20, del + edit.delete.getWidth() < 300, edit.delete.getText()));
+        int cancel = SwingUtilities.convertPoint(edit.cancel, 0, 0, edit.panel).x;
+        int save = SwingUtilities.convertPoint(edit.save, 0, 0, edit.panel).x;
+        assertEquals(List.of(true, true), List.of(cancel + edit.cancel.getWidth() < save, save + edit.save.getWidth() > 680));
+        assertEquals(List.of("취소", "저장"), List.of(edit.cancel.getText(), edit.save.getText()));
+        edit.cancel.doClick();
         assertEquals(1, closed);
     }
 
@@ -214,5 +222,35 @@ class TaskDialogTest {
         edit.save.doClick();
         assertEquals(1, closed);
         assertEquals(List.of("대학수학", "보강", "대학수학"), titles().subList(0, 3));
+    }
+
+    @Test
+    void eTdlg6DeleteButton() {
+        Task t = task("과제", d(16)).task();
+        TaskDialog edit = open(t, t);
+        edit.delete.doClick();
+        assertEquals(List.of(0, List.of("삭제"), 1), List.of(closed, asked, data.getBook().getTasks().size()));
+        deleteScope = DeleteScope.ONLY_THIS;
+        edit.delete.doClick();
+        assertEquals(List.of(1, 0), List.of(closed, data.getBook().getTasks().size()));
+        Task copy = weekly(12, 7);
+        deleteScope = DeleteScope.THIS_AND_AFTER;
+        dialog(copy).delete.doClick();
+        assertEquals(List.of(2, 3), List.of(closed, data.getBook().getTasks().size()));
+    }
+
+    @Test
+    void eTdlg8DeleteFailStays() {
+        Task t = task("과제", d(16)).task();
+        TaskDialog edit = open(t, t);
+        store.failing = true;
+        deleteScope = DeleteScope.ONLY_THIS;
+        edit.delete.doClick();
+        assertEquals(List.of(0, List.of("과제")), List.of(closed, titles()));
+        assertEquals(List.of("일정 삭제 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
+        store.failing = false;
+        edit.form.title.setText("보고서");
+        edit.save.doClick();
+        assertEquals(List.of(1, List.of("보고서")), List.of(closed, titles()));
     }
 }

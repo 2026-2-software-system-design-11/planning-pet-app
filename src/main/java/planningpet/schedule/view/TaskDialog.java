@@ -10,6 +10,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import javax.swing.JButton;
@@ -40,19 +41,27 @@ public final class TaskDialog {
     static final String DELETE = "일정 삭제";
     static final String CLEAR = "시각 빼기";
     private static final String[] SCOPES = {"이 일정만", "이후 반복 모두", "취소"};
+    /**
+     * S4 O2: 수정 창의 삭제가 저장에 실패하면 창을 남긴다(06 22번 "일정 입력 창은 이때 닫지 않고 입력값을 남긴다"). 거짓이면 지우기를 고른 뒤
+     * 늘 닫는다(프로토타입). 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
+     */
+    static final boolean DELETE_FAIL_STAYS = true;
 
     private final AppData data;
     private final TaskController tasks;
-    /** 고치는 일정. 추가 창이면 null이다. */
-    private final Task editing;
+    /** 고치는 일정. 추가 창이면 null이다. 삭제의 저장에 실패하면 되돌린 일정으로 바뀐다. */
+    private Task editing;
     final TaskForm form;
     final JButton cancel = new JButton("취소");
     final JButton save = new JButton("저장");
+    /** 수정 창에만 있다(05 일정 입력 창). */
+    final JButton delete;
     final JPanel panel = new JPanel(new BorderLayout());
     /** 물음 창의 부모와 물음. 부모는 프로토타입처럼 앱 창이고 dialog가 넣는다. 검사는 물음의 답을 바꿔 넣는다. */
     private Component parent;
     Predicate<Overlap> ask;
     Supplier<EditScope> scope;
+    Function<Task, DeleteScope> confirm;
     /** 창을 닫는다. dialog가 넣는다. */
     Runnable close = () -> { };
 
@@ -63,7 +72,8 @@ public final class TaskDialog {
         this.editing = editing;
         form = form(data, clock, editing, date);
         ask = o -> askOverlap(parent, o);
-        scope = () -> chooseScope(parent, editing);
+        scope = () -> chooseScope(parent, this.editing);
+        confirm = t -> confirmDelete(parent, t);
         form.saveWith(save);
         // D-43: 오른쪽 아래에 취소, 저장 차례이고 삭제는 수정 창의 왼쪽 아래다.
         panel.add(form.panel, BorderLayout.CENTER);
@@ -72,6 +82,11 @@ public final class TaskDialog {
         right.add(cancel);
         right.add(save);
         buttons.add(right, BorderLayout.EAST);
+        delete = editing == null ? null : new JButton("삭제");
+        if (delete != null) {
+            buttons.add(Ui.flow(delete), BorderLayout.WEST);
+            delete.addActionListener(e -> delete());
+        }
         panel.add(buttons, BorderLayout.SOUTH);
         cancel.addActionListener(e -> close.run());
         save.addActionListener(e -> {
@@ -136,6 +151,22 @@ public final class TaskDialog {
             return false;
         }
         return editing == null ? tasks.add(draft, ask) : tasks.update(editing, draft, ask, scope);
+    }
+
+    /** 삭제 단추. S4a의 확인과 범위를 묻고 취소면 남는다. 지웠으면 닫고, 저장에 실패해 일정이 남았으면 창도 남는다(DELETE_FAIL_STAYS). */
+    private void delete() {
+        DeleteScope s = confirm.apply(editing);
+        if (s == null) {
+            return;
+        }
+        tasks.delete(editing, s);
+        // 저장에 실패하면 TaskBook.restore가 지운 일정을 같은 id의 새 객체로 되돌린다. 남는 창은 그 객체를 고친다.
+        Task back = data.getBook().getTasks().stream().filter(t -> t.getId().equals(editing.getId())).findFirst().orElse(null);
+        if (!DELETE_FAIL_STAYS || back == null) {
+            close.run();
+        } else {
+            editing = back;
+        }
     }
 
     /** 겹침 물음(D-87). 넣기를 고르면 참. TaskController의 ask로 넘긴다. */
