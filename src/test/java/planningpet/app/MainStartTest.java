@@ -870,4 +870,17 @@ class MainStartTest {
                 List.of(next.split("부터")[0], calls.get(6), calls.get(7), calls.get(8), a.getStartTime().toString(), b.getStartTime().toString(),
                         schedule.topMinute()));
     }
+
+    /** 앱 창의 일정관리가 놓기와 되돌리기를 controller로 부른다(docs/porting/drag.md C2b E-MAIN-34). 물음은 TaskControllerTest가 본다. */
+    @Test
+    void eMain34PlaceWired() {
+        Task hw = task("과제", d(17)).task();
+        Main.start(store(LoadResult.loaded(Apps.data("2026-11-17T10:00", hw)), false), folder, Apps.clock("2026-11-17T10:00"), shell, false);
+        ScheduleScreen schedule = parts(root, ScheduleScreen.class).get(0);
+        String text = schedule.onPlace.place(hw, d(19), 14 * 60 + 7);
+        List<Object> placed = List.of(hw.getDate(), hw.getStartTime().toString());
+        schedule.onUndo.run();
+        assertEquals(List.of("11/19 14:00~14:30에 놓았어요", List.of(d(19), "14:00"), d(17), false),
+                List.of(text, placed, hw.getDate(), hw.timed()));
+    }
 }
