@@ -4,13 +4,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
 import java.awt.BorderLayout;
 import java.awt.Container;
+import java.awt.Dimension;
+import java.awt.HeadlessException;
 import java.awt.Insets;
+import java.awt.Point;
+import java.awt.event.KeyEvent;
 import java.awt.event.FocusEvent;
 import java.text.ParseException;
 import java.time.LocalDate;
@@ -18,24 +23,34 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.JButton;
 import javax.swing.JFormattedTextField;
 import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JRootPane;
 import javax.swing.JSpinner;
+import javax.swing.KeyStroke;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import planningpet.app.controller.AppController;
+import planningpet.app.model.AppData;
+import planningpet.app.model.Apps;
+import planningpet.app.model.MemoryStore;
 import planningpet.common.view.Input;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
+import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
+import planningpet.schedule.model.Tasks;
 import planningpet.schedule.model.Typed;
 
 /**
- * 시각 고치기 창 내용. 번호는 docs/porting/schedule.md S5e 2절과 typed.md C1f 2절. 오늘은 11-18(수)이고 창은 띄우지 않는다.
+ * 시각 고치기 창. 번호는 docs/porting/schedule.md S5e, S5f 2절과 typed.md C1f 2절. 오늘은 11-18(수)이고 창은 띄우지 않는다.
  * 칸 아래 글의 폭이 글꼴에 달려 앞 검사가 남긴 Theme에 기대지 않게 앱처럼 Theme을 건다.
  */
 @ExtendWith(ThemeOn.class)
@@ -375,5 +390,201 @@ class TimeEditorTest {
         field(e.start).setText("a");
         e.save.doClick();
         assertEquals(List.of(Typed.START_BAD, List.of()), List.of(e.typedStart.notice.getText(), calls));
+    }
+
+    /** 앱 창 내용 root 안 (x, y)에 크기 w x 26인 단추를 놓는다. */
+    private static JButton anchor(Container root, int x, int y, int w) {
+        JButton b = new JButton();
+        b.setBounds(x, y, w, 26);
+        root.add(b);
+        return b;
+    }
+
+    @Test
+    void tEdit45Spot() {
+        JPanel root = new JPanel(null);
+        root.setSize(1000, 680);
+        Dimension size = new Dimension(300, 120);
+        Point screen = new Point(100, 40);
+        JButton clock = anchor(root, 900, 300, 26);
+        JButton pill = anchor(root, 400, 200, 90);
+        assertEquals(new Point(800, 368), TimeEditor.spot(clock, size, root, screen));
+        assertEquals(new Point(500, 268), TimeEditor.spot(pill, size, root, screen));
+        root.setSize(250, 680);
+        assertEquals(new Point(100, 368), TimeEditor.spot(clock, size, root, screen));
+    }
+
+    @Test
+    void eTed9SpotEdge() {
+        JPanel root = new JPanel(null);
+        root.setSize(1000, 680);
+        JPanel inner = new JPanel(null);
+        inner.setBounds(20, 10, 900, 100);
+        root.add(inner);
+        Dimension size = new Dimension(300, 120);
+        assertEquals(new Point(800, 78), TimeEditor.spot(anchor(inner, 680, 0, 26), size, root, new Point(100, 40)));
+        assertEquals(new Point(800, 78), TimeEditor.spot(anchor(inner, 681, 0, 26), size, root, new Point(100, 40)));
+        assertEquals(new Point(799, 78), TimeEditor.spot(anchor(inner, 679, 0, 26), size, root, new Point(100, 40)));
+    }
+
+    /** 창 내용, 기본 단추 저장, Esc 닫기. 창은 창 없이 만들 수 없다(E-TED-10). */
+    @Test
+    void eTed10Window() {
+        TimeEditor e = open(task("빨래", d(18)).task(), d(18));
+        JRootPane root = new JRootPane();
+        e.into(root);
+        root.getActionForKeyStroke(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0)).actionPerformed(null);
+        assertEquals(List.of(e.panel, e.save, List.of("닫음")), List.of(root.getContentPane(), root.getDefaultButton(), calls));
+        assertThrows(HeadlessException.class, () -> e.dialog(new JPanel(), new JButton()));
+    }
+
+    /** 끝낸 일과 창을 연 날이 오늘 전인 기간 할 일만 열지 않는다(E-TED-11, 프로토타입 editTime). */
+    @Test
+    void eTed11NotOpening() {
+        Task done = task("토익", d(18)).done(d(18)).task();
+        Task past = task("빨래", d(17)).task();
+        assertEquals(List.of(false, false, true, true, true), List.of(TimeEditor.opens(done, d(18), d(18)),
+                TimeEditor.opens(report(d(16), null), d(17), d(18)), TimeEditor.opens(report(d(16), null), d(18), d(18)),
+                TimeEditor.opens(past, d(17), d(18)), TimeEditor.opens(report(d(16), null), d(19), d(18))));
+    }
+
+    // 아래는 앱처럼 TaskController로 연 창(of)이다. 겹침 물음은 글을 적고 넣기로, 범위 물음은 "범위"를 적고 scope로 답한다.
+    private final MemoryStore store = new MemoryStore();
+    private final List<String> failed = new ArrayList<>();
+    private AppData data;
+    private TaskController tasks;
+    private LocalDateTime now;
+    private EditScope scope = EditScope.ONLY_THIS;
+
+    /** at에 일정 have가 있는 앱. */
+    private void app(String at, Task... have) {
+        now = LocalDateTime.parse(at);
+        data = Apps.data(at, have);
+        tasks = new TaskController(data, new AppController(data, store, failed::add));
+    }
+
+    /** title인 date 일정을 목록의 날 day로 연 창. */
+    private TimeEditor wired(String title, LocalDate date, LocalDate day) {
+        Task t = data.getBook().getTasks().stream().filter(x -> x.getTitle().equals(title) && x.getDate().equals(date)).findFirst()
+                .orElseThrow();
+        TimeEditor e = TimeEditor.of(t, day, now, tasks);
+        e.askOverlap = o -> calls.add(o.question());
+        e.askScope = x -> calls.add("범위") ? scope : null;
+        e.askClear = x -> scope;
+        e.close = () -> calls.add("닫음");
+        return e;
+    }
+
+    /** 시작 from분, 걸리는 시간 minutes로 저장한다. */
+    private static void save(TimeEditor e, int from, int minutes) {
+        e.start.setValue(Times.value(from));
+        e.minutes.setValue(minutes);
+        e.save.doClick();
+    }
+
+    /** 일정마다 "제목 일 시각 분". 시각이 없으면 "-"다. */
+    private List<String> times() {
+        return data.getBook().getTasks().stream().map(t -> t.getTitle() + " " + t.getDate().getDayOfMonth() + " "
+                + (t.timed() ? t.getStartTime() : "-") + " " + t.getDurationMinutes()).toList();
+    }
+
+    @Test
+    void tEdit4SetTime() {
+        app("2026-11-18T15:23", task("빨래", d(18)).task());
+        save(wired("빨래", d(18), d(18)), 840, 60);
+        assertEquals(List.of(List.of("빨래 18 14:00 60"), 1, List.of("닫음")),
+                List.of(times(), data.getBook().dayPlan(d(18)).timed().size(), calls));
+    }
+
+    @Test
+    void tEdit5ClearJoinsUntimed() {
+        app("2026-11-18T09:00", task("가", d(18)).seq(1).task(), task("다", d(18)).seq(5).task(), task("나", d(18)).seq(3).at("10:00").task());
+        wired("나", d(18), d(18)).clear.doClick();
+        assertEquals(List.of("가", "나", "다"), data.getBook().dayPlan(d(18)).untimed().stream().map(Task::getTitle).toList());
+    }
+
+    @Test
+    void tEdit9PeriodMovesToOpenedDay() {
+        app("2026-11-16T10:00", report(d(16), null));
+        save(wired("보고서", d(16), d(18)), 840, 30);
+        Task p = data.getBook().getTasks().get(0);
+        assertEquals(List.of(d(18), LocalTime.of(14, 0), d(22), 1, 0), List.of(p.getDate(), p.getStartTime(), p.getDueDate(),
+                data.getBook().dayPlan(d(18)).timed().size(), data.getBook().dayPlan(d(19)).timed().size()));
+    }
+
+    /** "운동" 11-16~11-22 07:00, 매일. */
+    private void daily(String at) {
+        Task[] copies = new Task[7];
+        for (int n = 16; n <= 22; n++) {
+            copies[n - 16] = task("운동", d(n)).seq(n).at("07:00").series("s1", Repeat.DAILY).task();
+        }
+        app(at, copies);
+    }
+
+    @Test
+    void tEdit12ClearCopies() {
+        daily("2026-11-16T06:00");
+        wired("운동", d(18), d(18)).clear.doClick();
+        scope = EditScope.THIS_AND_AFTER;
+        wired("운동", d(19), d(19)).clear.doClick();
+        assertEquals(List.of("운동 16 07:00 30", "운동 17 07:00 30", "운동 18 - 30", "운동 19 - 30", "운동 20 - 30", "운동 21 - 30",
+                "운동 22 - 30"), times());
+    }
+
+    @Test
+    void tEdit13ClearPeriod() {
+        app("2026-11-18T10:00", report(d(20), "14:00"));
+        wired("보고서", d(20), d(20)).clear.doClick();
+        Task p = data.getBook().getTasks().get(0);
+        assertEquals(List.of(d(18), false, d(16), d(22)), List.of(p.getDate(), p.timed(), p.getStartDay(), p.getDueDate()));
+    }
+
+    @Test
+    void tEdit22PastRowSavesToday() {
+        app("2026-11-18T10:00", task("지원서", d(12)).period(d(12), d(20)).task());
+        save(wired("지원서", d(12), d(18)), 840, 30);
+        assertEquals(List.of(List.of("지원서 18 14:00 30"), d(20)), List.of(times(), data.getBook().getTasks().get(0).getDueDate()));
+    }
+
+    @Test
+    void tEdit43TimeEditorKeepsDoneCopy() {
+        Task[] copies = new Task[5];
+        for (int n = 16; n <= 20; n++) {
+            Tasks.Spec copy = task("영어 단어", d(n)).seq(n).at("21:00").series("S", Repeat.DAILY);
+            copies[n - 16] = (n == 18 ? copy.done(d(18)) : copy).task();
+        }
+        app("2026-11-18T10:00", copies);
+        scope = EditScope.THIS_AND_AFTER;
+        save(wired("영어 단어", d(17), d(17)), 1320, 30);
+        List<String> moved = times();
+        wired("영어 단어", d(17), d(17)).clear.doClick();
+        assertEquals(List.of("영어 단어 16 21:00 30", "영어 단어 17 22:00 30", "영어 단어 18 21:00 30", "영어 단어 19 22:00 30",
+                "영어 단어 20 22:00 30"), moved);
+        assertEquals(List.of("영어 단어 16 21:00 30", "영어 단어 17 - 30", "영어 단어 18 21:00 30", "영어 단어 19 - 30",
+                "영어 단어 20 - 30"), times());
+    }
+
+    /** 자기 자신과 재지 않고, 기간 할 일에 시각을 정할 때도 묻는다(T-OVL-4의 시각 고치기 창 몫). */
+    @Test
+    void tOvl4TimeEditorAsks() {
+        app("2026-11-16T10:00", task("과제", d(17)).at("18:30").minutes(60).task(), report(d(16), null),
+                task("알바", d(17)).kind(Kind.FIXED).at("18:00").minutes(240).task());
+        save(wired("과제", d(17), d(17)), 1140, 60);
+        save(wired("보고서", d(16), d(17)), 1260, 30);
+        assertEquals(List.of("18:00~22:00 '알바'와 60분 겹쳐요. 그래도 넣을까요?", "닫음",
+                "18:00~22:00 '알바'와 30분 겹쳐요. 그래도 넣을까요?", "닫음"), calls.subList(0, 4));
+    }
+
+    /** 저장과 시각 빼기가 저장에 실패하면 창이 남고 고친 값이 칸에 그대로다(E-TED-12, O1 잠정). */
+    @Test
+    void eTed12FailedSaveKeepsWindow() {
+        app("2026-11-18T10:00", task("빨래", d(18)).task(), task("운동", d(18)).at("10:00").task());
+        store.failing = true;
+        TimeEditor e = wired("빨래", d(18), d(18));
+        save(e, 840, 60);
+        wired("운동", d(18), d(18)).clear.doClick();
+        assertEquals(List.of("14:00", 60, List.of(), List.of("빨래 18 - 30", "운동 18 10:00 30")),
+                List.of(e.start.getValue(), e.minutes.getValue(), calls, times()));
+        assertEquals(List.of("일정 수정 저장에 실패해서 바꾸기 전으로 돌렸어요.", "일정 수정 저장에 실패해서 바꾸기 전으로 돌렸어요."), failed);
     }
 }
