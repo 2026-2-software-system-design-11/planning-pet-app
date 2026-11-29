@@ -166,7 +166,7 @@ D-50의 다섯 자세 가운데 남은 자기와 기지개를 `PetArt`가 그린
 
 캐릭터 창 큰 펫 무대(S8e)가 쓰는 그림과 그리기 도우미를 `planningpet.common.view.Images`에 더한다. 방 그림 `ROOM`, 아이템 그림 `item`(러그, 털실 공), 투명한 가장자리 자르기 `trim`과 자른 그림 담아 두기, 상자에 맞춰 그리기 `cover`, `fit`, `fitBottom`이다. 기준은 프로토타입 `common/view/Images`와 그것을 부르는 `CharacterScreen`의 무대, 디자인 시스템 6절이다. 06에 그림의 검사 줄은 없다. 그림 파일 `room.png`, `items/rug.png`, `items/yarn.png`는 프로토타입 `prototype/assets`의 파일과 같다.
 
-#564는 그림 파일을 `Images.load`가 이미 읽는 `src/main/resources/assets`에 둔다.
+#564는 그림 파일을 `Images.load`가 이미 읽는 `src/main/resources`의 그림 폴더에 둔다. 지금 자리는 D-112대로 `src/main/resources/planningpet/images/`다(#672).
 
 07 안에서 정한 것과 그 까닭:
 
@@ -232,7 +232,7 @@ D-50의 다섯 자세 가운데 남은 자기와 기지개를 `PetArt`가 그린
 
 ## S8d2. 아이콘 여섯, 장신구 그림, 보일 때 초점
 
-캐릭터 창(S8e~S8g)이 쓰는 부품을 `planningpet.common.view`에 더한다. `Icons`의 여섯 종(`INFO`, `LOCK`, `SHIRT`, `HAT`, `BOW`, `COLLAR`), 장신구 그림 `Images.wear`와 그림 파일 `wear/*.png` 열셋, 창이 뜨면 칸에 초점을 주는 `Ui.focusWhenShown`이다. #543을 다 써 보니 603줄이라 뗀 몫이다(S8d). 기준은 프로토타입 `common/view/Icons`의 여섯 종, `Images.wear`, `Ui.focusWhenShown`과 그것을 부르는 `CharacterScreen`, 디자인 시스템 6절, 9절이다. 06에 이 부품들의 검사 줄은 없다. 그림 파일은 프로토타입 `prototype/assets/wear`의 파일과 같고 `Images.load`가 읽는 `src/main/resources/assets`에 둔다.
+캐릭터 창(S8e~S8g)이 쓰는 부품을 `planningpet.common.view`에 더한다. `Icons`의 여섯 종(`INFO`, `LOCK`, `SHIRT`, `HAT`, `BOW`, `COLLAR`), 장신구 그림 `Images.wear`와 그림 파일 `wear/*.png` 열셋, 창이 뜨면 칸에 초점을 주는 `Ui.focusWhenShown`이다. #543을 다 써 보니 603줄이라 뗀 몫이다(S8d). 기준은 프로토타입 `common/view/Icons`의 여섯 종, `Images.wear`, `Ui.focusWhenShown`과 그것을 부르는 `CharacterScreen`, 디자인 시스템 6절, 9절이다. 06에 이 부품들의 검사 줄은 없다. 그림 파일은 프로토타입 `prototype/assets/wear`의 파일과 같고 `Images.load`가 읽는 `src/main/resources/planningpet/images/wear`(D-112, #672에서 옮김)에 둔다.
 
 07 안에서 정한 것과 그 까닭:
 
