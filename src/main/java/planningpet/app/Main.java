@@ -1,0 +1,276 @@
+package planningpet.app;
+
+import java.awt.Desktop;
+import java.awt.Frame;
+import java.awt.Window;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+import javax.swing.JComponent;
+import javax.swing.JDialog;
+import javax.swing.JFrame;
+import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
+import planningpet.app.controller.AppController;
+import planningpet.app.controller.DayWatcher;
+import planningpet.app.model.AppData;
+import planningpet.app.model.DataStore;
+import planningpet.app.model.Examples;
+import planningpet.app.model.LoadResult;
+import planningpet.app.model.LoadResult.Reason;
+import planningpet.app.store.SqliteDataStore;
+import planningpet.app.view.AppWindow;
+import planningpet.app.view.Tray;
+import planningpet.app.view.UnreadableDialog;
+import planningpet.common.view.Theme;
+import planningpet.home.controller.HomeController;
+import planningpet.home.view.MainScreen;
+import planningpet.pet.controller.PetController;
+import planningpet.pet.view.AdoptDialog;
+import planningpet.pet.view.CharacterDialog;
+import planningpet.pet.view.PetScreen;
+import planningpet.pet.view.PickDialog;
+import planningpet.reward.controller.RewardController;
+import planningpet.schedule.view.ScheduleScreen;
+import planningpet.settings.controller.SettingsController;
+import planningpet.settings.store.OsAutostart;
+import planningpet.settings.view.SettingsScreen;
+import planningpet.stats.view.StatsScreen;
+
+/** 진입점. 실행 인자로 데이터 폴더를 정하고 클래스를 만들어 잇는다(07 실행 모드). */
+public final class Main {
+    static final String NO_DATA_DIR = "--data-dir 뒤에 폴더 경로를 넣어 주세요";
+
+    private Main() {
+    }
+
+    public static void main(String[] args) {
+        Path folder;
+        try {
+            folder = dataFolder(args); // 저장(M8)과 하나만 실행(S11)이 이 폴더를 쓴다.
+        } catch (IllegalArgumentException e) {
+            System.err.println(e.getMessage());
+            System.exit(2);
+            return;
+        }
+        Swing swing = new Swing();
+        if (!new SingleInstance(folder, () -> SwingUtilities.invokeLater(swing::signalled)).acquire()) {
+            System.exit(0); // 06 24번: 실행 중인 앱에 신호를 보냈다.
+            return;
+        }
+        boolean autostart = List.of(args).contains("--autostart"); // 07 실행 모드: 컴퓨터 켤 때 실행
+        Theme.install(); // 부품을 만들기 전에 건다(프로토타입 Main).
+        Clock clock = Clock.systemDefaultZone();
+        SwingUtilities.invokeLater(() -> start(new SqliteDataStore(folder, clock), folder, clock, swing, autostart));
+    }
+
+    /** 창을 띄우고 앱을 끝내는 일. 검사가 창 없이 바꿔 끼운다(docs/porting/main.md). */
+    interface Shell {
+        /** 못 읽음 창을 띄우고 확인이나 닫기를 누를 때까지 기다린다. */
+        void unreadable(Reason reason, Path file);
+
+        /** 고르기 창을 띄운다. 닫기 버튼을 누르면 closed를 부른다. */
+        void pick(PickDialog pick, Runnable closed);
+
+        /** 메인 창을 만들기만 한다. 띄우는 일은 front다. 닫기 버튼은 closing을 부른다(06 25번). */
+        void main(JComponent root, Runnable closing);
+
+        /** 메인 창을 숨긴다. */
+        void hide();
+
+        /** macOS Cmd+Q에 quit를 잇는다. 그 기능이 없는 운영체제(Windows)에서는 잇지 않는다. */
+        void quitKey(Runnable quit);
+
+        /** 트레이 아이콘과 메뉴를 단다. 달았으면 true다(06 25번). */
+        boolean tray(Tray tray);
+
+        /** 30초 타이머를 켠다. */
+        void timer(Tray tray);
+
+        /** 캐릭터 창을 앱 창 위에 띄운다. dress면 꾸미기 탭으로 연다(D-58, D-93). */
+        void character(CharacterDialog character, boolean dress);
+
+        /** 펫 데려오기 창을 앱 창 위에 띄우고 닫힐 때까지 기다린다(05 펫 데려오기 창, 프로토타입 AdoptDialog.show). */
+        void adopt(AdoptDialog adopt, JOptionPane pane);
+
+        /** 저장 실패 창을 띄운다(AppController의 errors). */
+        void saveFailed(String text);
+
+        /** 앱을 끝낸다. */
+        void exit(int code);
+
+        /** 두 번째 실행의 신호를 받으면 지금 창을 앞으로 가져온 뒤 shown을 부른다(06 24번, docs/porting/tray.md). */
+        void signal(Runnable shown);
+
+        /** 지금 창을 보이고 앞으로 가져온다. 트레이의 열기와 알림 누르기가 부른다. */
+        void front();
+    }
+
+    /** 실제 창을 띄운다. 창이 떠야 해서 검사하지 않는다. */
+    private static final class Swing implements Shell {
+        /** 지금 떠 있는 창(고르기 창이나 메인 창). */
+        private Window front;
+        /** 메인 창의 내용. 데려오기 창을 그 가운데에 띄운다(프로토타입 app.root). */
+        private JComponent root;
+        private Runnable shown = () -> { };
+
+        public void unreadable(Reason reason, Path file) { UnreadableDialog.show(null, reason, file); }
+        public void signal(Runnable shown) { this.shown = shown; }
+
+        public void pick(PickDialog pick, Runnable closed) {
+            JDialog dialog = pick.dialog(closed);
+            front = dialog;
+            dialog.setVisible(true);
+        }
+
+        public void main(JComponent root, Runnable closing) {
+            this.root = root;
+            front = AppWindow.frame(root, closing);
+        }
+
+        public void hide() { front.setVisible(false); }
+
+        public void quitKey(Runnable quit) {
+            if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_QUIT_HANDLER)) {
+                Desktop.getDesktop().setQuitHandler((e, response) -> SwingUtilities.invokeLater(quit));
+            }
+        }
+
+        /** 신호를 받으면 Swing 스레드에서 부른다(02 UC-01 1a). */
+        void signalled() {
+            if (front != null) {
+                front();
+                shown.run();
+            }
+        }
+
+        /** 내려 둔 창도 펴서 보이고 앞으로 가져온다. */
+        public void front() {
+            if (front instanceof Frame f) {
+                f.setExtendedState(f.getExtendedState() & ~Frame.ICONIFIED);
+            }
+            front.setVisible(true);
+            front.toFront();
+        }
+        public boolean tray(Tray tray) { return tray.install(); }
+        public void timer(Tray tray) { tray.start(); }
+        public void character(CharacterDialog character, boolean dress) { character.open(front, dress); }
+        public void adopt(AdoptDialog adopt, JOptionPane pane) { adopt.show(root, pane); }
+        public void saveFailed(String text) { AppWindow.saveFailed(text); }
+        public void exit(int code) { System.exit(code); }
+    }
+
+    /** UC-01. 06 21번 load의 결과로 갈린다. 창은 shell이 띄운다. autostart면 메인 창을 띄우지 않는다(07 실행 모드). */
+    static void start(DataStore store, Path folder, Clock clock, Shell shell, boolean autostart) {
+        LoadResult result = store.load();
+        switch (result.status()) {
+            case UNREADABLE -> {
+                // UC-01 2b: 파일을 건드리지 않고 끝낸다. 종료 코드 1은 오류로 끝났다는 뜻이다(docs/porting/main.md).
+                shell.unreadable(result.reason(), folder.resolve(SqliteDataStore.FILE));
+                shell.exit(1);
+            }
+            case FIRST_RUN -> {
+                // 07 seq-uc01: 첫 실행은 빈 AppData이고 고르기 창과 메인 창이 controller 하나를 같이 쓴다(docs/porting/main.md).
+                AppData data = new AppData(clock);
+                AppController app = new AppController(data, store, shell::saveFailed);
+                PickDialog pick = new PickDialog();
+                // 고르기 창을 마친 사람에게는 메인 창을 띄운다(docs/porting/tray.md).
+                pick.onStart(new PetController(data, app), data, () -> open(data, app, folder, clock, shell, false));
+                shell.pick(pick, () -> shell.exit(0)); // 프로토타입 Main처럼 0으로 끝낸다. 저장한 것이 없다.
+            }
+            case LOADED -> open(result.data(), new AppController(result.data(), store, shell::saveFailed), folder, clock, shell, autostart);
+        }
+    }
+
+    /**
+     * 메인 창과 30초 타이머. 차례는 프로토타입 create와 main과 같다. 화면의 refresh는 Theme.clear보다 먼저 건다(home.md S3ac,
+     * settings.md S10b). 설정은 이 컴퓨터의 운영체제 등록을 읽는다. 트레이를 먼저 달아야 창 닫기가 트레이 지원을 안다.
+     */
+    private static void open(AppData data, AppController app, Path folder, Clock clock, Shell shell, boolean autostart) {
+        AppWindow window = new AppWindow(data, app);
+        RewardController reward = new RewardController(data, app);
+        MainScreen home = new MainScreen(data, app, new HomeController(data, app), reward);
+        // 남은 예시(06 31번)는 데이터만 읽어 센다. "예시 지우기"를 누르는 clearSamples는 C5c(#646)다(docs/porting/examples.md).
+        home.samples = () -> !Examples.samples(data).isEmpty();
+        window.watch(home::refresh);
+        window.addScreen("홈", "오늘도 계획을 세우고, 조금씩 성장해요!", home);
+        // 캐릭터 창(D-58)의 화면은 데이터 변경에 스스로 다시 그린다(docs/porting/character.md S8e). 홈 펫 카드는 상태 탭으로 열고
+        // (D-59, D-80), 나의 방(S7)의 장신구 칸과 "{이름} 꾸미기"는 같은 여는 함수에 꾸미기 탭(true)을 넘긴다(D-83, D-93).
+        CharacterDialog character = new CharacterDialog(data, new PetController(data, app));
+        Consumer<Boolean> openCharacter = dress -> shell.character(character, dress);
+        home.openCharacter = () -> openCharacter.accept(false);
+        // 일정관리의 창 여는 함수(onEdit, onDelete, onTime, openAdd, openAutoPlace)는 S5f와 S6이 넣는다.
+        ScheduleScreen schedule = new ScheduleScreen(data, app, reward, clock);
+        schedule.shown = () -> window.current().equals("일정관리");
+        schedule.redraw = window::redraw;
+        window.watch(schedule::refresh);
+        window.addScreen("일정관리", "내 일정을 한눈에 확인하고, 체계적으로 관리해요!", schedule);
+        // 나의 방(docs/porting/room.md S7k). 장신구 칸과 "{이름} 꾸미기"는 캐릭터 창을 꾸미기 탭으로 열고, "+"는 데려오기 창을 앱 창 위에
+        // 띄운다. 머리 오른쪽에는 공통 카드 대신 나의 방 카드 셋을 둔다(D-47, D-52).
+        PetScreen room = new PetScreen(data, app, new PetController(data, app));
+        room.openCharacter = () -> openCharacter.accept(true);
+        room.showAdopt = shell::adopt;
+        window.watch(room::refresh);
+        window.addScreen("나의 방", "나만의 공간을 꾸미고, 반려동물과 함께 시간을 보내요!", room, room.headRight());
+        // 통계(docs/porting/stats-screen.md S9k). 머리 오른쪽은 기간 단추 줄(D-47)이고, 통계 화면일 때 창 바탕에 자는 고양이를 그린다.
+        // 메뉴의 통계를 누를 때마다 주간 이번 주로 돌아간다(O1 잠정, 05, 06이 정하지 않음, 페르소나 투표 전 잠정).
+        StatsScreen stats = new StatsScreen(data);
+        window.watch(stats::refresh);
+        window.addScreen("통계", "나의 계획 실천과 일정 완료 추이를 한눈에 확인해요!", stats, stats.headControls());
+        window.backdrop("통계", StatsScreen.sleepingCat());
+        window.onShow("통계", stats::shown);
+        DayWatcher watcher = new DayWatcher(data, app);
+        OsAutostart os = OsAutostart.here();
+        SettingsScreen settings = new SettingsScreen(data, new SettingsController(data, app, os), os, folder);
+        settings.shown = () -> window.current().equals("설정");
+        settings.samples = () -> Examples.samples(data).size();
+        window.watch(settings::refresh);
+        window.addScreen("설정", "플래닝펫을 내게 맞게 바꿔요.", settings);
+        window.watch(() -> Theme.clear(window.root()));
+        Theme.clear(window.root());
+        Tray tray = new Tray(app, watcher, clock, window, home, shell::front);
+        app.setQuit(() -> shell.exit(0)); // 끝내기는 오류가 아니다(docs/porting/tray.md).
+        shell.quitKey(app::quit);
+        boolean trayOn = shell.tray(tray);
+        shell.main(window.root(), () -> window.close(trayOn, shell::hide, tray::notice));
+        if (!autostart || !trayOn) { // 트레이가 없으면 창 없이 남지 않는다(페르소나 투표 전 잠정, docs/porting/tray.md).
+            shell.front();
+            app.onWindowShown();
+        }
+        shell.signal(app::onWindowShown); // 고르기 창일 때의 신호는 15번을 부르지 않는다(E-ONE-5).
+        shell.timer(tray);
+    }
+
+    /** 데이터 폴더. --data-dir 뒤에 경로가 없으면 IllegalArgumentException. 모르는 인자는 무시한다. */
+    public static Path dataFolder(String[] args) {
+        return dataFolder(args, System.getProperty("os.name"), System.getenv(), System.getProperty("user.home"));
+    }
+
+    /** 운영체제 값을 바꿔 끼우는 검사용 입구. */
+    static Path dataFolder(String[] args, String os, Map<String, String> env, String home) {
+        Path chosen = null;
+        for (int i = 0; i < args.length; i++) {
+            if (args[i].equals("--data-dir")) {
+                if (i + 1 == args.length || args[i + 1].isBlank() || args[i + 1].startsWith("--")) {
+                    throw new IllegalArgumentException(NO_DATA_DIR);
+                }
+                chosen = Path.of(args[++i]);
+            }
+        }
+        return chosen != null ? chosen : osFolder(os, env, home);
+    }
+
+    /** 06 21번의 운영체제 데이터 폴더. */
+    private static Path osFolder(String os, Map<String, String> env, String home) {
+        String appData = env.get("APPDATA");
+        if (os.startsWith("Windows") && appData != null && !appData.isBlank()) {
+            return Path.of(appData, "PlanningPet");
+        }
+        if (os.startsWith("Mac")) {
+            return Path.of(home, "Library", "Application Support", "PlanningPet");
+        }
+        return Path.of(home, ".planningpet");
+    }
+}

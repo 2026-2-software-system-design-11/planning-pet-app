@@ -1,0 +1,498 @@
+package planningpet.schedule.view;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static planningpet.schedule.model.Tasks.d;
+import static planningpet.schedule.model.Tasks.task;
+
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.Insets;
+import java.awt.event.ActionListener;
+import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.IntStream;
+import javax.swing.AbstractButton;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.SwingUtilities;
+import org.junit.jupiter.api.Test;
+import planningpet.pet.model.PetKind;
+import planningpet.pet.model.PetState;
+import planningpet.pet.model.Pose;
+import planningpet.app.controller.AppController;
+import planningpet.app.model.AppData;
+import planningpet.app.model.Apps;
+import planningpet.app.model.MemoryStore;
+import planningpet.common.view.Card;
+import planningpet.common.view.Snap;
+import planningpet.common.view.Theme;
+import planningpet.reward.controller.RewardController;
+import planningpet.schedule.model.Repeat;
+import planningpet.schedule.model.Task;
+
+/** 일정관리 화면. 번호는 docs/porting/schedule.md S5c 2절, S5c2 2절, S5d 2절. 따로 적지 않으면 지금은 11-18(수) 10:00이다. */
+class ScheduleScreenTest {
+    private AppData data;
+    private ScheduleScreen screen;
+    private AppController app;
+    private RewardController reward;
+    /** 함수 필드가 받은 것. */
+    private final List<String> heard = new ArrayList<>();
+    /** 화면 높이. */
+    private int height = 600;
+
+    /** now의 앱 데이터에 tasks를 둔 화면을 1000 x height로 배치하고 데이터 변경에 refresh를 건다. */
+    private ScheduleScreen open(String now, Task... tasks) {
+        data = Apps.data(now, tasks);
+        app = new AppController(data, new MemoryStore(), e -> { });
+        reward = new RewardController(data, app);
+        screen = new ScheduleScreen(data, app, reward, Apps.clock(now));
+        screen.onEdit = t -> heard.add("수정 " + t.getTitle());
+        screen.onDelete = t -> heard.add("삭제 " + t.getTitle());
+        screen.onTime = (t, day, at) -> heard.add("시각 " + t.getTitle() + " " + day);
+        screen.openAdd = day -> heard.add("추가 " + day);
+        screen.openAutoPlace = start -> heard.add("자동 배치 " + start);
+        data.onChange(screen::refresh);
+        Snap.layOut(screen, 1000, height);
+        screen.refresh();
+        Snap.layOut(screen, 1000, height);
+        return screen;
+    }
+
+    private ScheduleScreen open(Task... tasks) {
+        return open("2026-11-18T10:00", tasks);
+    }
+
+    private static List<String> texts(JPanel p) {
+        return Arrays.stream(p.getComponents()).map(c -> c instanceof AbstractButton b ? b.getText() : ((JLabel) c).getText()).toList();
+    }
+
+    /** 요일 머리 글. */
+    private List<String> header() {
+        return Arrays.stream(screen.header.getComponents()).map(c -> ((JLabel) c).getText()).toList();
+    }
+
+    @Test
+    void eSch1Layout() {
+        open("2026-11-18T10:00");
+        assertEquals(new Insets(8, 8, 8, 12), screen.getInsets());
+        BorderLayout layout = (BorderLayout) screen.getLayout();
+        JPanel top = (JPanel) layout.getLayoutComponent(BorderLayout.NORTH);
+        JPanel bar = (JPanel) top.getComponent(0);
+        JPanel bars = (JPanel) ((BorderLayout) bar.getLayout()).getLayoutComponent(BorderLayout.WEST);
+        assertEquals(List.of("<", screen.range.getText(), ">", "오늘"), texts(bars));
+        assertEquals(List.of("자동 배치", "일정 추가"), texts((JPanel) ((BorderLayout) bar.getLayout()).getLayoutComponent(BorderLayout.EAST)));
+        JPanel swatches = (JPanel) ((BorderLayout) top.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
+        assertEquals(List.of("고정 일정", "할 일", "끝냄"), texts(swatches));
+        JLabel fixed = (JLabel) swatches.getComponent(0);
+        assertEquals(List.of(12, 12, 12), List.of(fixed.getIcon().getIconWidth(), fixed.getIcon().getIconHeight(), fixed.getFont().getSize()));
+        Card center = (Card) layout.getLayoutComponent(BorderLayout.CENTER);
+        assertEquals(List.of(screen.scroll), Arrays.asList(center.getComponents()));
+        assertEquals(List.of(screen.table, screen.header), List.of(screen.scroll.getViewport().getView(), screen.scroll.getColumnHeader().getView()));
+        Card side = (Card) layout.getLayoutComponent(BorderLayout.EAST);
+        assertEquals(240, side.getWidth());
+        BorderLayout sides = (BorderLayout) side.getLayout();
+        assertEquals("<html><b>시각 없는 할 일</b></html>", ((JLabel) sides.getLayoutComponent(BorderLayout.NORTH)).getText());
+        assertEquals(screen.untimed, ((JScrollPane) sides.getLayoutComponent(BorderLayout.CENTER)).getViewport().getView());
+    }
+
+    @Test
+    void eSch2Range() {
+        assertEquals("<html><b>11월 16일 ~ 11월 22일</b></html>", open().range.getText());
+        assertEquals("<html><b>11월 30일 ~ 12월 6일</b></html>", open("2026-12-02T10:00").range.getText());
+        assertEquals("<html><b>12월 28일 ~ 1월 3일</b></html>", open("2026-12-31T10:00").range.getText());
+    }
+
+    @Test
+    void eSch3Header() {
+        open();
+        assertEquals(List.of("월 16", "화 17", "수 18", "목 19", "금 20", "토 21", "일 22"), header());
+        assertEquals(new Insets(0, 52, 0, 0), screen.header.getInsets());
+        List<Boolean> opaque = Arrays.stream(screen.header.getComponents()).map(Component::isOpaque).toList();
+        assertEquals(List.of(false, false, true, false, false, false, false), opaque);
+        assertEquals(Theme.DAY_SELECTED, screen.header.getComponent(2).getBackground());
+        data.setWeekStart(DayOfWeek.SUNDAY);
+        screen.refresh();
+        assertEquals(List.of("일 15", "월 16", "화 17", "수 18", "목 19", "금 20", "토 21"), header());
+        screen.next.doClick();
+        assertEquals(List.of(), Arrays.stream(screen.header.getComponents()).filter(Component::isOpaque).toList());
+    }
+
+    @Test
+    void eSch4Weeks() {
+        assertEquals(d(16), open().weekStart());
+        screen.prev.doClick();
+        assertEquals(LocalDate.of(2026, 11, 9), screen.weekStart());
+        screen.next.doClick();
+        screen.next.doClick();
+        assertEquals(d(23), screen.weekStart());
+        assertEquals(d(16), open("2026-11-23T03:59").weekStart());
+        assertEquals(d(23), open("2026-11-23T04:00").weekStart());
+    }
+
+    @Test
+    void eSch5Today() {
+        open();
+        assertEquals(List.of(false, "이번 주를 보고 있어요"), List.of(screen.today.isEnabled(), screen.today.getToolTipText()));
+        screen.prev.doClick();
+        assertTrue(screen.today.isEnabled());
+        assertNull(screen.today.getToolTipText());
+        screen.today.doClick();
+        assertEquals(List.of(d(16), false), List.of(screen.weekStart(), screen.today.isEnabled()));
+    }
+
+    @Test
+    void eSch6WeekStartChange() {
+        open().next.doClick();
+        data.setWeekStart(DayOfWeek.SUNDAY);
+        screen.refresh();
+        assertEquals(d(22), screen.weekStart());
+        data.setWeekStart(DayOfWeek.MONDAY);
+        screen.refresh();
+        assertEquals(d(16), screen.weekStart());
+    }
+
+    @Test
+    void eSch7List() {
+        open(task("과제", d(18)).task(), task("빨래", d(24)).task(), task("수업", d(18)).at("09:00").task());
+        assertEquals(1, screen.untimed.getComponentCount());
+        screen.next.doClick();
+        assertEquals(1, screen.untimed.getComponentCount());
+        screen.next.doClick();
+        assertEquals("이번 주에 시각 없는 할 일이 없어요.", ((JLabel) screen.untimed.getComponent(0)).getText());
+    }
+
+    /** 목록 줄 둘째 줄의 단추(시계, 연필, 휴지통)와 "자동 배치"를 누르고 시간표 블록을 두 번 누른다. */
+    @Test
+    void eSch8Hooks() {
+        open(task("과제", d(18)).task(), task("수업", d(18)).at("09:00").task());
+        JPanel line = (JPanel) ((JComponent) screen.untimed.getComponent(0)).getComponent(3);
+        JPanel buttons = (JPanel) line.getComponent(line.getComponentCount() - 1);
+        for (Component b : buttons.getComponents()) {
+            ((AbstractButton) b).doClick();
+        }
+        screen.autoPlace.doClick();
+        Snap.paint(screen.table, 752, screen.table.getPreferredSize().height);
+        screen.table.dispatchEvent(new MouseEvent(screen.table, MouseEvent.MOUSE_CLICKED, 0, 0, 300, 410, 2, false, MouseEvent.BUTTON1));
+        assertEquals(List.of("시각 과제 2026-11-18", "수정 과제", "삭제 과제", "자동 배치 2026-11-16", "수정 수업"), heard);
+    }
+
+    /** 06 14번: 일정관리 "일정 추가"가 넘기는 날. */
+    @Test
+    void tDef2to4AddDay() {
+        open().add.doClick();
+        screen.next.doClick();
+        screen.add.doClick();
+        screen.move(LocalDate.of(2026, 11, 9));
+        screen.add.doClick();
+        assertEquals(List.of("추가 2026-11-18", "추가 2026-11-23", "추가 2026-11-09"), heard);
+    }
+
+    @Test
+    void tDef15SundayAddDay() {
+        open();
+        data.setWeekStart(DayOfWeek.SUNDAY);
+        screen.next.doClick();
+        screen.add.doClick();
+        assertEquals(List.of(d(22), List.of("추가 2026-11-22")), List.of(screen.weekStart(), heard));
+    }
+
+    @Test
+    void tAuto8Button() {
+        assertFalse(open(task("빨래", d(16)).done(d(16)).task()).autoPlace.isEnabled());
+        assertTrue(open(task("과제", d(19)).task()).autoPlace.isEnabled());
+    }
+
+    /** 06 19번: 열 때 맨 위는 19:10, 다음 주는 08:00, 데이터가 바뀌어도 그대로, 숨었다 다시 보이면 내린다. */
+    @Test
+    void tTt8FirstTop() {
+        height = 300;
+        open("2026-11-18T20:10", task("과제", d(23)).at("09:00").task());
+        assertEquals(1150, screen.topMinute());
+        screen.next.doClick();
+        assertEquals(480, screen.topMinute());
+        screen.scrollTo(600);
+        data.changed();
+        assertEquals(600, screen.topMinute());
+        boolean[] on = {false};
+        screen.shown = () -> on[0];
+        screen.refresh();
+        on[0] = true;
+        screen.refresh();
+        assertEquals(480, screen.topMinute());
+    }
+
+    @Test
+    void eSch9ScrollEnds() {
+        open();
+        screen.scrollTo(-30);
+        assertEquals(0, screen.topMinute());
+        int view = screen.scroll.getViewport().getExtentSize().height;
+        screen.scrollTo(5000);
+        assertEquals(Math.round((1232 - view) * 60.0 / 44), screen.topMinute());
+        screen.scrollTo(61);
+        assertEquals(List.of(44, 60), List.of(screen.scroll.getViewport().getViewPosition().y, screen.topMinute()));
+    }
+
+    /** 말풍선 글: 폭 150의 줄바꿈 칸에 꺾쇠를 바꾼 글. */
+    private static String said(String line) {
+        return "<html><div style='width:150px'>" + line.replace("<", "&lt;").replace(">", "&gt;") + "</div></html>";
+    }
+
+    private static String hint(int n) {
+        return said(n > 0 ? "이번 주 남은 날의 시각 없는 할 일이 " + n + "개 있어. 자동 배치를 눌러 볼래?" : "지금 자동 배치할 할 일은 없어.");
+    }
+
+    /** 06 16번 SCHEDULE_HINT의 대상 수 3과 0을 오른쪽 카드 아래 말풍선으로 본다(pet-talk.md E-TALK-31의 화면 몫). 주를 옮겨도 힌트다. */
+    @Test
+    void eTalk31HintCounts() {
+        assertEquals(hint(3), open(task("가", d(18)).task(), task("나", d(19)).task(), task("다", d(20)).task()).bubble.getText());
+        screen.next.doClick();
+        assertEquals(hint(0), screen.bubble.getText());
+        assertEquals(hint(0), open().bubble.getText());
+        Card side = (Card) ((BorderLayout) screen.getLayout()).getLayoutComponent(BorderLayout.EAST);
+        JPanel corner = (JPanel) ((BorderLayout) side.getLayout()).getLayoutComponent(BorderLayout.SOUTH);
+        assertEquals(screen.bubble, ((BorderLayout) corner.getLayout()).getLayoutComponent(BorderLayout.NORTH));
+    }
+
+    /** 보이는 중에 새 말이 생기면 그 말, 새 말 없이 바뀌면 힌트다. 다시 쓴 말은 새 말이 아니다(D-39, D-106). */
+    @Test
+    void eSch10NewLineWhileShown() {
+        Task homework = task("과제", d(18)).task();
+        open(homework, task("빨래", d(19)).task());
+        assertEquals(hint(2), screen.bubble.getText());
+        reward.complete(homework);
+        assertFalse(app.getBubble().getLine().isBlank());
+        assertEquals(said(app.getBubble().getLine()), screen.bubble.getText());
+        app.getBubble().retell("오늘 할 일 1개 남았어.");
+        data.changed();
+        assertEquals(hint(1), screen.bubble.getText());
+    }
+
+    /** 숨은 동안은 글을 바꾸지 않고, 다시 보이거나 주를 옮기면 새 말이 있어도 힌트다. */
+    @Test
+    void eSch11HiddenAndReopen() {
+        Task homework = task("과제", d(18)).task();
+        open(homework);
+        boolean[] on = {false};
+        screen.shown = () -> on[0];
+        reward.complete(homework);
+        assertEquals(hint(1), screen.bubble.getText());
+        on[0] = true;
+        screen.refresh();
+        assertEquals(hint(0), screen.bubble.getText());
+        app.say("새 말", null);
+        assertEquals(said("새 말"), screen.bubble.getText());
+        app.say("또 새 말", null);
+        screen.next.doClick();
+        assertEquals(hint(0), screen.bubble.getText());
+    }
+
+    /** 말풍선 글의 꺾쇠와 &를 글자로 보인다. */
+    @Test
+    void eSch12BubbleText() {
+        open();
+        app.say("<b>안녕</b> & 잘 가", null);
+        assertEquals("<html><div style='width:150px'>&lt;b&gt;안녕&lt;/b&gt; &amp; 잘 가</div></html>", screen.bubble.getText());
+    }
+
+    /** 펫 칸 80x60을 그린 그림에 색 rgb의 픽셀이 있는가. */
+    private boolean petHas(int rgb) {
+        return Arrays.stream(Snap.pixels(Snap.paint(screen.pet, 80, 60))).anyMatch(p -> p == rgb);
+    }
+
+    /** 펫 칸 80x60을 그린 그림에서 칠한 줄의 수(펫 그림의 높이). */
+    private int petHeight() {
+        BufferedImage img = Snap.paint(screen.pet, 80, 60);
+        return (int) IntStream.range(0, 60).filter(y -> IntStream.range(0, 80).anyMatch(x -> img.getRGB(x, y) >>> 24 > 0)).count();
+    }
+
+    /** 말풍선 아래 펫 칸은 고른 펫(고양이, 강아지)을 저장된 자세와 모습 단계 크기로 그린다(D-50). 1단계는 3단계의 0.72배다. */
+    @Test
+    void eSch13PetSpot() {
+        open();
+        assertEquals(new Dimension(80, 60), screen.pet.getPreferredSize());
+        assertEquals(screen.pet, ((JComponent) screen.bubble.getParent()).getComponent(1));
+        int dogFur = 0xFFFEF1CF;
+        assertFalse(petHas(dogFur));
+        int small = petHeight();
+        data.activePet().setExp(990);
+        assertEquals(small / 0.72, petHeight(), 2);
+        data.addPet(new PetState(PetKind.DOG, "바둑이"));
+        data.setActiveKind(PetKind.DOG);
+        assertTrue(petHas(dogFur));
+        int bowl = 0xFF9ED9C0;
+        assertFalse(petHas(bowl));
+        data.activePet().setPose(Pose.EAT);
+        assertTrue(petHas(bowl));
+    }
+
+    /** 06 19번 T-TT-9의 화면 몫: 자동 배치가 09:00에 놓은 A, B를 보이면 맨 위 08:00과 진하게, 2초 뒤 보통이다. 놓인 일이 없으면 그대로다. */
+    @Test
+    void tTt9ShowPlaced() {
+        Task a = task("A", d(18)).at("09:00").minutes(30).task();
+        Task b = task("B", d(20)).at("09:00").minutes(60).task();
+        open("2026-11-18T09:00", a, b);
+        screen.scrollTo(0);
+        screen.showPlaced(List.of());
+        assertEquals(List.of(0, Set.of()), List.of(screen.topMinute(), screen.table.flashing()));
+        screen.showPlaced(List.of(b, a));
+        assertEquals(List.of(480, Set.of(a, b)), List.of(screen.topMinute(), screen.table.flashing()));
+        screen.table.flashTimer().stop();
+        for (ActionListener l : screen.table.flashTimer().getActionListeners()) {
+            l.actionPerformed(null);
+        }
+        assertEquals(Set.of(), screen.table.flashing());
+    }
+
+    /**
+     * 오른쪽 목록 줄의 글 "줄 앞 날짜 제목 표시". 체크한 줄은 앞에 "v", 취소선 제목은 -제목-, 빨간 표시는 (표시)이고 흐린 줄(끝낸 일, 지난
+     * 반복 사본)은 끝에 "흐림"이다.
+     */
+    private List<String> rows() {
+        return Arrays.stream(screen.untimed.getComponents()).map(c -> {
+            JPanel row = (JPanel) c;
+            JPanel line = (JPanel) row.getComponent(3);
+            String marks = line.getComponentCount() == 2 ? " " + ((JLabel) line.getComponent(0)).getText() : "";
+            boolean checked = ((AbstractButton) ((JPanel) row.getComponent(0)).getComponent(0)).isSelected();
+            boolean dim = ((JPanel) row.getComponent(2)).getComponent(0).getForeground().equals(Theme.INK_DIM);
+            return ((checked ? "v " : "") + ((JLabel) row.getComponent(1)).getText() + marks + (dim ? " 흐림" : ""))
+                    .replace("<s>", "-").replace("</s>", "-").replaceAll("<font color='#C0392B'>(.*?)</font>", "($1)")
+                    .replaceAll("<[^>]+>", "");
+        }).toList();
+    }
+
+    private static Task period(String title, int first, int due, long seq) {
+        return task(title, d(first)).period(d(first), d(due)).seq(seq).task();
+    }
+
+    /** 06 7번 T-WEEK-1, T-WEEK-5(D-78)의 화면 몫: 그 주의 시각 없는 할 일만, 끝낸 일은 체크와 취소선이고 "지난 날"이 없다. */
+    @Test
+    void tWeek1And5Rows() {
+        open(task("가", d(15)).task(), task("나", d(16)).done(d(16)).task(), task("다", d(22)).task(), task("라", d(23)).task(),
+                task("마", d(18)).at("09:00").task());
+        assertEquals(List.of("v 11/16 -나- 흐림", "11/22 다"), rows());
+        open(task("과제", d(16)).seq(1).done(d(16)).task(), task("빨래", d(16)).seq(2).task());
+        assertEquals(List.of("v 11/16 -과제- 흐림", "11/16 빨래 (지난 날)"), rows());
+    }
+
+    /** 06 7번 T-WEEK-2(D-65, D-67, D-93, D-105)의 화면 몫: 기간 할 일은 오늘 줄과 마감 날 줄이다. */
+    @Test
+    void tWeek2PeriodRows() {
+        Task[] tasks = {period("P", 12, 20, 1), period("Q", 10, 17, 2)};
+        open(tasks);
+        assertEquals(List.of("11/17 Q ~11/17까지 (지난 날)", "11/18 P ~11/20까지", "11/20 P (마감)"), rows());
+        open("2026-11-20T10:00", tasks);
+        assertEquals(List.of("11/17 Q ~11/17까지 (지난 날)", "11/20 P (오늘 마감)"), rows());
+    }
+
+    /** 06 7번 T-WEEK-3(D-93, D-105)의 화면 몫: 첫날이 아니라 오늘 줄이고, 마감이 다음 주면 한 줄이다. */
+    @Test
+    void tWeek3FirstAndDueDay() {
+        open("2026-11-17T10:00", period("P", 16, 20, 1), period("Q", 16, 29, 2),
+                task("R", d(16)).period(d(16), d(19)).seq(3).done(d(17)).task());
+        assertEquals(List.of("11/17 P ~11/20까지", "11/17 Q ~11/29까지", "v 11/17 -R- ~11/19까지 흐림", "11/20 P (마감)"), rows());
+    }
+
+    /** 06 7번 T-WEEK-4(D-69)의 화면 몫: 지난 반복 사본은 "지난 날" 없이 흐리고 체크할 수 있다. */
+    @Test
+    void tWeek4PastCopies() {
+        List<Task> tasks = new ArrayList<>();
+        for (int day = 16; day <= 22; day++) {
+            tasks.add(task("운동", d(day)).id("r" + day).seq(day).series("s", Repeat.DAILY).task());
+        }
+        tasks.add(task("과제", d(16)).seq(30).task());
+        open(tasks.toArray(Task[]::new));
+        assertEquals(List.of("11/16 운동 흐림", "11/16 과제 (지난 날)", "11/17 운동 흐림", "11/18 운동", "11/19 운동", "11/20 운동",
+                "11/21 운동", "11/22 운동"), rows());
+        ((AbstractButton) ((JPanel) ((JPanel) screen.untimed.getComponent(0)).getComponent(0)).getComponent(0)).doClick();
+        assertTrue(tasks.get(0).isDone());
+    }
+
+    /** 06 4번 T-EDIT-46(D-105)의 화면 몫: 마감 전 기간 할 일은 오늘 줄이고 날이 바뀌면 따라간다. 지난주와 다음 주도 본다. */
+    @Test
+    void tEdit46PeriodTodayRow() {
+        Task[] tasks = {period("P", 12, 27, 1), period("S", 20, 22, 2), task("빨래", d(18)).seq(3).task()};
+        open(tasks);
+        assertEquals(List.of("11/18 P ~11/27까지", "11/18 빨래", "11/20 S ~11/22까지", "11/22 S (마감)"), rows());
+        screen.move(LocalDate.of(2026, 11, 9));
+        assertEquals(List.of("11/15 P ~11/27까지"), rows());
+        screen.move(d(23));
+        assertEquals(List.of("11/23 P ~11/27까지", "11/27 P (마감)"), rows());
+        open("2026-11-19T10:00", tasks);
+        assertEquals(List.of("11/18 빨래 (지난 날)", "11/19 P ~11/27까지", "11/20 S ~11/22까지", "11/22 S (마감)"), rows());
+    }
+
+    /** 06 4번 T-EDIT-47(D-67, D-102)의 화면 몫: 마감 날에는 하려던 일과 "오늘 마감", 마감이 지나면 "지난 날"만이다. */
+    @Test
+    void tEdit47PastDuePlan() {
+        Task m = task("M", d(17)).at("10:00").period(d(16), d(20)).task();
+        open("2026-11-20T10:00", m);
+        assertEquals(List.of("11/20 M 17일에 하려던 일 (오늘 마감)"), rows());
+        open("2026-11-22T10:00", m);
+        assertEquals(List.of("11/20 M ~11/20까지 (지난 날)"), rows());
+    }
+
+    /** 목록 스크롤의 "세로 막대가 보이는지, 보기 폭, 목록 폭, 줄 폭들, 둘째 줄 폭들". */
+    private String listBar() {
+        JScrollPane side = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, screen.untimed);
+        List<JPanel> rows = Arrays.stream(screen.untimed.getComponents()).map(c -> (JPanel) c).toList();
+        return side.getVerticalScrollBar().isVisible() + " " + side.getViewport().getWidth() + " " + screen.untimed.getWidth() + " "
+                + rows.stream().map(r -> r.getWidth()).distinct().toList() + " "
+                + rows.stream().map(r -> r.getComponent(3).getWidth()).distinct().toList();
+    }
+
+    /** E-SCH-15(S5a 3절): 폭 240 카드의 목록은 줄이 넘칠 때만 세로 막대가 생기고 줄은 보기 폭을 따른다. 막대가 있어도 둘째 줄은 170보다 넓다. */
+    @Test
+    void eSch15ListScrollBar() {
+        open(task("M", d(17)).at("10:00").period(d(16), d(20)).seq(1).task(), task("과제", d(19)).seq(2).task());
+        assertEquals(List.of("11/18 M ~11/20까지 17일에 하려던 일", "11/19 과제", "11/20 M 17일에 하려던 일 (마감)"), rows());
+        assertEquals("false 208 208 [208] [198]", listBar());
+        List<Task> tasks = new ArrayList<>();
+        for (int day = 16; day <= 22; day++) {
+            tasks.add(task("운동", d(day)).id("r" + day).seq(day).series("s", Repeat.DAILY).task());
+        }
+        open(tasks.toArray(Task[]::new));
+        assertEquals("true 191 191 [191] [181]", listBar());
+        assertTrue(((JPanel) screen.untimed.getComponent(0)).getComponent(3).getWidth() > SecondLine.WIDTH);
+    }
+
+    /** E-SCH-16(docs/porting/drag.md C2c 2절): "<", "오늘", ">"로 주를 옮기면 놓은 자리 옆 글 상자가 바로 닫힌다. */
+    @Test
+    void eSch16MoveClosesNote() {
+        open();
+        for (AbstractButton b : List.of(screen.prev, screen.today, screen.next)) {
+            screen.table.note.open("11/18 14:00~14:30에 놓았어요", () -> { }, 300, 500, 250, null);
+            b.doClick();
+            assertFalse(screen.table.note.isVisible() || screen.table.note.timer.isRunning(), b.getText());
+        }
+    }
+
+    /** E-SCH-17(drag.md C2c 2절): 보이는 중의 데이터 변경은 글 상자를 두고, 다른 화면으로 가면(보이지 않는 refresh) 닫는다. */
+    @Test
+    void eSch17HiddenClosesNote() {
+        open();
+        boolean[] on = {true};
+        screen.shown = () -> on[0];
+        DropNote note = screen.table.note;
+        assertEquals(List.of(screen.table, false), List.of(note.getParent(), note.isVisible()));
+        note.open("11/18 14:00~14:30에 놓았어요", () -> { }, 300, 500, 250, null);
+        data.changed();
+        assertTrue(note.isVisible() && note.timer.isRunning());
+        on[0] = false;
+        data.changed();
+        assertFalse(note.isVisible() || note.timer.isRunning());
+    }
+}

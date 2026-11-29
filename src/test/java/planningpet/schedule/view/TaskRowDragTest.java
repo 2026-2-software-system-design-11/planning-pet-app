@@ -1,0 +1,306 @@
+package planningpet.schedule.view;
+
+import static java.awt.event.MouseEvent.MOUSE_DRAGGED;
+import static java.awt.event.MouseEvent.MOUSE_PRESSED;
+import static java.awt.event.MouseEvent.MOUSE_RELEASED;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static planningpet.schedule.model.Tasks.d;
+import static planningpet.schedule.model.Tasks.task;
+
+import java.awt.AWTEvent;
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Point;
+import java.awt.Toolkit;
+import java.awt.event.AWTEventListener;
+import java.awt.event.KeyEvent;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import javax.swing.JComponent;
+import javax.swing.JLayeredPane;
+import javax.swing.JRootPane;
+import javax.swing.SwingUtilities;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import planningpet.app.controller.AppController;
+import planningpet.app.model.AppData;
+import planningpet.app.model.Apps;
+import planningpet.app.model.MemoryStore;
+import planningpet.common.view.Input;
+import planningpet.common.view.Snap;
+import planningpet.common.view.ThemeOn;
+import planningpet.reward.controller.RewardController;
+import planningpet.schedule.model.EditScope;
+import planningpet.schedule.model.Task;
+
+/**
+ * 목록 줄 끌기. 번호는 docs/porting/drag.md C2f 2절. 앱 창 1000x680의 일정관리(804 x 564)를 뿌리 판에 넣어 배치하고 시간표 맨 위는
+ * 13:00이다. 굴림 타이머가 끼어들지 않게 이벤트 스레드에서 한 번에 본다. 놓기는 C2b라 받은 값을 적는 가짜 놓기 함수를 넣는다.
+ */
+@ExtendWith(ThemeOn.class)
+class TaskRowDragTest {
+    private AppData data;
+    private ScheduleScreen screen;
+    private JRootPane root;
+    /** 놓기 함수가 받은 "제목 날 분"과 되돌리기 함수가 불린 "되돌리기". */
+    private final List<String> got = new ArrayList<>();
+
+    /** 앱 시각 now의 일정관리를 뿌리 판에 넣어 804 x 564로 배치하고 시간표 맨 위를 13:00에 둔다. */
+    private void open(String now, Task... tasks) {
+        data = Apps.data(now, tasks);
+        AppController app = new AppController(data, new MemoryStore(), e -> { });
+        screen = new ScheduleScreen(data, app, new RewardController(data, app), Apps.clock(now));
+        root = new JRootPane();
+        root.setContentPane(screen);
+        Snap.layOut(root, 804, 564);
+        screen.refresh();
+        Snap.layOut(root, 804, 564);
+        screen.scroll.getViewport().setViewPosition(new Point(0, 572));
+    }
+
+    /** 놓기 함수 자리에 받은 값을 적는 가짜를 넣는다. reason이 null이면 그 자리에 놓고 "놓았어요", 아니면 reason을 돌려준다. */
+    private void fake(String reason) {
+        screen.onPlace = (t, day, minute) -> {
+            got.add(t.getTitle() + " " + day + " " + minute);
+            if (reason == null) {
+                data.getBook().placeAt(t, day, data.getBook().dropStart(minute, t.getDurationMinutes()), EditScope.ONLY_THIS);
+            }
+            return reason == null ? "놓았어요" : reason;
+        };
+        screen.onUndo = () -> got.add("되돌리기");
+    }
+
+    private JComponent row(int i) {
+        return (JComponent) screen.untimed.getComponent(i);
+    }
+
+    /** i번째 줄의 where 자리 부품(제목 칸은 CENTER, 체크박스 칸은 WEST). */
+    private JComponent part(int i, String where) {
+        return (JComponent) ((BorderLayout) row(i).getLayout()).getLayoutComponent(where);
+    }
+
+    private JComponent title(int i) {
+        return part(i, BorderLayout.CENTER);
+    }
+
+    /** day일 칸의 가운데, 14:08 자리(시간표 좌표, 앱 하루의 분 848). */
+    private static Point at(int day) {
+        return new Point(52 + (day - 16) * 62 + 31, 622);
+    }
+
+    /** c를 (10, 10)에서 누르고 시간표 좌표 to로 끈다. */
+    private void drag(Component c, Point... to) {
+        Input.mouse(c, MOUSE_PRESSED, 10, 10);
+        for (Point p : to) {
+            move(c, MOUSE_DRAGGED, p);
+        }
+    }
+
+    /** 시간표 좌표 p를 c의 좌표로 바꿔 마우스 사건 하나를 보낸다. */
+    private void move(Component c, int id, Point p) {
+        Point q = SwingUtilities.convertPoint(screen.table, p, c);
+        Input.mouse(c, id, q.x, q.y);
+    }
+
+    private int returning() {
+        return root.getLayeredPane().getComponentsInLayer(JLayeredPane.DRAG_LAYER).length;
+    }
+
+    /** 진한(알파 255) 화소가 있는가. 흐린 줄은 겹쳐 그린 칸마다 알파 0.4라 255에 닿지 않는다. */
+    private static boolean dark(JComponent c) {
+        return Arrays.stream(Snap.pixels(Snap.paint(c))).anyMatch(p -> p >>> 24 == 255);
+    }
+
+    private static void edt(Runnable r) throws Exception {
+        SwingUtilities.invokeAndWait(r);
+    }
+
+    @Test
+    void tEdit17PlaceGetsDayAndMinute() throws Exception {
+        edt(() -> {
+            open("2026-11-17T10:00", task("과제", d(17)).task());
+            fake(null);
+            drag(title(0), at(19));
+            move(title(0), MOUSE_RELEASED, at(19));
+            assertEquals(List.of("과제 2026-11-19 848"), got);
+            assertEquals(List.of("놓았어요", true, true), List.of(screen.table.note.text.getText(), screen.table.note.isVisible(),
+                    screen.table.note.undo.isVisible()));
+        });
+    }
+
+    /** 놓을 수 없는 11-16, 11-21은 되돌리기 없는 3초 글, 11-18은 되돌리기와 5초다. */
+    @Test
+    void tEdit19PeriodDays() throws Exception {
+        edt(() -> {
+            open("2026-11-17T10:00", task("P", d(16)).period(d(16), d(20)).task());
+            List<Object> notes = new ArrayList<>();
+            for (int day : new int[] {16, 21, 18}) {
+                fake(day == 18 ? null : "까닭");
+                drag(title(0), at(day));
+                move(title(0), MOUSE_RELEASED, at(day));
+                notes.add(screen.table.note.undo.isVisible() + " " + screen.table.note.timer.getInitialDelay());
+            }
+            assertEquals(List.of("P 2026-11-16 848", "P 2026-11-21 848", "P 2026-11-18 848"), got);
+            assertEquals(List.of("false 3000", "false 3000", "true 5000"), notes);
+        });
+    }
+
+    @Test
+    void tEdit21PastDueNotDraggable() throws Exception {
+        edt(() -> {
+            open("2026-11-18T10:00", task("Q", d(10)).period(d(10), d(16)).task());
+            fake(null);
+            assertFalse(row(0).getCursor() == DragCursors.OPEN);
+            drag(title(0), new Point(30, 10));
+            move(title(0), MOUSE_RELEASED, at(18));
+            assertEquals(List.of(), screen.table.dimmed());
+            assertEquals(List.of(), got);
+        });
+    }
+
+    /** 체크박스, 5px와 6px, 머리줄 위에 놓기, 마우스 모양, 11-18에 놓기. */
+    @Test
+    void tEdit24GrabRow() throws Exception {
+        edt(() -> {
+            Task t = task("과제", d(17)).task();
+            open("2026-11-17T10:00", t);
+            fake(null);
+            Component box = part(0, BorderLayout.WEST).getComponent(0);
+            drag(box, at(18));
+            // 창에서는 체크박스 밖으로 나가면 나감 사건이 온다(drag.md C2f 알게 된 것).
+            Input.mouse(box, java.awt.event.MouseEvent.MOUSE_EXITED);
+            move(box, MOUSE_RELEASED, at(18));
+            assertEquals(List.of(false, List.of()), List.of(t.isDone(), screen.table.dimmed()));
+            assertSame(DragCursors.OPEN, row(0).getCursor());
+            Input.mouse(title(0), MOUSE_PRESSED, 10, 10);
+            Input.mouse(title(0), MOUSE_DRAGGED, 15, 10);
+            assertEquals(List.of(), screen.table.dimmed());
+            Input.mouse(title(0), MOUSE_DRAGGED, 16, 10);
+            assertEquals(List.of(d(16)), screen.table.dimmed());
+            move(title(0), MOUSE_RELEASED, new Point(100, 562));
+            assertEquals(List.of(), got);
+            drag(title(0), at(16));
+            assertSame(DragCursors.NO, title(0).getCursor());
+            move(title(0), MOUSE_DRAGGED, at(18));
+            assertSame(DragCursors.GRAB, title(0).getCursor());
+            move(title(0), MOUSE_RELEASED, at(18));
+            assertEquals(List.of("과제 2026-11-18 848"), got);
+        });
+    }
+
+    /** 놓은 글과 되돌리기, 까닭 글, 다시 끌기 시작. */
+    @Test
+    void tEdit25NoteAndUndo() throws Exception {
+        edt(() -> {
+            open("2026-11-17T10:00", task("과제", d(17)).task());
+            fake(null);
+            drag(title(0), at(18));
+            move(title(0), MOUSE_RELEASED, at(18));
+            DropNote note = screen.table.note;
+            assertEquals(List.of(true, 5000), List.of(note.undo.isVisible(), note.timer.getInitialDelay()));
+            note.undo.doClick(0);
+            assertEquals(List.of("과제 2026-11-18 848", "되돌리기"), got);
+            assertFalse(note.isVisible());
+            fake("지난 날에는 놓을 수 없어요");
+            drag(title(0), at(16));
+            move(title(0), MOUSE_RELEASED, at(16));
+            assertEquals(List.of("지난 날에는 놓을 수 없어요", false, 3000), List.of(note.text.getText(), note.undo.isVisible(),
+                    note.timer.getInitialDelay()));
+            drag(title(0), at(18));
+            assertFalse(note.isVisible());
+            move(title(0), MOUSE_RELEASED, new Point(100, 562));
+        });
+    }
+
+    /** 끄는 동안 흐린 줄과 굴림 타이머, Esc, 이어서 놓기. */
+    @Test
+    void tEdit26DimRowAndEsc() throws Exception {
+        edt(() -> {
+            open("2026-11-17T10:00", task("과제", d(17)).task());
+            fake(null);
+            drag(title(0), at(18));
+            assertTrue(!dark(row(0)) && screen.untimed.rolling.isRunning());
+            javax.swing.Timer roll = screen.untimed.rolling;
+            for (AWTEventListener l : Toolkit.getDefaultToolkit().getAWTEventListeners(AWTEvent.KEY_EVENT_MASK)) {
+                l.eventDispatched(new KeyEvent(row(0), KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_ESCAPE, KeyEvent.CHAR_UNDEFINED));
+            }
+            assertEquals(List.of(List.of(), true, false, 1), List.of(screen.table.dimmed(), dark(row(0)), roll.isRunning(), returning()));
+            assertNull(screen.untimed.rolling);
+            move(title(0), MOUSE_RELEASED, at(18));
+            assertEquals(List.of(), got);
+        });
+    }
+
+    @Test
+    void tEdit28DropOutsideTable() throws Exception {
+        edt(() -> {
+            open("2026-11-17T10:00", task("과제", d(17)).task());
+            fake("지난 날에는 놓을 수 없어요");
+            drag(title(0), at(18));
+            Input.mouse(title(0), MOUSE_RELEASED, 10, 10);
+            assertEquals(List.of(List.of(), false, 1), List.of(got, screen.table.note.isVisible(), returning()));
+            drag(title(0), at(16));
+            move(title(0), MOUSE_RELEASED, at(16));
+            assertEquals(List.of("지난 날에는 놓을 수 없어요", true, 2), List.of(screen.table.note.text.getText(),
+                    screen.table.note.isVisible(), returning()));
+        });
+    }
+
+    /** 기간 할 일의 첫날 줄을 끌면 마감 날 줄도 흐리다. */
+    @Test
+    void eDrag1BothPeriodRows() throws Exception {
+        edt(() -> {
+            open("2026-11-17T10:00", task("P", d(17)).period(d(17), d(20)).task());
+            drag(title(0), at(18));
+            assertEquals(List.of(false, false), List.of(dark(row(0)), dark(row(1))));
+            move(title(0), MOUSE_RELEASED, new Point(100, 562));
+        });
+    }
+
+    @Test
+    void eDrag2RightButton() throws Exception {
+        edt(() -> {
+            open("2026-11-17T10:00", task("과제", d(17)).task());
+            JComponent c = title(0);
+            c.dispatchEvent(new java.awt.event.MouseEvent(c, MOUSE_PRESSED, 0, java.awt.event.InputEvent.BUTTON3_DOWN_MASK, 10, 10, 1,
+                    false, java.awt.event.MouseEvent.BUTTON3));
+            Input.mouse(c, MOUSE_DRAGGED, 30, 10);
+            assertEquals(List.of(), screen.table.dimmed());
+            assertNull(screen.untimed.lifted);
+        });
+    }
+
+    /** 끌기를 시작하고 멈출 때 마감 날 줄까지 다시 그리라고 한다(프로토타입과 일부러 다름). */
+    @Test
+    void eDrag4RepaintBothRows() throws Exception {
+        edt(() -> {
+            open("2026-11-17T10:00", task("P", d(17)).period(d(17), d(20)).task());
+            for (int step = 0; step < 2; step++) {
+                try (Input.Dirty dirty = Input.dirty()) {
+                    if (step == 0) {
+                        drag(title(0), at(18));
+                    } else {
+                        move(title(0), MOUSE_RELEASED, new Point(100, 562));
+                    }
+                    assertTrue(dirty.who().contains(screen.untimed), "걸음 " + step);
+                }
+            }
+        });
+    }
+
+    /** 처음 놓기 함수는 글 없이 null이라 물음에서 취소한 때와 같다(열린 선택 O7 잠정). */
+    @Test
+    void eDrag3CancelledQuestion() throws Exception {
+        edt(() -> {
+            open("2026-11-17T10:00", task("과제", d(17)).task());
+            drag(title(0), at(18));
+            move(title(0), MOUSE_RELEASED, at(18));
+            assertEquals(List.of(false, 0, List.of()), List.of(screen.table.note.isVisible(), returning(), screen.table.dimmed()));
+        });
+    }
+}

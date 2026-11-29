@@ -7,17 +7,18 @@
 | 01 | [개요와 요구사항](01-requirements.md) | CHARACTERISTICS, REQUIREMENT LISTS |
 | 02 | [유스케이스](02-usecases.md) | USECASES |
 | 03 | [유스케이스 다이어그램](03-usecase-diagram.md) | USECASE DIAGRAM |
-| 04 | 시퀀스 다이어그램 | SEQUENCE DIAGRAM |
+| 04 | [시퀀스 다이어그램](04-sequence-diagram.md) | SEQUENCE DIAGRAM |
 | 05 | [화면 설계](05-ui-design.md) | USER INTERFACE DESIGNS |
 | 06 | [함수 명세와 검사 표](06-functions.md) | FUNCTION SPECIFICATION |
-| 07 | 클래스 다이어그램 | 개인과제 CP4 |
+| 07 | [클래스 다이어그램](07-class-diagram.md) | 개인과제 CP4 |
 | - | [페르소나](personas.md) | 양식에 없음. 사용자 열 명과 고정 데이터(D-37) |
 | - | [유저플로우](user-flows.md) | 양식에 없음. 페르소나별 흐름 35개, 06 커버리지 |
 | - | [페르소나 선정 근거](research/personas.md) | 양식에 없음. 통계, 채널, 점수 |
 | - | [디자인 시스템](design-system.md) | 양식에 없음. 색, 글꼴, 모양, 그림(D-30) |
 | - | [디자인 방향 조사](research/design.md) | 양식에 없음. 디자인 시스템의 근거 |
 | - | [결정 기록](decisions.md) | 양식에 없음. 무엇을 왜 정했는지 |
-| - | [저장 방식 측정](research/storage.md) | 양식에 없음. D-08의 근거 |
+| - | [본 구현으로 옮기기](porting.md) | 양식에 없음. 프로토타입을 본 구현으로 옮기는 단위와 순서, 비교 기준 |
+| - | [저장 방식 측정](research/storage.md) | 양식에 없음. D-08과 D-111의 근거 |
 | - | [QA 결과](qa/README.md) | 양식에 없음. 프로토타입 유저플로우 QA, 사용성 자동 규칙, 블라인드 검사, 수동 확인 목록 |
 
 ## 쓰는 규칙
