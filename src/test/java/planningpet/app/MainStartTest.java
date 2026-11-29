@@ -626,4 +626,21 @@ class MainStartTest {
         assertEquals("9CC9EA false true", Integer.toHexString(stats[(667 - 560) * 160 + 71] & 0xFFFFFF).toUpperCase() + " "
                 + Arrays.equals(home, stats) + " " + Arrays.equals(home, sideBottom()));
     }
+
+    /** 메뉴의 통계를 누를 때마다 주간 이번 주로 돌아간다(O1 잠정, stats-screen.md E-SPER-7, S9k E-MAIN-32). */
+    @Test
+    void eMain32MenuShowsThisWeek() {
+        Main.start(store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, false);
+        StatsScreen stats = parts(root, StatsScreen.class).get(0);
+        menu().get(3).doClick();
+        stats.setMonthly(true);
+        stats.step(-2);
+        menu().get(0).doClick();
+        String away = stats.period().from() + " " + stats.period().monthly();
+        menu().get(3).doClick();
+        String back = stats.period().from() + " " + stats.period().monthly();
+        stats.step(1);
+        menu().get(3).doClick();
+        assertEquals("2026-09-01 true, 2026-11-16 false, 2026-11-16", away + ", " + back + ", " + stats.period().from());
+    }
 }

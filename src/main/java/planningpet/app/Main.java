@@ -215,10 +215,12 @@ public final class Main {
         window.watch(room::refresh);
         window.addScreen("나의 방", "나만의 공간을 꾸미고, 반려동물과 함께 시간을 보내요!", room, room.headRight());
         // 통계(docs/porting/stats-screen.md S9k). 머리 오른쪽은 기간 단추 줄(D-47)이고, 통계 화면일 때 창 바탕에 자는 고양이를 그린다.
+        // 메뉴의 통계를 누를 때마다 주간 이번 주로 돌아간다(O1 잠정, 05, 06이 정하지 않음, 페르소나 투표 전 잠정).
         StatsScreen stats = new StatsScreen(data);
         window.watch(stats::refresh);
         window.addScreen("통계", "나의 계획 실천과 일정 완료 추이를 한눈에 확인해요!", stats, stats.headControls());
         window.backdrop("통계", StatsScreen.sleepingCat());
+        window.onShow("통계", stats::shown);
         DayWatcher watcher = new DayWatcher(data, app);
         OsAutostart os = OsAutostart.here();
         SettingsScreen settings = new SettingsScreen(data, new SettingsController(data, app, os), os, folder);
