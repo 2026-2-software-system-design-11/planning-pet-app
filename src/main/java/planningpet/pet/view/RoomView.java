@@ -63,11 +63,11 @@ public final class RoomView extends JComponent {
         BEHIND.put(ItemId.BONE, new double[] {0.70, 0.78, 0.06, 0.04});
     }
 
-    /** 펫 하나의 가운데 x: 그림 상자 폭에 대한 비율. 위 방 안 자리(Q1) 묶음에 든다. */
-    static final double ONE_PET = 0.50;
+    /** 펫 하나의 가운데 x: 그림 상자 폭에 대한 비율(디자인 시스템 10절). 위 방 안 자리 묶음에 든다. */
+    static final double ONE_PET = 0.495;
     /** 펫 둘이면 고양이(왼쪽)와 강아지(오른쪽)의 가운데 x. */
-    static final double CAT_X = 0.42;
-    static final double DOG_X = 0.58;
+    static final double CAT_X = 0.40;
+    static final double DOG_X = 0.60;
 
     /** 그림이 없는 아이템 자리의 흰 바탕. 프로토타입이 Theme 밖에 적은 색이다. */
     static final Color EMPTY = new Color(255, 255, 255, 200);
