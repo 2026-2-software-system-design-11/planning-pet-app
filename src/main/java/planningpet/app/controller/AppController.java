@@ -30,6 +30,11 @@ public final class AppController {
     /** 메인 달력에서 고른 날(D-106). S3의 달력이 잇는다. */
     private Supplier<LocalDate> homeDay;
     private boolean changing;
+    /**
+     * 이 change 안에서 sayAtHome이 말했는지(change 하나 동안만 쓰는 표시). change가 처음에 지운다. 다시 쓴 말은 새 말 수가 그대로라
+     * 이 표시가 없으면 같은 변경의 다시 세기(D-106)가 넣은 말을 덮는다(docs/porting/schedule.md S5g).
+     */
+    private boolean saidAtHome;
     /** 창이 보이는 중인지. onWindowShown이 true로, onClose가 false로 둔다. */
     private boolean windowVisible;
     /** quit가 부르는 끝내기. Main이 넣는다(docs/porting/tray.md). */
@@ -61,6 +66,7 @@ public final class AppController {
         LocalDate day = said.getRecountDay() != null ? said.getRecountDay() : homeDay.get();
         String list = talk.listKey(day);
         bubble.setRoomLine(null);
+        saidAtHome = false;
         changing = true;
         try {
             edit.run();
@@ -88,7 +94,7 @@ public final class AppController {
 
     /** D-106: 이 변경이 새 말을 하지 않았고 말풍선이 보는 날의 목록이 바뀌었으면 그날 수를 다시 센다. 다시 쓴 말은 새 말이 아니다. */
     private void recount(int newLines, LocalDate day, String list) {
-        if (bubble.getNewLines() != newLines || list.equals(talk.listKey(day))) {
+        if (saidAtHome || bubble.getNewLines() != newLines || list.equals(talk.listKey(day))) {
             return;
         }
         Supplier<String> how = bubble.getRecount() != null ? bubble.getRecount() : talk.dayLine(day);
@@ -108,6 +114,16 @@ public final class AppController {
         if (!changing) {
             data.changed();
         }
+    }
+
+    /**
+     * 홈 말풍선에만 남기는 말(D-94). 다시 쓴 말이라 새 말 수가 늘지 않아 일정관리 말풍선은 SCHEDULE_HINT 그대로다(06 16번 다시 세기 3).
+     * day는 say와 같다. change 안에서 부르고, 그 change의 다시 세기는 이 말을 덮지 않는다(saidAtHome).
+     */
+    public void sayAtHome(String line, LocalDate day) {
+        bubble.retell(line);
+        bubble.follow(day, day != null ? talk.dayLine(day) : null);
+        saidAtHome = true;
     }
 
     /** 나의 방 말풍선에 한 번 보일 말(BOUGHT, ADOPTED). change 안에서 부르고 다음 change가 비운다(D-56, 07). */

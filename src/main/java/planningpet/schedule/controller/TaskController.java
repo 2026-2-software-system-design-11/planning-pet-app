@@ -1,6 +1,7 @@
 package planningpet.schedule.controller;
 
 import java.time.LocalDate;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import planningpet.app.controller.AppController;
@@ -26,6 +27,8 @@ public final class TaskController {
     private final AppData data;
     private final AppController app;
     private final PetTalk talk;
+    /** 넣는 화면이 홈인지(D-90, D-94). Main이 앱 창의 지금 화면으로 넣고 처음은 홈이다(docs/porting/schedule.md S5g). */
+    private BooleanSupplier fromHome = () -> true;
 
     public TaskController(AppData data, AppController app) {
         this.data = data;
@@ -33,9 +36,12 @@ public final class TaskController {
         this.talk = new PetTalk(data);
     }
 
+    public void setFromHome(BooleanSupplier fromHome) { this.fromHome = fromHome; }
+
     /**
      * UC-03, 06 3번. 검사(2번)를 통과하지 않으면 묻지도 바꾸지도 않는다. 겹치면 ask에 묻고(D-87) 넣기가 아니면 바꾸지 않는다. 넣으면
-     * 펫이 요일 반복이면 WEEKLY_ADDED, 아니면 첫 사본의 ADDED를 말한다(06 16번). 넣었으면 참이고, 저장에 실패해 되돌렸으면 거짓이다
+     * 펫이 요일 반복이면 WEEKLY_ADDED, 아니면 첫 사본의 ADDED를 말한다(06 16번). 홈이 아닌 화면에서 넣은 ADDED는 홈 말풍선에만
+     * 다시 쓴 말로 남긴다(D-94). 넣었으면 참이고, 저장에 실패해 되돌렸으면 거짓이다
      * (06 22번 출력). 창은 거짓이면 닫지 않는다(T-SAVE-3).
      */
     public boolean add(TaskDraft draft, Predicate<Overlap> ask) {
@@ -51,7 +57,12 @@ public final class TaskController {
             boolean weekly = draft.repeat() != null && !draft.repeat().daily();
             // 06 16번 다시 세기 1: 오늘 넣은 ADDED만 오늘 목록을 따라 센다. 기간 할 일, 다른 날, 요일 반복의 말은 수가 없다.
             LocalDate day = !weekly && !first.period() && first.getDate().equals(data.today()) ? first.getDate() : null;
-            app.say(talk.say(weekly ? Situation.WEEKLY_ADDED : Situation.ADDED, first), day);
+            String line = talk.say(weekly ? Situation.WEEKLY_ADDED : Situation.ADDED, first);
+            if (weekly || fromHome.getAsBoolean()) {
+                app.say(line, day);
+            } else {
+                app.sayAtHome(line, day);
+            }
         });
     }
 

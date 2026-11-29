@@ -29,6 +29,7 @@ package planningpet.app.controller {
     + onWindowShown() : void
     + say(line : String, day : LocalDate) : void
     + sayInRoom(line : String) : void
+    + sayAtHome(line : String, day : LocalDate) : void
     + dueReminders(now : LocalDateTime) : List<Reminder>
     + onClose(traySupported : boolean) : CloseAction
     + quit() : void

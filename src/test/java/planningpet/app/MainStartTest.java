@@ -793,6 +793,23 @@ class MainStartTest {
         assertEquals(List.of(home.onEdit, home.onDelete, home.onTime), List.of(schedule.onEdit, schedule.onDelete, schedule.onTime));
     }
 
+    /** 일정관리 "일정 추가"는 오늘(06 14번)로 입력 창을 연다. 넣은 말은 홈 말풍선에만 남고 일정관리는 힌트다(schedule.md S5g E-SCH-19). */
+    @Test
+    void eSch19ScheduleAdd() {
+        AppData data = saved(task("과제", d(18)).task());
+        Main.start(store(LoadResult.loaded(data), false), folder, CLOCK, shell, false);
+        ScheduleScreen schedule = parts(root, ScheduleScreen.class).get(0);
+        menu().get(1).doClick();
+        button(schedule, "일정 추가").doClick();
+        save("운동");
+        assertEquals(List.of("입력 창", "저장"), calls.subList(6, calls.size()));
+        assertEquals("운동 2026-11-16", data.getBook().getTasks().get(1).getTitle() + " " + data.getBook().getTasks().get(1).getDate());
+        String card = parts(root, PetCard.class).get(0).getAccessibleContext().getAccessibleDescription();
+        assertTrue(card.endsWith(", '운동' 넣었구나! 오늘 남은 일 1개야."), card);
+        assertEquals(List.of("<html><div style='width:150px'>이번 주 남은 날의 시각 없는 할 일이 2개 있어. 자동 배치를 눌러 볼래?</div></html>"),
+                parts(schedule, JLabel.class).stream().map(JLabel::getText).filter(t -> t != null && t.contains("150px")).toList());
+    }
+
     /** today에 일정 have로 연 앱의 홈 알약과 일정관리 시계 단추가 받는 여는 함수. */
     private TaskRows.TimeOpener opener(String today, Task... have) {
         Main.start(store(LoadResult.loaded(Apps.data(today, have)), false), folder, Apps.clock(today), shell, false);

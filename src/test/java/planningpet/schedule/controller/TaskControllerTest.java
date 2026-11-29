@@ -185,6 +185,39 @@ class TaskControllerTest {
         assertEquals("'은행 서류' 11/20에 넣었어.", app.getBubble().getLine());
     }
 
+    /** 일정관리에서 넣은 ADDED는 홈 말풍선에만 다시 쓴 말이라 새 말 수가 그대로다(06 16번 다시 세기 3, schedule.md S5g). */
+    @Test
+    void T_TALK_23_scheduleAddRetells() {
+        open(task("과제", d(16)).task());
+        tasks.setFromHome(() -> false);
+        tasks.add(task("운동", d(17)).draft(), answer(true));
+        assertEquals("'운동' 11/17에 넣었어. 0", app.getBubble().getLine() + " " + app.getBubble().getNewLines());
+    }
+
+    /** 오늘 넣은 다시 쓴 말은 같은 변경의 다시 세기가 덮지 않고, 다음 변경에서 USUAL로 다시 센다(S5g E-TCTL-13). */
+    @Test
+    void E_TCTL_13_scheduleTodayRecountsLater() {
+        open(task("과제", d(16)).task());
+        tasks.setFromHome(() -> false);
+        tasks.add(task("빨래", d(16)).draft(), answer(true));
+        String said = app.getBubble().getLine();
+        app.change("숙제", () -> data.getBook().add(task("숙제", d(16)).draft()));
+        assertEquals("'빨래' 넣었구나! 오늘 남은 일 2개야., 오늘 할 일 3개 남았어.", said + ", " + app.getBubble().getLine());
+    }
+
+    /** 고른 날 11-17에 같은 글을 두 번 넣어도 덮이지 않는다. 요일 반복은 일정관리에서도 새 말이다(S5g E-TCTL-14). */
+    @Test
+    void E_TCTL_14_sameLineTwiceKept() {
+        open();
+        app.setHomeDay(() -> d(17));
+        tasks.setFromHome(() -> false);
+        tasks.add(task("운동", d(17)).draft(), answer(true));
+        tasks.add(task("운동", d(17)).draft(), answer(true));
+        assertEquals("'운동' 11/17에 넣었어. 0", app.getBubble().getLine() + " " + app.getBubble().getNewLines());
+        tasks.add(task("알바", d(16)).series(null, Repeat.weekly(DayOfWeek.TUESDAY)).until(d(26)).draft(), answer(true));
+        assertEquals("17일(화)부터 화마다 넣었어요 1", app.getBubble().getLine() + " " + app.getBubble().getNewLines());
+    }
+
     @Test
     void E_TALK_25_dailySaysFirstCopy() {
         open();
