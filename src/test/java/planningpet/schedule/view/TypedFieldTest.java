@@ -82,7 +82,7 @@ class TypedFieldTest {
     }
 
     /** 칸 글을 바꾸고 칸을 벗어날 때처럼 확정한다. 받지 않으면 false다. */
-    private static boolean type(JSpinner s, String text) {
+    static boolean type(JSpinner s, String text) {
         field(s).setText(text);
         return commit(s);
     }
