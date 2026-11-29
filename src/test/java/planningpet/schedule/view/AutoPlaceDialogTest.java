@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.HeadlessException;
 import java.time.LocalDate;
@@ -37,6 +38,7 @@ import planningpet.schedule.model.Task;
 @ExtendWith(ThemeOn.class)
 class AutoPlaceDialogTest {
     private static final String TAIL = "까지, 할 일마다 그 날짜(기간 할 일은 기간) 안의 빈 시간에 놓았어요";
+    private static final String NEXT_YES = "이번 주엔 자리가 없어요. 마감 11/29(일)까지 시간이 있으니 다음 주에서 자동 배치하면 놓을 수 있어요";
     private final MemoryStore store = new MemoryStore();
     /** 데이터 변경 "알림", 실패 창 글, 놓인 블록 보이기에 넘긴 일, "닫음"을 차례로 적는다. */
     private final List<Object> calls = new ArrayList<>();
@@ -85,6 +87,37 @@ class AutoPlaceDialogTest {
         assertEquals(List.of(new Dimension(560, 40), new Dimension(560, 60), new Dimension(560, 140)), Stream.of(0, 1, 5)
                 .map(n -> SwingUtilities.getAncestorOfClass(JScrollPane.class, open("2026-11-18T10:00", d(16), chores(n)).table).getPreferredSize())
                 .toList());
+    }
+
+    /** "놓지 못한 일" 칸의 일 줄 글. 맨 위 제목과 맨 아래 흐린 안내는 뺀다. */
+    private static List<String> missed(AutoPlaceDialog a) {
+        Component[] box = a.missed.getComponents();
+        return Arrays.stream(box, 1, box.length - 1).map(c -> ((JLabel) c).getText()).toList();
+    }
+
+    /** 놓지 못한 일 한 줄: 굵은 제목과 날짜 글, 그 아래 빨간 까닭. */
+    private static String line(String title, String date, String reason) {
+        return "<html><div style='width:520px'><b>" + title + "</b> " + date + "<br><font color='#E55C64'>" + reason + "</font></div></html>";
+    }
+
+    /** 06 T-AUTO-15의 창 몫: 11-22 23:40(남은 20분)에 놓지 못한 셋이 대상 순서대로 날짜 글과 빨간 까닭을 보인다. */
+    @Test
+    void tAuto15Reasons() {
+        AutoPlaceDialog a = open("2026-11-22T23:40", d(16), task("E", d(22)).seq(1).task(), task("P", d(16)).seq(2).period(d(16), d(22)).task(),
+                task("Q", d(16)).seq(3).period(d(16), d(29)).task());
+        assertEquals(List.of(line("P", "마감 11/22(일)", "마감까지 빈 시간이 모자라요"), line("Q", "마감 11/29(일)", NEXT_YES),
+                line("E", "날짜 11/22(일)", "그날 빈 시간이 모자라요")), missed(a));
+    }
+
+    /** 06 T-AUTO-17의 창 몫: 다음 주 날마다 고정 "알바" 09:00 720분이면 다음 주에도 자리가 없다는 까닭이고, 알바가 없으면 T-AUTO-15와 같다. */
+    @Test
+    void tAuto17NoRoomNextWeek() {
+        Task q = task("Q", d(16)).period(d(16), d(29)).minutes(720).task();
+        Task[] busy = Stream.concat(Stream.of(q), IntStream.rangeClosed(23, 29)
+                .mapToObj(n -> task("알바", d(n)).id("알바" + n).kind(Kind.FIXED).at("09:00").minutes(720).task())).toArray(Task[]::new);
+        String none = "이번 주엔 자리가 없어요. 다음 주에도 자리가 없어요. 걸리는 시간을 나누거나 다른 일을 옮겨 보세요";
+        assertEquals(List.of(line("Q", "마감 11/29(일)", none)), missed(open("2026-11-22T23:40", d(16), busy)));
+        assertEquals(List.of(line("Q", "마감 11/29(일)", NEXT_YES)), missed(open("2026-11-22T23:40", d(16), q)));
     }
 
     /** 놓은 일이 없으면 적용이 흐리다. 단추는 취소, 적용 순이다(E-APD-4). */
