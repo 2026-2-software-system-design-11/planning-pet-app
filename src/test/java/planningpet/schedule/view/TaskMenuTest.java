@@ -16,10 +16,12 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
+import planningpet.common.view.ThemeOn;
 import planningpet.schedule.model.Category;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Task;
@@ -31,6 +33,12 @@ class TaskMenuTest {
     @BeforeAll
     static void theme() {
         Theme.install();
+    }
+
+    /** 뒤 검사가 이 Theme에 기대지 않게 되돌린다(ThemeOn과 같다). */
+    @AfterAll
+    static void untheme() {
+        ThemeOn.undo();
     }
 
     private static Task task(String title, boolean done) {

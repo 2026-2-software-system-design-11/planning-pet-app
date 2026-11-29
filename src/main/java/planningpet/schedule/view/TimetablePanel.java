@@ -203,9 +203,9 @@ public final class TimetablePanel extends JComponent {
 
     /**
      * 끄는 동안 상자에 보이는 까닭(05 일정관리 "끌어 놓기"). 놓을 수 있는 날이면 null. 07에 없어 앱의 오늘과 dropRange로 만든다
-     * (drag.md 머리). 프로토타입은 TaskController.blocked였다.
+     * (drag.md 머리). 프로토타입은 TaskController.blocked였다. 목록 줄이 놓기 전에도 본다(C2f).
      */
-    private String blocked(Task t, LocalDate day) {
+    String blocked(Task t, LocalDate day) {
         LocalDate today = data.today();
         if (day.isBefore(today)) {
             return "지난 날";

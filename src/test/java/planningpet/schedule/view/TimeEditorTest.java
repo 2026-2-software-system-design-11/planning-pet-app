@@ -22,9 +22,11 @@ import javax.swing.JFormattedTextField;
 import javax.swing.JLabel;
 import javax.swing.JSpinner;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import planningpet.common.view.Input;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
+import planningpet.common.view.ThemeOn;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Repeat;
@@ -32,7 +34,11 @@ import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
 import planningpet.schedule.model.Typed;
 
-/** 시각 고치기 창 내용. 번호는 docs/porting/schedule.md S5e 2절과 typed.md C1f 2절. 오늘은 11-18(수)이고 창은 띄우지 않는다. */
+/**
+ * 시각 고치기 창 내용. 번호는 docs/porting/schedule.md S5e 2절과 typed.md C1f 2절. 오늘은 11-18(수)이고 창은 띄우지 않는다.
+ * 칸 아래 글의 폭이 글꼴에 달려 앞 검사가 남긴 Theme에 기대지 않게 앱처럼 Theme을 건다.
+ */
+@ExtendWith(ThemeOn.class)
 class TimeEditorTest {
     private static final LocalDateTime NOW = LocalDateTime.parse("2026-11-18T15:23");
 

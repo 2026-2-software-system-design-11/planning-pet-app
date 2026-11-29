@@ -1,5 +1,7 @@
 package planningpet.schedule.view;
 
+import java.awt.AWTEvent;
+import java.awt.AlphaComposite;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Cursor;
@@ -11,8 +13,12 @@ import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.Toolkit;
+import java.awt.event.AWTEventListener;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.font.FontRenderContext;
@@ -58,6 +64,11 @@ public final class TaskRows extends JPanel implements Scrollable {
         void open(Task t, LocalDate day, Component anchor);
     }
 
+    /** D-99: 줄을 시간표에 놓으면 할 일, 놓은 날, 손을 놓은 자리의 앱 하루의 분을 받아 놓은 자리 옆 글을 돌려준다(없으면 null). */
+    public interface Placer {
+        String place(Task t, LocalDate day, int minute);
+    }
+
     private final AppData data;
     private final RewardController reward;
     private final Consumer<Task> onEdit;
@@ -76,6 +87,15 @@ public final class TaskRows extends JPanel implements Scrollable {
     private boolean doneFolded;
     /** 접기를 누르거나 머물던 줄을 내려보낸 뒤 목록을 다시 만든다. 홈 화면(MainScreen)이 넣는다. */
     public Runnable resort = () -> { };
+    /** D-99: 일정관리 목록 줄을 끌어 놓을 시간표. 일정관리가 넣는다. 없으면 끌 수 없다(홈 목록). */
+    TimetablePanel dropOn;
+    /** D-99: 시간표에 놓을 때 부르는 놓기와 놓은 글 상자의 "되돌리기". 일정관리가 넣는다(docs/porting/drag.md C2f). */
+    Placer place = (t, day, minute) -> null;
+    Runnable undo = () -> { };
+    /** D-99: 끄는 중이라 흐리게 그리는 줄의 일. 끌지 않으면 null. 검사가 읽는다. */
+    Task lifted;
+    /** 끄는 동안 시간표를 굴리는 타이머(30ms마다). 끌지 않으면 null. 검사가 읽는다. */
+    Timer rolling;
 
     /**
      * 둥근 체크는 reward의 complete와 uncomplete를 부르고, 연필, 휴지통, 시각 알약은 누르면 onEdit, onDelete, onTime에 알린다. 그것이
@@ -364,6 +384,15 @@ public final class TaskRows extends JPanel implements Scrollable {
         boolean[] over = {false};
         JPanel row = new JPanel(new BorderLayout(6, 0)) {
             @Override
+            public void paint(Graphics graphics) {
+                // D-99: 끄는 동안 그 줄은 흐리게 남는다.
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, lifted == t ? 0.4f : 1f));
+                super.paint(g);
+                g.dispose();
+            }
+
+            @Override
             protected void paintComponent(Graphics graphics) {
                 Graphics2D g = (Graphics2D) graphics.create();
                 g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -487,6 +516,10 @@ public final class TaskRows extends JPanel implements Scrollable {
         };
         label.addMouseListener(mouse);
         row.addMouseListener(mouse);
+        // D-99: 끝낸 줄과 마감이 지난 기간 할 일(#272)은 끌리지 않는다.
+        if (withDate && !t.isDone() && !t.pastDue(today) && dropOn != null) {
+            draggable(t, row, label);
+        }
         MouseAdapter hover = new MouseAdapter() {
             @Override
             public void mouseEntered(MouseEvent e) {
@@ -504,6 +537,104 @@ public final class TaskRows extends JPanel implements Scrollable {
         // 줄과 줄 안 버튼 위에 있는 동안이다. 듣는이가 없는 걸리는 시간, 둘째 줄, "고정" 위의 마우스는 줄이 받는다.
         List.of(row, label, box, pencil, trash, when).forEach(c -> c.addMouseListener(hover));
         return row;
+    }
+
+    /** D-99: 체크박스, 연필, 휴지통을 뺀 줄을 잡아 시간표로 끈다. 줄 위는 펼친 손, 끄는 동안 쥔 손, 놓을 수 없는 날 위는 금지 모양이다. */
+    private void draggable(Task t, JComponent... parts) {
+        MouseAdapter drag = new MouseAdapter() {
+            private Point from;
+            private boolean on;
+            /** D-99: 끄는 동안 마우스가 시간표 끝에 머물면 굴린다. inView는 보이는 칸 좌표의 마우스 자리다. */
+            private Point inView;
+            private Component held;
+            /** 마지막 마우스 자리(held 좌표). */
+            private Point last;
+            private final Timer roll = new Timer(30,
+                    ev -> held.setCursor(dropOn.dragTo(dropOn.roll(inView, 30)) ? DragCursors.NO : DragCursors.GRAB));
+            /** D-99: 끄는 동안 Esc를 누르면 그만두고, 상자가 시간표 밖에 놓을 때처럼 줄 자리로 돌아간다. */
+            private final AWTEventListener esc = ev -> {
+                if (ev.getID() == KeyEvent.KEY_PRESSED && ((KeyEvent) ev).getKeyCode() == KeyEvent.VK_ESCAPE) {
+                    stop();
+                    DragReturn.start(parts[0], SwingUtilities.convertPoint(held, last, parts[0]), dropOn.boxSize(t));
+                }
+            };
+
+            private void stop() {
+                on = false;
+                from = null;
+                lifted = null;
+                rolling = null;
+                roll.stop();
+                Toolkit.getDefaultToolkit().removeAWTEventListener(esc);
+                for (JComponent c : parts) {
+                    c.setCursor(DragCursors.OPEN);
+                }
+                dropOn.drag(null);
+                parts[0].repaint();
+            }
+
+            @Override
+            public void mousePressed(MouseEvent e) {
+                from = SwingUtilities.isLeftMouseButton(e) ? e.getPoint() : null;
+            }
+
+            @Override
+            public void mouseDragged(MouseEvent e) {
+                if (from == null || !on && from.distance(e.getPoint()) <= 5) {
+                    return;
+                }
+                if (!on) {
+                    on = true;
+                    lifted = t;
+                    parts[0].repaint();
+                    Toolkit.getDefaultToolkit().addAWTEventListener(esc, AWTEvent.KEY_EVENT_MASK);
+                    dropOn.drag(t);
+                    held = e.getComponent();
+                    rolling = roll;
+                    roll.start();
+                }
+                inView = SwingUtilities.convertPoint(e.getComponent(), e.getPoint(), dropOn.getParent());
+                last = e.getPoint();
+                e.getComponent().setCursor(dropOn.dragTo(onTable(e)) ? DragCursors.NO : DragCursors.GRAB);
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                if (!on) {
+                    from = null;
+                    return;
+                }
+                Point p = onTable(e);
+                TimetablePanel.Spot spot = p == null ? null : dropOn.spotAt(p);
+                stop();
+                Point back = SwingUtilities.convertPoint(e.getComponent(), e.getPoint(), parts[0]);
+                if (spot == null) {
+                    // 시간표 밖에 놓으면 바뀌는 것 없이 상자가 목록의 그 줄 자리로 돌아간다.
+                    DragReturn.start(parts[0], back, dropOn.boxSize(t));
+                    return;
+                }
+                // 놓을 수 없는 날이면 되돌리기 없는 까닭 글이다(07 placeAt은 글만 돌려준다, docs/porting/drag.md C2f).
+                Runnable u = dropOn.blocked(t, spot.day()) == null ? undo : null;
+                String text = place.place(t, spot.day(), spot.minute());
+                dropOn.dropped(text, u, t, p);
+                // 놓을 수 없는 날에 놓아도 상자가 줄 자리로 돌아간다(까닭 글은 dropped가 띄운다). 물음에서 취소해 글이 없으면 돌아가는
+                // 상자도 없다(열린 선택 O7, 05, 06이 정하지 않음, 페르소나 투표 전 잠정, docs/pages/schedule.md).
+                if (text != null && u == null) {
+                    DragReturn.start(parts[0], back, dropOn.boxSize(t));
+                }
+            }
+        };
+        for (JComponent c : parts) {
+            c.setCursor(DragCursors.OPEN);
+            c.addMouseListener(drag);
+            c.addMouseMotionListener(drag);
+        }
+    }
+
+    /** 마우스 자리를 시간표 좌표로. 시간표의 보이는 칸 밖이면 null. */
+    private Point onTable(MouseEvent e) {
+        Point p = SwingUtilities.convertPoint(e.getComponent(), e.getPoint(), dropOn);
+        return dropOn.getVisibleRect().contains(p) ? p : null;
     }
 
     /** 일정관리 목록의 마감이 지난 줄의 툴팁(D-99). 메모가 있으면 그 아래에 memoTip과 같은 꼴로 잇는다(docs/porting/schedule.md S5a). */
