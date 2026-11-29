@@ -177,7 +177,8 @@
 | C5a | 예시 일정 넣기(model) | `app.model.Examples.fill`(수업 둘의 요일 반복 4주, 오늘 할 일 셋, 내일 할 일 하나, 기간 할 일 하나, `sampleIds`와 `sampleLooks`, #644). 남은 예시 세기와 "예시로 둘러보기" 잇기는 C5b(#645), 예시 지우기는 C5c(#646) | 31번 T-EX-1의 model 몫, T-EX-5 | [docs/porting/examples.md](porting/examples.md) |
 | C5b | 남은 예시 세기와 "예시로 둘러보기" 잇기 | `Examples.edited`와 `samples`, `PetController.choose`의 `examples` 인자, 고르기 창 "예시로 둘러보기" 단추, `Main.open`이 홈과 설정의 `samples`를 채움(#645). 예시 지우기는 C5c(#646) | 31번 T-EX-1의 화면 몫, T-EX-3 | [docs/porting/examples.md](porting/examples.md) |
 | C5 | 예시로 둘러보기 | `Examples`, `TaskController.clearSamples` | 31번 | [docs/porting/examples.md](porting/examples.md) |
-| R | 릴리스 | 없음 | 없음(D-114의 설치 파일과 GitHub Releases) | `docs/porting/release.md` |
+| R-a | 설치 파일 만들기 | 없음(`build.gradle`의 버전과 `installer` 작업, 아이콘 파일, `release.yml`의 만들기 몫, #677). 올리기는 R-b | 없음(D-114의 설치 파일) | [docs/porting/release.md](porting/release.md) |
+| R | 릴리스 | 없음 | 없음(D-114의 설치 파일과 GitHub Releases) | [docs/porting/release.md](porting/release.md) |
 
 고른 순서의 까닭:
 
