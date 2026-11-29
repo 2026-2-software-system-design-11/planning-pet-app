@@ -4,7 +4,6 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dialog;
 import java.awt.FlowLayout;
-import java.awt.Window;
 import java.awt.event.KeyEvent;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -20,6 +19,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JRootPane;
 import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 import planningpet.app.model.AppData;
 import planningpet.common.model.Words;
 import planningpet.common.view.Ui;
@@ -57,7 +57,7 @@ public final class TaskDialog {
     /** 수정 창에만 있다(05 일정 입력 창). */
     final JButton delete;
     final JPanel panel = new JPanel(new BorderLayout());
-    /** 물음 창의 부모와 물음. 부모는 프로토타입처럼 앱 창이고 dialog가 넣는다. 검사는 물음의 답을 바꿔 넣는다. */
+    /** 물음 창의 부모와 물음. 부모는 프로토타입처럼 메인 창 내용이고 dialog가 넣는다. 검사는 물음의 답을 바꿔 넣는다. */
     private Component parent;
     Predicate<Overlap> ask;
     Supplier<EditScope> scope;
@@ -121,18 +121,23 @@ public final class TaskDialog {
         root.registerKeyboardAction(e -> close.run(), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
     }
 
+    /** 창 내용. 홈에서 여는 검사가 칸과 단추를 찾는다(docs/porting/task-dialog.md S4m). */
+    public JComponent content() {
+        return panel;
+    }
+
     /**
-     * 창(프로토타입 open): 앱 창 owner 위의 앱 모달 창이고 앱 창 가운데다. 칸 아래 글이 늘고 줄면 크기를 다시 맞춘다. 닫기 단추는 기본대로
-     * 숨기기만 한다(계획 4절 Q5). 띄우기는 S4m이다. headless 검사는 창을 만들 수 없어 into와 단추를 본다.
+     * 창(프로토타입 open): 메인 창 내용 root가 든 앱 창 위의 앱 모달 창이고 root 가운데다(E-TDLG-7). 물음 창도 root 가운데에 뜬다. 칸 아래
+     * 글이 늘고 줄면 크기를 다시 맞춘다. 닫기 단추는 기본대로 숨기기만 한다(계획 4절 Q5). headless 검사는 창을 만들 수 없어 into와 단추를 본다.
      */
-    public JDialog dialog(Window owner) {
-        JDialog d = new JDialog(owner, title(editing), Dialog.ModalityType.APPLICATION_MODAL);
+    public JDialog dialog(JComponent root) {
+        JDialog d = new JDialog(SwingUtilities.getWindowAncestor(root), title(editing), Dialog.ModalityType.APPLICATION_MODAL);
         into(d.getRootPane());
-        parent = owner;
+        parent = root;
         form.relayout = d::pack;
         close = d::dispose;
         d.pack();
-        d.setLocationRelativeTo(owner);
+        d.setLocationRelativeTo(root);
         return d;
     }
 
