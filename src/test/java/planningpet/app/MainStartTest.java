@@ -170,7 +170,11 @@ class MainStartTest {
             calls.add("시각 창");
         }
 
-        public void autoPlace(AutoPlaceDialog a) { autoPlace = a; calls.add("결과 창"); }
+        public void autoPlace(AutoPlaceDialog a) {
+            autoPlace = a;
+            calls.add("결과 창");
+        }
+
         public void saveFailed(String text) { calls.add(text); }
 
         public void exit(int code) { calls.add("끝내기 " + code); }
