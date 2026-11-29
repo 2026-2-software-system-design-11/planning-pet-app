@@ -6,14 +6,19 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.view.TypedFieldTest.field;
+import static planningpet.schedule.view.TypedFieldTest.leave;
 import static planningpet.schedule.view.TypedFieldTest.type;
 
 import java.time.DayOfWeek;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import javax.swing.JButton;
 import javax.swing.JLabel;
+import javax.swing.JSpinner;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import planningpet.common.view.Input;
 import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
 import planningpet.common.view.Ui;
@@ -40,6 +45,12 @@ class TaskFormTypedTest {
     /** 보이는 칸 아래 글. 숨었으면 null이다. */
     private static String shown(JLabel notice) {
         return notice.isVisible() ? notice.getText() : null;
+    }
+
+    /** 창에 놓인 것처럼 판을 선호 크기로 배치한다. */
+    private static void layOut(TaskForm f) {
+        f.panel.setSize(f.panel.getPreferredSize());
+        f.panel.doLayout();
     }
 
     @Test
@@ -135,5 +146,60 @@ class TaskFormTypedTest {
         field(f.minutes).setText("");
         assertFalse(f.blocked());
         assertEquals(30, f.draft().durationMinutes());
+    }
+
+    @Test
+    void tType13And14SaveButton() {
+        TaskForm f = form(false);
+        JButton save = new JButton();
+        f.saveWith(save);
+        List<Boolean> saves = new ArrayList<>();
+        save.addActionListener(e -> saves.add(f.blocked()));
+        try (Input.Focus focus = Input.focus()) {
+            for (int i = 0; i < 2; i++) {
+                if (i == 0) {
+                    field(f.minutes).setText("30abc");
+                }
+                save.getModel().setArmed(true);
+                save.getModel().setPressed(true);
+                leave(focus, f.minutes, save);
+                save.getModel().setPressed(false);
+            }
+            field(f.minutes).setText("30abc");
+            leave(focus, f.minutes, f.title);
+            assertEquals(Typed.MINUTES_BAD, shown(f.minutesNotice));
+            assertFalse(f.blocked());
+        }
+        assertEquals(List.of(true, false), saves);
+        assertEquals(List.of(30, "30"), List.of(f.minutes.getValue(), field(f.minutes).getText()));
+    }
+
+    @Test
+    void tType15RedNoticeOneLineInTitleWidth() {
+        for (String[] c : new String[][] {{"25:00", Typed.START_BAD}, {"30abc", Typed.MINUTES_BAD}}) {
+            TaskForm f = form(true);
+            layOut(f);
+            int wide = f.panel.getPreferredSize().width;
+            JSpinner s = c[0].equals("25:00") ? f.start : f.minutes;
+            JLabel n = s == f.start ? f.startNotice : f.minutesNotice;
+            assertFalse(type(s, c[0]));
+            assertEquals(c[1], n.getText());
+            assertTrue(n.getFontMetrics(n.getFont()).stringWidth(c[1]) <= f.title.getWidth(), c[1]);
+            assertEquals(wide, f.panel.getPreferredSize().width);
+        }
+    }
+
+    @Test
+    void eForm24LongDimNoticeKeepsWidth() {
+        for (String[] c : new String[][] {{"04:10(다음 날)", "하루는 새벽 4시에 끝나서 03:55(다음 날)로 맞췄어요"},
+            {"오전 12시", "오전 12시는 밤 자정, 00:00(다음 날)로 읽었어요"}}) {
+            TaskForm f = form(true);
+            layOut(f);
+            int wide = f.panel.getPreferredSize().width;
+            assertTrue(type(f.start, c[0]));
+            assertEquals(c[1], f.startNotice.getText());
+            assertTrue(f.startNotice.getFontMetrics(f.startNotice.getFont()).stringWidth(c[1]) <= f.title.getPreferredSize().width);
+            assertEquals(wide, f.panel.getPreferredSize().width);
+        }
     }
 }
