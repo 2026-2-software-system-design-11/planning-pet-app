@@ -1,0 +1,75 @@
+# 단위 R. 릴리스
+
+[본 구현으로 옮기기](../porting.md) 1절 표의 단위 R이다. 실행 JAR와 운영체제별 설치 파일(macOS `.dmg`, Windows `.msi`)을 만들고(D-114) GitHub Releases에 올리는 길을 둔다. 07 클래스도 06 검사 줄도 없고 프로토타입에서 옮기는 동작도 없어 비교 기준이 없다(2절 6번). 기준은 D-114, D-108, D-29, D-47, 01 NFR-3, NFR-4, FR-SET-1, 05 설정 그림의 버전이다.
+
+## 나누기
+
+| 단위 | 이슈 | 하는 일 |
+|---|---|---|
+| R-a | #677 | 앱 버전을 한 곳에 두기, 실행 JAR 이름 고정, 아이콘 파일, Gradle `installer` 작업, `.github/workflows/release.yml`의 만들기 몫 |
+| R-b | 아직 없음 | 만든 파일을 GitHub Releases에 초안으로 올리기, 릴리스 하는 차례, R-a PR의 CI 실행 결과 기록 |
+| R-c | 아직 없음 | 설치 파일로 손으로 볼 것과 앱 창 전체 비교 |
+
+## R-a 설치 파일 만들기 (#677)
+
+### 1. 따라 할 단계
+
+1. 저장소 맨 위 폴더에서 `./gradlew build`를 친다. 버전을 두어도 `build/libs/planning-pet-app.jar`가 생긴다.
+2. macOS에서 `./gradlew installer`를 치면 `build/installer/PlanningPet-1.0.0.dmg`가, Windows에서 `gradlew.bat installer`를 치면 `build/installer/PlanningPet-1.0.0.msi`가 생긴다. 둘 다 Java를 품는다. Windows는 WiX Toolset 3이 깔려 있어야 한다.
+3. `-PinstallerType=app-image`를 붙이면 설치 파일 대신 앱 폴더(macOS `build/installer/PlanningPet.app`)만 만든다. DMG를 만들 때 jpackage가 Finder로 디스크 창을 배치한다고 알려져 있어, 화면을 쓰는 중인 컴퓨터에서는 이 길로 본다.
+4. Linux에서 `./gradlew installer`를 치면 "설치 파일은 macOS와 Windows에서만 만든다(D-114)"를 보이고 멈춘다.
+5. GitHub의 Actions 탭에서 "Release" 워크플로를 수동으로 돌리면(또는 `build.gradle`, `release.yml`, `src/package/`를 바꾼 PR, main push) JAR, DMG, MSI가 그 실행의 산출물로 남는다. 이 워크플로는 릴리스, 태그, 초안을 만들지 않고 파일을 올리지 않는다. 올리기는 R-b다.
+
+### 2. 정한 것과 그 까닭
+
+- **버전은 `build.gradle`의 `version` 한 곳이다.** jpackage `--app-version`이 이 값을 쓰고, 테스트 JVM이 시스템 속성 `planningpet.version`으로 받아 설정 화면의 `SettingsScreen.VERSION`과 같은지 본다(E-REL-6). 첫 릴리스 버전은 1.0.0이다. 05 설정 그림은 0.1.0이었지만 macOS jpackage가 첫 수가 0인 버전을 받지 않는다고 알려져 있어(E-REL-5) 이 단위가 1.0.0으로 정하고 05 그림과 [settings.md](settings.md)를 먼저 고쳤다.
+- **JAR 이름은 버전을 두어도 `planning-pet-app.jar`다.** `version`을 두면 Gradle이 이름에 버전을 붙여 [build.md](build.md), [tray.md](tray.md), README의 `java -jar` 명령이 틀어진다.
+- **플러그인 없이 툴체인 JDK의 `jpackage`를 `Exec` 작업으로 부른다.** D-114의 "외부 의존성이 늘지 않고"다. `--add-modules`를 두지 않아 jpackage 기본 모듈 묶음으로 Java를 품는다. 명세에 크기 요구가 없어 줄이지 않는다.
+- **macOS 묶음 식별자는 `com.planningpet.app`이다.** 컴퓨터 켤 때 실행의 LaunchAgent `Label`([settings.md](settings.md) S10a)과 같고 화면에 보이지 않는다.
+- **Windows `--win-upgrade-uuid`는 고정한다.** 다음 버전 MSI가 옛 설치를 바꿔 깔게 하려는 것이다(NFR-4). 데이터 폴더는 설치 폴더 밖이라 그대로다(06 21번).
+- **Windows 시작 메뉴 바로 가기(`--win-menu`)는 늘 넣는다.** jpackage 기본 MSI에는 바로 가기가 없어 설치한 사람이 앱을 열 곳을 찾지 못한다(porting.md 3절 "사용자가 무슨 일이 일어났는지 모름"의 가장 작은 고침).
+- **설치 파일 job은 테스트를 건너뛴다(`-x test`).** 테스트는 ubuntu JAR job과 PR CI가 돈다. macOS와 Windows에서 테스트를 돌리는 일은 명세에 없다.
+- **설치 파일은 서명하지 않는다.** 서명은 유료 계정과 비밀 값이 필요하고 명세에 없다.
+
+잠정으로 둔 것(05, 06이 정하지 않음, 페르소나 투표 전 잠정). 코드와 워크플로의 그 줄에도 같은 말을 적었다.
+
+| 선택 | 잠정 값 | 다른 선택지 | 자리 |
+|---|---|---|---|
+| O1 Windows 설치 꼴 | 시작 메뉴와 바탕 화면 바로 가기(`--win-shortcut`), 모든 사용자(Program Files, 관리자 확인 창) | 시작 메뉴만, 또는 사용자별 설치(`--win-per-user-install`) | `build.gradle` `installer` |
+| O2 아이콘 파일 | 창 아이콘과 같은 발자국(D-47)을 창 없이 한 번 그려 만든 `src/package/macos/PlanningPet.icns`, `src/package/windows/PlanningPet.ico`를 커밋 | 빌드가 그때마다 그림(약 60줄) | `src/package/` |
+| O3 워크플로가 도는 때 | 수동 실행, 경로 조건이 맞는 PR, main push에서 만들기만 하고 산출물로 둔다 | main push에서만, 또는 수동 실행에서만 | `release.yml` `on` |
+| O4 앱 이름 | `PlanningPet`(데이터 폴더, settings.md의 앱 경로 예, LaunchAgent와 같음) | `플래닝펫` | `build.gradle` `--name` |
+
+Windows 러너는 WiX 3.14가 깔려 있다고 알려진 `windows-2022`로 두었다. JDK 21 jpackage가 WiX 3을 찾는 것으로 안다.
+
+### 3. 입력의 경계
+
+입력은 운영체제, `-PinstallerType`, 버전이다. 06에 검사 줄이 없어 모두 `E-REL` 번호다.
+
+| 번호 | 입력과 경계 | 넣은 값 | 프로토타입 결과 | 본 구현 |
+|---|---|---|---|---|
+| E-REL-1 | macOS 러너의 기본 종류 | `./gradlew installer` | 없음 | `PlanningPet-1.0.0.dmg`, `.app` 안에 Java(R-b가 PR CI 결과로 적는다) |
+| E-REL-2 | Windows 러너의 기본 종류 | `./gradlew installer` | 없음 | `PlanningPet-1.0.0.msi`(R-b가 PR CI 결과로 적는다) |
+| E-REL-3 | Linux | `./gradlew installer` | 없음 | 글을 보이고 멈춤, 설치 파일 없음(코드를 읽어 확인, 4절) |
+| E-REL-4 | 이 Mac의 앱 폴더 | `-PinstallerType=app-image` | 없음 | Finder 창 없이 `build/installer/PlanningPet.app`, 186MB(5절) |
+| E-REL-5 | 첫 수가 0인 버전을 macOS jpackage에 넘김 | `--app-version 0.1.0` | 없음 | 이 Mac에서 거절됨(5절). 버전이 1.0.0이라 기록만 한다 |
+| E-REL-6 | 설정 화면 버전과 Gradle 버전 | `version` 1.0.0 | 없음 | `SettingsScreen.VERSION`과 같음(`SettingsScreenTest`) |
+| E-REL-7 | 버전을 둔 JAR 이름 | `version` 1.0.0 | 없음 | `build/libs/planning-pet-app.jar` |
+
+### 4. 검사하지 못한 것
+
+- E-REL-1, 2: DMG와 MSI는 그 운영체제의 러너에서만 만든다. 이 PR의 CI 실행에서 본 파일 이름, 크기, job마다 걸린 시간, WiX 여부는 R-b가 적는다.
+- E-REL-3: 이 컴퓨터가 macOS라 Linux에서 돌리지 못했다. `installer` 작업이 jpackage를 부르기 전에 운영체제 이름에 mac도 windows도 없으면 멈추는 것을 코드로만 보았다.
+- 워크플로는 이 PR의 CI 실행에서 처음 돈다. Windows 러너가 줄 끝을 CRLF로 바꿀 수 있어 Windows job은 `./gradlew` 대신 `gradlew.bat`을 부른다(계획의 `shell: bash`와 다름).
+- 설치한 앱을 열어 보는 일(실행기가 `jpackage.app-path`를 넣는지, 아이콘과 이름이 보이는 모양)은 R-c의 손 확인이다.
+
+### 5. 이 Mac에서 돌린 결과
+
+2026-11-29, macOS 26.4 arm64, Temurin 21.0.11의 jpackage. 앱은 열지 않았다.
+
+- `./gradlew installer -PinstallerType=app-image`: 종료 코드 0, 19초. Finder 창은 뜨지 않았다. `build/installer/PlanningPet.app` 186MB.
+- `Info.plist`: `CFBundleName` PlanningPet, `CFBundleIdentifier` com.planningpet.app, `CFBundleShortVersionString`와 `CFBundleVersion` 1.0.0, `CFBundleIconFile` PlanningPet.icns.
+- 품은 Java(`Contents/runtime`)의 모듈 목록에 `java.desktop`과 `java.sql`이 있다. `Contents/app/PlanningPet.cfg`는 JAR 경로, `planningpet.app.Main`, `-Djpackage.app-version=1.0.0`이다.
+- jpackage가 `.app`에 ad-hoc 서명(`codesign -dv`의 `Signature=adhoc`, 팀 없음)을 스스로 넣었다. arm64 Mac이 서명 없는 실행 파일을 돌리지 않아 넣는 것으로 안다. 신원이 있는 서명이 아니라 2절의 "서명하지 않는다"와 같다.
+- 같은 입력으로 jpackage에 `--app-version 0.1.0`을 넘기면 종료 코드 1과 "The first number in an app-version cannot be zero or negative"로 멈춘다(E-REL-5).
+- 아이콘 파일은 `AppWindow.icon()`과 같은 `Icons.draw(PAW, Theme.ICON)`을 창 없이 16~1024px로 그려, macOS `iconutil`로 `.icns`(16~512의 1배와 2배), PNG를 담은 `.ico`(16, 24, 32, 48, 64, 256)로 묶었다. 발자국 그림이 바뀌면 같은 법으로 다시 만든다.

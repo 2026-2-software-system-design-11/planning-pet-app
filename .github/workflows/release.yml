@@ -1,0 +1,65 @@
+# 실행 JAR와 설치 파일 만들기(D-114, docs/porting/release.md R-a).
+# 만든 파일은 이 실행의 산출물(artifact)로만 둔다. 릴리스, 태그, 초안을 만들거나 파일을 올리지 않는다(올리기는 R-b).
+name: Release
+
+# O3 도는 때(수동 실행, 경로 조건이 맞는 PR, main push에서 만들기만): 05, 06이 정하지 않음, 페르소나 투표 전 잠정
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - build.gradle
+      - .github/workflows/release.yml
+      - src/package/**
+
+permissions:
+  contents: read
+
+jobs:
+  jar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: ./gradlew build --no-daemon
+      - uses: actions/upload-artifact@v7
+        with:
+          name: planning-pet-app-jar
+          path: build/libs/planning-pet-app.jar
+          if-no-files-found: error
+
+  installer:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # macos-latest는 arm64다. Windows는 WiX 3이 깔려 있다고 알려진 이미지다.
+          - os: macos-latest
+            gradle: ./gradlew
+          # Windows 러너는 checkout이 줄 끝을 CRLF로 바꿀 수 있어 sh 스크립트 대신 gradlew.bat을 쓴다.
+          - os: windows-2022
+            gradle: .\gradlew.bat
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      # 테스트는 jar job과 PR CI가 돈다.
+      - run: ${{ matrix.gradle }} installer -x test --no-daemon
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer-${{ matrix.os }}
+          path: build/installer/PlanningPet-*
+          if-no-files-found: error
