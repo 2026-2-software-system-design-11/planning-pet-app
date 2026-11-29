@@ -76,6 +76,7 @@ import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
+import planningpet.schedule.view.AutoPlaceDialog;
 import planningpet.schedule.view.ScheduleScreen;
 import planningpet.schedule.view.TaskDialog;
 import planningpet.schedule.view.TaskRows;
@@ -109,6 +110,8 @@ class MainStartTest {
     private TaskDialog task;
     /** 띄우라고 받은 시각 고치기 창. */
     private TimeEditor time;
+    /** 띄우라고 받은 자동 배치 결과 창. */
+    private AutoPlaceDialog autoPlace;
     /** 삭제 확인 창의 답. null은 취소다. */
     private DeleteScope deleteScope;
     private final Main.Shell shell = new Main.Shell() {
@@ -165,6 +168,11 @@ class MainStartTest {
         public void time(TimeEditor t, Component anchor) {
             time = t;
             calls.add("시각 창");
+        }
+
+        public void autoPlace(AutoPlaceDialog a) {
+            autoPlace = a;
+            calls.add("결과 창");
         }
 
         public void saveFailed(String text) { calls.add(text); }
@@ -836,5 +844,30 @@ class MainStartTest {
         opener("2026-11-18T10:00", q);
         parts(root, ScheduleScreen.class).get(0).onTime.open(q, d(16), new JButton());
         assertEquals(List.of(false, d(10), false), List.of(calls.contains("시각 창"), q.getDate(), q.timed()));
+    }
+
+    /**
+     * 일정관리 "자동 배치"는 보이는 주의 결과 창을 연다. 적용하면 A, B가 09:00에 놓이고 시간표 맨 위가 08:00이다(06 T-TT-9의 잇기 몫,
+     * auto-place-dialog.md E-APD-9). 진하게 보이기는 S5d의 showPlaced가 본다.
+     */
+    @Test
+    void tTt9AutoPlaceWired() {
+        Task a = task("A", d(18)).task();
+        Task b = task("B", d(20)).minutes(60).task();
+        Main.start(store(LoadResult.loaded(Apps.data("2026-11-18T09:00", a, b, task("C", d(24)).task())), false), folder,
+                Apps.clock("2026-11-18T09:00"), shell, false);
+        Snap.layOut(root, 1000, 680);
+        menu().get(1).doClick();
+        ScheduleScreen schedule = parts(root, ScheduleScreen.class).get(0);
+        button(schedule, ">").doClick();
+        button(schedule, "자동 배치").doClick();
+        String next = parts(autoPlace.content(), JLabel.class).get(0).getText();
+        button(schedule, "<").doClick();
+        button(schedule, "자동 배치").doClick();
+        schedule.scrollTo(0);
+        button(autoPlace.content(), "적용").doClick();
+        assertEquals(List.of("11월 23일 09:00", "결과 창", "결과 창", "저장", "09:00", "09:00", 480),
+                List.of(next.split("부터")[0], calls.get(6), calls.get(7), calls.get(8), a.getStartTime().toString(), b.getStartTime().toString(),
+                        schedule.topMinute()));
     }
 }

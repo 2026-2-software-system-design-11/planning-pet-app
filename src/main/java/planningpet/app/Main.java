@@ -40,6 +40,7 @@ import planningpet.schedule.model.DefaultDates;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.Screen;
 import planningpet.schedule.model.Task;
+import planningpet.schedule.view.AutoPlaceDialog;
 import planningpet.schedule.view.ScheduleScreen;
 import planningpet.schedule.view.TaskDialog;
 import planningpet.schedule.view.TaskRows;
@@ -114,6 +115,9 @@ public final class Main {
         /** 시각 고치기 창을 누른 단추 anchor 아래에 띄우고 닫힐 때까지 기다린다(05 시각 고치기 창, 프로토타입 TimeEditor.open). */
         void time(TimeEditor time, Component anchor);
 
+        /** 자동 배치 결과 창을 메인 창 내용 가운데에 띄우고 닫힐 때까지 기다린다(05 자동 배치 결과 창, 프로토타입 AutoPlaceDialog.open). */
+        void autoPlace(AutoPlaceDialog autoPlace);
+
         /** 저장 실패 창을 띄운다(AppController의 errors). */
         void saveFailed(String text);
 
@@ -180,6 +184,7 @@ public final class Main {
         public void task(TaskDialog task) { task.dialog(root).setVisible(true); }
         public DeleteScope confirmDelete(Task task) { return TaskDialog.confirmDelete(root, task); }
         public void time(TimeEditor time, Component anchor) { time.dialog(root, anchor).setVisible(true); }
+        public void autoPlace(AutoPlaceDialog autoPlace) { autoPlace.dialog(root).setVisible(true); }
         public void saveFailed(String text) { AppWindow.saveFailed(text); }
         public void exit(int code) { System.exit(code); }
     }
@@ -245,12 +250,13 @@ public final class Main {
         };
         home.onTime = openTime;
         // 일정관리의 연필, 두 번 누르기, 메뉴, 휴지통, 시계 단추는 홈과 같은 함수다. "일정 추가"는 화면이 넘긴 날(06 14번)로 같은 입력 창을
-        // 연다. 자동 배치는 S6이 넣는다.
+        // 연다. "자동 배치"는 보이는 주의 결과 창을 열고 적용하면 놓인 블록을 보인다(docs/porting/auto-place-dialog.md).
         ScheduleScreen schedule = new ScheduleScreen(data, app, reward, clock);
         schedule.onEdit = home.onEdit;
         schedule.onDelete = home.onDelete;
         schedule.onTime = openTime;
         schedule.openAdd = day -> shell.task(new TaskDialog(data, clock, tasks, null, day));
+        schedule.openAutoPlace = start -> shell.autoPlace(AutoPlaceDialog.of(data, start, LocalDateTime.now(clock), tasks, schedule::showPlaced));
         schedule.shown = () -> window.current().equals("일정관리");
         schedule.redraw = window::redraw;
         window.watch(schedule::refresh);

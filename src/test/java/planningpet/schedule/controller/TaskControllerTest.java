@@ -8,6 +8,7 @@ import static planningpet.schedule.model.Tasks.task;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
@@ -18,6 +19,7 @@ import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
 import planningpet.pet.model.PetKind;
+import planningpet.schedule.model.AutoPlacer;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Kind;
@@ -382,5 +384,38 @@ class TaskControllerTest {
         store.failing = true;
         assertFalse(tasks.clearTime(at(d(16)), EditScope.ONLY_THIS));
         assertEquals(List.of(true, List.of("일정 수정 저장에 실패해서 바꾸기 전으로 돌렸어요.")), List.of(at(d(16)).timed(), errors));
+    }
+
+    /** now에 일정 have로 연 앱에서 11-16 주의 자동 배치 안을 적용한다. */
+    private void applyAt(String now, Task... have) {
+        open(now, have);
+        tasks.applyPlacement(AutoPlacer.place(data.getBook(), d(16), LocalDateTime.parse(now)));
+    }
+
+    /** 적용은 저장과 알림이 한 번이고 놓은 일만 바꾼다. 놓지 못한 빨래는 시각 없는 할 일로 남는다(auto-place-dialog.md E-APD-7). */
+    @Test
+    void eApd7ApplyPlacement() {
+        Task chore = task("빨래", d(18)).task();
+        Task diary = task("일기", d(18)).minutes(60).task();
+        applyAt("2026-11-18T23:00", chore, diary);
+        assertEquals(List.of(1, 1, d(18), "23:00", false), List.of(store.saves, heard, diary.getDate(), diary.getStartTime().toString(), chore.timed()));
+    }
+
+    /** 06 T-AUTO-11의 적용 몫: P는 날짜가 11-17, 시작 09:00이고 기간 첫날 11-14와 마감 11-18은 그대로다. */
+    @Test
+    void tAuto11Apply() {
+        Task p = task("P", d(14)).minutes(120).period(d(14), d(18)).task();
+        applyAt("2026-11-16T22:30", p);
+        assertEquals(List.of(d(17), "09:00", d(14), d(18)), List.of(p.getDate(), p.getStartTime().toString(), p.getStartDay(), p.getDueDate()));
+    }
+
+    /** 06 T-AUTO-14의 적용 몫: 11-17 09:00에 두고 끝내지 않은 P가 11-18 10:00으로 옮겨 "17일에 하려던 일"이 없어진다. */
+    @Test
+    void tAuto14Apply() {
+        Task p = task("P", d(17)).at("09:00").period(d(16), d(22)).task();
+        open("2026-11-18T10:00", p);
+        assertTrue(p.missed(d(18)));
+        tasks.applyPlacement(AutoPlacer.place(data.getBook(), d(16), LocalDateTime.parse("2026-11-18T10:00")));
+        assertEquals(List.of(d(18), "10:00", false), List.of(p.getDate(), p.getStartTime().toString(), p.missed(d(18))));
     }
 }

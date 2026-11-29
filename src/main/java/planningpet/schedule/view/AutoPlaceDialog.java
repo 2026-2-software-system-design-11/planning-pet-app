@@ -1,0 +1,162 @@
+package planningpet.schedule.view;
+
+import java.awt.BorderLayout;
+import java.awt.Dialog;
+import java.awt.Dimension;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.List;
+import java.util.function.Consumer;
+import javax.swing.BorderFactory;
+import javax.swing.BoxLayout;
+import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.SwingUtilities;
+import javax.swing.table.DefaultTableModel;
+import planningpet.app.model.AppData;
+import planningpet.common.model.AppDay;
+import planningpet.common.model.Rules;
+import planningpet.common.view.Theme;
+import planningpet.common.view.Ui;
+import planningpet.schedule.controller.TaskController;
+import planningpet.schedule.model.AutoPlacer;
+import planningpet.schedule.model.Placement;
+import planningpet.schedule.model.Task;
+
+/**
+ * 자동 배치 결과 창(05, UC-11, 프로토타입 AutoPlaceDialog). 보이는 주의 자동 배치 안을 저장하기 전에 보이고 적용을 눌러야 저장한다.
+ * 창 내용과 띄우기를 나눈다(docs/porting/auto-place-dialog.md).
+ */
+public final class AutoPlaceDialog {
+    /** "놓지 못한 일" 칸 맨 아래의 흐린 안내(05 자동 배치 결과 창, 프로토타입 Planner.UNPLACED_HINT). */
+    static final String UNPLACED_HINT = "다른 일을 옮기거나, 걸리는 시간을 나누거나, 시각을 정해 보세요";
+    final JButton cancel = new JButton("취소");
+    final JButton apply = new JButton("적용");
+    final JLabel head;
+    final JTable table;
+    /** "놓지 못한 일" 칸. 놓지 못한 일이 없으면 null이다. */
+    final JPanel missed;
+    private final JPanel panel = new JPanel(new BorderLayout(0, 8));
+    private final Placement placement;
+    /** 창 닫기. 창을 만들면 그 창을 닫는다. */
+    Runnable close = () -> { };
+
+    /**
+     * 보이는 주의 첫날 weekStart와 지금 now의 자동 배치 안(06 18번)을 보인다. 이번 주인지는 지금의 앱 날짜와 설정의 한 주 시작으로 본다.
+     * 취소는 닫기만 하고, 적용은 안을 onApply에 넘긴 뒤 닫는다.
+     */
+    public AutoPlaceDialog(AppData data, LocalDate weekStart, LocalDateTime now, Consumer<Placement> onApply) {
+        placement = AutoPlacer.place(data.getBook(), weekStart, now);
+        boolean thisWeek = Rules.weekStart(AppDay.of(now), data.getWeekStart()).equals(weekStart);
+        head = new JLabel(head(weekStart, thisWeek, AutoPlacer.earliest(now)));
+        // D-43: 결과 표는 보기만 한다. 칸을 고치거나 열을 옮길 수 없다.
+        DefaultTableModel model = new DefaultTableModel(new Object[] {"할 일", "날짜", "시각", "걸리는 시간"}, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+        for (Placement.Placed x : placement.placed()) {
+            int minutes = x.task().getDurationMinutes();
+            LocalTime end = x.start().plusMinutes(minutes);
+            model.addRow(new Object[] {x.task().getTitle(), day(x.day()),
+                    x.start() + " ~ " + (end.equals(LocalTime.MIDNIGHT) ? "24:00" : end), minutes + "분"});
+        }
+        table = new JTable(model);
+        table.getTableHeader().setReorderingAllowed(false);
+        JScrollPane scroll = new JScrollPane(table);
+        scroll.setColumnHeaderView(table.getTableHeader());
+        scroll.setPreferredSize(new Dimension(560, 40 + 20 * model.getRowCount()));
+        apply.setEnabled(!placement.placed().isEmpty());
+        cancel.addActionListener(e -> close.run());
+        apply.addActionListener(e -> {
+            onApply.accept(placement);
+            close.run();
+        });
+        panel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        panel.add(head, BorderLayout.NORTH);
+        JPanel middle = new JPanel(new BorderLayout(0, 8));
+        middle.add(scroll, BorderLayout.CENTER);
+        missed = placement.unplaced().isEmpty() ? null : unplaced(data, weekStart, now);
+        if (missed != null) {
+            middle.add(missed, BorderLayout.SOUTH);
+        }
+        panel.add(middle, BorderLayout.CENTER);
+        JPanel buttons = new JPanel(new BorderLayout());
+        buttons.add(Ui.flow(cancel, apply), BorderLayout.EAST);
+        panel.add(buttons, BorderLayout.SOUTH);
+    }
+
+    /**
+     * 앱의 결과 창(seq-uc11). 적용은 applyPlacement로 저장하고 놓은 일을 shown(일정관리의 놓인 블록 보이기, D-89)에 넘긴다. 프로토타입은
+     * controller가 놓은 일을 들고 있다가 다음 refresh가 꺼내 썼다(takePlaced).
+     */
+    public static AutoPlaceDialog of(AppData data, LocalDate weekStart, LocalDateTime now, TaskController tasks, Consumer<List<Task>> shown) {
+        return new AutoPlaceDialog(data, weekStart, now, p -> {
+            // 프로토타입과 일부러 다름(E-APD-8): 저장에 실패해 되돌린 일은 시각이 없어 내리기와 진하게 보이기를 건너뛰고 닫는다(O2, 05, 06이
+            // 정하지 않음, 페르소나 투표 전 잠정).
+            if (tasks.applyPlacement(p)) {
+                shown.accept(p.placed().stream().map(Placement.Placed::task).toList());
+            }
+        });
+    }
+
+    /**
+     * 위쪽 글(05). 이번 주면 지금을 5분 단위로 올린 때가 09:00 뒤일 때 그때부터, 아니면 그날 09:00부터다. 다른 주는 첫날 09:00부터다. 끝은
+     * 주의 마지막 날이다.
+     */
+    static String head(LocalDate weekStart, boolean thisWeek, LocalDateTime earliest) {
+        LocalDateTime start = thisWeek && earliest.toLocalTime().isAfter(LocalTime.of(9, 0)) ? earliest
+                : (thisWeek ? earliest.toLocalDate() : weekStart).atTime(9, 0);
+        return day(start.toLocalDate()) + " " + start.toLocalTime() + "부터 " + day(weekStart.plusDays(6))
+                + "까지, 할 일마다 그 날짜(기간 할 일은 기간) 안의 빈 시간에 놓았어요";
+    }
+
+    /** D-76: 표 아래 "놓지 못한 일" 칸. 일마다 굵은 제목과 날짜 글, 그 아래 빨간 까닭이고 맨 아래에 흐린 안내를 붙인다. */
+    private JPanel unplaced(AppData data, LocalDate weekStart, LocalDateTime now) {
+        JPanel box = new JPanel();
+        box.setLayout(new BoxLayout(box, BoxLayout.Y_AXIS));
+        box.setName("놓지 못한 일");
+        JLabel title = new JLabel("놓지 못한 일");
+        title.setFont(Theme.bold(13));
+        box.add(title);
+        for (Task t : placement.unplaced()) {
+            JLabel line = new JLabel("<html><div style='width:520px'><b>" + Ui.esc(t.getTitle()) + "</b> " + AutoPlacer.dateText(t)
+                    + "<br><font color='#E55C64'>" + AutoPlacer.reason(t, data.getBook(), weekStart, now) + "</font></div></html>");
+            line.setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
+            box.add(line);
+        }
+        JLabel hint = Ui.hint(UNPLACED_HINT);
+        hint.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
+        box.add(hint);
+        return box;
+    }
+
+    /** 창 내용. 앱에서 여는 검사가 단추를 찾는다. */
+    public JComponent content() {
+        return panel;
+    }
+
+    /**
+     * 창(프로토타입 open): 메인 창 내용 root가 든 앱 창 위의 앱 모달 창 "자동 배치 결과"이고 root 가운데에 둔다. 기본 단추와 Esc는 걸지
+     * 않는다(계획 4절 Q12). headless 검사는 창을 만들 수 없다.
+     */
+    public JDialog dialog(JComponent root) {
+        JDialog d = new JDialog(SwingUtilities.getWindowAncestor(root), "자동 배치 결과", Dialog.ModalityType.APPLICATION_MODAL);
+        d.setContentPane(panel);
+        close = d::dispose;
+        d.pack();
+        d.setLocationRelativeTo(root);
+        return d;
+    }
+
+    private static String day(LocalDate d) {
+        return d.getMonthValue() + "월 " + d.getDayOfMonth() + "일";
+    }
+}

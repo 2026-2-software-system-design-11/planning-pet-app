@@ -11,6 +11,7 @@ import planningpet.pet.model.Situation;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Overlap;
+import planningpet.schedule.model.Placement;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
 
@@ -24,6 +25,8 @@ public final class TaskController {
      */
     static final String UPDATE = "일정 수정";
     static final String DELETE = "일정 삭제";
+    /** 자동 배치 적용의 저장 실패 창 이름. 02 UC-11 이름이다. */
+    static final String AUTO_PLACE = "할 일 자동 배치";
     private final AppData data;
     private final AppController app;
     private final PetTalk talk;
@@ -97,5 +100,14 @@ public final class TaskController {
     /** UC-06, 06 5번. 확인과 범위는 부르는 쪽이 먼저 묻는다(seq-uc06). 저장에 실패하면 change가 되돌리고 알린다. 펫은 말하지 않는다. */
     public void delete(Task task, DeleteScope scope) {
         app.change(DELETE, () -> data.getBook().delete(task, scope));
+    }
+
+    /**
+     * UC-11, 06 18번 적용(seq-uc11). 놓은 일마다 날짜를 놓은 날로 옮기고 시작 시각을 넣는다. 걸리는 시간, 기간 첫날, 마감은 그대로다(D-65).
+     * 놓지 못한 일은 바꾸지 않는다. change 하나로 저장한다. 저장했으면 참이고, 저장에 실패해 되돌렸으면 거짓이다(O2). 펫은 말하지 않는다.
+     */
+    public boolean applyPlacement(Placement p) {
+        return app.change(AUTO_PLACE, () -> p.placed().forEach(x -> data.getBook().placeAt(x.task(), x.day(),
+                x.start().getHour() * 60 + x.start().getMinute(), EditScope.ONLY_THIS)));
     }
 }
