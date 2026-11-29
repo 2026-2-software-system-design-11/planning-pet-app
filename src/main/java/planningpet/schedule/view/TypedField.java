@@ -8,9 +8,11 @@ import java.util.function.IntSupplier;
 import javax.swing.JFormattedTextField;
 import javax.swing.JLabel;
 import javax.swing.JSpinner;
+import javax.swing.SpinnerListModel;
 import javax.swing.text.AttributeSet;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.DefaultFormatterFactory;
+import javax.swing.text.Document;
 import javax.swing.text.DocumentFilter;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
@@ -18,13 +20,16 @@ import planningpet.schedule.model.Typed;
 
 /**
  * 칸에 쳐 넣은 글을 Typed로 읽어 넣고 맞췄으면 흐린 글, 받지 않았으면 빨간 글을 칸 아래에 보인다(D-98).
- * Typed가 돌려주는 값은 분이라 value가 칸 값으로 바꾼다(docs/porting/typed.md C1c).
+ * Typed가 돌려주는 값은 분이라 value가 칸 값으로 바꾼다(docs/porting/typed.md C1c). 목록 칸은 쳐 넣는 동안 채워 보인다(C1d).
  */
 final class TypedField {
     final JLabel notice = new JLabel();
     private final Runnable relayout;
     private Object about; // 글이 말하는 칸 값
     private String plain = ""; // 접기 전 글
+    /** 목록 칸에 친 글과 그 글로 채워 보인 값. */
+    private String raw = "";
+    private String shown;
     /** 칸에 글을 쳐 넣어 읽은 적이 있는가. 일정 입력 창은 그 뒤 30분 안내를 숨긴다(D-98). */
     boolean typed;
     /** 마지막으로 읽은 값과 그때 옮길 날 수("밤 4시", D-98). */
@@ -34,24 +39,53 @@ final class TypedField {
     private Runnable undo;
     /** 0보다 크면 글을 이 너비(px) 안에서 낱말 사이로 접는다(시각 고치기 창, D-98). */
     IntSupplier wrap = () -> 0;
+    private final JFormattedTextField field;
 
     /** reader는 칸에 친 글을 읽고, value는 읽은 분을 칸 값으로 바꾸고, relayout은 글이 바뀐 뒤 창 크기를 다시 맞춘다. */
     TypedField(JSpinner spinner, Function<String, Typed.Read> reader, IntFunction<Object> value, Runnable relayout) {
         this.relayout = relayout;
-        JFormattedTextField field = ((JSpinner.DefaultEditor) spinner.getEditor()).getTextField();
+        field = ((JSpinner.DefaultEditor) spinner.getEditor()).getTextField();
         notice.setFont(Theme.font(12));
         notice.setVerticalAlignment(JLabel.TOP);
         notice.setVisible(false);
         DocumentFilter filter = new DocumentFilter() {
             @Override
             public void replace(FilterBypass fb, int off, int len, String text, AttributeSet a) throws BadLocationException {
-                super.replace(fb, off, len, text, a);
+                // 목록 칸은 쳐 넣는 동안 친 글로 채운 값을 보인다("14"는 "14:00", "2"는 "14:00", D-98). 채운 값이 보이는 동안
+                // 다음 글자는 칸에 보이는 글이 아니라 친 글 뒤에 붙인다("2", "1"은 "21:00", D-98).
+                Document d = fb.getDocument();
+                String now = d.getText(0, d.getLength());
+                boolean filled = now.equals(shown) && off == raw.length() && off + len == now.length();
+                String typing = text == null || text.isEmpty() || off + len != now.length() ? null
+                        : (filled ? raw : now.substring(0, off)) + text;
+                String match = !(spinner.getModel() instanceof SpinnerListModel) || typing == null ? null : Typed.fill(typing);
+                shown = match;
+                raw = match == null ? "" : typing;
+                if (match != null) {
+                    fb.replace(0, now.length(), match, a);
+                    field.select(typing.length(), match.length());
+                } else if (filled && typing != null) {
+                    fb.replace(0, now.length(), typing, a);
+                } else {
+                    super.replace(fb, off, len, text, a);
+                }
                 edited(fb.getDocument().getText(0, fb.getDocument().getLength()), true);
             }
 
             @Override
             public void remove(FilterBypass fb, int off, int len) throws BadLocationException {
-                super.remove(fb, off, len);
+                // D-98: 채운 값이 보이는 동안 지우기는 친 글의 마지막 글자를 지우고 남은 글로 다시 채워 보인다("14" 뒤 Backspace는 "13:00").
+                String now = fb.getDocument().getText(0, fb.getDocument().getLength());
+                if (now.equals(shown) && !raw.isEmpty() && off == raw.length() && off + len == now.length()) {
+                    String left = raw.substring(0, raw.length() - 1);
+                    shown = Typed.fill(left);
+                    raw = shown == null ? "" : left;
+                    fb.replace(0, now.length(), shown == null ? left : shown, null);
+                    field.select(left.length(), field.getText().length());
+                } else {
+                    shown = null;
+                    super.remove(fb, off, len);
+                }
                 edited(fb.getDocument().getText(0, fb.getDocument().getLength()), true);
             }
         };
