@@ -36,6 +36,11 @@ import planningpet.schedule.model.Task;
 public final class AutoPlaceDialog {
     /** "놓지 못한 일" 칸 맨 아래의 흐린 안내(05 자동 배치 결과 창, 프로토타입 Planner.UNPLACED_HINT). */
     static final String UNPLACED_HINT = "다른 일을 옮기거나, 걸리는 시간을 나누거나, 시각을 정해 보세요";
+    /**
+     * 프로토타입과 일부러 다름(E-APD-10): 보이는 주의 마지막 날 밤(지금을 5분 단위로 올린 때가 다음 달력 날짜)의 머리 글. 프로토타입은 시작이 끝보다
+     * 뒤인 글이다(계획 O5 (b), 05, 06이 정하지 않음, 페르소나 투표 전 잠정).
+     */
+    static final String NO_TIME_LEFT = "이번 주에는 놓을 시간이 남지 않았어요";
     final JButton cancel = new JButton("취소");
     final JButton apply = new JButton("적용");
     final JLabel head;
@@ -109,13 +114,16 @@ public final class AutoPlaceDialog {
 
     /**
      * 위쪽 글(05). 이번 주면 지금을 5분 단위로 올린 때가 09:00 뒤일 때 그때부터, 아니면 그날 09:00부터다. 다른 주는 첫날 09:00부터다. 끝은
-     * 주의 마지막 날이다.
+     * 주의 마지막 날이다. 시작 날이 끝 뒤면 NO_TIME_LEFT다.
      */
     static String head(LocalDate weekStart, boolean thisWeek, LocalDateTime earliest) {
         LocalDateTime start = thisWeek && earliest.toLocalTime().isAfter(LocalTime.of(9, 0)) ? earliest
                 : (thisWeek ? earliest.toLocalDate() : weekStart).atTime(9, 0);
-        return day(start.toLocalDate()) + " " + start.toLocalTime() + "부터 " + day(weekStart.plusDays(6))
-                + "까지, 할 일마다 그 날짜(기간 할 일은 기간) 안의 빈 시간에 놓았어요";
+        LocalDate last = weekStart.plusDays(6);
+        if (start.toLocalDate().isAfter(last)) {
+            return NO_TIME_LEFT;
+        }
+        return day(start.toLocalDate()) + " " + start.toLocalTime() + "부터 " + day(last) + "까지, 할 일마다 그 날짜(기간 할 일은 기간) 안의 빈 시간에 놓았어요";
     }
 
     /** D-76: 표 아래 "놓지 못한 일" 칸. 일마다 굵은 제목과 날짜 글, 그 아래 빨간 까닭이고 맨 아래에 흐린 안내를 붙인다. */
