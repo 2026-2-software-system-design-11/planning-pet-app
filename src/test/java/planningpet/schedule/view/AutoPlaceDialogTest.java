@@ -2,21 +2,25 @@ package planningpet.schedule.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
 import java.awt.Dimension;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
+import javax.swing.JLabel;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 import javax.swing.table.TableModel;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import planningpet.app.model.Apps;
+import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Task;
@@ -69,5 +73,17 @@ class AutoPlaceDialogTest {
         AutoPlaceDialog one = open("2026-11-18T10:00", d(16), task("빨래", d(18)).task());
         assertEquals(List.of(false, true), List.of(none.apply.isEnabled(), one.apply.isEnabled()));
         assertEquals(List.of(one.cancel, one.apply), List.of(one.apply.getParent().getComponents()));
+    }
+
+    /** 놓지 못한 일이 없으면 칸이 없다. 있으면 굵은 13 제목, 꺾쇠를 글자로 둔 굵은 제목과 날짜 글, 빨간 까닭, 흐린 안내다(E-APD-5). */
+    @Test
+    void eApd5Unplaced() {
+        assertNull(open("2026-11-18T10:00", d(16), task("빨래", d(18)).task()).missed);
+        List<JLabel> box = Arrays.stream(open("2026-11-18T23:50", d(16), task("<빨래&개기>", d(18)).task()).missed.getComponents())
+                .map(c -> (JLabel) c).toList();
+        assertEquals(List.of("놓지 못한 일", "<html><div style='width:520px'><b>&lt;빨래&amp;개기&gt;</b> 날짜 11/18(수)<br>"
+                + "<font color='#E55C64'>그날 빈 시간이 모자라요</font></div></html>", "다른 일을 옮기거나, 걸리는 시간을 나누거나, 시각을 정해 보세요"),
+                box.stream().map(JLabel::getText).toList());
+        assertEquals(List.of(Theme.bold(13), Theme.INK_DIM), List.of(box.get(0).getFont(), box.get(2).getForeground()));
     }
 }

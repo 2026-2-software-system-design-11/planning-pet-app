@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import javax.swing.BorderFactory;
+import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -16,19 +17,25 @@ import javax.swing.table.DefaultTableModel;
 import planningpet.app.model.AppData;
 import planningpet.common.model.AppDay;
 import planningpet.common.model.Rules;
+import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.schedule.model.AutoPlacer;
 import planningpet.schedule.model.Placement;
+import planningpet.schedule.model.Task;
 
 /**
  * 자동 배치 결과 창(05, UC-11, 프로토타입 AutoPlaceDialog). 보이는 주의 자동 배치 안을 저장하기 전에 보이고 적용을 눌러야 저장한다.
  * 창 내용과 띄우기를 나눈다(docs/porting/auto-place-dialog.md).
  */
 public final class AutoPlaceDialog {
+    /** "놓지 못한 일" 칸 맨 아래의 흐린 안내(05 자동 배치 결과 창, 프로토타입 Planner.UNPLACED_HINT). */
+    static final String UNPLACED_HINT = "다른 일을 옮기거나, 걸리는 시간을 나누거나, 시각을 정해 보세요";
     final JButton cancel = new JButton("취소");
     final JButton apply = new JButton("적용");
     final JLabel head;
     final JTable table;
+    /** "놓지 못한 일" 칸. 놓지 못한 일이 없으면 null이다. */
+    final JPanel missed;
     private final JPanel panel = new JPanel(new BorderLayout(0, 8));
     private final Placement placement;
 
@@ -60,6 +67,10 @@ public final class AutoPlaceDialog {
         panel.add(head, BorderLayout.NORTH);
         JPanel middle = new JPanel(new BorderLayout(0, 8));
         middle.add(scroll, BorderLayout.CENTER);
+        missed = placement.unplaced().isEmpty() ? null : unplaced(data, weekStart, now);
+        if (missed != null) {
+            middle.add(missed, BorderLayout.SOUTH);
+        }
         panel.add(middle, BorderLayout.CENTER);
         JPanel buttons = new JPanel(new BorderLayout());
         buttons.add(Ui.flow(cancel, apply), BorderLayout.EAST);
@@ -75,6 +86,26 @@ public final class AutoPlaceDialog {
                 : (thisWeek ? earliest.toLocalDate() : weekStart).atTime(9, 0);
         return day(start.toLocalDate()) + " " + start.toLocalTime() + "부터 " + day(weekStart.plusDays(6))
                 + "까지, 할 일마다 그 날짜(기간 할 일은 기간) 안의 빈 시간에 놓았어요";
+    }
+
+    /** D-76: 표 아래 "놓지 못한 일" 칸. 일마다 굵은 제목과 날짜 글, 그 아래 빨간 까닭이고 맨 아래에 흐린 안내를 붙인다. */
+    private JPanel unplaced(AppData data, LocalDate weekStart, LocalDateTime now) {
+        JPanel box = new JPanel();
+        box.setLayout(new BoxLayout(box, BoxLayout.Y_AXIS));
+        box.setName("놓지 못한 일");
+        JLabel title = new JLabel("놓지 못한 일");
+        title.setFont(Theme.bold(13));
+        box.add(title);
+        for (Task t : placement.unplaced()) {
+            JLabel line = new JLabel("<html><div style='width:520px'><b>" + Ui.esc(t.getTitle()) + "</b> " + AutoPlacer.dateText(t)
+                    + "<br><font color='#E55C64'>" + AutoPlacer.reason(t, data.getBook(), weekStart, now) + "</font></div></html>");
+            line.setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
+            box.add(line);
+        }
+        JLabel hint = Ui.hint(UNPLACED_HINT);
+        hint.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
+        box.add(hint);
+        return box;
     }
 
     /** 창 내용. 앱에서 여는 검사가 단추를 찾는다. */
