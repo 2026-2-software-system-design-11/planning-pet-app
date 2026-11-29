@@ -25,7 +25,7 @@ package planningpet.app.controller {
     - windowVisible : boolean
     - sent : Set<ReminderKey>
     - errors : Consumer<String>
-    + change(what : String, edit : Runnable) : void
+    + change(what : String, edit : Runnable) : boolean
     + onWindowShown() : void
     + say(line : String, day : LocalDate) : void
     + sayInRoom(line : String) : void
