@@ -180,6 +180,7 @@
 | C5 | 예시로 둘러보기 | `Examples`, `TaskController.clearSamples` | 31번 | [docs/porting/examples.md](porting/examples.md) |
 | R-a | 설치 파일 만들기 | 없음(`build.gradle`의 버전과 `installer` 작업, 아이콘 파일, `release.yml`의 만들기 몫, #677). 올리기는 R-b | 없음(D-114의 설치 파일) | [docs/porting/release.md](porting/release.md) |
 | R-b | GitHub Releases에 초안으로 올리기 | 없음(`build.gradle`의 `printVersion`, `release.yml`의 `upload` job, 릴리스 하는 차례, R-a CI 결과 기록, #678). main push에서만 초안을 만들고 공개는 사람이 한다 | 없음(D-114의 GitHub Releases) | [docs/porting/release.md](porting/release.md) |
+| R-c | 설치 파일로 손으로 볼 것과 앱 창 전체 비교 | 없음(manual-checklist.md 4절 "설치 파일로 확인", release.md R-c 절, #679). 결과는 사람이 채운다 | 없음(06 "검사하지 않는 것"과 manual-checklist.md 2절의 손 확인) | [docs/porting/release.md](porting/release.md) |
 | R | 릴리스 | 없음 | 없음(D-114의 설치 파일과 GitHub Releases) | [docs/porting/release.md](porting/release.md) |
 
 고른 순서의 까닭:
