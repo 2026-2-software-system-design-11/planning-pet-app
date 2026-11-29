@@ -3,6 +3,9 @@ plugins {
     id 'java'
 }
 
+// 앱 버전은 여기 한 곳이다(docs/porting/release.md R-a). 설정 화면의 버전과 같은지 테스트가 본다(E-REL-6).
+version = '1.0.0'
+
 java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(21)
@@ -26,6 +29,8 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 jar {
+    // 버전을 두어도 이름은 그대로다(E-REL-7). 문서의 java -jar 명령이 이 이름을 쓴다.
+    archiveFileName = 'planning-pet-app.jar'
     manifest {
         attributes 'Main-Class': 'planningpet.app.Main'
     }
@@ -38,6 +43,7 @@ jar {
 test {
     useJUnitPlatform()
     systemProperty 'java.awt.headless', 'true'
+    systemProperty 'planningpet.version', version
     // CI 기록에 검사 실패의 기대값과 실제값을 다 보인다.
     testLogging { exceptionFormat 'full' }
 }

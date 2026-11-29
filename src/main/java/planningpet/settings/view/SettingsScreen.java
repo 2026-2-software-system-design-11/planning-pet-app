@@ -27,8 +27,8 @@ import planningpet.settings.model.Autostart;
 
 /** 설정(05 설정, UC-18). 값은 프로토타입 settings/view/SettingsScreen이다(docs/porting/settings.md S10b). */
 public final class SettingsScreen extends JPanel {
-    /** 05 설정 그림의 버전. */
-    static final String VERSION = "0.1.0";
+    /** 05 설정 그림의 버전. build.gradle의 version과 같다(docs/porting/release.md E-REL-6). */
+    static final String VERSION = "1.0.0";
     /** 05 설정 1번. 실행 JAR와 Linux에서 체크박스 아래에 보인다(Linux 글은 잠정, S10b). */
     static final String UNAVAILABLE = "설치 파일로 설치했을 때만 쓸 수 있어요";
     /** 등록이나 빼기에 실패한 창의 제목(잠정, S10b). 내용은 운영체제가 준 이유다. */

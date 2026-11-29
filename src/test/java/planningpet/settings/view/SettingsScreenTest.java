@@ -198,8 +198,14 @@ class SettingsScreenTest {
             }
         }
         assertEquals(List.of("시작", "데이터 위치", "달력", "켜면 수업 같은 고정 일정도 홈 달력 칸의 수에 들어가요",
-                "한 주 시작", "달력, 일정관리, 통계의 한 주가 이 요일부터 시작해요", "목록 누르기", LIST_HINT, "예시 일정", "버전", "0.1.0"),
+                "한 주 시작", "달력, 일정관리, 통계의 한 주가 이 요일부터 시작해요", "목록 누르기", LIST_HINT, "예시 일정", "버전", "1.0.0"),
                 labels);
+    }
+
+    /** docs/porting/release.md E-REL-6. Gradle이 테스트 JVM에 넘긴 build.gradle의 version이다. */
+    @Test
+    void eRel6VersionIsGradleVersion() {
+        assertEquals(System.getProperty("planningpet.version"), SettingsScreen.VERSION);
     }
 
     /** 아래 셋의 번호는 docs/porting/list-click.md C3a 2절. */
