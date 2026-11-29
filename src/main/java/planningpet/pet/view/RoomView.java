@@ -34,33 +34,31 @@ import planningpet.shop.model.ItemId;
  * PETTED). 미리보기 방은 펫과 말풍선을 그리지 않고 마우스를 받지 않는다.
  */
 public final class RoomView extends JComponent {
-    // 방 안 자리. 디자인 시스템 6절, 10절과 다름, 사용자 답 기다림(Q1, docs/pages/room.md). 프로토타입 값 그대로이고 고칠 때는 이 묶음만 고친다.
+    // 방 안 자리. 디자인 시스템 6절, 10절대로 둔다(프로토타입과 일부러 다름, docs/porting/room.md S7c). 고칠 때는 이 묶음만 고친다.
     /**
-     * 펫보다 뒤에 그리는 아이템의 자리: 방 그림(room.png) 폭과 높이에 대한 비율 {x, y, w, h}. 넣은 차례대로 그린다(뒤 벽부터). 프로토타입
-     * 주석은 디자이너 제안(ppa-design-work/art-room/README.md 3절)이고 모두 펫보다 뒤, 적힌 차례로 그리면 서로 가리지 않는다.
+     * 펫보다 뒤에 그리는 아이템의 자리: 방 그림(room.png) 폭과 높이에 대한 비율 {x, y, w, h}. 넣은 차례대로 그린다. 벽에 거는 것, 뒤 벽의
+     * 왼쪽에서 오른쪽(책장, 소파, 조명, 책상), 바닥의 뒤에서 앞 차례다.
      */
     static final Map<ItemId, double[]> BEHIND = new LinkedHashMap<>();
-    /** 펫보다 앞에 그리는 아이템. 프로토타입은 비어 있다. */
+    /** 펫보다 앞에 그리는 아이템(디자인 시스템 6절의 오른쪽 앞 화분). */
     static final Map<ItemId, double[]> FRONT = new LinkedHashMap<>();
-    /** 벽에 걸어 자리 상자 가운데에 맞추는 것. */
+    /** 벽에 걸어 자리 상자 가운데에 맞추는 것. 나머지는 상자 아래에 붙인다. */
     static final Set<ItemId> CENTER = Set.of(ItemId.FRAME);
-    /** 천장에 걸어 자리 상자 위에 붙이는 것. 나머지는 바닥에 서서 아래에 붙인다. */
-    static final Set<ItemId> TOP = Set.of(ItemId.HANGING_PLANT);
 
     static {
-        BEHIND.put(ItemId.FRAME, new double[] {0.735, 0.30, 0.07, 0.12});
+        BEHIND.put(ItemId.FRAME, new double[] {0.745, 0.30, 0.07, 0.12});
         BEHIND.put(ItemId.HANGING_PLANT, new double[] {0.60, 0.26, 0.075, 0.17});
         BEHIND.put(ItemId.BOOKSHELF, new double[] {0.01, 0.36, 0.15, 0.26});
-        BEHIND.put(ItemId.LAMP, new double[] {0.165, 0.40, 0.055, 0.23});
-        BEHIND.put(ItemId.DESK, new double[] {0.225, 0.49, 0.11, 0.14});
-        BEHIND.put(ItemId.SOFA, new double[] {0.655, 0.47, 0.17, 0.17});
+        BEHIND.put(ItemId.SOFA, new double[] {0.175, 0.47, 0.17, 0.17});
+        BEHIND.put(ItemId.LAMP, new double[] {0.665, 0.40, 0.055, 0.23});
+        BEHIND.put(ItemId.DESK, new double[] {0.725, 0.49, 0.11, 0.14});
         BEHIND.put(ItemId.CAT_TOWER, new double[] {0.86, 0.39, 0.13, 0.27});
         BEHIND.put(ItemId.WOOD_BED, new double[] {0.00, 0.60, 0.19, 0.20});
-        BEHIND.put(ItemId.PLANT, new double[] {0.80, 0.56, 0.08, 0.15});
         BEHIND.put(ItemId.RUG, new double[] {0.22, 0.63, 0.56, 0.22});
-        BEHIND.put(ItemId.CUSHION, new double[] {0.79, 0.70, 0.085, 0.10});
+        BEHIND.put(ItemId.CUSHION, new double[] {0.12, 0.78, 0.085, 0.10});
         BEHIND.put(ItemId.YARN_BALL, new double[] {0.235, 0.74, 0.05, 0.07});
         BEHIND.put(ItemId.BONE, new double[] {0.70, 0.78, 0.06, 0.04});
+        FRONT.put(ItemId.PLANT, new double[] {0.80, 0.71, 0.08, 0.15});
     }
 
     /** 펫 하나의 가운데 x: 그림 상자 폭에 대한 비율(디자인 시스템 10절). 위 방 안 자리 묶음에 든다. */
@@ -299,9 +297,7 @@ public final class RoomView extends JComponent {
     /** 아이템 하나를 자리 r에 그린다. 그림이 없으면 흰 상자에 민트 테두리, 상자 아이콘과 이름이다. */
     static void item(Graphics2D g, ItemId id, BufferedImage im, Rectangle r) {
         if (im != null) {
-            if (TOP.contains(id)) {
-                Images.fitTop(g, im, r.x, r.y, r.width, r.height);
-            } else if (CENTER.contains(id)) {
+            if (CENTER.contains(id)) {
                 Images.fit(g, im, r.x, r.y, r.width, r.height);
             } else {
                 Images.fitBottom(g, im, r.x, r.y, r.width, r.height);

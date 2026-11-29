@@ -10,6 +10,7 @@ import java.awt.Rectangle;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.Map;
@@ -85,20 +86,22 @@ class RoomViewTest {
         assertEquals(new Rectangle(0, 0, 768, 512), room.frame());
     }
 
-    /** 자리는 그림 상자에 대한 비율을 버림한 상자다. 액자는 가운데, 걸이 화분은 위, 나머지(소파)는 아래에 붙인다. */
+    /** 자리는 그림 상자에 대한 비율을 버림한 상자다. 액자만 가운데, 나머지(소파, 걸이 화분)는 아래에 붙인다. */
     @Test
     void eRoom3SlotsAndAlignment() {
-        assertEquals(Set.of(ItemId.values()), RoomView.BEHIND.keySet());
-        assertEquals(new Rectangle(655, 470, 170, 170), RoomView.slot(RoomView.BEHIND.get(ItemId.SOFA), 1000, 1000));
-        assertEquals(new Rectangle(790, 700, 85, 100), RoomView.slot(RoomView.BEHIND.get(ItemId.CUSHION), 1000, 1000));
-        assertEquals(new Rectangle(503, 240, 130, 87), slot(ItemId.SOFA));
+        Set<ItemId> all = new HashSet<>(RoomView.BEHIND.keySet());
+        all.addAll(RoomView.FRONT.keySet());
+        assertEquals(List.of(Set.of(ItemId.values()), 13), List.of(all, RoomView.BEHIND.size() + RoomView.FRONT.size()));
+        assertEquals(new Rectangle(175, 470, 170, 170), RoomView.slot(RoomView.BEHIND.get(ItemId.SOFA), 1000, 1000));
+        assertEquals(new Rectangle(120, 780, 85, 100), RoomView.slot(RoomView.BEHIND.get(ItemId.CUSHION), 1000, 1000));
+        assertEquals(new Rectangle(134, 240, 130, 87), slot(ItemId.SOFA));
         BufferedImage wide = new BufferedImage(20, 10, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = wide.createGraphics();
         g.fillRect(0, 0, 20, 10);
         g.dispose();
         assertEquals("0 15 29 29", drawn(ItemId.SOFA, wide));
         assertEquals("0 7 29 21", drawn(ItemId.FRAME, wide));
-        assertEquals("0 0 29 14", drawn(ItemId.HANGING_PLANT, wide));
+        assertEquals("0 15 29 29", drawn(ItemId.HANGING_PLANT, wide));
     }
 
     /** 놓인 아이템만 그 자리 안에 그린다. 가졌지만 놓지 않은 것은 그리지 않고, 미리보기 아이템은 놓지 않았어도 그린다. */
@@ -116,29 +119,33 @@ class RoomViewTest {
         assertTrue(got != null && slot(ItemId.SOFA).contains(got), String.valueOf(got));
     }
 
-    /** 뒤 벽부터 프로토타입 차례대로 그리고 펫 앞에 그리는 것은 없다. 겹치는 소파와 화분은 나중인 화분이 위다. */
+    /** 벽, 뒤 벽 왼쪽부터, 바닥 뒤에서 앞 차례로 그리고 화분만 펫 앞이다. 화분 자리를 고양이 위로 옮겨 그리면 겹친 픽셀은 화분이 위다. */
     @Test
     void eRoom5Order() {
-        assertEquals(List.of(ItemId.FRAME, ItemId.HANGING_PLANT, ItemId.BOOKSHELF, ItemId.LAMP, ItemId.DESK, ItemId.SOFA,
-                ItemId.CAT_TOWER, ItemId.WOOD_BED, ItemId.PLANT, ItemId.RUG, ItemId.CUSHION, ItemId.YARN_BALL, ItemId.BONE),
+        assertEquals(List.of(ItemId.FRAME, ItemId.HANGING_PLANT, ItemId.BOOKSHELF, ItemId.SOFA, ItemId.LAMP, ItemId.DESK,
+                ItemId.CAT_TOWER, ItemId.WOOD_BED, ItemId.RUG, ItemId.CUSHION, ItemId.YARN_BALL, ItemId.BONE),
                 List.copyOf(RoomView.BEHIND.keySet()));
-        assertTrue(RoomView.FRONT.isEmpty());
-        BufferedImage empty = paint(Set.of(), Set.of());
-        BufferedImage sofa = paint(Set.of(ItemId.SOFA), Set.of(ItemId.SOFA));
-        BufferedImage plant = paint(Set.of(ItemId.PLANT), Set.of(ItemId.PLANT));
-        BufferedImage both = paint(Set.of(ItemId.SOFA, ItemId.PLANT), Set.of(ItemId.SOFA, ItemId.PLANT));
-        int shared = 0;
-        int plantOnTop = 0;
-        for (int y = 0; y < 512; y++) {
-            for (int x = 0; x < 768; x++) {
-                if (sofa.getRGB(x, y) != empty.getRGB(x, y) && plant.getRGB(x, y) != empty.getRGB(x, y)) {
-                    shared++;
-                    plantOnTop += both.getRGB(x, y) == plant.getRGB(x, y) ? 1 : 0;
-                    assertTrue(both.getRGB(x, y) != sofa.getRGB(x, y), x + ", " + y);
+        assertEquals(List.of(ItemId.PLANT), List.copyOf(RoomView.FRONT.keySet()));
+        double[] at = RoomView.FRONT.put(ItemId.PLANT, new double[] {0.40, 0.55, 0.20, 0.30});
+        try {
+            BufferedImage empty = Snap.paint(new RoomView(data), 768, 512);
+            BufferedImage pet = paint(Set.of(), Set.of());
+            BufferedImage plant = paint(Set.of(ItemId.PLANT), Set.of(ItemId.PLANT));
+            BufferedImage alone = Snap.paint(new RoomView(data), 768, 512);
+            int shared = 0;
+            int plantOnTop = 0;
+            for (int y = 0; y < 512; y++) {
+                for (int x = 0; x < 768; x++) {
+                    if (pet.getRGB(x, y) != empty.getRGB(x, y) && alone.getRGB(x, y) != empty.getRGB(x, y)) {
+                        shared++;
+                        plantOnTop += plant.getRGB(x, y) == alone.getRGB(x, y) ? 1 : 0;
+                    }
                 }
             }
+            assertTrue(shared > 0 && plantOnTop > shared / 2, plantOnTop + " / " + shared);
+        } finally {
+            RoomView.FRONT.put(ItemId.PLANT, at);
         }
-        assertTrue(plantOnTop > shared / 2, plantOnTop + " / " + shared);
     }
 
     /** 칸이 0x0이어도 그린다. 둥근 모서리(IMAGE_RADIUS) 밖은 칠하지 않는다. */
