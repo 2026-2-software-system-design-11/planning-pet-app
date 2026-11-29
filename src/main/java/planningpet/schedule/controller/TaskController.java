@@ -148,6 +148,11 @@ public final class TaskController {
                 : md(day) + " " + book.timeText(task) + "에 놓았어요";
     }
 
+    /** UC-05, 06 4번 끌어 놓기의 되돌리기(D-99). 묻지 않고 change 하나로 placeAt 전 값으로 돌린다(TaskBook.keep). 펫은 말하지 않는다. */
+    public void undoPlace() {
+        app.change(UNDO_PLACE, () -> data.getBook().undoPlace());
+    }
+
     private static String md(LocalDate d) {
         return d.getMonthValue() + "/" + d.getDayOfMonth();
     }

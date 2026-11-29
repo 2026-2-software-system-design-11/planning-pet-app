@@ -420,13 +420,18 @@ class TaskControllerTest {
         assertEquals(List.of(d(18), "10:00", false), List.of(p.getDate(), p.getStartTime().toString(), p.missed(d(18))));
     }
 
-    /** 06 T-EDIT-17의 controller 몫: 11-19 14:07 자리에 놓으면 14:00, 30분이고 놓은 글이다(docs/porting/drag.md C2b). */
+    /**
+     * 06 T-EDIT-17의 controller 몫: 11-19 14:07 자리에 놓으면 14:00, 30분이고 놓은 글이다. 되돌리면 11-17, 시각 없음이다. 놓기와
+     * 되돌리기가 저장과 알림을 한 번씩 한다(docs/porting/drag.md C2b E-PLACE-4).
+     */
     @Test
     void tEdit17PlaceAt() {
         Task hw = task("과제", d(17)).task();
         open("2026-11-17T10:00", hw);
         assertEquals("11/19 14:00~14:30에 놓았어요", tasks.placeAt(hw, d(19), 14 * 60 + 7, answer(true), scope(null)));
         assertEquals(List.of(d(19), "14:00", 30, 1, 1), List.of(hw.getDate(), hw.getStartTime().toString(), hw.getDurationMinutes(), store.saves, heard));
+        tasks.undoPlace();
+        assertEquals(List.of(d(17), false, 2, 2), List.of(hw.getDate(), hw.timed(), store.saves, heard));
     }
 
     /** 06 T-EDIT-18의 controller 몫: 03:40 자리는 당긴 글, 03:00 자리는 당기지 않은 놓은 글이다(drag.md C2b). */
@@ -492,5 +497,54 @@ class TaskControllerTest {
         assertNull(tasks.placeAt(hw, d(18), 22 * 60, answer(true), scope(EditScope.ONLY_THIS)));
         assertEquals("지난 날에는 놓을 수 없어요", tasks.placeAt(hw, d(16), 600, answer(true), scope(EditScope.ONLY_THIS)));
         assertEquals(List.of(d(17), false, List.of(), 0), List.of(hw.getDate(), hw.timed(), asked, store.saves));
+    }
+
+    /** 운동 11-16~11-22 매일, 시각 없음의 사본 일곱을 오늘 11-17로 연다. done이면 11-19 사본은 끝냈다. */
+    private Task[] runWeek(boolean done) {
+        Task[] week = new Task[7];
+        for (int i = 0; i < 7; i++) {
+            Tasks.Spec copy = task("운동", d(16 + i)).id("w" + i).seq(i).series("S", Repeat.DAILY);
+            week[i] = (done && i == 3 ? copy.done(d(19)) : copy).task();
+        }
+        open("2026-11-17T10:00", week);
+        return week;
+    }
+
+    /** 06 T-EDIT-20의 controller 몫: 범위를 한 번 묻고 이후 반복 모두 07:00, 되돌리면 모두 시각 없음이다(drag.md C2b). */
+    @Test
+    void tEdit20SeriesAndUndo() {
+        Task[] week = runWeek(false);
+        assertEquals("11/18 07:00~07:30에 놓았어요", tasks.placeAt(week[2], d(18), 7 * 60, answer(true), scope(EditScope.THIS_AND_AFTER)));
+        assertEquals(List.of("범위"), asked);
+        assertEquals(List.of(false, false, true, true, true, true, true), List.of(week).stream().map(Task::timed).toList());
+        tasks.undoPlace();
+        assertEquals(List.of(), List.of(week).stream().filter(Task::timed).toList());
+    }
+
+    /** 되돌리기는 놓은 사본의 날짜까지 돌리고 끝낸 사본은 그대로 둔다(drag.md C2b E-PLACE-3). */
+    @Test
+    void ePlace3UndoMovedDate() {
+        Task[] week = runWeek(true);
+        tasks.placeAt(week[2], d(20), 7 * 60, answer(true), scope(EditScope.THIS_AND_AFTER));
+        assertEquals(List.of(d(20), false, true), List.of(week[2].getDate(), week[3].timed(), week[4].timed()));
+        tasks.undoPlace();
+        assertEquals(List.of(d(18), d(19), true), List.of(week[2].getDate(), week[3].getDate(), week[3].isDone()));
+        assertEquals(List.of(), List.of(week).stream().filter(Task::timed).toList());
+    }
+
+    /** 저장에 실패하면 놓기는 null, 되돌리기는 놓은 자리 그대로이고 실패 창 이름은 O8 잠정이다(drag.md C2b E-PLACE-4). */
+    @Test
+    void ePlace4SaveFails() {
+        Task hw = task("과제", d(17)).task();
+        open("2026-11-17T10:00", hw);
+        store.failing = true;
+        assertNull(tasks.placeAt(hw, d(19), 14 * 60, answer(true), scope(null)));
+        assertEquals(List.of(d(17), false), List.of(hw.getDate(), hw.timed()));
+        store.failing = false;
+        tasks.placeAt(hw, d(19), 14 * 60, answer(true), scope(null));
+        store.failing = true;
+        tasks.undoPlace();
+        assertEquals(List.of(d(19), true), List.of(hw.getDate(), hw.timed()));
+        assertEquals(List.of("끌어 놓기 저장에 실패해서 바꾸기 전으로 돌렸어요.", "되돌리기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
     }
 }
