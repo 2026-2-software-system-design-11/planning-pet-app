@@ -304,4 +304,58 @@ class TimeEditorTest {
         }
         assertEquals(List.of("10:00", 30, wide), List.of(e.start.getValue(), e.minutes.getValue(), e.panel.getPreferredSize().width));
     }
+
+    @Test
+    void tType13TypedSaveBlocks() {
+        Task run = task("운동", d(18)).at("10:00").task();
+        TimeEditor e = open(run, d(18));
+        field(e.minutes).setText("30abc");
+        e.save.doClick();
+        assertEquals(List.of(Typed.MINUTES_BAD, Theme.SUNDAY, List.of()), List.of(e.typedMinutes.notice.getText(),
+                e.typedMinutes.notice.getForeground(), calls));
+        TimeEditor s = open(run, d(18));
+        field(s.start).setText("abc");
+        s.save.doClick();
+        assertEquals(List.of(Typed.START_BAD, List.of()), List.of(String.join(" ", lines(s.typedStart.notice)), calls));
+        // 빈 칸은 받을 수 없는 글이 아니라 막지 않고 이전 값으로 저장한다.
+        TimeEditor b = open(run, d(18));
+        field(b.start).setText("");
+        field(b.minutes).setText(" ");
+        b.save.doClick();
+        assertEquals(List.of(LocalTime.of(10, 0), 30, "닫음"), List.of(((TaskDraft) calls.get(0)).startTime(),
+                ((TaskDraft) calls.get(0)).durationMinutes(), calls.get(1)));
+    }
+
+    @Test
+    void tType14SaveAfterRedNotice() {
+        TimeEditor e = open(task("운동", d(18)).at("10:00").task(), d(18));
+        leave(e, e.minutes, "30abc");
+        assertEquals(List.of(Typed.MINUTES_BAD, "30"), List.of(e.typedMinutes.notice.getText(), field(e.minutes).getText()));
+        e.save.doClick();
+        assertEquals(List.of(30, "닫음"), List.of(((TaskDraft) calls.get(0)).durationMinutes(), calls.get(1)));
+    }
+
+    @Test
+    void tEdit48NightFourMovesDate() {
+        Task copy = task("운동", d(17)).at("21:00").series("s1", Repeat.DAILY).task();
+        TimeEditor e = open(copy, d(17), LocalDateTime.parse("2026-11-18T22:00"));
+        assertTrue(type(e.start, "밤 4시"));
+        assertEquals(List.of("04:00", "18일(수) 04:00으로 읽었어요"), List.of(e.start.getValue(), String.join(" ", lines(e.typedStart.notice))));
+        e.save.doClick();
+        TaskDraft v = (TaskDraft) calls.get(0);
+        assertEquals(List.of(d(18), LocalTime.of(4, 0), false, "닫음"), List.of(v.date(), v.startTime(), v.nextDay(), calls.get(1)));
+    }
+
+    @Test
+    void eTed17NightFourKeepsDue() {
+        TimeEditor last = open(report(d(22), "10:00"), d(22));
+        assertTrue(type(last.start, "밤 4시"));
+        assertEquals(List.of("03:55(다음 날)", "마감(22일) 안에 두려고 03:55로 맞췄어요"), List.of(last.start.getValue(),
+                String.join(" ", lines(last.typedStart.notice))));
+        assertEquals(List.of(d(22), LocalTime.of(3, 55), true), List.of(last.draft().date(), last.draft().startTime(), last.draft().nextDay()));
+        // 다음 날이 마감 날이면 옮긴다(E-TYPE-8).
+        TimeEditor before = open(report(d(21), "10:00"), d(21));
+        assertTrue(type(before.start, "밤 4시"));
+        assertEquals(List.of(d(22), LocalTime.of(4, 0)), List.of(before.draft().date(), before.draft().startTime()));
+    }
 }

@@ -90,6 +90,8 @@ public final class TimeEditor {
         typedMinutes = new TypedField(minutes, Typed::minutes, m -> m, () -> relayout.run());
         typedStart = new TypedField(start, x -> Typed.start(x, base, task.period() ? task.getDueDate() : null), Times::value,
                 () -> relayout.run());
+        typedStart.saveWith(save);
+        typedMinutes.saveWith(save);
         // 값이 바뀌면 실제 시각 글을 고치고, 그만큼 칸 묶음 폭이 바뀌니 칸 아래 글을 그 폭으로 다시 접는다(05 시각 고치기 창 1번).
         start.addChangeListener(e -> {
             realTime.setText(Times.real(base, Times.minuteOf(start.getValue())));
@@ -142,18 +144,25 @@ public final class TimeEditor {
     }
 
     /**
-     * 창 값(timeOnly). 날짜는 옮겨 갈 날이라 기간 할 일은 창을 연 날, 그 밖은 그 일의 날짜다. 마감 칸은 비운다(task-edit.md "07 안에서
-     * 정한 것"). 제목, 유형, 메모는 그 일의 값이고 update의 timeOnly 길은 쓰지 않는다.
+     * 창 값(timeOnly). 날짜는 옮겨 갈 날이라 기간 할 일은 창을 연 날, 그 밖은 그 일의 날짜다. 시작 칸 값이 "밤 4시"로 읽은 값이면
+     * 실제 시각 글의 날에서 옮길 날 수만큼 뒤다(D-98). 마감 칸은 비운다(task-edit.md "07 안에서 정한 것"). 제목, 유형, 메모는 그 일의
+     * 값이고 update의 timeOnly 길은 쓰지 않는다.
      */
     TaskDraft draft() {
         int s = Times.minuteOf(start.getValue());
-        return new TaskDraft(task.getKind(), task.getTitle(), task.getCategory(), task.period() ? day : task.getDate(), null,
+        int days = typedStart.days(start.getValue());
+        LocalDate date = days > 0 ? base.plusDays(days) : task.period() ? day : task.getDate();
+        return new TaskDraft(task.getKind(), task.getTitle(), task.getCategory(), date, null,
                 LocalTime.of(s % Task.DAY / 60, s % 60), (int) minutes.getValue(), task.getMemo(), null, null, s >= Task.DAY,
                 null, null, true, true);
     }
 
-    /** 저장 단추. 검사에 걸리면 창 아래 문장만 채우고, 통과하면 저장 함수가 참일 때 닫는다. */
+    /** 저장 단추. 친 채 저장이면 막고, 검사에 걸리면 창 아래 문장만 채우고, 통과하면 저장 함수가 참일 때 닫는다. */
     private void save() {
+        // D-98: 받을 수 없는 글을 친 채 저장을 누르면 저장하지 않고 창을 남겨 그 칸 아래 빨간 글과 커서를 둔다.
+        if (typedStart.blocks() || typedMinutes.blocks()) {
+            return;
+        }
         String problem = check();
         if (problem != null) {
             checked = true;
