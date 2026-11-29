@@ -1,5 +1,6 @@
 package planningpet.stats.view;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -11,6 +12,7 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
+import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.time.DayOfWeek;
@@ -28,13 +30,16 @@ import planningpet.common.view.Card;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
+import planningpet.pet.model.PetKind;
+import planningpet.pet.model.WearId;
+import planningpet.pet.view.PetArt;
 import planningpet.schedule.model.Category;
 import planningpet.schedule.model.Task;
 import planningpet.stats.model.Period;
 import planningpet.stats.model.Rate;
 import planningpet.stats.model.Stats;
 
-/** 통계 화면. 번호는 docs/porting/stats-screen.md S9h, S9i 2절. 그림을 견주지 않고 배치, 글, 점 색, 부품이 받은 값을 본다. */
+/** 통계 화면. 번호는 docs/porting/stats-screen.md S9h, S9i, S9j 2절. 그림을 견주지 않고 배치, 글, 점 색, 부품이 받은 값을 본다. */
 @ExtendWith(ThemeOn.class)
 class StatsScreenTest {
     /** 일정 tasks가 있는 앱 데이터의 화면. 지금은 11-17(화) 12:00, 한 주 시작 월요일이다. 값은 refresh 뒤에 들어간다. */
@@ -374,5 +379,35 @@ class StatsScreenTest {
         s.step(3);
         s.shown();
         assertEquals("11/16 ~ 11/22", text(s));
+    }
+
+    /** 머리 오른쪽을 알맞은 크기(516x64)로 배치한 화면. 값은 refresh로 넣는다. */
+    private static StatsScreen head(Task... tasks) {
+        StatsScreen s = open(tasks);
+        s.refresh();
+        Snap.layOut(s.headControls(), 516, 64);
+        return s;
+    }
+
+    @Test
+    void E_SHEAD_1_peekingCat() {
+        BufferedImage face = new BufferedImage(128, 112, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = face.createGraphics();
+        PetArt.drawFace(g, PetKind.CAT, Set.of(WearId.BASIC_NECKLACE), 64, 60, 112);
+        g.dispose();
+        assertArrayEquals(Snap.pixels(face), Snap.pixels(StatsArt.PEEK_CAT));
+        JComponent peek = (JComponent) head().headControls().getComponent(0);
+        assertEquals(new Dimension(73, 64), peek.getSize());
+        // 상자가 36 높아지면 그림의 가장 아랫점도 36 내려간다(그림을 상자 아래에 붙임).
+        assertEquals(lowest(Snap.paint(peek, 73, 64)) + 36, lowest(Snap.paint(peek, 73, 100)));
+    }
+
+    /** 그림에서 칠한 점이 있는 가장 아래 줄. */
+    private static int lowest(BufferedImage img) {
+        int low = -1;
+        for (int i = 0; i < img.getWidth() * img.getHeight(); i++) {
+            low = img.getRGB(i % img.getWidth(), i / img.getWidth()) >>> 24 > 0 ? i / img.getWidth() : low;
+        }
+        return low;
     }
 }

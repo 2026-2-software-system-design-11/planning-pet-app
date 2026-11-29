@@ -10,6 +10,8 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
 import java.time.LocalDate;
 import javax.swing.BorderFactory;
 import javax.swing.Icon;
@@ -20,6 +22,7 @@ import javax.swing.SwingConstants;
 import planningpet.app.model.AppData;
 import planningpet.common.view.Card;
 import planningpet.common.view.Icons;
+import planningpet.common.view.Images;
 import planningpet.common.view.Theme;
 import planningpet.stats.model.Period;
 import planningpet.stats.model.Rate;
@@ -56,6 +59,7 @@ public final class StatsScreen extends JPanel {
     final Card trendCard = trendCard();
     final Card kindCard = kindCard();
     final Card summaryCard = summaryCard();
+    private final JComponent head = head();
 
     /** 처음 기간은 이번 주다(05 통계, D-55). 값은 처음 보일 때 refresh가 채운다. */
     public StatsScreen(AppData data) {
@@ -68,6 +72,11 @@ public final class StatsScreen extends JPanel {
         place(trendCard, 1, 0, 0.56, 0.55);
         place(kindCard, 0, 1, 0.44, 0.45);
         place(summaryCard, 1, 1, 0.56, 0.45);
+    }
+
+    /** 화면 머리 오른쪽(D-47). S9k의 Main.open이 AppWindow.addScreen의 right로 넘긴다. */
+    public JComponent headControls() {
+        return head;
     }
 
     /** 지금 고른 기간. */
@@ -145,6 +154,29 @@ public final class StatsScreen extends JPanel {
         c.setPreferredSize(new Dimension(100, 100));
         c.setMinimumSize(new Dimension(100, 100));
         add(c, k);
+    }
+
+    /** 머리 오른쪽 줄. 오른쪽 맞춤, 사이 10이다. */
+    private JComponent head() {
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        row.add(peek());
+        return row;
+    }
+
+    /** 내다보는 고양이. 높이 64에 그림 비율의 폭이고 그림을 상자 아래에 붙인다. */
+    private static JComponent peek() {
+        BufferedImage cat = StatsArt.PEEK_CAT;
+        JComponent c = new JComponent() {
+            @Override
+            protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+                Images.fitBottom(g, cat, 0, 0, getWidth(), getHeight());
+                g.dispose();
+            }
+        };
+        c.setPreferredSize(new Dimension(64 * cat.getWidth() / cat.getHeight(), 64));
+        return c;
     }
 
     /**
