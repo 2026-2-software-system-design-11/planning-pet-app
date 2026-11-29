@@ -1,6 +1,6 @@
 # 단위 S9. 통계 화면
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S9(통계 화면)다. 07의 `StatsScreen`([class-shop-stats](../diagrams/class-shop-stats.puml))과 그 화면만 쓰는 부품(`StatsArt`, `Donut`, `StatRow`, `TrendChart`, `KindBars`, `SummaryBox`), 통계 화면일 때 창 바탕의 자는 고양이([icons.md](icons.md))를 `planningpet.stats.view`로 옮긴다. 07은 `StatsScreen`만 그렸고 화면만 쓰는 부품은 07 안의 일이다(07 읽는 법 "view 클래스는 이름만"). 기준은 05 "통계"와 그 입력 표, 06 29번의 화면 몫, 02와 04의 UC-24, 디자인 시스템 9절, 10절, D-47, D-50, D-54, D-55, D-91, D-97, 프로토타입 `stats/view/StatsScreen`(352줄), `TrendChart`(401줄), `StatsArt`(226줄), `SummaryBox`(133줄), `KindBars`(106줄), `Donut`(82줄), `StatRow`(80줄)와 창 바탕을 그리는 `app/view/App`의 `root`다. 쪽 안내는 [docs/pages/stats.md](../pages/stats.md)다.
+[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S9(통계 화면)다. 07의 `StatsScreen`([class-shop-stats](../diagrams/class-shop-stats.puml))과 그 화면만 쓰는 부품(`StatsArt`, `Donut`, `StatRow`, `TrendChart`, `KindBars`, `SummaryBox`), 통계 화면일 때 창 바탕의 자는 고양이([icons.md](icons.md))를 `planningpet.stats.view`로 옮긴다. 07은 `StatsScreen`만 그렸고 화면만 쓰는 부품은 07 안의 일이다(07 읽는 법 "view 클래스는 이름만"). 기준은 05 "통계"와 그 입력 표, 06 29번의 화면 몫, 02와 04의 UC-24, 디자인 시스템 9절, 10절, D-47, D-50, D-54, D-55, D-91, D-97, 프로토타입 `stats/view/StatsScreen`(352줄), `TrendChart`(401줄), `StatsArt`(226줄), `SummaryBox`(133줄), `KindBars`(106줄), `Donut`(82줄), `StatRow`(80줄)와 창 바탕을 그리는 `app/view/App`의 `root`다. 쪽 안내는 [README.md의 통계 절](../../README.md#통계)이다.
 
 프로토타입 몫은 약 1,390줄이고 테스트까지 짐작하면 약 3,420줄이라 열하나로 나눴다. 기대는 몫이 없는 것부터 놓았다.
 
