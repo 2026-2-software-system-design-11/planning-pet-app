@@ -59,11 +59,14 @@ package planningpet.schedule.model {
     - deletedRewarded : List<Task>
     - nextSeq : LongSupplier
     - today : Supplier<LocalDate>
+    - unplace : Runnable
     + add(draft : TaskDraft) : List<Task>
     + overlap(draft : TaskDraft, self : Task) : Overlap
     + update(task : Task, draft : TaskDraft, scope : EditScope) : void
     + clearTime(task : Task, scope : EditScope) : void
     + placeAt(task : Task, day : LocalDate, start : int, scope : EditScope) : void
+    + keep(task : Task, scope : EditScope) : void
+    + undoPlace() : void
     + dropRange(task : Task, today : LocalDate) : List<LocalDate>
     + dropStart(minute : int, durationMinutes : int) : int
     + delete(task : Task, scope : DeleteScope) : void

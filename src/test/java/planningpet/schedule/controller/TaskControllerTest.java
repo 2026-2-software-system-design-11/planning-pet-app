@@ -2,6 +2,7 @@ package planningpet.schedule.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
@@ -417,5 +418,133 @@ class TaskControllerTest {
         assertTrue(p.missed(d(18)));
         tasks.applyPlacement(AutoPlacer.place(data.getBook(), d(16), LocalDateTime.parse("2026-11-18T10:00")));
         assertEquals(List.of(d(18), "10:00", false), List.of(p.getDate(), p.getStartTime().toString(), p.missed(d(18))));
+    }
+
+    /**
+     * 06 T-EDIT-17의 controller 몫: 11-19 14:07 자리에 놓으면 14:00, 30분이고 놓은 글이다. 되돌리면 11-17, 시각 없음이다. 놓기와
+     * 되돌리기가 저장과 알림을 한 번씩 한다(docs/porting/drag.md C2b E-PLACE-4).
+     */
+    @Test
+    void tEdit17PlaceAt() {
+        Task hw = task("과제", d(17)).task();
+        open("2026-11-17T10:00", hw);
+        assertEquals("11/19 14:00~14:30에 놓았어요", tasks.placeAt(hw, d(19), 14 * 60 + 7, answer(true), scope(null)));
+        assertEquals(List.of(d(19), "14:00", 30, 1, 1), List.of(hw.getDate(), hw.getStartTime().toString(), hw.getDurationMinutes(), store.saves, heard));
+        tasks.undoPlace();
+        assertEquals(List.of(d(17), false, 2, 2), List.of(hw.getDate(), hw.timed(), store.saves, heard));
+    }
+
+    /** 06 T-EDIT-18의 controller 몫: 03:40 자리는 당긴 글, 03:00 자리는 당기지 않은 놓은 글이다(drag.md C2b). */
+    @Test
+    void tEdit18PulledText() {
+        Task review = task("복습", d(17)).minutes(60).task();
+        open("2026-11-17T10:00", review);
+        assertEquals("다음 날 04:00까지 끝나야 해서 03:00(다음 날)에 놓았어요", tasks.placeAt(review, d(17), 27 * 60 + 40, answer(true), scope(null)));
+        assertEquals(List.of("03:00", true, 28 * 60), List.of(review.getStartTime().toString(), review.isNextDay(), review.endMinute()));
+        assertEquals("11/17 03:00~04:00(다음 날)에 놓았어요", tasks.placeAt(review, d(17), 27 * 60, answer(true), scope(null)));
+    }
+
+    /** 겹침 물음에서 취소하면 null이고 바뀌지 않으며 저장하지 않는다(drag.md C2b E-PLACE-1). */
+    @Test
+    void ePlace1OverlapCancel() {
+        Task hw = task("과제", d(17)).task();
+        open("2026-11-17T10:00", hw, task("알바", d(18)).kind(Kind.FIXED).at("22:00").minutes(120).task());
+        assertNull(tasks.placeAt(hw, d(18), 22 * 60 + 10, answer(false), scope(EditScope.ONLY_THIS)));
+        assertEquals(List.of("22:00~24:00 '알바'와 30분 겹쳐요. 그래도 넣을까요?"), asked);
+        assertEquals(List.of(d(17), false, 0, 0), List.of(hw.getDate(), hw.timed(), store.saves, heard));
+    }
+
+    /** 겹침을 먼저, 범위를 나중에 묻고 범위에서 취소하면 null이고 바뀌지 않는다(drag.md C2b E-PLACE-2). */
+    @Test
+    void ePlace2ScopeCancel() {
+        Task r17 = task("운동", d(17)).id("r17").series("S", Repeat.DAILY).task();
+        Task r18 = task("운동", d(18)).id("r18").series("S", Repeat.DAILY).task();
+        open("2026-11-17T10:00", r17, r18, task("알바", d(18)).kind(Kind.FIXED).at("07:00").task());
+        assertNull(tasks.placeAt(r17, d(18), 7 * 60, answer(true), scope(null)));
+        assertEquals(List.of("07:00~07:30 '알바'와 30분 겹쳐요. 그래도 넣을까요?", "범위"), asked);
+        assertEquals(List.of(d(17), false, false, 0), List.of(r17.getDate(), r17.timed(), r18.timed(), store.saves));
+    }
+
+    /** 06 T-EDIT-19의 controller 몫: 지난 날과 기간 밖은 바꾸지 않고 까닭 글, 기간 안은 기간을 그대로 두고 놓는다(drag.md C2b). */
+    @Test
+    void tEdit19BlockedDays() {
+        Task wash = task("빨래", d(17)).task();
+        Task p = task("P", d(16)).period(d(16), d(20)).task();
+        open("2026-11-17T10:00", wash, p);
+        assertEquals("지난 날에는 놓을 수 없어요", tasks.placeAt(wash, d(16), 600, answer(true), scope(null)));
+        assertEquals("지난 날에는 놓을 수 없어요", tasks.placeAt(p, d(16), 600, answer(true), scope(null)));
+        assertEquals("11/17부터 11/20까지 놓을 수 있어요", tasks.placeAt(p, d(21), 600, answer(true), scope(null)));
+        assertEquals(List.of(d(17), false, d(16), false, 0), List.of(wash.getDate(), wash.timed(), p.getDate(), p.timed(), store.saves));
+        assertEquals("11/18 10:00~10:30에 놓았어요", tasks.placeAt(p, d(18), 600, answer(true), scope(null)));
+        assertEquals(List.of(d(18), d(16), d(20)), List.of(p.getDate(), p.getStartDay(), p.getDueDate()));
+    }
+
+    /** 06 T-EDIT-21의 controller 몫: 마감이 지난 기간 할 일은 오늘과 내일 모두 글 없이 그대로다(drag.md C2b). */
+    @Test
+    void tEdit21PastDueNoText() {
+        Task q = task("Q", d(10)).period(d(10), d(16)).task();
+        open("2026-11-18T10:00", q);
+        assertNull(tasks.placeAt(q, d(18), 600, answer(true), scope(null)));
+        assertNull(tasks.placeAt(q, d(19), 600, answer(true), scope(null)));
+        assertEquals(List.of(d(10), false, d(16), List.of(), 0), List.of(q.getDate(), q.timed(), q.getDueDate(), asked, store.saves));
+    }
+
+    /** 끝낸 일은 묻지 않고 null이며 바뀌지 않는다. 지난 날이면 프로토타입 차례대로 까닭 글이 먼저다(drag.md C2b E-PLACE-5). */
+    @Test
+    void ePlace5DoneChangesNothing() {
+        Task hw = task("과제", d(17)).done(d(17)).task();
+        open("2026-11-17T10:00", hw, task("알바", d(18)).kind(Kind.FIXED).at("22:00").task());
+        assertNull(tasks.placeAt(hw, d(18), 22 * 60, answer(true), scope(EditScope.ONLY_THIS)));
+        assertEquals("지난 날에는 놓을 수 없어요", tasks.placeAt(hw, d(16), 600, answer(true), scope(EditScope.ONLY_THIS)));
+        assertEquals(List.of(d(17), false, List.of(), 0), List.of(hw.getDate(), hw.timed(), asked, store.saves));
+    }
+
+    /** 운동 11-16~11-22 매일, 시각 없음의 사본 일곱을 오늘 11-17로 연다. done이면 11-19 사본은 끝냈다. */
+    private Task[] runWeek(boolean done) {
+        Task[] week = new Task[7];
+        for (int i = 0; i < 7; i++) {
+            Tasks.Spec copy = task("운동", d(16 + i)).id("w" + i).seq(i).series("S", Repeat.DAILY);
+            week[i] = (done && i == 3 ? copy.done(d(19)) : copy).task();
+        }
+        open("2026-11-17T10:00", week);
+        return week;
+    }
+
+    /** 06 T-EDIT-20의 controller 몫: 범위를 한 번 묻고 이후 반복 모두 07:00, 되돌리면 모두 시각 없음이다(drag.md C2b). */
+    @Test
+    void tEdit20SeriesAndUndo() {
+        Task[] week = runWeek(false);
+        assertEquals("11/18 07:00~07:30에 놓았어요", tasks.placeAt(week[2], d(18), 7 * 60, answer(true), scope(EditScope.THIS_AND_AFTER)));
+        assertEquals(List.of("범위"), asked);
+        assertEquals(List.of(false, false, true, true, true, true, true), List.of(week).stream().map(Task::timed).toList());
+        tasks.undoPlace();
+        assertEquals(List.of(), List.of(week).stream().filter(Task::timed).toList());
+    }
+
+    /** 되돌리기는 놓은 사본의 날짜까지 돌리고 끝낸 사본은 그대로 둔다(drag.md C2b E-PLACE-3). */
+    @Test
+    void ePlace3UndoMovedDate() {
+        Task[] week = runWeek(true);
+        tasks.placeAt(week[2], d(20), 7 * 60, answer(true), scope(EditScope.THIS_AND_AFTER));
+        assertEquals(List.of(d(20), false, true), List.of(week[2].getDate(), week[3].timed(), week[4].timed()));
+        tasks.undoPlace();
+        assertEquals(List.of(d(18), d(19), true), List.of(week[2].getDate(), week[3].getDate(), week[3].isDone()));
+        assertEquals(List.of(), List.of(week).stream().filter(Task::timed).toList());
+    }
+
+    /** 저장에 실패하면 놓기는 null, 되돌리기는 놓은 자리 그대로이고 실패 창 이름은 O8 잠정이다(drag.md C2b E-PLACE-4). */
+    @Test
+    void ePlace4SaveFails() {
+        Task hw = task("과제", d(17)).task();
+        open("2026-11-17T10:00", hw);
+        store.failing = true;
+        assertNull(tasks.placeAt(hw, d(19), 14 * 60, answer(true), scope(null)));
+        assertEquals(List.of(d(17), false), List.of(hw.getDate(), hw.timed()));
+        store.failing = false;
+        tasks.placeAt(hw, d(19), 14 * 60, answer(true), scope(null));
+        store.failing = true;
+        tasks.undoPlace();
+        assertEquals(List.of(d(19), true), List.of(hw.getDate(), hw.timed()));
+        assertEquals(List.of("끌어 놓기 저장에 실패해서 바꾸기 전으로 돌렸어요.", "되돌리기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
     }
 }
