@@ -2,6 +2,7 @@ package planningpet.stats.view;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Graphics;
@@ -10,14 +11,17 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
+import java.awt.LayoutManager;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.time.LocalDate;
 import javax.swing.BorderFactory;
+import javax.swing.ButtonGroup;
 import javax.swing.Icon;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
 import planningpet.app.model.AppData;
 import planningpet.common.view.Card;
@@ -59,6 +63,9 @@ public final class StatsScreen extends JPanel {
     final Card trendCard = trendCard();
     final Card kindCard = kindCard();
     final Card summaryCard = summaryCard();
+    /** 머리 오른쪽의 주간과 월간 단추(D-47). 눌림은 refresh가 맞춘다. */
+    final JToggleButton weekButton = new JToggleButton("주간");
+    final JToggleButton monthButton = new JToggleButton("월간");
     private final JComponent head = head();
 
     /** 처음 기간은 이번 주다(05 통계, D-55). 값은 처음 보일 때 refresh가 채운다. */
@@ -115,6 +122,8 @@ public final class StatsScreen extends JPanel {
             // D-91: 한 주 시작을 바꾸면 보던 주의 첫날이 든 새 주로 바꾼다(06 29번 끝 줄).
             period = Period.week(period.from(), data.getWeekStart());
         }
+        weekButton.setSelected(!period.monthly());
+        monthButton.setSelected(period.monthly());
         Rate rate = stats.rate(period);
         donut.set(rate);
         doneRow.value = rate.done() + "개";
@@ -130,6 +139,7 @@ public final class StatsScreen extends JPanel {
                 stats.rate(month), stats.points(month));
         revalidate();
         repaint();
+        head.repaint();
     }
 
     /** 기간 글. 월간 "2026년 11월", 주간 "11/16 ~ 11/22". */
@@ -160,6 +170,7 @@ public final class StatsScreen extends JPanel {
     private JComponent head() {
         JPanel row = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         row.add(peek());
+        row.add(modes());
         return row;
     }
 
@@ -177,6 +188,49 @@ public final class StatsScreen extends JPanel {
         };
         c.setPreferredSize(new Dimension(64 * cat.getWidth() / cat.getHeight(), 64));
         return c;
+    }
+
+    /** 주간과 월간 단추의 흰 알약 판. 하나만 눌린다. */
+    private JPanel modes() {
+        ButtonGroup group = new ButtonGroup();
+        JPanel p = new Plate(new FlowLayout(FlowLayout.CENTER, 2, 0));
+        for (JToggleButton b : new JToggleButton[] {weekButton, monthButton}) {
+            b.setFont(Theme.bold(15));
+            b.setIcon(Icons.icon(Icons.Kind.CALENDAR, 18, Theme.ICON));
+            b.setSelectedIcon(Icons.icon(Icons.Kind.CALENDAR, 18, Color.WHITE));
+            b.setIconTextGap(7);
+            b.setBorder(BorderFactory.createEmptyBorder(8, 16, 11, 18));
+            group.add(b);
+            p.add(b);
+        }
+        weekButton.setToolTipText("한 주씩 봐요. 한 주는 설정의 한 주 시작 요일부터예요");
+        monthButton.setToolTipText("한 달씩 봐요");
+        weekButton.addActionListener(e -> setMonthly(false));
+        monthButton.addActionListener(e -> setMonthly(true));
+        return p;
+    }
+
+    /** 흰 알약 판(그림자, 흰 알파 235, 테두리 CARD_EDGE). common.view.Pill은 누르는 알약 단추라 이름을 달리했다. */
+    private static final class Plate extends JPanel {
+        Plate(LayoutManager layout) {
+            super(layout);
+            setOpaque(false);
+            setBorder(BorderFactory.createEmptyBorder(4, 5, 6, 5));
+        }
+
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            int w = getWidth() - 4;
+            int h = getHeight() - 5;
+            Card.shadow(g, 2, 1, w, h, h);
+            g.setColor(new Color(255, 255, 255, 235));
+            g.fillRoundRect(2, 1, w, h, h, h);
+            g.setColor(Theme.CARD_EDGE);
+            g.drawRoundRect(2, 1, w - 1, h - 1, h, h);
+            g.dispose();
+        }
     }
 
     /**

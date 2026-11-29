@@ -11,17 +11,22 @@ import static planningpet.schedule.model.Tasks.task;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
+import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.time.DayOfWeek;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import javax.swing.Icon;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JToggleButton;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import planningpet.app.model.AppData;
@@ -389,6 +394,20 @@ class StatsScreenTest {
         return s;
     }
 
+    /** 아이콘을 18x18 그림에 그린 점들. */
+    private static int[] dots(Icon icon) {
+        BufferedImage img = new BufferedImage(18, 18, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        icon.paintIcon(null, g, 0, 0);
+        g.dispose();
+        return Snap.pixels(img);
+    }
+
+    /** 아이콘의 다 칠한 점의 색. */
+    private static int ink(Icon icon) {
+        return Arrays.stream(dots(icon)).filter(p -> p >>> 24 == 255).findFirst().orElse(0);
+    }
+
     @Test
     void E_SHEAD_1_peekingCat() {
         BufferedImage face = new BufferedImage(128, 112, BufferedImage.TYPE_INT_ARGB);
@@ -409,5 +428,31 @@ class StatsScreenTest {
             low = img.getRGB(i % img.getWidth(), i / img.getWidth()) >>> 24 > 0 ? i / img.getWidth() : low;
         }
         return low;
+    }
+
+    private static List<Boolean> pressed(StatsScreen s) {
+        return List.of(s.weekButton.isSelected(), s.monthButton.isSelected());
+    }
+
+    @Test
+    void E_SHEAD_2_weekAndMonthButtons() {
+        StatsScreen s = head();
+        for (JToggleButton b : new JToggleButton[] {s.weekButton, s.monthButton}) {
+            assertEquals(Theme.bold(15), b.getFont());
+            assertEquals(Theme.ICON.getRGB(), ink(b.getIcon()));
+            assertEquals(Color.WHITE.getRGB(), ink(b.getSelectedIcon()));
+            assertEquals(7, b.getIconTextGap());
+            assertEquals(new Insets(8, 16, 11, 18), b.getInsets());
+        }
+        assertEquals(List.of("주간", "월간"), List.of(s.weekButton.getText(), s.monthButton.getText()));
+        assertEquals("한 주씩 봐요. 한 주는 설정의 한 주 시작 요일부터예요", s.weekButton.getToolTipText());
+        assertEquals("한 달씩 봐요", s.monthButton.getToolTipText());
+        assertEquals(List.of(true, false), pressed(s));
+        s.monthButton.doClick();
+        assertEquals(List.of(false, true), pressed(s));
+        s.shown();
+        assertEquals(List.of(true, false), pressed(s));
+        s.setMonthly(true);
+        assertEquals(List.of(false, true), pressed(s));
     }
 }
