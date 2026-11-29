@@ -459,4 +459,38 @@ class TaskControllerTest {
         assertEquals(List.of("07:00~07:30 '알바'와 30분 겹쳐요. 그래도 넣을까요?", "범위"), asked);
         assertEquals(List.of(d(17), false, false, 0), List.of(r17.getDate(), r17.timed(), r18.timed(), store.saves));
     }
+
+    /** 06 T-EDIT-19의 controller 몫: 지난 날과 기간 밖은 바꾸지 않고 까닭 글, 기간 안은 기간을 그대로 두고 놓는다(drag.md C2b). */
+    @Test
+    void tEdit19BlockedDays() {
+        Task wash = task("빨래", d(17)).task();
+        Task p = task("P", d(16)).period(d(16), d(20)).task();
+        open("2026-11-17T10:00", wash, p);
+        assertEquals("지난 날에는 놓을 수 없어요", tasks.placeAt(wash, d(16), 600, answer(true), scope(null)));
+        assertEquals("지난 날에는 놓을 수 없어요", tasks.placeAt(p, d(16), 600, answer(true), scope(null)));
+        assertEquals("11/17부터 11/20까지 놓을 수 있어요", tasks.placeAt(p, d(21), 600, answer(true), scope(null)));
+        assertEquals(List.of(d(17), false, d(16), false, 0), List.of(wash.getDate(), wash.timed(), p.getDate(), p.timed(), store.saves));
+        assertEquals("11/18 10:00~10:30에 놓았어요", tasks.placeAt(p, d(18), 600, answer(true), scope(null)));
+        assertEquals(List.of(d(18), d(16), d(20)), List.of(p.getDate(), p.getStartDay(), p.getDueDate()));
+    }
+
+    /** 06 T-EDIT-21의 controller 몫: 마감이 지난 기간 할 일은 오늘과 내일 모두 글 없이 그대로다(drag.md C2b). */
+    @Test
+    void tEdit21PastDueNoText() {
+        Task q = task("Q", d(10)).period(d(10), d(16)).task();
+        open("2026-11-18T10:00", q);
+        assertNull(tasks.placeAt(q, d(18), 600, answer(true), scope(null)));
+        assertNull(tasks.placeAt(q, d(19), 600, answer(true), scope(null)));
+        assertEquals(List.of(d(10), false, d(16), List.of(), 0), List.of(q.getDate(), q.timed(), q.getDueDate(), asked, store.saves));
+    }
+
+    /** 끝낸 일은 묻지 않고 null이며 바뀌지 않는다. 지난 날이면 프로토타입 차례대로 까닭 글이 먼저다(drag.md C2b E-PLACE-5). */
+    @Test
+    void ePlace5DoneChangesNothing() {
+        Task hw = task("과제", d(17)).done(d(17)).task();
+        open("2026-11-17T10:00", hw, task("알바", d(18)).kind(Kind.FIXED).at("22:00").task());
+        assertNull(tasks.placeAt(hw, d(18), 22 * 60, answer(true), scope(EditScope.ONLY_THIS)));
+        assertEquals("지난 날에는 놓을 수 없어요", tasks.placeAt(hw, d(16), 600, answer(true), scope(EditScope.ONLY_THIS)));
+        assertEquals(List.of(d(17), false, List.of(), 0), List.of(hw.getDate(), hw.timed(), asked, store.saves));
+    }
 }
