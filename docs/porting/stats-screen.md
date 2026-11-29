@@ -26,7 +26,7 @@
 - 아이콘 `CHECK`, `CALENDAR`, `COIN`, `PAW`와 `Images.fitBottom`, `Card.shadow`는 이미 있다. 통계는 `common.view`의 `Bar`, `StatCard`, `Pill`, `CircleButton`을 쓰지 않는다(프로토타입 통계는 막대와 알약을 따로 그린다).
 - 프로토타입 `StatsScreen` 생성자 안의 `app.watch(this::refresh)`. 화면은 앱 창을 모르고 `Main.open`이 `watch`를 건다(S5d, S10b와 같은 꼴).
 
-열린 선택과 지금 값은 [쪽 안내](../pages/stats.md)의 표에 둔다.
+열린 선택과 지금 값은 [쪽 안내](../../README.md#통계)의 표에 둔다.
 
 ## S9a. 통계 그림 아이콘 일곱
 
