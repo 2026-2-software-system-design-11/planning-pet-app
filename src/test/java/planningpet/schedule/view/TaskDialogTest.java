@@ -1,18 +1,26 @@
 package planningpet.schedule.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
+import java.awt.HeadlessException;
 import java.time.DayOfWeek;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
+import planningpet.app.model.MemoryStore;
+import planningpet.common.view.Snap;
 import planningpet.common.view.ThemeOn;
 import planningpet.common.view.Ui;
+import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
@@ -21,7 +29,23 @@ import planningpet.schedule.model.Task;
 @ExtendWith(ThemeOn.class)
 class TaskDialogTest {
     private static final String NOW = "2026-11-16T10:00";
+    private final MemoryStore store = new MemoryStore();
+    private final List<String> errors = new ArrayList<>();
     private AppData data;
+    private int closed;
+
+    /** 일정 have가 있는 앱에서 editing의 창(null이면 11-16 추가 창)을 연다. */
+    private TaskDialog open(Task editing, Task... have) {
+        data = Apps.data(NOW, have);
+        return dialog(editing);
+    }
+
+    private TaskDialog dialog(Task editing) {
+        TaskController tasks = new TaskController(data, new AppController(data, store, errors::add));
+        TaskDialog dialog = new TaskDialog(data, Apps.clock(NOW), tasks, editing, d(16));
+        dialog.close = () -> closed++;
+        return dialog;
+    }
 
     /** "대학수학" 11-16(월)부터 12-28까지 월요일 10:30, 75분의 사본 7개를 넣고 day 사본을 돌려준다. */
     private Task weekly(int month, int day) {
@@ -32,8 +56,22 @@ class TaskDialogTest {
     }
 
     @Test
-    void eTdlg1Title() {
+    void eTdlg1TitleAndWindow() {
+        TaskDialog add = open(null);
         assertEquals(List.of("일정 추가", "일정 수정"), List.of(TaskDialog.title(null), TaskDialog.title(task("과제", d(16)).task())));
+        assertThrows(HeadlessException.class, () -> add.dialog(null));
+    }
+
+    @Test
+    void eTdlg2Buttons() {
+        TaskDialog add = open(null);
+        Snap.layOut(add.panel, 700, 600);
+        int cancel = SwingUtilities.convertPoint(add.cancel, 0, 0, add.panel).x;
+        int save = SwingUtilities.convertPoint(add.save, 0, 0, add.panel).x;
+        assertEquals(List.of(true, true), List.of(cancel + add.cancel.getWidth() < save, save + add.save.getWidth() > 680));
+        assertEquals(List.of("취소", "저장"), List.of(add.cancel.getText(), add.save.getText()));
+        add.cancel.doClick();
+        assertEquals(1, closed);
     }
 
     @Test

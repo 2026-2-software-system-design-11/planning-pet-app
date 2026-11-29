@@ -1,21 +1,30 @@
 package planningpet.schedule.view;
 
+import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Dialog;
+import java.awt.FlowLayout;
+import java.awt.Window;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JRootPane;
 import planningpet.app.model.AppData;
 import planningpet.common.model.Words;
+import planningpet.common.view.Ui;
+import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Overlap;
 import planningpet.schedule.model.Task;
 
 /**
- * 일정 입력 창(05 일정 입력 창, UC-03, UC-05). 지금은 창과 목록 줄, 시각 고치기 창이 묻는 물음 창 넷(05 그 밖의 창과 알림)만 있다. 창 내용은
- * 창 없이 만들어 검사하고, 띄우는 함수는 고른 답을 07의 값으로 바꿔 controller에 넘긴다(docs/porting/task-dialog.md S4a).
+ * 일정 입력 창(05 일정 입력 창, UC-03, UC-05, UC-06). 추가와 수정에 같은 창을 쓴다. 창 내용은 창 없이 만들어 검사하고, 물음 창 넷(05 그 밖의
+ * 창과 알림)은 고른 답을 07의 값으로 바꿔 controller에 넘긴다(docs/porting/task-dialog.md S4a, S4l).
  */
 public final class TaskDialog {
     static final String OVERLAP = "시간이 겹쳐요";
@@ -24,7 +33,32 @@ public final class TaskDialog {
     static final String CLEAR = "시각 빼기";
     private static final String[] SCOPES = {"이 일정만", "이후 반복 모두", "취소"};
 
-    private TaskDialog() {
+    private final AppData data;
+    private final TaskController tasks;
+    /** 고치는 일정. 추가 창이면 null이다. */
+    private final Task editing;
+    final TaskForm form;
+    final JButton cancel = new JButton("취소");
+    final JButton save = new JButton("저장");
+    final JPanel panel = new JPanel(new BorderLayout());
+    /** 창을 닫는다. dialog가 넣는다. */
+    Runnable close = () -> { };
+
+    /** editing이 null이면 date로 여는 추가 창, 아니면 그 일정의 수정 창이다. clock은 앱 시계다. */
+    public TaskDialog(AppData data, Clock clock, TaskController tasks, Task editing, LocalDate date) {
+        this.data = data;
+        this.tasks = tasks;
+        this.editing = editing;
+        form = form(data, clock, editing, date);
+        // D-43: 오른쪽 아래에 취소, 저장 차례이고 삭제는 수정 창의 왼쪽 아래다.
+        panel.add(form.panel, BorderLayout.CENTER);
+        JPanel buttons = new JPanel(new BorderLayout());
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        right.add(cancel);
+        right.add(save);
+        buttons.add(right, BorderLayout.EAST);
+        panel.add(buttons, BorderLayout.SOUTH);
+        cancel.addActionListener(e -> close.run());
     }
 
     /** 앱의 입력 창 칸. 지금은 그때그때 앱 시계로 잰다(T-DEF-23). 반복 사본이면 반복 칸이 그 반복의 방식과 마지막 날짜를 보인다(D-42). */
@@ -41,6 +75,25 @@ public final class TaskDialog {
     /** 창 제목 줄. */
     static String title(Task editing) {
         return editing == null ? "일정 추가" : "일정 수정";
+    }
+
+    /** 창 내용을 넣는다. */
+    void into(JRootPane root) {
+        root.setContentPane(panel);
+    }
+
+    /**
+     * 창(프로토타입 open): 앱 창 owner 위의 앱 모달 창이고 앱 창 가운데다. 칸 아래 글이 늘고 줄면 크기를 다시 맞춘다. 닫기 단추는 기본대로
+     * 숨기기만 한다(계획 4절 Q5). 띄우기는 S4m이다. headless 검사는 창을 만들 수 없어 into와 단추를 본다.
+     */
+    public JDialog dialog(Window owner) {
+        JDialog d = new JDialog(owner, title(editing), Dialog.ModalityType.APPLICATION_MODAL);
+        into(d.getRootPane());
+        form.relayout = d::pack;
+        close = d::dispose;
+        d.pack();
+        d.setLocationRelativeTo(owner);
+        return d;
     }
 
     /** 겹침 물음(D-87). 넣기를 고르면 참. TaskController의 ask로 넘긴다. */
