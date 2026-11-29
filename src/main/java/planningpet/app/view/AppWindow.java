@@ -12,6 +12,7 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -69,6 +70,8 @@ public final class AppWindow {
     private final ButtonGroup navGroup = new ButtonGroup();
     /** 화면 머리 오른쪽에 자기 카드를 둔 화면의 이름(D-47). */
     private final Set<String> ownRight = new HashSet<>();
+    /** 화면 이름마다 창 바탕의 덧그림(통계의 자는 고양이). */
+    private final Map<String, BufferedImage> arts = new HashMap<>();
     private String current = "";
 
     public AppWindow(AppData data, AppController app) {
@@ -177,9 +180,16 @@ public final class AppWindow {
         }
     }
 
+    /** 그 화면일 때 창 바탕의 사이드바 아래에 art를 그린다(05 통계의 자는 고양이, docs/porting/stats-screen.md S9k). */
+    public void backdrop(String name, BufferedImage art) {
+        arts.put(name, art);
+        root.art(arts.get(current));
+    }
+
     /** 그 화면과 화면 머리, 오른쪽 카드를 보이고 그 메뉴만 고른다. model을 바꾸지 않아 알림 없이 다시 그린다(D-46). */
     public void show(String name) {
         current = name;
+        root.art(arts.get(name));
         flip(center, name);
         flip(heads, name);
         flip(rights, ownRight.contains(name) ? name : COMMON);

@@ -13,6 +13,7 @@ import java.awt.Container;
 import java.awt.Rectangle;
 import java.awt.event.MouseEvent;
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -25,6 +26,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -41,6 +43,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.DataStore;
@@ -63,6 +66,7 @@ import planningpet.pet.view.AdoptDialog;
 import planningpet.pet.view.CharacterDialog;
 import planningpet.pet.view.PetScreen;
 import planningpet.pet.view.PickDialog;
+import planningpet.reward.controller.RewardController;
 import planningpet.schedule.model.Category;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Task;
@@ -70,6 +74,8 @@ import planningpet.schedule.model.TaskDraft;
 import planningpet.schedule.view.ScheduleScreen;
 import planningpet.schedule.view.TaskRows;
 import planningpet.settings.view.SettingsScreen;
+import planningpet.stats.model.Rate;
+import planningpet.stats.view.StatsScreen;
 
 /** Main.start의 갈래. 번호는 docs/porting/main.md 2절. 지금은 11-16(월) 10:00이고, 창은 띄우지 않고 부른 차례만 적는다. */
 class MainStartTest {
@@ -403,8 +409,9 @@ class MainStartTest {
         Main.start(store(LoadResult.loaded(data), false), folder, CLOCK, shell, false);
         data.changed();
         Snap.layOut(root, 1000, 680);
+        Snap.layOut(root, 1000, 680); // 부제가 두 줄로 바뀐 머리로 다시 배치한다(창에서는 revalidate가 한다).
         MainScreen home = parts(root, MainScreen.class).get(0);
-        assertEquals("[홈, 일정관리, 나의 방, 설정] 174,92 804x564 [오늘도 계획을 세우고, 조금씩 성장해요!] 0",
+        assertEquals("[홈, 일정관리, 나의 방, 통계, 설정] 174,102 804x554 [오늘도 계획을 세우고, 조금씩 성장해요!] 0",
                 menu().stream().map(AbstractButton::getText).toList() + " "
                         + at(SwingUtilities.convertRectangle(home.getParent(), home.getBounds(), root)) + " "
                         + parts(root, JLabel.class).stream().map(JLabel::getText).filter(t -> t != null && t.startsWith("오늘도")).toList() + " "
@@ -447,7 +454,7 @@ class MainStartTest {
                 + " " + panels(settings, new ArrayList<>()).stream().filter(JPanel::isOpaque).count());
     }
 
-    /** 06 T-LIST-9(D-94)를 창 1000x680의 홈 목록으로 본다. 오늘은 11-19 09:00이다. 화면이 홈뿐이라 목록이 10 높다(S3ac 2절). */
+    /** 06 T-LIST-9(D-94)를 창 1000x680의 홈 목록으로 본다. 오늘은 11-19 09:00이다. 목록은 프로토타입과 같은 383x392다(stats-screen.md S9k). */
     @Test
     void tList9TitlesInWindow() {
         Clock at = Clock.fixed(LocalDateTime.of(2026, 11, 19, 9, 0).atZone(ZONE).toInstant(), ZONE);
@@ -461,6 +468,7 @@ class MainStartTest {
         data.setActiveKind(PetKind.CAT);
         Main.start(store(LoadResult.loaded(data), false), folder, at, shell, false);
         Snap.layOut(root, 1000, 680);
+        Snap.layOut(root, 1000, 680); // 부제가 두 줄로 바뀐 머리로 다시 배치한다(창에서는 revalidate가 한다).
         TaskRows rows = parts(root, TaskRows.class).get(0);
         List<String> got = new ArrayList<>(List.of(at(rows.getParent().getParent().getBounds())));
         for (int i : new int[] {0, 2}) {
@@ -468,7 +476,7 @@ class MainStartTest {
             got.add(((TaskRows.TitleLabel) row.getComponent(1)).shown() + " "
                     + ((JLabel) row.getComponent(3)).getText().replaceAll("<[^>]+>", "") + " " + at(row.getComponent(3).getBounds()));
         }
-        assertEquals(List.of("16,67 383x402", "졸업 작품 기획서 ~11/19까지 오늘 마감 6,33 373x15", "E사 지원서 ~11/22까지 18일에 하려던 일 6,33 373x15"),
+        assertEquals(List.of("16,67 383x392", "졸업 작품 기획서 ~11/19까지 오늘 마감 6,33 373x15", "E사 지원서 ~11/22까지 18일에 하려던 일 6,33 373x15"),
                 got);
     }
 
@@ -489,7 +497,7 @@ class MainStartTest {
         TaskRows rows = parts(schedule, TaskRows.class).get(0);
         menu().get(1).doClick();
         schedule.move(schedule.weekStart());
-        assertEquals("[홈, 일정관리, 나의 방, 설정] [내 일정을 한눈에 확인하고, 체계적으로 관리해요!] 1 "
+        assertEquals("[홈, 일정관리, 나의 방, 통계, 설정] [내 일정을 한눈에 확인하고, 체계적으로 관리해요!] 1 "
                 + "[<html><div style='width:150px'>이번 주 남은 날의 시각 없는 할 일이 1개 있어. 자동 배치를 눌러 볼래?</div></html>] 0",
                 menu().stream().map(AbstractButton::getText).toList() + " "
                         + parts(root, JLabel.class).stream().map(JLabel::getText).filter(t -> t != null && t.startsWith("내 일정")).toList() + " "
@@ -534,7 +542,7 @@ class MainStartTest {
     void eMain25RoomAttached() {
         Main.start(store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, false);
         menu().get(2).doClick();
-        assertEquals("[홈, 일정관리, 나의 방, 설정] [나만의 공간을 꾸미고, 반려동물과 함께 시간을 보내요!] [보유 포인트 0P, 방 꾸미기 만족도 0%, "
+        assertEquals("[홈, 일정관리, 나의 방, 통계, 설정] [나만의 공간을 꾸미고, 반려동물과 함께 시간을 보내요!] [보유 포인트 0P, 방 꾸미기 만족도 0%, "
                 + "배치 아이템 0 / 13] true", menu().stream().map(AbstractButton::getText).toList() + " "
                         + parts(root, JLabel.class).stream().map(JLabel::getText).filter(t -> t != null && t.startsWith("나만의")).toList() + " "
                         + stats() + " " + seen(parts(root, PetScreen.class).get(0)));
@@ -572,5 +580,50 @@ class MainStartTest {
         Main.start(store(LoadResult.loaded(data), false), folder, CLOCK, shell, false);
         parts(root, JButton.class).stream().filter(b -> "펫 데려오기".equals(b.getToolTipText())).findFirst().orElseThrow().doClick(0);
         assertEquals("데려오기 창 강아지 데려오기 1", calls.get(calls.size() - 1) + " " + data.getPets().size());
+    }
+
+    /** 창 1000x680의 사이드바 아래(글이 없는 자리) 픽셀. */
+    private int[] sideBottom() {
+        Snap.layOut(root, 1000, 680);
+        return Snap.paint(root, 1000, 680).getRGB(0, 560, 160, 120, null, 0, 160);
+    }
+
+    /** 통계가 메뉴 "나의 방"과 "설정" 사이에 붙고, 고르면 머리 오른쪽이 기간 단추 줄이다(docs/porting/stats-screen.md S9k E-MAIN-29). */
+    @Test
+    void eMain29StatsAttached() {
+        Main.start(store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, false);
+        menu().get(3).doClick();
+        StatsScreen stats = parts(root, StatsScreen.class).get(0);
+        assertEquals("[홈, 일정관리, 나의 방, 통계, 설정] [나의 계획 실천과 일정 완료 추이를 한눈에 확인해요!] [] true true",
+                menu().stream().map(AbstractButton::getText).toList() + " "
+                        + parts(root, JLabel.class).stream().map(JLabel::getText).filter(t -> t != null && t.startsWith("나의 계획")).toList() + " "
+                        + stats() + " " + seen(stats) + " " + seen(stats.headControls()));
+    }
+
+    /** 06 T-STAT-8의 화면 몫: 오늘 남은 할 일을 끝내면 데이터 변경 알림으로 도넛이 2 / 2, 100%다(stats-screen.md S9k E-MAIN-30). */
+    @Test
+    void eMain30StatsRefreshes() throws ReflectiveOperationException {
+        AppData data = Apps.data("2026-11-16T10:00", task("보고서", d(16)).id("a").done(d(16)).task(), task("운동", d(16)).id("b").task());
+        DataStore store = store(LoadResult.loaded(data), false);
+        Main.start(store, folder, CLOCK, shell, false);
+        menu().get(3).doClick();
+        new RewardController(data, new AppController(data, store, t -> { })).complete(data.getBook().getTasks().get(1));
+        JComponent donut = parts(root, JComponent.class).stream().filter(c -> c.getClass().getSimpleName().equals("Donut")).findFirst().orElseThrow();
+        Field rate = donut.getClass().getDeclaredField("rate");
+        rate.setAccessible(true);
+        Rate got = (Rate) rate.get(donut);
+        assertEquals("2 / 2 100%", got.done() + " / " + got.total() + " " + got.percent() + "%");
+    }
+
+    /** 통계일 때만 사이드바 아래가 자는 고양이(바깥 방석 색)이고 홈으로 돌아가면 처음과 같다(stats-screen.md S9k E-MAIN-31). */
+    @Test
+    void eMain31SleepingCatOnStats() {
+        Main.start(store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, false);
+        int[] home = sideBottom();
+        menu().get(3).doClick();
+        int[] stats = sideBottom();
+        menu().get(0).doClick();
+        assertEquals("9CC9EA false true", Integer.toHexString(stats[(667 - 560) * 160 + 71] & 0xFFFFFF).toUpperCase() + " "
+                + Arrays.equals(home, stats) + " " + Arrays.equals(home, sideBottom()));
     }
 }
