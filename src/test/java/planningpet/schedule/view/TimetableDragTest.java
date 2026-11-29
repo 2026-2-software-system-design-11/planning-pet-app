@@ -1,7 +1,9 @@
 package planningpet.schedule.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 import static planningpet.schedule.view.TimetablePanelTest.over;
@@ -57,6 +59,17 @@ class TimetableDragTest {
         panel.drag(null);
         assertEquals(List.of(), panel.dimmed());
         assertNull(panel.dragText());
+    }
+
+    /** 다음 줄을 끌기 시작하면 놓은 자리 옆 글 상자가 바로 닫힌다. 끌기를 끝낼 때는 닫지 않는다. */
+    @Test
+    void eTdrag6DragStartClosesNote() {
+        TimetablePanel panel = panel("2026-11-17T10:00", p);
+        panel.note.open("지난 날에는 놓을 수 없어요", null, 300, 500, 250, null);
+        panel.drag(null);
+        assertTrue(panel.note.isVisible() && panel.note.timer.isRunning());
+        panel.drag(p);
+        assertFalse(panel.note.isVisible() || panel.note.timer.isRunning());
     }
 
     @Test

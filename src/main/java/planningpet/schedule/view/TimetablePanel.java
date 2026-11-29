@@ -173,10 +173,13 @@ public final class TimetablePanel extends JComponent {
         return out ? null : new Spot(monday.plusDays((p.x - GUTTER) / w), p.y * 60 / HOUR);
     }
 
-    /** D-99: 끌기를 시작하거나(t) 끝낸다(null). 끄는 동안 놓을 수 없는 날을 흐린다. */
+    /** D-99: 끌기를 시작하거나(t) 끝낸다(null). 끄는 동안 놓을 수 없는 날을 흐린다. 끌기를 시작하면 글 상자를 닫는다. */
     void drag(Task t) {
         dragging = t;
         dragSpot = null;
+        if (t != null) {
+            note.close();
+        }
         repaint();
     }
 
