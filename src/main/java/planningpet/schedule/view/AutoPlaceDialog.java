@@ -99,8 +99,11 @@ public final class AutoPlaceDialog {
      */
     public static AutoPlaceDialog of(AppData data, LocalDate weekStart, LocalDateTime now, TaskController tasks, Consumer<List<Task>> shown) {
         return new AutoPlaceDialog(data, weekStart, now, p -> {
-            tasks.applyPlacement(p);
-            shown.accept(p.placed().stream().map(Placement.Placed::task).toList());
+            // 프로토타입과 일부러 다름(E-APD-8): 저장에 실패해 되돌린 일은 시각이 없어 내리기와 진하게 보이기를 건너뛰고 닫는다(O2, 05, 06이
+            // 정하지 않음, 페르소나 투표 전 잠정).
+            if (tasks.applyPlacement(p)) {
+                shown.accept(p.placed().stream().map(Placement.Placed::task).toList());
+            }
         });
     }
 

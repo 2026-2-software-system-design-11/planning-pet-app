@@ -104,10 +104,10 @@ public final class TaskController {
 
     /**
      * UC-11, 06 18번 적용(seq-uc11). 놓은 일마다 날짜를 놓은 날로 옮기고 시작 시각을 넣는다. 걸리는 시간, 기간 첫날, 마감은 그대로다(D-65).
-     * 놓지 못한 일은 바꾸지 않는다. change 하나로 저장한다. 펫은 말하지 않는다(프로토타입 applyPlacement).
+     * 놓지 못한 일은 바꾸지 않는다. change 하나로 저장한다. 저장했으면 참이고, 저장에 실패해 되돌렸으면 거짓이다(O2). 펫은 말하지 않는다.
      */
-    public void applyPlacement(Placement p) {
-        app.change(AUTO_PLACE, () -> p.placed().forEach(x -> data.getBook().placeAt(x.task(), x.day(),
+    public boolean applyPlacement(Placement p) {
+        return app.change(AUTO_PLACE, () -> p.placed().forEach(x -> data.getBook().placeAt(x.task(), x.day(),
                 x.start().getHour() * 60 + x.start().getMinute(), EditScope.ONLY_THIS)));
     }
 }
