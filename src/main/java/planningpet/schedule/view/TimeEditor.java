@@ -9,6 +9,7 @@ import java.util.function.BiPredicate;
 import java.util.function.Function;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JSpinner;
@@ -23,10 +24,12 @@ import planningpet.schedule.model.FieldError;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
+import planningpet.schedule.model.Typed;
 
 /**
  * 시각 고치기 창(05 시각 고치기 창, D-32, UC-05). 시작 시각과 걸리는 시간만 고친다. 창 내용은 창 없이 만들어 검사하고, 띄우기는
- * S5f다(docs/porting/schedule.md S5e). 쳐 넣은 글 읽기(C1)의 칸 아래 글은 두지 않아 두 칸은 Swing 기본 편집기다.
+ * S5f다(docs/porting/schedule.md S5e). 두 칸에 쳐 넣은 글은 TypedField로 읽어 그 칸 묶음 바로 아래에 글을 보인다(D-98,
+ * docs/porting/typed.md C1f).
  */
 public final class TimeEditor {
     private static final List<String> FIELDS = List.of("시작 시각", "걸리는 시간");
@@ -39,6 +42,11 @@ public final class TimeEditor {
     /** 다음 날 새벽 값이면 칸 옆에 실제 날과 시각 "(토 01:30)"(D-77). */
     final JLabel realTime = new JLabel();
     final JSpinner minutes;
+    /** 두 칸에 쳐 넣은 글을 읽어 칸 묶음 바로 아래에 따로 글을 보인다(D-98). */
+    final TypedField typedStart;
+    final TypedField typedMinutes;
+    /** 칸 아래 글이 늘거나 줄면 창 크기를 다시 맞춘다. 띄우는 쪽(S5f)이 넣는다. */
+    Runnable relayout = () -> { };
     final JLabel error = new JLabel(" ");
     final JButton clear = new JButton("시각 빼기");
     final JButton cancel = new JButton("취소");
@@ -46,7 +54,7 @@ public final class TimeEditor {
     final Card panel = new Card(new BorderLayout(0, 6), Theme.BUBBLE_RADIUS);
     /** 창을 연 목록의 날. 시각 없는 기간 할 일에 시각을 정하면 날짜가 이 날로 옮겨진다(D-65). */
     final LocalDate day;
-    /** 실제 시각 글의 날. 시간표에 놓인 일은 그 날짜, 아니면 창을 연 날이다. */
+    /** 실제 시각 글의 날. 시간표에 놓인 일은 그 날짜, 아니면 창을 연 날이다. "밤 4시"로 읽으면 저장 값은 그 다음 날이다(D-98). */
     private final LocalDate base;
     /** 저장을 눌러 빨간 글을 채운 적이 있는지. */
     private boolean checked;
@@ -79,7 +87,14 @@ public final class TimeEditor {
         base = placed ? task.getDate() : day;
         realTime.setText(Times.real(base, from));
         minutes = Ui.minutes(task.getDurationMinutes());
-        start.addChangeListener(e -> realTime.setText(Times.real(base, Times.minuteOf(start.getValue()))));
+        typedMinutes = new TypedField(minutes, Typed::minutes, m -> m, () -> relayout.run());
+        typedStart = new TypedField(start, x -> Typed.start(x, base, task.period() ? task.getDueDate() : null), Times::value,
+                () -> relayout.run());
+        // 값이 바뀌면 실제 시각 글을 고치고, 그만큼 칸 묶음 폭이 바뀌니 칸 아래 글을 그 폭으로 다시 접는다(05 시각 고치기 창 1번).
+        start.addChangeListener(e -> {
+            realTime.setText(Times.real(base, Times.minuteOf(start.getValue())));
+            typedStart.refold();
+        });
         error.setForeground(Theme.SUNDAY);
         error.setFont(Theme.font(12));
         panel.setBorder(BorderFactory.createEmptyBorder(12, 14, 12, 14));
@@ -87,8 +102,12 @@ public final class TimeEditor {
         JPanel fields = new JPanel(new BorderLayout(0, 4));
         fields.add(new JLabel("<html><b>" + Ui.esc(task.getTitle()) + "</b></html>"), BorderLayout.NORTH);
         JPanel row = new JPanel(new BorderLayout(12, 0));
-        row.add(Ui.flow(new JLabel("시작 시각"), start, realTime), BorderLayout.WEST);
-        row.add(Ui.flow(new JLabel("걸리는 시간"), minutes, new JLabel("분")), BorderLayout.CENTER);
+        JPanel startRow = Ui.flow(new JLabel("시작 시각"), start, realTime);
+        typedStart.wrap = () -> startRow.getPreferredSize().width;
+        row.add(column(startRow, typedStart.notice), BorderLayout.WEST);
+        JPanel minutesRow = Ui.flow(new JLabel("걸리는 시간"), minutes, new JLabel("분"));
+        typedMinutes.wrap = () -> minutesRow.getPreferredSize().width;
+        row.add(column(minutesRow, typedMinutes.notice), BorderLayout.CENTER);
         fields.add(row, BorderLayout.CENTER);
         panel.add(fields, BorderLayout.NORTH);
         panel.add(error, BorderLayout.CENTER);
@@ -103,6 +122,14 @@ public final class TimeEditor {
         for (JSpinner s : new JSpinner[] {start, minutes}) {
             s.addChangeListener(e -> recheck());
         }
+    }
+
+    /** 칸 묶음과 그 바로 아래 글. 묶음은 위에 붙는다. */
+    private static JPanel column(JComponent fields, JLabel notice) {
+        JPanel p = new JPanel(new BorderLayout(0, 2));
+        p.add(fields, BorderLayout.NORTH);
+        p.add(notice, BorderLayout.CENTER);
+        return p;
     }
 
     /**

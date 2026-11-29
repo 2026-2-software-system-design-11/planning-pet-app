@@ -11,12 +11,14 @@ import static planningpet.schedule.model.Tasks.task;
 import java.awt.BorderLayout;
 import java.awt.Container;
 import java.awt.Insets;
+import java.text.ParseException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JLabel;
+import javax.swing.JSpinner;
 import org.junit.jupiter.api.Test;
 import planningpet.common.view.Theme;
 import planningpet.schedule.model.EditScope;
@@ -25,7 +27,7 @@ import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
 
-/** 시각 고치기 창 내용. 번호는 docs/porting/schedule.md S5e 2절. 오늘은 11-18(수)이고 창은 띄우지 않는다. */
+/** 시각 고치기 창 내용. 번호는 docs/porting/schedule.md S5e 2절과 typed.md C1f 2절. 오늘은 11-18(수)이고 창은 띄우지 않는다. */
 class TimeEditorTest {
     private static final LocalDateTime NOW = LocalDateTime.parse("2026-11-18T15:23");
 
@@ -56,6 +58,18 @@ class TimeEditorTest {
     /** 시작 칸의 글, 걸리는 시간, 실제 시각 글. */
     private static List<Object> values(TimeEditor e) {
         return List.of(e.start.getValue(), e.minutes.getValue(), e.realTime.getText());
+    }
+
+    /** 칸 글을 바꾸고 칸을 벗어날 때처럼 확정한다. 받지 않으면 false다. */
+    private static boolean type(JSpinner s, String text) {
+        JSpinner.DefaultEditor editor = (JSpinner.DefaultEditor) s.getEditor();
+        editor.getTextField().setText(text);
+        try {
+            editor.getTextField().commitEdit();
+            return true;
+        } catch (ParseException x) {
+            return false;
+        }
     }
 
     @Test
@@ -206,5 +220,23 @@ class TimeEditorTest {
         e.start.setValue("03:35(다음 날)");
         assertEquals(TaskDraft.END_PROBLEM, e.error.getText());
         assertEquals(List.of(), calls);
+    }
+
+    @Test
+    void eTed15NoticesUnderGroups() {
+        TimeEditor e = open(task("운동", d(18)).at("10:00").task(), d(18));
+        Container fields = (Container) layout(e.panel).getLayoutComponent(BorderLayout.NORTH);
+        Container row = (Container) layout(fields).getLayoutComponent(BorderLayout.CENTER);
+        assertSame(e.typedStart.notice.getParent(), layout(row).getLayoutComponent(BorderLayout.WEST));
+        assertSame(e.typedMinutes.notice.getParent(), layout(row).getLayoutComponent(BorderLayout.CENTER));
+        assertSame(e.start.getParent(), layout(e.typedStart.notice.getParent()).getLayoutComponent(BorderLayout.NORTH));
+        assertSame(e.minutes.getParent(), layout(e.typedMinutes.notice.getParent()).getLayoutComponent(BorderLayout.NORTH));
+        for (TypedField t : List.of(e.typedStart, e.typedMinutes)) {
+            assertSame(t.notice, layout(t.notice.getParent()).getLayoutComponent(BorderLayout.CENTER));
+            assertEquals(List.of(2, false), List.of(layout(t.notice.getParent()).getVgap(), t.notice.isVisible()));
+        }
+        assertTrue(type(e.minutes, "27"));
+        assertEquals(List.of(25, "5분 단위로 맞췄어요(25분)", Theme.INK_DIM, false), List.of(e.minutes.getValue(),
+                e.typedMinutes.notice.getText(), e.typedMinutes.notice.getForeground(), e.typedStart.notice.isVisible()));
     }
 }
