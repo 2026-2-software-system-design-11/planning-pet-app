@@ -5,6 +5,7 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
@@ -19,7 +20,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.stream.IntStream;
 import javax.swing.JComponent;
+import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import planningpet.app.model.AppData;
@@ -29,11 +32,12 @@ import planningpet.reward.controller.RewardController;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Slot;
 import planningpet.schedule.model.Task;
+import planningpet.schedule.model.TaskBook;
 import planningpet.schedule.model.TimetableLayout;
 
 /**
  * 일정관리의 일주일 시간표(07, 05 일정관리). 0시부터 다음 날 4시(28:00)까지 그린다(D-77). 옮기는 몫은 docs/porting/schedule.md
- * S5b, S5c2(누르기), S5d(자동 배치 뒤 진하게 보이기). 끌어 놓기는 C2다.
+ * S5b, S5c2(누르기), S5d(자동 배치 뒤 진하게 보이기)와 docs/porting/drag.md C2d(끄는 동안). 놓기와 놓은 뒤는 C2의 다른 몫이다.
  */
 public final class TimetablePanel extends JComponent {
     /** 한 시간의 높이. */
@@ -46,6 +50,8 @@ public final class TimetablePanel extends JComponent {
     private static final Color NIGHT = new Color(0x1B, 0x22, 0x38, 14);
     /** 놓인 블록을 진하게 그리는 시간(D-89). */
     public static final int FLASH_MILLIS = 2000;
+    /** 끄는 동안 굴리는 보이는 칸 위, 아래 끝 띠의 폭(px). */
+    static final int EDGE = 30;
     private final AppData data;
     /** 보이는 주의 첫날(D-91). 일정관리 화면(S5c)이 주를 옮길 때 정한다. */
     LocalDate monday;
@@ -59,6 +65,15 @@ public final class TimetablePanel extends JComponent {
     private Timer flashTimer;
     /** 놓은 자리 옆 글 상자(D-99, docs/porting/drag.md C2c). */
     final DropNote note = new DropNote();
+    /** D-99: 끄는 중인 일(끌지 않으면 null)과 따라오는 상자의 자리(시간표 밖이면 null). */
+    private Task dragging;
+    private Spot dragSpot;
+    /** 굴리다 남은 1px 아래 양. */
+    private double rollRest;
+
+    /** 시간표의 한 자리: 날짜와 앱 하루의 분(D-77). */
+    record Spot(LocalDate day, int minute) {
+    }
 
     /**
      * 체크 칸은 reward의 complete와 uncomplete를 부르고, 두 번 누르기와 오른쪽 버튼 메뉴는 onEdit, onDelete에 알린다. 여는 창은
@@ -151,6 +166,98 @@ public final class TimetablePanel extends JComponent {
         return boxes;
     }
 
+    /** 시간표 좌표 p의 날짜와 분. 날 칸 밖이면 null. */
+    Spot spotAt(Point p) {
+        int w = (getWidth() - GUTTER) / 7;
+        boolean out = w <= 0 || p.x < GUTTER || p.x >= GUTTER + 7 * w || p.y < 0 || p.y >= getHeight();
+        return out ? null : new Spot(monday.plusDays((p.x - GUTTER) / w), p.y * 60 / HOUR);
+    }
+
+    /** D-99: 끌기를 시작하거나(t) 끝낸다(null). 끄는 동안 놓을 수 없는 날을 흐린다. 끌기를 시작하면 글 상자를 닫는다. */
+    void drag(Task t) {
+        dragging = t;
+        dragSpot = null;
+        if (t != null) {
+            note.close();
+        }
+        repaint();
+    }
+
+    /** D-99: 상자를 시간표 좌표 p로 옮긴다(p가 null이거나 시간표 밖이면 상자가 없다). 그 자리에 놓을 수 없으면 true. */
+    boolean dragTo(Point p) {
+        dragSpot = p == null ? null : spotAt(p);
+        repaint();
+        return dragSpot != null && blocked(dragging, dragSpot.day()) != null;
+    }
+
+    /** 따라오는 상자의 글: 놓을 시각("14:00~14:30")이나 까닭("지난 날"). 상자가 없으면 null. */
+    String dragText() {
+        if (dragging == null || dragSpot == null) {
+            return null;
+        }
+        String why = blocked(dragging, dragSpot.day());
+        int start = data.getBook().dropStart(dragSpot.minute(), dragging.getDurationMinutes());
+        return why != null ? why : TaskBook.span(start, start + dragging.getDurationMinutes());
+    }
+
+    /**
+     * 끄는 동안 상자에 보이는 까닭(05 일정관리 "끌어 놓기"). 놓을 수 있는 날이면 null. 07에 없어 앱의 오늘과 dropRange로 만든다
+     * (drag.md 머리). 프로토타입은 TaskController.blocked였다.
+     */
+    private String blocked(Task t, LocalDate day) {
+        LocalDate today = data.today();
+        if (day.isBefore(today)) {
+            return "지난 날";
+        }
+        List<LocalDate> range = data.getBook().dropRange(t, today);
+        LocalDate last = range.size() > 1 ? range.get(1) : null;
+        return day.isBefore(range.get(0)) || last != null && day.isAfter(last) ? md(range.get(0)) + "~" + md(last) + "만 돼요"
+                : null;
+    }
+
+    private static String md(LocalDate d) {
+        return d.getMonthValue() + "/" + d.getDayOfMonth();
+    }
+
+    /** 끄는 동안 흐리게 그리는 날(놓을 수 없는 날). 보이는 주의 차례다. */
+    List<LocalDate> dimmed() {
+        return dragging == null ? List.of()
+                : IntStream.range(0, 7).mapToObj(monday::plusDays).filter(d -> blocked(dragging, d) != null).toList();
+    }
+
+    /**
+     * D-99: 끄는 동안 보이는 칸 높이 height에서 마우스 높이 y일 때 굴리는 빠르기(1초에 몇 분, 아래로 +, 위로 -). 끝 띠 안쪽 경계에서
+     * 60분, 끝에서 240분이고 그 사이는 끝에 가까울수록 빠르다. 끝 밖(머리줄 위, 시간표 아래 밖)은 240분이다.
+     */
+    static double rollSpeed(int y, int height) {
+        int d = y < EDGE ? EDGE - y : y > height - EDGE ? y - (height - EDGE) : 0;
+        return d == 0 ? 0 : (y < EDGE ? -1 : 1) * (60 + 180.0 * Math.min(d, EDGE) / EDGE);
+    }
+
+    /**
+     * 끄는 동안 마우스가 보이는 칸 좌표 inView에 millis 동안 있었으면 굴리고, 그 자리의 시간표 좌표(보이는 칸 밖이면 null)를 돌려준다.
+     * 마우스가 시간표(시각 글 칸 포함)의 가로 범위 밖(목록 위)이면 굴리지 않는다.
+     */
+    Point roll(Point inView, int millis) {
+        JViewport view = (JViewport) getParent();
+        if (inView.x >= 0 && inView.x < view.getWidth()) {
+            rollRest += rollSpeed(inView.y, view.getHeight()) * HOUR / 60 * millis / 1000;
+        } else {
+            rollRest = 0;
+        }
+        int step = (int) rollRest;
+        rollRest -= step;
+        int y = view.getViewPosition().y + step;
+        view.setViewPosition(new Point(0, Math.max(0, Math.min(getHeight() - view.getHeight(), y))));
+        Point p = new Point(inView.x + view.getViewPosition().x, inView.y + view.getViewPosition().y);
+        return getVisibleRect().contains(p) ? p : null;
+    }
+
+    /** 따라오는 상자의 크기: 날 칸 폭과 걸리는 시간만 한 높이. */
+    Dimension boxSize(Task t) {
+        return new Dimension((getWidth() - GUTTER) / 7 - 2, Math.max(t.getDurationMinutes() * HOUR / 60, 16));
+    }
+
     /** 자리 e의 블록. 겹치면 나중에 그린(위에 있는) 것이다. 없으면 null. */
     private Task at(MouseEvent e) {
         Task hit = null;
@@ -237,7 +344,34 @@ public final class TimetablePanel extends JComponent {
                 block(g, r, t, slots.get(t));
             }
         }
+        paintDrag(g, day);
         g.dispose();
+    }
+
+    /** D-99: 놓을 수 없는 날을 회색으로 흐리고, 놓일 자리에 반투명 상자와 글을 그린다(놓을 수 없으면 회색 상자와 까닭). */
+    private void paintDrag(Graphics2D g, int day) {
+        if (dragging == null) {
+            return;
+        }
+        g.setColor(new Color(0x8A, 0x96, 0xA0, 70));
+        for (LocalDate d : dimmed()) {
+            g.fillRect(GUTTER + (int) (d.toEpochDay() - monday.toEpochDay()) * day, 0, day, getHeight());
+        }
+        String text = dragText();
+        if (text == null) {
+            return;
+        }
+        boolean blocked = blocked(dragging, dragSpot.day()) != null;
+        int start = data.getBook().dropStart(dragSpot.minute(), dragging.getDurationMinutes());
+        Rectangle r = new Rectangle(GUTTER + (int) (dragSpot.day().toEpochDay() - monday.toEpochDay()) * day + 1,
+                start * HOUR / 60, day - 2, Math.max(dragging.getDurationMinutes() * HOUR / 60, 16));
+        g.setColor(blocked ? new Color(0xB0, 0xB8, 0xC0, 150) : new Color(0xC7, 0xF0, 0xE4, 170));
+        g.fillRoundRect(r.x, r.y, r.width, r.height, 10, 10);
+        g.setColor(blocked ? Theme.INK_DIM : Theme.MINT_DEEP);
+        g.drawRoundRect(r.x, r.y, r.width - 1, r.height - 1, 10, 10);
+        g.setColor(blocked ? Theme.INK_SUB : Theme.INK);
+        g.setFont(Theme.font(11));
+        g.drawString(text, r.x + 4, r.y + 13);
     }
 
     /** 블록 하나: 바탕과 테두리(D-44, 진하게 보이는 중이면 D-89), 체크 칸(D-35), 제목과 끝낸 일의 취소선. 좁은 블록을 적는다(D-87). */

@@ -1,5 +1,6 @@
 package planningpet.stats.view;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -10,31 +11,49 @@ import static planningpet.schedule.model.Tasks.task;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.FontMetrics;
+import java.awt.Graphics2D;
+import java.awt.Insets;
 import java.awt.Rectangle;
+import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.time.DayOfWeek;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import javax.swing.AbstractButton;
+import javax.swing.Icon;
+import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JToggleButton;
+import javax.swing.SwingConstants;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
+import planningpet.app.model.MemoryStore;
+import planningpet.app.controller.AppController;
+import planningpet.app.view.AppWindow;
 import planningpet.common.view.Card;
+import planningpet.common.view.Input;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
+import planningpet.pet.model.PetKind;
+import planningpet.pet.model.WearId;
+import planningpet.pet.view.PetArt;
 import planningpet.schedule.model.Category;
 import planningpet.schedule.model.Task;
 import planningpet.stats.model.Period;
 import planningpet.stats.model.Rate;
 import planningpet.stats.model.Stats;
 
-/** 통계 화면. 번호는 docs/porting/stats-screen.md S9h, S9i 2절. 그림을 견주지 않고 배치, 글, 점 색, 부품이 받은 값을 본다. */
+/** 통계 화면. 번호는 docs/porting/stats-screen.md S9h, S9i, S9j 2절. 그림을 견주지 않고 배치, 글, 점 색, 부품이 받은 값을 본다. */
 @ExtendWith(ThemeOn.class)
 class StatsScreenTest {
     /** 일정 tasks가 있는 앱 데이터의 화면. 지금은 11-17(화) 12:00, 한 주 시작 월요일이다. 값은 refresh 뒤에 들어간다. */
@@ -374,5 +393,189 @@ class StatsScreenTest {
         s.step(3);
         s.shown();
         assertEquals("11/16 ~ 11/22", text(s));
+    }
+
+    /** 머리 오른쪽을 알맞은 크기(516x64)로 배치한 화면. 값은 refresh로 넣는다. */
+    private static StatsScreen head(Task... tasks) {
+        StatsScreen s = open(tasks);
+        s.refresh();
+        Snap.layOut(s.headControls(), 516, 64);
+        return s;
+    }
+
+    /** 단추의 (5, 5)를 왼쪽 단추로 한 번 누르고 뗀다. */
+    private static void press(AbstractButton b) {
+        Input.mouse(b, MouseEvent.MOUSE_PRESSED);
+        Input.mouse(b, MouseEvent.MOUSE_RELEASED);
+    }
+
+    /** 아이콘을 18x18 그림에 그린 점들. */
+    private static int[] dots(Icon icon) {
+        BufferedImage img = new BufferedImage(18, 18, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        icon.paintIcon(null, g, 0, 0);
+        g.dispose();
+        return Snap.pixels(img);
+    }
+
+    /** 아이콘의 다 칠한 점의 색. */
+    private static int ink(Icon icon) {
+        return Arrays.stream(dots(icon)).filter(p -> p >>> 24 == 255).findFirst().orElse(0);
+    }
+
+    @Test
+    void E_SHEAD_1_peekingCat() {
+        BufferedImage face = new BufferedImage(128, 112, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = face.createGraphics();
+        PetArt.drawFace(g, PetKind.CAT, Set.of(WearId.BASIC_NECKLACE), 64, 60, 112);
+        g.dispose();
+        assertArrayEquals(Snap.pixels(face), Snap.pixels(StatsArt.PEEK_CAT));
+        JComponent peek = (JComponent) head().headControls().getComponent(0);
+        assertEquals(new Dimension(73, 64), peek.getSize());
+        // 상자가 36 높아지면 그림의 가장 아랫점도 36 내려간다(그림을 상자 아래에 붙임).
+        assertEquals(lowest(Snap.paint(peek, 73, 64)) + 36, lowest(Snap.paint(peek, 73, 100)));
+    }
+
+    /** 그림에서 칠한 점이 있는 가장 아래 줄. */
+    private static int lowest(BufferedImage img) {
+        int low = -1;
+        for (int i = 0; i < img.getWidth() * img.getHeight(); i++) {
+            low = img.getRGB(i % img.getWidth(), i / img.getWidth()) >>> 24 > 0 ? i / img.getWidth() : low;
+        }
+        return low;
+    }
+
+    private static List<Boolean> pressed(StatsScreen s) {
+        return List.of(s.weekButton.isSelected(), s.monthButton.isSelected());
+    }
+
+    @Test
+    void E_SHEAD_2_weekAndMonthButtons() {
+        StatsScreen s = head();
+        for (JToggleButton b : new JToggleButton[] {s.weekButton, s.monthButton}) {
+            assertEquals(Theme.bold(15), b.getFont());
+            assertEquals(Theme.ICON.getRGB(), ink(b.getIcon()));
+            assertEquals(Color.WHITE.getRGB(), ink(b.getSelectedIcon()));
+            assertEquals(7, b.getIconTextGap());
+            assertEquals(new Insets(8, 16, 11, 18), b.getInsets());
+        }
+        assertEquals(List.of("주간", "월간"), List.of(s.weekButton.getText(), s.monthButton.getText()));
+        assertEquals("한 주씩 봐요. 한 주는 설정의 한 주 시작 요일부터예요", s.weekButton.getToolTipText());
+        assertEquals("한 달씩 봐요", s.monthButton.getToolTipText());
+        assertEquals(List.of(true, false), pressed(s));
+        s.monthButton.doClick();
+        assertEquals(List.of(false, true), pressed(s));
+        s.shown();
+        assertEquals(List.of(true, false), pressed(s));
+        s.setMonthly(true);
+        assertEquals(List.of(false, true), pressed(s));
+    }
+
+    @Test
+    void E_SHEAD_3_arrowButtons() {
+        StatsScreen s = head();
+        JButton[] arrows = {s.prevButton, s.nextButton};
+        StatsArt.Kind[] kinds = {StatsArt.Kind.LEFT, StatsArt.Kind.RIGHT};
+        String[] names = {"이전 기간", "다음 기간"};
+        for (int i = 0; i < 2; i++) {
+            assertArrayEquals(dots(StatsArt.icon(kinds[i], 18, Theme.ICON)), dots(arrows[i].getIcon()));
+            assertEquals(18, arrows[i].getIcon().getIconWidth());
+            assertEquals(new Insets(8, 9, 11, 9), arrows[i].getInsets());
+            assertEquals(names[i], arrows[i].getToolTipText());
+            assertEquals(names[i], arrows[i].getAccessibleContext().getAccessibleName());
+        }
+        press(s.prevButton);
+        assertEquals("11/9 ~ 11/15", text(s));
+        press(s.nextButton);
+        press(s.nextButton);
+        assertEquals("11/23 ~ 11/29", text(s));
+    }
+
+    @Test
+    void E_SHEAD_4_periodText() {
+        StatsScreen s = head();
+        JLabel l = s.periodLabel;
+        assertEquals(Theme.heavy(17), l.getFont());
+        assertEquals(Theme.INK, l.getForeground());
+        assertEquals(SwingConstants.CENTER, l.getHorizontalAlignment());
+        FontMetrics fm = l.getFontMetrics(l.getFont());
+        Dimension size = new Dimension(Math.max(fm.stringWidth("2026년 12월"), fm.stringWidth("12/21 ~ 12/27")) + 20, 38);
+        assertEquals(List.of("11/16 ~ 11/22", "기간 11/16 ~ 11/22", size),
+                List.of(l.getText(), l.getAccessibleContext().getAccessibleName(), l.getPreferredSize()));
+        s.setMonthly(true);
+        assertEquals(List.of("2026년 11월", "기간 2026년 11월", size),
+                List.of(l.getText(), l.getAccessibleContext().getAccessibleName(), l.getPreferredSize()));
+        // 2026~2099년의 주(두 한 주 시작)와 달의 글이 모두 칸 폭 안이다. 가장 넓은 "10/20 ~ 10/26"은 118, 칸은 131(Pretendard).
+        for (Period p : new Period[] {Period.week(d(16), DayOfWeek.MONDAY), Period.week(d(16), DayOfWeek.SUNDAY),
+            Period.month(d(16))}) {
+            for (; p.from().getYear() < 2100; p = p.step(1)) {
+                assertTrue(fm.stringWidth(StatsScreen.periodText(p)) <= size.width, StatsScreen.periodText(p));
+            }
+        }
+    }
+
+    @Test
+    void E_SHEAD_5_whitePlates() {
+        JComponent row = head().headControls();
+        assertEquals(List.of(new Dimension(73, 64), new Dimension(186, 48), new Dimension(217, 48)),
+                Arrays.stream(row.getComponents()).map(Component::getPreferredSize).toList());
+        assertEquals(new Rectangle(10, 0, 73, 64), row.getComponent(0).getBounds());
+        for (int i = 1; i <= 2; i++) {
+            JComponent plate = (JComponent) row.getComponent(i);
+            assertFalse(plate.isOpaque());
+            assertEquals(new Insets(4, 5, 6, 5), plate.getInsets());
+            BufferedImage img = Snap.paint(plate);
+            Color inside = new Color(img.getRGB(4, 22), true);
+            assertTrue(inside.getAlpha() >= 235 && inside.getRed() >= 245 && inside.getBlue() >= 245, inside.toString());
+            assertEquals(Theme.CARD_EDGE.getRGB(), img.getRGB(plate.getWidth() / 2, 1) | 0xFF000000);
+            assertEquals(0, img.getRGB(0, 0) >>> 24);
+        }
+    }
+
+    @Test
+    void E_SHEAD_6_buttonsChangePeriodAndValues() {
+        StatsScreen s = head(stat1());
+        press(s.monthButton);
+        assertEquals(List.of("2026년 11월", new Rate(1, 2), true), List.of(s.periodLabel.getText(), s.donut.rate,
+                s.trend.monthly));
+        press(s.prevButton);
+        assertEquals(List.of("2026년 10월", new Rate(0, 0)), List.of(s.periodLabel.getText(), s.donut.rate));
+        assertTrue(s.rateEmpty.isVisible());
+        press(s.weekButton);
+        assertEquals(List.of("9/28 ~ 10/4", "기간 9/28 ~ 10/4", false), List.of(s.periodLabel.getText(),
+                s.periodLabel.getAccessibleContext().getAccessibleName(), s.trend.monthly));
+        press(s.nextButton);
+        assertEquals("10/5 ~ 10/11", s.periodLabel.getText());
+    }
+
+    /** 05 창 구조의 통계 부제. */
+    private static final String SUB = "나의 계획 실천과 일정 완료 추이를 한눈에 확인해요!";
+
+    private static JLabel subtitle(Component c) {
+        if (c instanceof JLabel l && String.valueOf(l.getText()).contains("한눈에")) {
+            return l;
+        }
+        for (Component k : c instanceof Container box ? box.getComponents() : new Component[0]) {
+            JLabel l = subtitle(k);
+            if (l != null) {
+                return l;
+            }
+        }
+        return null;
+    }
+
+    @Test
+    void E_SHEAD_7_headWidthShrinksSubtitle() {
+        assertEquals(new Dimension(516, 64), open().headControls().getPreferredSize());
+        AppData data = Apps.data("2026-11-17T12:00");
+        AppWindow w = new AppWindow(data, new AppController(data, new MemoryStore(), e -> { }));
+        StatsScreen s = new StatsScreen(data);
+        w.addScreen("통계", SUB, s, s.headControls());
+        Snap.layOut(w.root(), 1000, 680);
+        JLabel sub = subtitle(w.root());
+        assertEquals(List.of(222, 12, "<html>나의 계획 실천과 일정 완료<br>추이를 한눈에 확인해요!</html>"),
+                List.of(sub.getWidth(), sub.getFont().getSize(), sub.getText()));
+        assertEquals(null, sub.getIcon());
+        assertEquals(516, s.headControls().getWidth());
     }
 }

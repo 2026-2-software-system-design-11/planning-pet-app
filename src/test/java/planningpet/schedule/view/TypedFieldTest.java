@@ -76,18 +76,18 @@ class TypedFieldTest {
     }
 
     /** 초점을 칸에서 to로 옮긴다. 칸은 듣는 이를 부른 뒤 글을 확정하고, 받지 않으면 이전 값으로 되돌린다. */
-    private static void leave(Input.Focus focus, JSpinner from, Component to) {
+    static void leave(Input.Focus focus, JSpinner from, Component to) {
         focus.own(field(from));
         field(from).dispatchEvent(new FocusEvent(field(from), FocusEvent.FOCUS_LOST, false, to));
     }
 
     /** 칸 글을 바꾸고 칸을 벗어날 때처럼 확정한다. 받지 않으면 false다. */
-    private static boolean type(JSpinner s, String text) {
+    static boolean type(JSpinner s, String text) {
         field(s).setText(text);
         return commit(s);
     }
 
-    private static JFormattedTextField field(JSpinner s) {
+    static JFormattedTextField field(JSpinner s) {
         return ((JSpinner.DefaultEditor) s.getEditor()).getTextField();
     }
 
