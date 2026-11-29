@@ -19,6 +19,16 @@ java -jar build/libs/planning-pet-app.jar --data-dir 폴더   # 그 폴더를 �
 
 실행 인자는 [07 실행 모드](docs/07-class-diagram.md#실행-모드)에 있습니다.
 
+## 설치와 릴리스
+
+JDK 없이 쓰려면 [Releases](https://github.com/2026-2-software-system-design-11/planning-pet-app/releases)에서 운영체제에 맞는 파일을 받습니다. 설치 파일은 Java를 품고 있습니다.
+
+- macOS(Apple 칩): `PlanningPet-{버전}.dmg`를 열어 PlanningPet을 응용 프로그램 폴더로 옮깁니다. 서명하지 않은 앱이라 처음 열 때 막히면 시스템 설정의 "개인정보 보호 및 보안"에서 "그래도 열기"를 누릅니다.
+- Windows: `PlanningPet-{버전}.msi`를 엽니다. "Windows의 PC 보호" 창이 뜨면 "추가 정보"를 누르고 "실행"을 누릅니다. 설치 뒤 시작 메뉴와 바탕 화면에서 엽니다.
+- 그 밖: `planning-pet-app.jar`를 받아 JDK 21로 `java -jar planning-pet-app.jar`를 칩니다.
+
+서명 없이 내고 처음 여는 길을 적는 것은 05, 06이 정하지 않음, 페르소나 투표 전 잠정입니다. 릴리스는 main에 머지될 때 초안으로 만들어지고 사람이 보고 공개합니다. 차례는 [release.md](docs/porting/release.md) R-b 1절에 있습니다.
+
 ## 둘러보기
 
 | 폴더 | 내용 |
