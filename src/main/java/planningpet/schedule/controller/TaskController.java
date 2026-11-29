@@ -3,11 +3,14 @@ package planningpet.schedule.controller;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
+import planningpet.app.model.Examples;
 import planningpet.pet.model.PetTalk;
 import planningpet.pet.model.Situation;
 import planningpet.schedule.model.DeleteScope;
@@ -33,6 +36,8 @@ public final class TaskController {
     /** 끌어 놓기와 그 되돌리기의 저장 실패 창 이름. 05 일정관리의 낱말이다(O8, 05, 06이 정하지 않음, 페르소나 투표 전 잠정). */
     static final String PLACE = "끌어 놓기";
     static final String UNDO_PLACE = "되돌리기";
+    /** 예시 지우기의 저장 실패 창 이름. 05 메인 10번과 설정 6번의 단추 이름이다(05, 06이 정하지 않음, 페르소나 투표 전 잠정). */
+    static final String CLEAR_SAMPLES = "예시 지우기";
     private final AppData data;
     private final AppController app;
     private final PetTalk talk;
@@ -155,6 +160,30 @@ public final class TaskController {
 
     private static String md(LocalDate d) {
         return d.getMonthValue() + "/" + d.getDayOfMonth();
+    }
+
+    /**
+     * 06 31번 예시 지우기(D-74, D-94). 남은 예시가 없으면 묻지 않고 0이다. 있으면 confirm에 물음 글(고친 예시가 있으면 그 수의 꼬리)을
+     * 묻고 취소면 0이다. 지우기면 change 하나 안에서 남은 예시를 하나씩 지우고 sampleIds와 sampleLooks를 비운 뒤 펫이 SAMPLES_CLEARED를
+     * 말한다. 받은 보상은 그대로다(D-19). 지운 수를 돌려주고, 저장에 실패해 되돌렸으면 0이다(S4 O1).
+     */
+    public int clearSamples(Predicate<String> confirm) {
+        List<Task> list = Examples.samples(data);
+        if (list.isEmpty()) {
+            return 0;
+        }
+        long kept = data.getBook().getTasks().stream()
+                .filter(t -> data.getSampleIds().contains(t.getId()) && Examples.edited(data, t)).count();
+        if (!confirm.test("예시 일정 " + list.size() + "개를 지울까요? 새로 넣은 일정은 그대로 남아요."
+                + (kept > 0 ? " 고친 예시 " + kept + "개는 남아요." : ""))) {
+            return 0;
+        }
+        boolean saved = app.change(CLEAR_SAMPLES, () -> {
+            list.forEach(t -> data.getBook().delete(t, DeleteScope.ONLY_THIS));
+            data.setSamples(Set.of(), Map.of());
+            app.say(talk.say(Situation.SAMPLES_CLEARED), null);
+        });
+        return saved ? list.size() : 0;
     }
 
     /**

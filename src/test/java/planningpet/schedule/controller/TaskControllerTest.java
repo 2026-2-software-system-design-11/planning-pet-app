@@ -18,9 +18,12 @@ import org.junit.jupiter.api.Test;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
+import planningpet.app.model.Examples;
 import planningpet.app.model.MemoryStore;
 import planningpet.pet.model.PetKind;
+import planningpet.reward.controller.RewardController;
 import planningpet.schedule.model.AutoPlacer;
+import planningpet.schedule.model.Category;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Kind;
@@ -546,5 +549,72 @@ class TaskControllerTest {
         tasks.undoPlace();
         assertEquals(List.of(d(19), true), List.of(hw.getDate(), hw.timed()));
         assertEquals(List.of("끌어 놓기 저장에 실패해서 바꾸기 전으로 돌렸어요.", "되돌리기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
+    }
+
+    /** 06 31번 처음 상태: 11-18(수) 10:00에 일정 have가 있는 앱에 예시 일정을 넣는다(docs/porting/examples.md C5c). */
+    private void samples(Task... have) {
+        open("2026-11-18T10:00", have);
+        Examples.fill(data);
+    }
+
+    /** 예시 지우기 물음 글을 적고 yes로 답한다(지우기면 참). */
+    private Predicate<String> sure(boolean yes) {
+        return q -> {
+            asked.add(q);
+            return yes;
+        };
+    }
+
+    private Task titled(String title) {
+        return data.getBook().getTasks().stream().filter(t -> t.getTitle().equals(title)).findFirst().orElseThrow();
+    }
+
+    private List<String> titles() {
+        return data.getBook().getTasks().stream().map(Task::getTitle).toList();
+    }
+
+    @Test
+    void tEx2ClearSamples() {
+        samples(task("과제", d(18)).task());
+        new RewardController(data, app).complete(titled("토익 단어"));
+        int saves = store.saves;
+        assertEquals(List.of(0, 22), List.of(tasks.clearSamples(sure(false)), titles().size()));
+        assertEquals(21, tasks.clearSamples(sure(true)));
+        String q = "예시 일정 21개를 지울까요? 새로 넣은 일정은 그대로 남아요.";
+        assertEquals(List.of(q, q), asked);
+        assertEquals(List.of(List.of("과제"), 10, 0, 0, true, saves + 1), List.of(titles(), data.getPoints(),
+                data.getSampleIds().size(), data.getSampleLooks().size(), Examples.samples(data).isEmpty(), store.saves));
+        assertEquals("예시를 지웠어. 수업부터 넣어 볼까?", app.getBubble().getLine());
+    }
+
+    @Test
+    void tEx4EditedSampleStays() {
+        samples();
+        tasks.update(titled("자소서 초안"), task("내 자소서 진짜 초안", d(18)).at("14:00").minutes(90).memo("2번 문항부터")
+                .category(Category.PROJECT).draft(), answer(true), scope(null));
+        assertEquals(20, tasks.clearSamples(sure(true)));
+        assertEquals(List.of("예시 일정 20개를 지울까요? 새로 넣은 일정은 그대로 남아요. 고친 예시 1개는 남아요."), asked);
+        assertEquals(List.of(List.of("내 자소서 진짜 초안"), 0), List.of(titles(), data.getSampleIds().size()));
+    }
+
+    @Test
+    void eClear1NoSamplesAsksNothing() {
+        open("2026-11-18T10:00", task("과제", d(18)).task());
+        assertEquals(0, tasks.clearSamples(sure(true)));
+        Examples.fill(data);
+        tasks.clearSamples(sure(true));
+        int saves = store.saves;
+        int heardBefore = heard;
+        assertEquals(0, tasks.clearSamples(sure(true)));
+        assertEquals(List.of(1, List.of("과제"), saves, heardBefore), List.of(asked.size(), titles(), store.saves, heard));
+    }
+
+    @Test
+    void eClear2CancelSavesNothing() {
+        samples();
+        String line = app.getBubble().getLine();
+        assertEquals(0, tasks.clearSamples(sure(false)));
+        assertEquals(List.of(21, 21, 0, 0, line), List.of(titles().size(), data.getSampleIds().size(), store.saves, heard,
+                app.getBubble().getLine()));
     }
 }
