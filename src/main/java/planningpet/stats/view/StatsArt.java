@@ -10,10 +10,15 @@ import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
 import java.util.Map;
+import java.util.Set;
 import javax.swing.Icon;
 import planningpet.common.view.Icons;
 import planningpet.common.view.Theme;
+import planningpet.pet.model.PetKind;
+import planningpet.pet.model.WearId;
+import planningpet.pet.view.PetArt;
 import planningpet.schedule.model.Category;
 
 /**
@@ -42,7 +47,19 @@ public final class StatsArt {
             Category.PERSONAL, new Look(Kind.CUP, new Color(0xEE9A1C), new Color(0xFFDA55), new Color(0xF6B921)),
             Category.OTHER, new Look(Kind.TAG, new Color(0xA64DB8), new Color(0xE794F7), new Color(0xC760DB)));
 
+    /** 머리 오른쪽에서 내다보는 고양이(05 통계, 디자인 시스템 10절). 그림 파일 대신 펫 도형의 얼굴로 한 번 그려 둔다. */
+    static final BufferedImage PEEK_CAT = peekCat();
+
     private StatsArt() {
+    }
+
+    /** 128x112 투명 그림의 (64, 60)에 크기 112로 기본 목걸이를 한 고양이 얼굴을 그린다. */
+    private static BufferedImage peekCat() {
+        BufferedImage im = new BufferedImage(128, 112, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = im.createGraphics();
+        PetArt.drawFace(g, PetKind.CAT, Set.of(WearId.BASIC_NECKLACE), 64, 60, 112);
+        g.dispose();
+        return im;
     }
 
     /** 유형의 모양. 열쇠가 Category라 다섯 유형이 모두 표에 있다(docs/porting/stats-screen.md S9f). */

@@ -2,24 +2,33 @@ package planningpet.stats.view;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
+import java.awt.LayoutManager;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
 import java.time.LocalDate;
 import javax.swing.BorderFactory;
+import javax.swing.ButtonGroup;
 import javax.swing.Icon;
+import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
 import planningpet.app.model.AppData;
 import planningpet.common.view.Card;
 import planningpet.common.view.Icons;
+import planningpet.common.view.Images;
 import planningpet.common.view.Theme;
 import planningpet.stats.model.Period;
 import planningpet.stats.model.Rate;
@@ -56,6 +65,13 @@ public final class StatsScreen extends JPanel {
     final Card trendCard = trendCard();
     final Card kindCard = kindCard();
     final Card summaryCard = summaryCard();
+    /** 머리 오른쪽의 주간과 월간 단추, 꺾쇠 단추 둘, 기간 글 칸(D-47). 눌림과 글은 refresh가 맞춘다. */
+    final JToggleButton weekButton = new JToggleButton("주간");
+    final JToggleButton monthButton = new JToggleButton("월간");
+    final JButton prevButton = new JButton();
+    final JButton nextButton = new JButton();
+    final JLabel periodLabel = new JLabel("", SwingConstants.CENTER);
+    private final JComponent head = head();
 
     /** 처음 기간은 이번 주다(05 통계, D-55). 값은 처음 보일 때 refresh가 채운다. */
     public StatsScreen(AppData data) {
@@ -68,6 +84,11 @@ public final class StatsScreen extends JPanel {
         place(trendCard, 1, 0, 0.56, 0.55);
         place(kindCard, 0, 1, 0.44, 0.45);
         place(summaryCard, 1, 1, 0.56, 0.45);
+    }
+
+    /** 화면 머리 오른쪽(D-47). S9k의 Main.open이 AppWindow.addScreen의 right로 넘긴다. */
+    public JComponent headControls() {
+        return head;
     }
 
     /** 지금 고른 기간. */
@@ -106,6 +127,10 @@ public final class StatsScreen extends JPanel {
             // D-91: 한 주 시작을 바꾸면 보던 주의 첫날이 든 새 주로 바꾼다(06 29번 끝 줄).
             period = Period.week(period.from(), data.getWeekStart());
         }
+        weekButton.setSelected(!period.monthly());
+        monthButton.setSelected(period.monthly());
+        periodLabel.setText(periodText(period));
+        periodLabel.getAccessibleContext().setAccessibleName("기간 " + periodText(period));
         Rate rate = stats.rate(period);
         donut.set(rate);
         doneRow.value = rate.done() + "개";
@@ -121,6 +146,7 @@ public final class StatsScreen extends JPanel {
                 stats.rate(month), stats.points(month));
         revalidate();
         repaint();
+        head.repaint();
     }
 
     /** 기간 글. 월간 "2026년 11월", 주간 "11/16 ~ 11/22". */
@@ -145,6 +171,99 @@ public final class StatsScreen extends JPanel {
         c.setPreferredSize(new Dimension(100, 100));
         c.setMinimumSize(new Dimension(100, 100));
         add(c, k);
+    }
+
+    /** 머리 오른쪽 줄. 오른쪽 맞춤, 사이 10이다. */
+    private JComponent head() {
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        row.add(peek());
+        row.add(modes());
+        row.add(nav());
+        return row;
+    }
+
+    /** 내다보는 고양이. 높이 64에 그림 비율의 폭이고 그림을 상자 아래에 붙인다. */
+    private static JComponent peek() {
+        BufferedImage cat = StatsArt.PEEK_CAT;
+        JComponent c = new JComponent() {
+            @Override
+            protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+                Images.fitBottom(g, cat, 0, 0, getWidth(), getHeight());
+                g.dispose();
+            }
+        };
+        c.setPreferredSize(new Dimension(64 * cat.getWidth() / cat.getHeight(), 64));
+        return c;
+    }
+
+    /** 주간과 월간 단추의 흰 알약 판. 하나만 눌린다. */
+    private JPanel modes() {
+        ButtonGroup group = new ButtonGroup();
+        JPanel p = new Plate(new FlowLayout(FlowLayout.CENTER, 2, 0));
+        for (JToggleButton b : new JToggleButton[] {weekButton, monthButton}) {
+            b.setFont(Theme.bold(15));
+            b.setIcon(Icons.icon(Icons.Kind.CALENDAR, 18, Theme.ICON));
+            b.setSelectedIcon(Icons.icon(Icons.Kind.CALENDAR, 18, Color.WHITE));
+            b.setIconTextGap(7);
+            b.setBorder(BorderFactory.createEmptyBorder(8, 16, 11, 18));
+            group.add(b);
+            p.add(b);
+        }
+        weekButton.setToolTipText("한 주씩 봐요. 한 주는 설정의 한 주 시작 요일부터예요");
+        monthButton.setToolTipText("한 달씩 봐요");
+        weekButton.addActionListener(e -> setMonthly(false));
+        monthButton.addActionListener(e -> setMonthly(true));
+        return p;
+    }
+
+    /** 기간 옮기기의 흰 알약 판: 꺾쇠, 기간 글, 꺾쇠. 글 칸 폭은 넓은 기간 글에 맞춰 고정이다. */
+    private JPanel nav() {
+        JPanel p = new Plate(new BorderLayout(2, 0));
+        arrow(prevButton, StatsArt.Kind.LEFT, "이전 기간");
+        arrow(nextButton, StatsArt.Kind.RIGHT, "다음 기간");
+        prevButton.addActionListener(e -> step(-1));
+        nextButton.addActionListener(e -> step(1));
+        periodLabel.setFont(Theme.heavy(17));
+        periodLabel.setForeground(Theme.INK);
+        FontMetrics fm = periodLabel.getFontMetrics(periodLabel.getFont());
+        int w = Math.max(fm.stringWidth("2026년 12월"), fm.stringWidth("12/21 ~ 12/27")) + 20;
+        periodLabel.setPreferredSize(new Dimension(w, 38));
+        p.add(prevButton, BorderLayout.WEST);
+        p.add(periodLabel, BorderLayout.CENTER);
+        p.add(nextButton, BorderLayout.EAST);
+        return p;
+    }
+
+    private static void arrow(JButton b, StatsArt.Kind kind, String name) {
+        b.setIcon(StatsArt.icon(kind, 18, Theme.ICON));
+        b.setBorder(BorderFactory.createEmptyBorder(8, 9, 11, 9));
+        b.setToolTipText(name);
+        b.getAccessibleContext().setAccessibleName(name);
+    }
+
+    /** 흰 알약 판(그림자, 흰 알파 235, 테두리 CARD_EDGE). common.view.Pill은 누르는 알약 단추라 이름을 달리했다. */
+    private static final class Plate extends JPanel {
+        Plate(LayoutManager layout) {
+            super(layout);
+            setOpaque(false);
+            setBorder(BorderFactory.createEmptyBorder(4, 5, 6, 5));
+        }
+
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            int w = getWidth() - 4;
+            int h = getHeight() - 5;
+            Card.shadow(g, 2, 1, w, h, h);
+            g.setColor(new Color(255, 255, 255, 235));
+            g.fillRoundRect(2, 1, w, h, h, h);
+            g.setColor(Theme.CARD_EDGE);
+            g.drawRoundRect(2, 1, w - 1, h - 1, h, h);
+            g.dispose();
+        }
     }
 
     /**
