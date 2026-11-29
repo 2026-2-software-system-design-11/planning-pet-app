@@ -79,7 +79,7 @@ class TimetablePanelTest {
     }
 
     /** bottom 위에 top을 덧칠한 색. */
-    private static int over(Color bottom, Color top) {
+    static int over(Color bottom, Color top) {
         BufferedImage one = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = one.createGraphics();
         g.setColor(bottom);

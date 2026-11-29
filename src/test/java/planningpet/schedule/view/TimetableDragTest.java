@@ -4,7 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
+import static planningpet.schedule.view.TimetablePanelTest.over;
 
+import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.Point;
 import java.util.ArrayList;
 import java.util.List;
@@ -13,6 +16,8 @@ import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
+import planningpet.common.view.Snap;
+import planningpet.common.view.Theme;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.model.Task;
 
@@ -65,6 +70,29 @@ class TimetableDragTest {
                 "null"), spots);
         panel.setSize(58, H);
         assertNull(panel.spotAt(new Point(55, 10)));
+    }
+
+    @Test
+    void eTdrag2BoxSize() {
+        TimetablePanel panel = panel("2026-11-17T10:00");
+        assertEquals(List.of(new Dimension(98, 22), new Dimension(98, 66), new Dimension(98, 16)), List.of(
+                panel.boxSize(p), panel.boxSize(task("A", d(17)).minutes(90).task()),
+                panel.boxSize(task("B", d(17)).minutes(10).task())));
+        panel.setSize(402, H);
+        assertEquals(new Dimension(48, 22), panel.boxSize(p));
+    }
+
+    /** 놓을 수 있는 날은 민트 상자, 놓을 수 없는 날은 흐린 칸 위의 회색 상자다. 끌지 않으면 아무것도 덧칠하지 않는다. */
+    @Test
+    void eTdrag3BoxColor() {
+        TimetablePanel panel = panel("2026-11-17T10:00", p);
+        assertEquals(Theme.CARD_TOP.getRGB(), Snap.paint(panel).getRGB(440, 632));
+        panel.drag(p);
+        panel.dragTo(at1408(19));
+        assertEquals(over(Theme.CARD_TOP, new Color(0xC7, 0xF0, 0xE4, 170)), Snap.paint(panel).getRGB(440, 632));
+        panel.dragTo(at1408(16));
+        Color dim = new Color(over(Theme.CARD_TOP, new Color(0x8A, 0x96, 0xA0, 70)), true);
+        assertEquals(over(dim, new Color(0xB0, 0xB8, 0xC0, 150)), Snap.paint(panel).getRGB(140, 632));
     }
 
     /** 새벽 4시 전에는 앞날이 앱의 오늘이라 놓을 수 있는 밝은 날이다(D-15). */

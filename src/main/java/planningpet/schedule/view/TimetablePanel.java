@@ -214,6 +214,11 @@ public final class TimetablePanel extends JComponent {
                 : IntStream.range(0, 7).mapToObj(monday::plusDays).filter(d -> blocked(dragging, d) != null).toList();
     }
 
+    /** 따라오는 상자의 크기: 날 칸 폭과 걸리는 시간만 한 높이. */
+    Dimension boxSize(Task t) {
+        return new Dimension((getWidth() - GUTTER) / 7 - 2, Math.max(t.getDurationMinutes() * HOUR / 60, 16));
+    }
+
     /** 자리 e의 블록. 겹치면 나중에 그린(위에 있는) 것이다. 없으면 null. */
     private Task at(MouseEvent e) {
         Task hit = null;
@@ -300,7 +305,34 @@ public final class TimetablePanel extends JComponent {
                 block(g, r, t, slots.get(t));
             }
         }
+        paintDrag(g, day);
         g.dispose();
+    }
+
+    /** D-99: 놓을 수 없는 날을 회색으로 흐리고, 놓일 자리에 반투명 상자와 글을 그린다(놓을 수 없으면 회색 상자와 까닭). */
+    private void paintDrag(Graphics2D g, int day) {
+        if (dragging == null) {
+            return;
+        }
+        g.setColor(new Color(0x8A, 0x96, 0xA0, 70));
+        for (LocalDate d : dimmed()) {
+            g.fillRect(GUTTER + (int) (d.toEpochDay() - monday.toEpochDay()) * day, 0, day, getHeight());
+        }
+        String text = dragText();
+        if (text == null) {
+            return;
+        }
+        boolean blocked = blocked(dragging, dragSpot.day()) != null;
+        int start = data.getBook().dropStart(dragSpot.minute(), dragging.getDurationMinutes());
+        Rectangle r = new Rectangle(GUTTER + (int) (dragSpot.day().toEpochDay() - monday.toEpochDay()) * day + 1,
+                start * HOUR / 60, day - 2, Math.max(dragging.getDurationMinutes() * HOUR / 60, 16));
+        g.setColor(blocked ? new Color(0xB0, 0xB8, 0xC0, 150) : new Color(0xC7, 0xF0, 0xE4, 170));
+        g.fillRoundRect(r.x, r.y, r.width, r.height, 10, 10);
+        g.setColor(blocked ? Theme.INK_DIM : Theme.MINT_DEEP);
+        g.drawRoundRect(r.x, r.y, r.width - 1, r.height - 1, 10, 10);
+        g.setColor(blocked ? Theme.INK_SUB : Theme.INK);
+        g.setFont(Theme.font(11));
+        g.drawString(text, r.x + 4, r.y + 13);
     }
 
     /** 블록 하나: 바탕과 테두리(D-44, 진하게 보이는 중이면 D-89), 체크 칸(D-35), 제목과 끝낸 일의 취소선. 좁은 블록을 적는다(D-87). */
