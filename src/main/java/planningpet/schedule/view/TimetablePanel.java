@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.stream.IntStream;
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
@@ -30,6 +31,7 @@ import planningpet.reward.controller.RewardController;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Slot;
 import planningpet.schedule.model.Task;
+import planningpet.schedule.model.TaskBook;
 import planningpet.schedule.model.TimetableLayout;
 
 /**
@@ -58,6 +60,9 @@ public final class TimetablePanel extends JComponent {
     /** 지금 진하게 그리는 블록과 그것을 끝내는 타이머(아직 없으면 null). */
     private final Set<Task> flashing = new HashSet<>();
     private Timer flashTimer;
+    /** D-99: 끄는 중인 일(끌지 않으면 null)과 따라오는 상자의 자리(시간표 밖이면 null). */
+    private Task dragging;
+    private Spot dragSpot;
 
     /** 시간표의 한 자리: 날짜와 앱 하루의 분(D-77). */
     record Spot(LocalDate day, int minute) {
@@ -158,6 +163,55 @@ public final class TimetablePanel extends JComponent {
         int w = (getWidth() - GUTTER) / 7;
         boolean out = w <= 0 || p.x < GUTTER || p.x >= GUTTER + 7 * w || p.y < 0 || p.y >= getHeight();
         return out ? null : new Spot(monday.plusDays((p.x - GUTTER) / w), p.y * 60 / HOUR);
+    }
+
+    /** D-99: 끌기를 시작하거나(t) 끝낸다(null). 끄는 동안 놓을 수 없는 날을 흐린다. */
+    void drag(Task t) {
+        dragging = t;
+        dragSpot = null;
+        repaint();
+    }
+
+    /** D-99: 상자를 시간표 좌표 p로 옮긴다(p가 null이거나 시간표 밖이면 상자가 없다). 그 자리에 놓을 수 없으면 true. */
+    boolean dragTo(Point p) {
+        dragSpot = p == null ? null : spotAt(p);
+        repaint();
+        return dragSpot != null && blocked(dragging, dragSpot.day()) != null;
+    }
+
+    /** 따라오는 상자의 글: 놓을 시각("14:00~14:30")이나 까닭("지난 날"). 상자가 없으면 null. */
+    String dragText() {
+        if (dragging == null || dragSpot == null) {
+            return null;
+        }
+        String why = blocked(dragging, dragSpot.day());
+        int start = data.getBook().dropStart(dragSpot.minute(), dragging.getDurationMinutes());
+        return why != null ? why : TaskBook.span(start, start + dragging.getDurationMinutes());
+    }
+
+    /**
+     * 끄는 동안 상자에 보이는 까닭(05 일정관리 "끌어 놓기"). 놓을 수 있는 날이면 null. 07에 없어 앱의 오늘과 dropRange로 만든다
+     * (drag.md 머리). 프로토타입은 TaskController.blocked였다.
+     */
+    private String blocked(Task t, LocalDate day) {
+        LocalDate today = data.today();
+        if (day.isBefore(today)) {
+            return "지난 날";
+        }
+        List<LocalDate> range = data.getBook().dropRange(t, today);
+        LocalDate last = range.size() > 1 ? range.get(1) : null;
+        return day.isBefore(range.get(0)) || last != null && day.isAfter(last) ? md(range.get(0)) + "~" + md(last) + "만 돼요"
+                : null;
+    }
+
+    private static String md(LocalDate d) {
+        return d.getMonthValue() + "/" + d.getDayOfMonth();
+    }
+
+    /** 끄는 동안 흐리게 그리는 날(놓을 수 없는 날). 보이는 주의 차례다. */
+    List<LocalDate> dimmed() {
+        return dragging == null ? List.of()
+                : IntStream.range(0, 7).mapToObj(monday::plusDays).filter(d -> blocked(dragging, d) != null).toList();
     }
 
     /** 자리 e의 블록. 겹치면 나중에 그린(위에 있는) 것이다. 없으면 null. */
