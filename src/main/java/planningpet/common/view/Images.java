@@ -19,13 +19,13 @@ import planningpet.shop.model.ItemId;
  */
 public final class Images {
     /** 가구와 펫이 없는 방. 캐릭터 창 큰 펫 무대의 바탕이다. */
-    public static final BufferedImage ROOM = load("room.png");
+    public static final BufferedImage ROOM = load("ui/room.png");
     /** 창 왼쪽 아래 덤불과 데이지. 예시에서 잘라 냈다. */
-    public static final BufferedImage MEADOW = load("meadow-corner.png");
+    public static final BufferedImage MEADOW = load("ui/meadow-corner.png");
     /** 사이드바 아래 구름. 예시에서 잘라 냈다. */
-    public static final BufferedImage CLOUD = load("cloud.png");
+    public static final BufferedImage CLOUD = load("ui/cloud.png");
     /** 나의 방 상점 칸 왼쪽 메뉴 아래의 쇼핑백. 예시에서 잘라 냈다. */
-    public static final BufferedImage SHOP_BAG = load("shop-bag.png");
+    public static final BufferedImage SHOP_BAG = load("ui/shop-bag.png");
     /** 아이템(D-28)과 items 안 파일 이름. */
     private static final Map<ItemId, String> ITEM_FILES = new EnumMap<>(Map.ofEntries(
             Map.entry(ItemId.CUSHION, "cushion"), Map.entry(ItemId.PLANT, "plant"), Map.entry(ItemId.RUG, "rug"),
@@ -40,15 +40,15 @@ public final class Images {
             Map.entry(WearId.FLOWER_PIN, "pin-flower"), Map.entry(WearId.RIBBON_PIN, "pin-ribbon"), Map.entry(WearId.GLASSES, "glasses"),
             Map.entry(WearId.STRAW_HAT, "hat-straw"), Map.entry(WearId.BERET, "hat-beret"), Map.entry(WearId.CROWN, "hat-crown"),
             Map.entry(WearId.SCARF, "scarf"), Map.entry(WearId.VEST, "vest"), Map.entry(WearId.CAPE, "cape")));
-    /** 가장자리를 잘라 둔 그림. 열쇠는 assets 안 파일 이름이다. */
+    /** 가장자리를 잘라 둔 그림. 열쇠는 images 안 파일 이름이다. */
     private static final Map<String, BufferedImage> CACHE = new HashMap<>();
 
     private Images() {
     }
 
-    /** src/main/resources의 /assets/name. 없거나 읽지 못하면 null. */
+    /** src/main/resources의 /planningpet/images/name(D-112). 없거나 읽지 못하면 null. */
     static BufferedImage load(String name) {
-        try (InputStream in = Images.class.getResourceAsStream("/assets/" + name)) {
+        try (InputStream in = Images.class.getResourceAsStream("/planningpet/images/" + name)) {
             return in == null ? null : ImageIO.read(in);
         } catch (java.io.IOException e) {
             return null;

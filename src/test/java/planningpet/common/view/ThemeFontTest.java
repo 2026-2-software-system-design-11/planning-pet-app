@@ -37,7 +37,7 @@ class ThemeFontTest {
     void eFont3MissingFileFallsBackToSystemFont() {
         String family = fallbackFamily();
         for (String weight : List.of("Regular", "Medium", "Bold", "ExtraBold")) {
-            Font f = Theme.load("/assets/fonts/Pretendard-없음.otf", weight);
+            Font f = Theme.load("/planningpet/fonts/Pretendard-없음.otf", weight);
             int style = weight.equals("Regular") || weight.equals("Medium") ? Font.PLAIN : Font.BOLD;
             assertEquals(family + " 12.0 " + style, f.getFamily() + " " + f.getSize2D() + " " + f.getStyle(), weight);
         }
@@ -45,9 +45,9 @@ class ThemeFontTest {
 
     @Test
     void eFont4BrokenFileFallsBackToSystemFont() {
-        Font f = Theme.load("/assets/fonts/Pretendard-LICENSE.txt", "Bold");
+        Font f = Theme.load("/planningpet/fonts/Pretendard-LICENSE.txt", "Bold");
         assertEquals(fallbackFamily() + " 12.0 " + Font.BOLD, f.getFamily() + " " + f.getSize2D() + " " + f.getStyle());
-        assertEquals(Font.PLAIN, Theme.load("/assets/fonts/Pretendard-LICENSE.txt", "Medium").getStyle());
+        assertEquals(Font.PLAIN, Theme.load("/planningpet/fonts/Pretendard-LICENSE.txt", "Medium").getStyle());
     }
 
     @Test

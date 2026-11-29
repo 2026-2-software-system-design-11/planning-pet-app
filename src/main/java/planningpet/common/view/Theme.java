@@ -103,9 +103,9 @@ public final class Theme {
     private Theme() {
     }
 
-    /** 앱에 넣은 Pretendard(SIL OFL, assets/fonts). 못 읽으면 시스템 글꼴. */
+    /** 앱에 넣은 Pretendard(SIL OFL, planningpet/fonts, D-112). 못 읽으면 시스템 글꼴. */
     private static Font load(String weight) {
-        return load("/assets/fonts/Pretendard-" + weight + ".otf", weight);
+        return load("/planningpet/fonts/Pretendard-" + weight + ".otf", weight);
     }
 
     /** 글꼴 파일을 바꿔 끼우는 검사용 입구(docs/porting/theme.md). */

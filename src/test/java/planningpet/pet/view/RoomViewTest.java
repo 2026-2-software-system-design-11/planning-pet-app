@@ -10,6 +10,7 @@ import java.awt.Rectangle;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.Map;
@@ -85,20 +86,22 @@ class RoomViewTest {
         assertEquals(new Rectangle(0, 0, 768, 512), room.frame());
     }
 
-    /** 자리는 그림 상자에 대한 비율을 버림한 상자다. 액자는 가운데, 걸이 화분은 위, 나머지(소파)는 아래에 붙인다. */
+    /** 자리는 그림 상자에 대한 비율을 버림한 상자다. 액자만 가운데, 나머지(소파, 걸이 화분)는 아래에 붙인다. */
     @Test
     void eRoom3SlotsAndAlignment() {
-        assertEquals(Set.of(ItemId.values()), RoomView.BEHIND.keySet());
-        assertEquals(new Rectangle(655, 470, 170, 170), RoomView.slot(RoomView.BEHIND.get(ItemId.SOFA), 1000, 1000));
-        assertEquals(new Rectangle(790, 700, 85, 100), RoomView.slot(RoomView.BEHIND.get(ItemId.CUSHION), 1000, 1000));
-        assertEquals(new Rectangle(503, 240, 130, 87), slot(ItemId.SOFA));
+        Set<ItemId> all = new HashSet<>(RoomView.BEHIND.keySet());
+        all.addAll(RoomView.FRONT.keySet());
+        assertEquals(List.of(Set.of(ItemId.values()), 13), List.of(all, RoomView.BEHIND.size() + RoomView.FRONT.size()));
+        assertEquals(new Rectangle(175, 470, 170, 170), RoomView.slot(RoomView.BEHIND.get(ItemId.SOFA), 1000, 1000));
+        assertEquals(new Rectangle(120, 780, 85, 100), RoomView.slot(RoomView.BEHIND.get(ItemId.CUSHION), 1000, 1000));
+        assertEquals(new Rectangle(134, 240, 130, 87), slot(ItemId.SOFA));
         BufferedImage wide = new BufferedImage(20, 10, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = wide.createGraphics();
         g.fillRect(0, 0, 20, 10);
         g.dispose();
         assertEquals("0 15 29 29", drawn(ItemId.SOFA, wide));
         assertEquals("0 7 29 21", drawn(ItemId.FRAME, wide));
-        assertEquals("0 0 29 14", drawn(ItemId.HANGING_PLANT, wide));
+        assertEquals("0 15 29 29", drawn(ItemId.HANGING_PLANT, wide));
     }
 
     /** 놓인 아이템만 그 자리 안에 그린다. 가졌지만 놓지 않은 것은 그리지 않고, 미리보기 아이템은 놓지 않았어도 그린다. */
@@ -116,29 +119,33 @@ class RoomViewTest {
         assertTrue(got != null && slot(ItemId.SOFA).contains(got), String.valueOf(got));
     }
 
-    /** 뒤 벽부터 프로토타입 차례대로 그리고 펫 앞에 그리는 것은 없다. 겹치는 소파와 화분은 나중인 화분이 위다. */
+    /** 벽, 뒤 벽 왼쪽부터, 바닥 뒤에서 앞 차례로 그리고 화분만 펫 앞이다. 화분 자리를 고양이 위로 옮겨 그리면 겹친 픽셀은 화분이 위다. */
     @Test
     void eRoom5Order() {
-        assertEquals(List.of(ItemId.FRAME, ItemId.HANGING_PLANT, ItemId.BOOKSHELF, ItemId.LAMP, ItemId.DESK, ItemId.SOFA,
-                ItemId.CAT_TOWER, ItemId.WOOD_BED, ItemId.PLANT, ItemId.RUG, ItemId.CUSHION, ItemId.YARN_BALL, ItemId.BONE),
+        assertEquals(List.of(ItemId.FRAME, ItemId.HANGING_PLANT, ItemId.BOOKSHELF, ItemId.SOFA, ItemId.LAMP, ItemId.DESK,
+                ItemId.CAT_TOWER, ItemId.WOOD_BED, ItemId.RUG, ItemId.CUSHION, ItemId.YARN_BALL, ItemId.BONE),
                 List.copyOf(RoomView.BEHIND.keySet()));
-        assertTrue(RoomView.FRONT.isEmpty());
-        BufferedImage empty = paint(Set.of(), Set.of());
-        BufferedImage sofa = paint(Set.of(ItemId.SOFA), Set.of(ItemId.SOFA));
-        BufferedImage plant = paint(Set.of(ItemId.PLANT), Set.of(ItemId.PLANT));
-        BufferedImage both = paint(Set.of(ItemId.SOFA, ItemId.PLANT), Set.of(ItemId.SOFA, ItemId.PLANT));
-        int shared = 0;
-        int plantOnTop = 0;
-        for (int y = 0; y < 512; y++) {
-            for (int x = 0; x < 768; x++) {
-                if (sofa.getRGB(x, y) != empty.getRGB(x, y) && plant.getRGB(x, y) != empty.getRGB(x, y)) {
-                    shared++;
-                    plantOnTop += both.getRGB(x, y) == plant.getRGB(x, y) ? 1 : 0;
-                    assertTrue(both.getRGB(x, y) != sofa.getRGB(x, y), x + ", " + y);
+        assertEquals(List.of(ItemId.PLANT), List.copyOf(RoomView.FRONT.keySet()));
+        double[] at = RoomView.FRONT.put(ItemId.PLANT, new double[] {0.40, 0.55, 0.20, 0.30});
+        try {
+            BufferedImage empty = Snap.paint(new RoomView(data), 768, 512);
+            BufferedImage pet = paint(Set.of(), Set.of());
+            BufferedImage plant = paint(Set.of(ItemId.PLANT), Set.of(ItemId.PLANT));
+            BufferedImage alone = Snap.paint(new RoomView(data), 768, 512);
+            int shared = 0;
+            int plantOnTop = 0;
+            for (int y = 0; y < 512; y++) {
+                for (int x = 0; x < 768; x++) {
+                    if (pet.getRGB(x, y) != empty.getRGB(x, y) && alone.getRGB(x, y) != empty.getRGB(x, y)) {
+                        shared++;
+                        plantOnTop += plant.getRGB(x, y) == alone.getRGB(x, y) ? 1 : 0;
+                    }
                 }
             }
+            assertTrue(shared > 0 && plantOnTop > shared / 2, plantOnTop + " / " + shared);
+        } finally {
+            RoomView.FRONT.put(ItemId.PLANT, at);
         }
-        assertTrue(plantOnTop > shared / 2, plantOnTop + " / " + shared);
     }
 
     /** 칸이 0x0이어도 그린다. 둥근 모서리(IMAGE_RADIUS) 밖은 칠하지 않는다. */
@@ -183,15 +190,15 @@ class RoomViewTest {
         return dog;
     }
 
-    /** 펫 하나는 가운데, 둘은 0.42와 0.58이다. 바닥은 그림 높이 0.82와 보이는 높이 - 8 가운데 작은 쪽, 상자는 칸 폭 0.165와 높이 0.62 가운데 작은 쪽. */
+    /** 펫 하나는 0.495, 둘은 0.40과 0.60이다. 바닥은 그림 높이 0.82와 보이는 높이 - 8 가운데 작은 쪽, 상자는 칸 폭 0.165와 높이 0.62 가운데 작은 쪽. */
     @Test
     void eRoom8PetSpots() {
         room.setSize(768, 512);
-        assertEquals(new Rectangle(384, 419, 126, 126), room.spot(0, 1, room.frame()));
-        assertEquals(new Rectangle(322, 419, 126, 126), room.spot(0, 2, room.frame()));
-        assertEquals(new Rectangle(445, 419, 126, 126), room.spot(1, 2, room.frame()));
+        assertEquals(new Rectangle(380, 419, 126, 126), room.spot(0, 1, room.frame()));
+        assertEquals(new Rectangle(307, 419, 126, 126), room.spot(0, 2, room.frame()));
+        assertEquals(new Rectangle(460, 419, 126, 126), room.spot(1, 2, room.frame()));
         room.setSize(400, 600);
-        assertEquals(new Rectangle(450, 491, 66, 66), room.spot(0, 1, room.frame()));
+        assertEquals(new Rectangle(445, 491, 66, 66), room.spot(0, 1, room.frame()));
         room.setSize(1200, 300);
         assertEquals(new Rectangle(-325, 617), new Rectangle(room.frame().y, room.spot(0, 1, room.frame()).y));
         assertEquals(186, room.spot(0, 1, room.frame()).width);
@@ -201,7 +208,7 @@ class RoomViewTest {
     @Test
     void eRoom9SavedLook() {
         PetState dog = addDog();
-        Rectangle column = new Rectangle(445 - 63, 0, 127, 512);
+        Rectangle column = new Rectangle(460 - 63, 0, 127, 512);
         BufferedImage sit = paint(Set.of(), Set.of());
         dog.setPose(Pose.SLEEP);
         Rectangle got = changed(sit, paint(Set.of(), Set.of()));
@@ -222,10 +229,10 @@ class RoomViewTest {
         addDog();
         int rgb = Theme.HEART.getRGB();
         BufferedImage cat = paint(Set.of(), Set.of());
-        assertTrue(count(cat, 240, 250, 130, 150, rgb) > 0 && count(cat, 373, 250, 150, 150, rgb) == 0, "고양이");
+        assertTrue(count(cat, 225, 250, 150, 150, rgb) > 0 && count(cat, 385, 250, 150, 150, rgb) == 0, "고양이");
         data.setActiveKind(PetKind.DOG);
         BufferedImage dog = paint(Set.of(), Set.of());
-        assertTrue(count(dog, 240, 250, 130, 150, rgb) == 0 && count(dog, 373, 250, 150, 150, rgb) > 0, "강아지");
+        assertTrue(count(dog, 225, 250, 150, 150, rgb) == 0 && count(dog, 385, 250, 150, 150, rgb) > 0, "강아지");
     }
 
     /** 미리보기 방은 펫이 있어도 펫과 하트를 그리지 않는다(펫이 없는 방과 같은 그림). */
@@ -239,14 +246,14 @@ class RoomViewTest {
         assertNull(changed(preview, Snap.paint(room, 768, 512)));
     }
 
-    /** 고양이만 있으면 말풍선은 하트 하나다. 고양이 꼬리 위 (401, 294) 44x40 흰 바탕 가운데에 하트가 있다. */
+    /** 고양이만 있으면 말풍선은 하트 하나다. 고양이 꼬리 위 (397, 294) 44x40 흰 바탕 가운데에 하트가 있다. */
     @Test
     void tTalk12HeartOnly() {
         BufferedImage im = paint(Set.of(), Set.of());
         assertNull(room.line());
-        assertEquals(new Rectangle(401, 294, 44, 40), RoomView.bubbleBox(-1, 384 + 25, 348 - 4, 0, 768));
-        assertEquals(Theme.CARD_TOP.getRGB(), im.getRGB(404, 314));
-        assertTrue(count(im, 412, 304, 22, 22, Theme.HEART.getRGB()) > 0, "하트");
+        assertEquals(new Rectangle(397, 294, 44, 40), RoomView.bubbleBox(-1, 380 + 25, 348 - 4, 0, 768));
+        assertEquals(Theme.CARD_TOP.getRGB(), im.getRGB(400, 314));
+        assertTrue(count(im, 408, 304, 22, 22, Theme.HEART.getRGB()) > 0, "하트");
     }
 
     /** 강아지를 이름 " "로 데려오면 방 말풍선이 데려온 인사이고 고른 강아지 위다. 다시 그려도 남고 다음 변경에 하트로 돌아간다. */
@@ -282,7 +289,7 @@ class RoomViewTest {
         BufferedImage im = paint(Set.of(), Set.of());
         assertEquals("쿠션 고마워!", room.line());
         assertEquals(PetKind.CAT, room.talker().getKind());
-        assertEquals(Theme.CARD_TOP.getRGB(), im.getRGB(322 + 25, 338));
+        assertEquals(Theme.CARD_TOP.getRGB(), im.getRGB(307 + 25, 338));
     }
 
     /** 고른 고양이와 강아지. 강아지를 누르면 강아지 위 말풍선이 "멍멍, 좋아!"이고 고른 펫, 메인 말, 저장은 그대로다. 할 일을 끝내면 하트다. */
@@ -291,7 +298,7 @@ class RoomViewTest {
         addDog();
         app.say("오늘 할 일 3개 남았어.", null);
         room.setSize(768, 512);
-        Input.mouse(room, MouseEvent.MOUSE_CLICKED, 445, 400);
+        Input.mouse(room, MouseEvent.MOUSE_CLICKED, 460, 400);
         assertEquals(List.of("멍멍, 좋아!", PetKind.DOG, PetKind.CAT, "오늘 할 일 3개 남았어.", 0), List.of(room.line(),
                 room.talker().getKind(), data.activePet().getKind(), app.getBubble().getLine(), store.saves));
         new RewardController(data, app).complete(data.getBook().getTasks().get(0));
@@ -311,25 +318,25 @@ class RoomViewTest {
         assertNull(room.line());
     }
 
-    /** 펫 상자는 발 아래부터 그린 높이, 폭은 상자의 5분의 4다(768x512의 고양이는 334, 340, 100x79). 빈 바닥은 펫이 없다. */
+    /** 펫 상자는 발 아래부터 그린 높이, 폭은 상자의 5분의 4다(768x512의 고양이는 330, 340, 100x79). 빈 바닥은 펫이 없다. */
     @Test
     void ePat1PetAt() {
         room.setSize(768, 512);
-        assertEquals(List.of(PetKind.CAT, PetKind.CAT, PetKind.CAT), List.of(room.petAt(384, 400), room.petAt(433, 400),
-                room.petAt(384, 340)));
-        for (int[] p : new int[][] {{333, 400}, {434, 400}, {384, 339}, {384, 419}, {100, 450}}) {
+        assertEquals(List.of(PetKind.CAT, PetKind.CAT, PetKind.CAT), List.of(room.petAt(380, 400), room.petAt(429, 400),
+                room.petAt(380, 340)));
+        for (int[] p : new int[][] {{329, 400}, {430, 400}, {380, 339}, {380, 419}, {100, 450}}) {
             assertNull(room.petAt(p[0], p[1]), p[0] + ", " + p[1]);
         }
         room.setSize(400, 600);
         assertEquals(PetKind.CAT, room.petAt(200, 470));
-        assertNull(room.petAt(173, 470));
+        assertNull(room.petAt(168, 470));
     }
 
     /** 펫 위에서는 손 커서, 빈 곳에서는 기본 커서다. */
     @Test
     void ePat2HandCursor() {
         room.setSize(768, 512);
-        Input.mouse(room, MouseEvent.MOUSE_MOVED, 384, 400);
+        Input.mouse(room, MouseEvent.MOUSE_MOVED, 380, 400);
         assertEquals(Cursor.HAND_CURSOR, room.getCursor().getType());
         Input.mouse(room, MouseEvent.MOUSE_MOVED, 100, 450);
         assertEquals(Cursor.DEFAULT_CURSOR, room.getCursor().getType());
