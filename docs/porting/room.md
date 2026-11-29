@@ -79,7 +79,7 @@
 
 ## S7b. 부품
 
-나의 방(S7c~S7j)이 쓰는 부품을 더한다. `planningpet.common.view`의 `Icons` 열한 종(`CART`, `SOFA`, `BOX`, `GAMEPAD`, `SEARCH`, `BALL`, `GRID`, `DOTS`, `PLANT`, `CLOSE`, `EYE`), `Images`의 아이템 그림 열하나와 쇼핑백 `SHOP_BAG`, 위에 붙여 맞추기 `fitTop`, 상점 칸의 아이템 카드 `planningpet.shop.view.ShopCard`다. 기준은 프로토타입 `common/view/Icons`, `Images`, `shop/view/ShopCard`, 디자인 시스템 5절, 6절, 9절, 10절이다. 06에 이 부품들의 검사 줄은 없다. 그림 파일은 프로토타입 `prototype/assets`의 파일과 같고 `Images.load`가 읽는 `src/main/resources/assets`에 둔다.
+나의 방(S7c~S7j)이 쓰는 부품을 더한다. `planningpet.common.view`의 `Icons` 열한 종(`CART`, `SOFA`, `BOX`, `GAMEPAD`, `SEARCH`, `BALL`, `GRID`, `DOTS`, `PLANT`, `CLOSE`, `EYE`), `Images`의 아이템 그림 열하나와 쇼핑백 `SHOP_BAG`, 위에 붙여 맞추기 `fitTop`, 상점 칸의 아이템 카드 `planningpet.shop.view.ShopCard`다. 기준은 프로토타입 `common/view/Icons`, `Images`, `shop/view/ShopCard`, 디자인 시스템 5절, 6절, 9절, 10절이다. 06에 이 부품들의 검사 줄은 없다. 그림 파일은 프로토타입 `prototype/assets`의 파일과 같고 `Images.load`가 읽는 `src/main/resources/planningpet/images`(D-112, #672에서 옮김)에 둔다.
 
 07 안에서 정한 것과 그 까닭:
 

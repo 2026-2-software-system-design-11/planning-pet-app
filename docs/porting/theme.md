@@ -6,7 +6,7 @@ PR 하나의 크기 한도(1절) 때문에 셋으로 나눠 옮긴다. 이 기�
 
 정한 것과 그 까닭:
 
-- **글꼴 파일은 `src/main/resources/assets/fonts/`에 둔다.** D-108이 글꼴을 `src/main/resources`에 두고, 프로토타입과 같은 `/assets/fonts/Pretendard-{굵기}.otf` 경로로 읽는다. SIL OFL 1.1은 글꼴을 나눠 줄 때 라이선스를 함께 두게 하므로 `Pretendard-LICENSE.txt`도 같은 폴더에 두어 실행 JAR에 들어간다(프로토타입 JAR도 `assets`를 통째로 넣는다).
+- **글꼴 파일은 `src/main/resources/planningpet/fonts/`에 둔다.** D-108이 글꼴을 `src/main/resources`에 두고, D-112가 그 안의 자리를 `planningpet/fonts/`로 정해 `/planningpet/fonts/Pretendard-{굵기}.otf` 경로로 읽는다. 처음에는 프로토타입과 같은 `/assets/fonts/` 경로였고 #672에서 옮겼다. SIL OFL 1.1은 글꼴을 나눠 줄 때 라이선스를 함께 두게 하므로 `Pretendard-LICENSE.txt`도 같은 폴더에 두어 실행 JAR에 들어간다(프로토타입 JAR도 `assets`를 통째로 넣는다).
 - **글꼴을 읽는 함수에 검사용 입구를 둔다.** `load(굵기)`는 프로토타입처럼 경로를 만들어 `load(경로, 굵기)`를 부른다. 검사가 없는 파일과 깨진 파일을 넣어 보려고 경로를 받는 입구를 패키지 안에 연다([build.md](build.md)의 `Main.dataFolder`와 같은 꼴).
 - **`Theme.install`의 고르는 칸 줄(`ComboBoxUI`에 `ComboUI`를 거는 줄과 그 색 다섯 줄)은 S4가 옮긴다.** `ComboUI`는 S1c의 `Icons.DOWN`을 쓰고, 고르는 칸은 일정 입력 창(S4)에만 있다. 그래서 #397의 `install`이 끝나도 `JComboBox`는 Swing 기본 모양이다.
 - **카드와 단추는 프로토타입이 그린 기준 그림과 픽셀로 맞춰 검사한다.** 프로토타입 `Card`와 `RoundButtonUI`로 상태마다 그린 PNG를 `src/test/resources/planningpet/common/view/proto/`에 두고, 테스트가 본 구현을 같은 크기로 그려 픽셀이 모두 같은지 본다(`Snap`). 운영체제마다 글자를 그리는 픽셀이 달라 기준 그림의 단추는 빈 글로 그리고, 글자색은 `paintText`가 건 색으로 본다. 단추는 `install` 대신 `setUI(new RoundButtonUI())`와 `bold(14)`로 만든다. 이렇게 만든 단추는 `install` 뒤에 만든 단추와 그림이 바이트까지 같았다.
