@@ -35,7 +35,9 @@ import planningpet.pet.view.PickDialog;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DefaultDates;
+import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.Screen;
+import planningpet.schedule.model.Task;
 import planningpet.schedule.view.ScheduleScreen;
 import planningpet.schedule.view.TaskDialog;
 import planningpet.settings.controller.SettingsController;
@@ -102,6 +104,9 @@ public final class Main {
         /** 일정 입력 창을 메인 창 내용 가운데에 띄우고 닫힐 때까지 기다린다(05 일정 입력 창, 프로토타입 TaskDialog.open). */
         void task(TaskDialog task);
 
+        /** 휴지통의 삭제 확인 창을 메인 창 내용 가운데에 띄우고 고른 범위를 돌려준다. 취소나 닫기는 null이다(D-41, D-42). */
+        DeleteScope confirmDelete(Task task);
+
         /** 저장 실패 창을 띄운다(AppController의 errors). */
         void saveFailed(String text);
 
@@ -166,6 +171,7 @@ public final class Main {
         public void character(CharacterDialog character, boolean dress) { character.open(front, dress); }
         public void adopt(AdoptDialog adopt, JOptionPane pane) { adopt.show(root, pane); }
         public void task(TaskDialog task) { task.dialog(root).setVisible(true); }
+        public DeleteScope confirmDelete(Task task) { return TaskDialog.confirmDelete(root, task); }
         public void saveFailed(String text) { AppWindow.saveFailed(text); }
         public void exit(int code) { System.exit(code); }
     }
@@ -214,6 +220,13 @@ public final class Main {
         TaskController tasks = new TaskController(data, app);
         home.openAdd = day -> shell.task(new TaskDialog(data, clock, tasks, null, DefaultDates.forAdd(Screen.MAIN, day, null, data.today())));
         home.onEdit = t -> shell.task(new TaskDialog(data, clock, tasks, t, t.getDate()));
+        // 휴지통은 확인과 범위를 먼저 묻고 취소면 지우지 않는다(seq-uc06, 프로토타입 TaskController.delete).
+        home.onDelete = t -> {
+            DeleteScope scope = shell.confirmDelete(t);
+            if (scope != null) {
+                tasks.delete(t, scope);
+            }
+        };
         // 일정관리의 창 여는 함수(onEdit, onDelete, onTime, openAdd, openAutoPlace)는 S5f와 S6이 넣는다.
         ScheduleScreen schedule = new ScheduleScreen(data, app, reward, clock);
         schedule.shown = () -> window.current().equals("일정관리");
