@@ -48,6 +48,12 @@ test {
     testLogging { exceptionFormat 'full' }
 }
 
+// 버전만 한 줄로 보인다. 워크플로가 릴리스 태그 이름 v{버전}에 쓴다(docs/porting/release.md R-b).
+tasks.register('printVersion') {
+    def v = version
+    doLast { println v }
+}
+
 // 설치 파일(D-114, docs/porting/release.md R-a). 플러그인 없이 툴체인 JDK의 jpackage를 부른다.
 def osName = System.getProperty('os.name').toLowerCase()
 def isMac = osName.contains('mac')
