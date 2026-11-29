@@ -2,6 +2,7 @@ package planningpet.common.view;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.awt.BorderLayout;
@@ -87,22 +88,29 @@ class BackdropTest {
         return Snap.paint(b, 1000, 680);
     }
 
-    /** 덧그림은 (4, 584)에 135x90이고 구름과 덤불은 그리지 않아 그 밖은 그림 파일이 없는 창 바탕과 같다(stats-screen.md S9k). */
+    /**
+     * 덧그림은 (4, 584)에 135x90이고 구름과 덤불을 그린 위에 더해 그려, 그 밖은 덧그림 없는 창 바탕과 같고 그림 파일 없는 창 바탕과는
+     * 다르다. 프로토타입과 일부러 다름(stats-screen.md S9k E-BACK-7).
+     */
     @Test
-    void eBack7ArtInsteadOfClouds() {
+    void eBack7ArtOverClouds() {
         BufferedImage got = painted(true, red());
+        BufferedImage plain = painted(true, null);
         BufferedImage bare = painted(false, null);
         int red = 0;
+        int clouds = 0;
         for (int y = 0; y < 680; y++) {
             for (int x = 0; x < 1000; x++) {
                 boolean in = x >= 4 && x < 139 && y >= 584 && y < 674;
                 red += got.getRGB(x, y) == Color.RED.getRGB() ? 1 : 0;
                 if (!in) {
-                    assertEquals(bare.getRGB(x, y), got.getRGB(x, y), "(" + x + ", " + y + ")");
+                    assertEquals(plain.getRGB(x, y), got.getRGB(x, y), "(" + x + ", " + y + ")");
+                    clouds += got.getRGB(x, y) != bare.getRGB(x, y) ? 1 : 0;
                 }
             }
         }
         assertEquals(135 * 90, red);
+        assertNotEquals(0, clouds);
     }
 
     /** 덧그림을 두었다가 null로 되돌리면 처음 창 바탕(E-BACK-1)과 같고, 그림 파일 없이 만든 창 바탕에도 덧그림은 그린다(stats-screen.md S9k). */

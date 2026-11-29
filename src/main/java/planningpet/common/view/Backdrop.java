@@ -58,20 +58,19 @@ public class Backdrop extends JPanel {
         g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
         int right = side.getX() + side.getWidth();
         g.clipRect(0, 0, right + 4, getHeight());
-        // 덧그림이 있으면 구름과 덤불 대신 그린다(프로토타입 그대로). 디자인 시스템 10절과 다름, 사용자 답 기다림(Q1): 10절은 "더한다"다.
-        boolean clouds = art == null;
-        if (clouds && cloud != null) {
+        if (cloud != null) {
             int cw = (int) (right * 0.62);
             int ch = cw * cloud.getHeight() / cloud.getWidth();
             g.drawImage(cloud, right - cw - 4, getHeight() - (int) (right * 1.05) - ch, cw, ch, null);
         }
-        if (clouds && meadow != null) {
+        if (meadow != null) {
             // 예시에서 잘라 낸 덤불은 왼쪽 아래가 창 모서리처럼 둥글다. 그 모서리가 창 밖으로 나가게 조금 내려 그린다.
             int mw = (int) (right * 0.86);
             int mh = mw * meadow.getHeight() / meadow.getWidth();
             g.drawImage(meadow, -mw / 14, getHeight() - mh + mh / 14, mw, mh, null);
         }
         if (art != null) {
+            // 프로토타입과 일부러 다름: 프로토타입은 구름과 덤불 대신 그리고, 디자인 시스템 10절은 그 위에 "더한다"(stats-screen.md S9k).
             // 폭은 사이드바 오른쪽 끝의 0.9, 왼쪽 4, 아래에서 6 위(05 통계 "사이드바 아래").
             int aw = (int) (right * 0.9);
             int ah = aw * art.getHeight() / art.getWidth();
