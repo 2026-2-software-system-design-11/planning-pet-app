@@ -50,13 +50,26 @@ Windows 러너는 WiX 3.14가 깔려 있다고 알려진 `windows-2022`로 두�
 |---|---|---|---|---|
 | E-REL-1 | macOS 러너의 기본 종류 | `./gradlew installer` | 없음 | `PlanningPet-1.0.0.dmg`, `.app` 안에 Java(R-b가 PR CI 결과로 적는다) |
 | E-REL-2 | Windows 러너의 기본 종류 | `./gradlew installer` | 없음 | `PlanningPet-1.0.0.msi`(R-b가 PR CI 결과로 적는다) |
-| E-REL-3 | Linux | `./gradlew installer` | 없음 | 글을 보이고 멈춤, 설치 파일 없음 |
-| E-REL-4 | 이 Mac의 앱 폴더 | `-PinstallerType=app-image` | 없음 | Finder 없이 `build/installer/PlanningPet.app` |
-| E-REL-5 | 첫 수가 0인 버전을 macOS jpackage에 넘김 | `--app-version 0.1.0` | 없음 | 거절된다고 알려짐. 버전이 1.0.0이라 기록만 한다 |
+| E-REL-3 | Linux | `./gradlew installer` | 없음 | 글을 보이고 멈춤, 설치 파일 없음(코드를 읽어 확인, 4절) |
+| E-REL-4 | 이 Mac의 앱 폴더 | `-PinstallerType=app-image` | 없음 | Finder 창 없이 `build/installer/PlanningPet.app`, 186MB(5절) |
+| E-REL-5 | 첫 수가 0인 버전을 macOS jpackage에 넘김 | `--app-version 0.1.0` | 없음 | 이 Mac에서 거절됨(5절). 버전이 1.0.0이라 기록만 한다 |
 | E-REL-6 | 설정 화면 버전과 Gradle 버전 | `version` 1.0.0 | 없음 | `SettingsScreen.VERSION`과 같음(`SettingsScreenTest`) |
 | E-REL-7 | 버전을 둔 JAR 이름 | `version` 1.0.0 | 없음 | `build/libs/planning-pet-app.jar` |
 
 ### 4. 검사하지 못한 것
 
 - E-REL-1, 2: DMG와 MSI는 그 운영체제의 러너에서만 만든다. 이 PR의 CI 실행에서 본 파일 이름, 크기, job마다 걸린 시간, WiX 여부는 R-b가 적는다.
+- E-REL-3: 이 컴퓨터가 macOS라 Linux에서 돌리지 못했다. `installer` 작업이 jpackage를 부르기 전에 운영체제 이름에 mac도 windows도 없으면 멈추는 것을 코드로만 보았다.
+- 워크플로는 이 PR의 CI 실행에서 처음 돈다. Windows 러너가 줄 끝을 CRLF로 바꿀 수 있어 Windows job은 `./gradlew` 대신 `gradlew.bat`을 부른다(계획의 `shell: bash`와 다름).
 - 설치한 앱을 열어 보는 일(실행기가 `jpackage.app-path`를 넣는지, 아이콘과 이름이 보이는 모양)은 R-c의 손 확인이다.
+
+### 5. 이 Mac에서 돌린 결과
+
+2026-11-29, macOS 26.4 arm64, Temurin 21.0.11의 jpackage. 앱은 열지 않았다.
+
+- `./gradlew installer -PinstallerType=app-image`: 종료 코드 0, 19초. Finder 창은 뜨지 않았다. `build/installer/PlanningPet.app` 186MB.
+- `Info.plist`: `CFBundleName` PlanningPet, `CFBundleIdentifier` com.planningpet.app, `CFBundleShortVersionString`와 `CFBundleVersion` 1.0.0, `CFBundleIconFile` PlanningPet.icns.
+- 품은 Java(`Contents/runtime`)의 모듈 목록에 `java.desktop`과 `java.sql`이 있다. `Contents/app/PlanningPet.cfg`는 JAR 경로, `planningpet.app.Main`, `-Djpackage.app-version=1.0.0`이다.
+- jpackage가 `.app`에 ad-hoc 서명(`codesign -dv`의 `Signature=adhoc`, 팀 없음)을 스스로 넣었다. arm64 Mac이 서명 없는 실행 파일을 돌리지 않아 넣는 것으로 안다. 신원이 있는 서명이 아니라 2절의 "서명하지 않는다"와 같다.
+- 같은 입력으로 jpackage에 `--app-version 0.1.0`을 넘기면 종료 코드 1과 "The first number in an app-version cannot be zero or negative"로 멈춘다(E-REL-5).
+- 아이콘 파일은 `AppWindow.icon()`과 같은 `Icons.draw(PAW, Theme.ICON)`을 창 없이 16~1024px로 그려, macOS `iconutil`로 `.icns`(16~512의 1배와 2배), PNG를 담은 `.ico`(16, 24, 32, 48, 64, 256)로 묶었다. 발자국 그림이 바뀌면 같은 법으로 다시 만든다.
