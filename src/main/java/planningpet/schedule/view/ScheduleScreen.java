@@ -104,6 +104,7 @@ public final class ScheduleScreen extends JPanel {
         start = thisWeekStart();
         table = new TimetablePanel(data, reward, t -> onEdit.accept(t), t -> onDelete.accept(t));
         untimed = new TaskRows(data, reward, t -> onEdit.accept(t), t -> onDelete.accept(t), (t, day, at) -> onTime.open(t, day, at));
+        untimed.dropOn = table;
         prev.addActionListener(e -> move(start.minusWeeks(1)));
         next.addActionListener(e -> move(start.plusWeeks(1)));
         today.addActionListener(e -> move(thisWeekStart()));
