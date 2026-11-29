@@ -53,9 +53,9 @@ public final class AppController {
     /**
      * 06 22번. 복사본을 떠 두고 edit를 적용한 뒤 save를 한 번 부른다. 저장에 실패하면 복사본으로 되돌리고 errors에 창 내용을 넘긴다.
      * edit가 예외를 던지면 되돌리고 저장하지 않고 그 예외를 다시 던진다(docs/porting/store.md). 되돌릴 때는 말풍선도 되돌린다. 어느 길이든
-     * 마지막에 데이터 변경 알림을 한 번 보낸다. 나의 방의 한 번 말은 처음에 비운다(D-56).
+     * 마지막에 데이터 변경 알림을 한 번 보낸다. 나의 방의 한 번 말은 처음에 비운다(D-56). 저장했으면 참, 되돌렸으면 거짓이다(06 22번 출력).
      */
-    public void change(String what, Runnable edit) {
+    public boolean change(String what, Runnable edit) {
         AppData before = data.copy();
         Bubble said = bubble.copy();
         LocalDate day = said.getRecountDay() != null ? said.getRecountDay() : homeDay.get();
@@ -72,6 +72,7 @@ public final class AppController {
         } finally {
             changing = false;
         }
+        boolean saved = true;
         try {
             store.save(data);
             recount(said.getNewLines(), day, list);
@@ -79,8 +80,10 @@ public final class AppController {
             data.restore(before);
             bubble.restore(said);
             errors.accept(what + " 저장에 실패해서 바꾸기 전으로 돌렸어요.");
+            saved = false;
         }
         data.changed();
+        return saved;
     }
 
     /** D-106: 이 변경이 새 말을 하지 않았고 말풍선이 보는 날의 목록이 바뀌었으면 그날 수를 다시 센다. 다시 쓴 말은 새 말이 아니다. */

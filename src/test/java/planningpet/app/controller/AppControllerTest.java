@@ -1,6 +1,7 @@
 package planningpet.app.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -56,14 +57,14 @@ class AppControllerTest {
     @Test
     void T_SAVE_3_failedAddKeepsTasksAndSeq() {
         failing = true;
-        app.change("일정 추가", this::addTask);
+        assertFalse(app.change("일정 추가", this::addTask));
         assertTrue(data.getBook().getTasks().isEmpty());
         assertEquals(1, data.getNextSeq());
     }
 
     @Test
     void E_SAVE_1_savesOnceAndTellsOnce() {
-        app.change("일정 추가", this::addTask);
+        assertTrue(app.change("일정 추가", this::addTask));
         assertEquals(List.of(1), saved);
         assertEquals(1, heard.size());
         assertEquals(List.of(), errors);
