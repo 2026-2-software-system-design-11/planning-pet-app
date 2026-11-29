@@ -5,10 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.event.ActionEvent;
+import java.awt.event.FocusEvent;
 import java.text.ParseException;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
+import javax.swing.JButton;
 import javax.swing.JFormattedTextField;
 import javax.swing.JLabel;
 import javax.swing.JSpinner;
@@ -16,18 +20,65 @@ import javax.swing.SpinnerListModel;
 import javax.swing.SwingUtilities;
 import javax.swing.text.DefaultEditorKit;
 import org.junit.jupiter.api.Test;
+import planningpet.common.view.Input;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.schedule.model.Typed;
 
-/** 칸 아래 글과 채워 보이기. 번호는 docs/porting/typed.md C1c, C1d 2절. 칸은 걸리는 시간 30분과 시작 시각 00:00, 고른 날은 11-18이다. */
+/**
+ * 칸 아래 글, 채워 보이기, 친 채 저장 막기. 번호는 docs/porting/typed.md C1c, C1d 2절. 칸은 걸리는 시간 30분과
+ * 시작 시각 00:00, 고른 날은 11-18이다. 저장 단추는 빈 단추이고 누르면 두 칸의 blocks()를 적는다.
+ */
 class TypedFieldTest {
-    private final JSpinner minutes = Ui.minutes(30);
-    private final JSpinner start = new JSpinner(new SpinnerListModel(Times.values()));
+    private final List<JSpinner> asked = new ArrayList<>(); // 커서를 달라고 한 칸
+    private final JSpinner minutes = spied(Ui.minutes(30));
+    private final JSpinner start = spied(new JSpinner(new SpinnerListModel(Times.values())));
     private int layouts;
     private final TypedField typedMinutes = new TypedField(minutes, Typed::minutes, m -> m, () -> layouts++);
     private final TypedField typedStart = new TypedField(start, x -> Typed.start(x, LocalDate.of(2026, 11, 18), null),
             Times::value, () -> layouts++);
+    private final JButton save = new JButton();
+    private final List<List<Boolean>> saves = new ArrayList<>();
+
+    {
+        typedMinutes.saveWith(save);
+        typedStart.saveWith(save);
+        save.addActionListener(e -> saves.add(List.of(typedMinutes.blocks(), typedStart.blocks())));
+    }
+
+    /** 커서를 달라고 하면 asked에 적는 편집기 칸으로 바꾼다. 창이 없으면 requestFocusInWindow가 듣지 않는다. */
+    private JSpinner spied(JSpinner s) {
+        JSpinner.DefaultEditor e = new JSpinner.DefaultEditor(s);
+        JFormattedTextField f = new JFormattedTextField(s.getValue()) {
+            @Override
+            public boolean requestFocusInWindow() {
+                asked.add(s);
+                return false;
+            }
+        };
+        f.addPropertyChangeListener(e);
+        e.remove(0);
+        e.add(f);
+        s.setEditor(e);
+        return s;
+    }
+
+    /** 저장 단추를 누르고 뗀다. from이 있으면 누르는 동안 초점이 그 칸에서 단추로 옮겨 간다. inside가 거짓이면 단추 밖에서 뗀다. */
+    private void press(Input.Focus focus, JSpinner from, boolean inside) {
+        save.getModel().setArmed(true);
+        save.getModel().setPressed(true);
+        if (from != null) {
+            leave(focus, from, save);
+        }
+        save.getModel().setArmed(inside);
+        save.getModel().setPressed(false);
+    }
+
+    /** 초점을 칸에서 to로 옮긴다. 칸은 듣는 이를 부른 뒤 글을 확정하고, 받지 않으면 이전 값으로 되돌린다. */
+    private static void leave(Input.Focus focus, JSpinner from, Component to) {
+        focus.own(field(from));
+        field(from).dispatchEvent(new FocusEvent(field(from), FocusEvent.FOCUS_LOST, false, to));
+    }
 
     /** 칸 글을 바꾸고 칸을 벗어날 때처럼 확정한다. 받지 않으면 false다. */
     private static boolean type(JSpinner s, String text) {
@@ -221,5 +272,29 @@ class TypedFieldTest {
         assertEquals(List.of("45", 2, 2), looks(keys(minutes, "45")));
         assertTrue(commit(minutes));
         assertEquals(45, minutes.getValue());
+    }
+
+    @Test
+    void tType13TypedSaveIsBlocked() {
+        try (Input.Focus focus = Input.focus()) {
+            field(minutes).setText("30abc");
+            press(focus, null, true);
+            assertEquals(List.of(List.of(true, false)), saves);
+            assertNotice(typedMinutes, Typed.MINUTES_BAD, Theme.SUNDAY);
+            field(minutes).setText("30");
+            field(start).setText("25:00");
+            press(focus, start, true);
+            assertEquals("00:00", field(start).getText());
+            field(start).setText("abc");
+            press(focus, null, true);
+            assertEquals(List.of(List.of(false, true), List.of(false, true)), saves.subList(1, 3));
+            assertNotice(typedStart, Typed.START_BAD, Theme.SUNDAY);
+            assertEquals(List.of(minutes, start, start), asked);
+            field(minutes).setText("");
+            field(start).setText(" ");
+            press(focus, minutes, true);
+            assertEquals(List.of(false, false), saves.get(3));
+            assertEquals(List.of(30, "00:00"), List.of(minutes.getValue(), start.getValue()));
+        }
     }
 }
