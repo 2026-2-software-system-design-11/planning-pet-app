@@ -31,6 +31,7 @@ import planningpet.common.view.Snap;
 import planningpet.common.view.ThemeOn;
 import planningpet.common.view.Ui;
 import planningpet.schedule.controller.TaskController;
+import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
@@ -45,8 +46,9 @@ class TaskDialogTest {
     private final List<String> asked = new ArrayList<>();
     private int closed;
     private boolean insert;
+    private EditScope scope;
 
-    /** 일정 have가 있는 앱에서 editing의 창(null이면 11-16 추가 창)을 연다. 물음은 asked에 적고 insert로 답한다. */
+    /** 일정 have가 있는 앱에서 editing의 창(null이면 11-16 추가 창)을 연다. 물음은 asked에 적고 insert와 scope로 답한다. */
     private TaskDialog open(Task editing, Task... have) {
         data = Apps.data(NOW, have);
         return dialog(editing);
@@ -57,6 +59,7 @@ class TaskDialogTest {
         TaskDialog dialog = new TaskDialog(data, Apps.clock(NOW), tasks, editing, d(16));
         dialog.close = () -> closed++;
         dialog.ask = o -> asked.add(o.question()) && insert;
+        dialog.scope = () -> asked.add("범위") ? scope : null;
         return dialog;
     }
 
@@ -198,5 +201,18 @@ class TaskDialogTest {
             }
         }
         assertEquals(30, data.getBook().getTasks().get(0).getDurationMinutes());
+    }
+
+    @Test
+    void eTdlg5ScopeCancelStays() {
+        Task copy = weekly(11, 23);
+        TaskDialog edit = dialog(copy);
+        edit.form.title.setText("보강");
+        edit.save.doClick();
+        assertEquals(List.of(0, List.of("범위"), 0), List.of(closed, asked, store.saves));
+        scope = EditScope.ONLY_THIS;
+        edit.save.doClick();
+        assertEquals(1, closed);
+        assertEquals(List.of("대학수학", "보강", "대학수학"), titles().subList(0, 3));
     }
 }

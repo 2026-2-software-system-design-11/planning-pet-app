@@ -11,6 +11,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
@@ -51,6 +52,7 @@ public final class TaskDialog {
     /** 물음 창의 부모와 물음. 부모는 프로토타입처럼 앱 창이고 dialog가 넣는다. 검사는 물음의 답을 바꿔 넣는다. */
     private Component parent;
     Predicate<Overlap> ask;
+    Supplier<EditScope> scope;
     /** 창을 닫는다. dialog가 넣는다. */
     Runnable close = () -> { };
 
@@ -61,6 +63,7 @@ public final class TaskDialog {
         this.editing = editing;
         form = form(data, clock, editing, date);
         ask = o -> askOverlap(parent, o);
+        scope = () -> chooseScope(parent, editing);
         form.saveWith(save);
         // D-43: 오른쪽 아래에 취소, 저장 차례이고 삭제는 수정 창의 왼쪽 아래다.
         panel.add(form.panel, BorderLayout.CENTER);
@@ -120,7 +123,7 @@ public final class TaskDialog {
 
     /**
      * 저장 단추(프로토타입 trySave). 친 채 저장이면 막고(D-98), 검사에 걸리면 칸 아래에 모두 보이고 거짓이다(UC-03 5a). 통과하면 controller가
-     * 묻고 바꾼 결과다. 겹침에서 취소했거나 저장에 실패했으면 거짓이라 창이 남는다(T-OVL-1, T-SAVE-3).
+     * 묻고 바꾼 결과다. 겹침이나 범위에서 취소했거나 저장에 실패했으면 거짓이라 창이 남는다(T-OVL-1, T-SAVE-3).
      */
     private boolean trySave() {
         if (form.blocked()) {
@@ -132,7 +135,7 @@ public final class TaskDialog {
         if (!problems.isEmpty()) {
             return false;
         }
-        return tasks.add(draft, ask);
+        return editing == null ? tasks.add(draft, ask) : tasks.update(editing, draft, ask, scope);
     }
 
     /** 겹침 물음(D-87). 넣기를 고르면 참. TaskController의 ask로 넘긴다. */
