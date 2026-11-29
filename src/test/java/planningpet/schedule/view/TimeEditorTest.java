@@ -11,21 +11,26 @@ import static planningpet.schedule.model.Tasks.task;
 import java.awt.BorderLayout;
 import java.awt.Container;
 import java.awt.Insets;
+import java.awt.event.FocusEvent;
 import java.text.ParseException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.JFormattedTextField;
 import javax.swing.JLabel;
 import javax.swing.JSpinner;
 import org.junit.jupiter.api.Test;
+import planningpet.common.view.Input;
+import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
+import planningpet.schedule.model.Typed;
 
 /** 시각 고치기 창 내용. 번호는 docs/porting/schedule.md S5e 2절과 typed.md C1f 2절. 오늘은 11-18(수)이고 창은 띄우지 않는다. */
 class TimeEditorTest {
@@ -60,16 +65,38 @@ class TimeEditorTest {
         return List.of(e.start.getValue(), e.minutes.getValue(), e.realTime.getText());
     }
 
+    private static JFormattedTextField field(JSpinner s) {
+        return ((JSpinner.DefaultEditor) s.getEditor()).getTextField();
+    }
+
     /** 칸 글을 바꾸고 칸을 벗어날 때처럼 확정한다. 받지 않으면 false다. */
     private static boolean type(JSpinner s, String text) {
-        JSpinner.DefaultEditor editor = (JSpinner.DefaultEditor) s.getEditor();
-        editor.getTextField().setText(text);
+        field(s).setText(text);
         try {
-            editor.getTextField().commitEdit();
+            field(s).commitEdit();
             return true;
         } catch (ParseException x) {
             return false;
         }
+    }
+
+    /** 칸 글을 바꾸고 초점을 칸에서 "시각 빼기"로 옮긴다. 칸은 글을 확정하고, 받지 않으면 이전 값으로 되돌린다. */
+    private static void leave(TimeEditor e, JSpinner s, String text) {
+        try (Input.Focus focus = Input.focus()) {
+            field(s).setText(text);
+            focus.own(field(s));
+            field(s).dispatchEvent(new FocusEvent(field(s), FocusEvent.FOCUS_LOST, false, e.clear));
+        }
+    }
+
+    /** 칸 아래 글의 줄. 접지 않았으면 한 줄이다. */
+    private static List<String> lines(JLabel l) {
+        return List.of(l.getText().replaceAll("</?(html|font)[^>]*>", "").split("<br>"));
+    }
+
+    /** 칸 아래 글 위에 붙은 칸 묶음의 폭. */
+    private static int group(TypedField t) {
+        return t.notice.getParent().getComponent(0).getPreferredSize().width;
     }
 
     @Test
@@ -238,5 +265,43 @@ class TimeEditorTest {
         assertTrue(type(e.minutes, "27"));
         assertEquals(List.of(25, "5분 단위로 맞췄어요(25분)", Theme.INK_DIM, false), List.of(e.minutes.getValue(),
                 e.typedMinutes.notice.getText(), e.typedMinutes.notice.getForeground(), e.typedStart.notice.isVisible()));
+    }
+
+    @Test
+    void eTed16LongNoticeWraps() {
+        TimeEditor e = open(task("운동", d(18)).at("10:00").task(), d(18));
+        e.relayout = () -> calls.add("다시 맞춤");
+        Snap.layOut(e.panel, e.panel.getPreferredSize().width, e.panel.getPreferredSize().height);
+        int buttons = e.save.getParent().getParent().getY();
+        assertTrue(type(e.minutes, "730"));
+        assertTrue(type(e.start, "04:10(다음 날)"));
+        assertEquals(List.of("03:55(다음 날)", "(목 03:55)"), List.of(e.start.getValue(), e.realTime.getText()));
+        for (TypedField t : List.of(e.typedMinutes, e.typedStart)) {
+            List<String> lines = lines(t.notice);
+            assertEquals(t == e.typedStart ? "하루는 새벽 4시에 끝나서 03:55(다음 날)로 맞췄어요" : "최대 720분(12시간)까지 넣을 수 있어요",
+                    String.join(" ", lines));
+            assertEquals(2, lines.size());
+            for (String line : lines) {
+                assertTrue(t.notice.getFontMetrics(t.notice.getFont()).stringWidth(line) <= group(t));
+                assertEquals(line.chars().filter(c -> c == '(').count(), line.chars().filter(c -> c == ')').count());
+            }
+        }
+        Snap.layOut(e.panel, e.panel.getPreferredSize().width, e.panel.getPreferredSize().height);
+        assertTrue(e.save.getParent().getParent().getY() > buttons);
+        assertTrue(calls.contains("다시 맞춤"));
+    }
+
+    @Test
+    void tType15RedNoticeOneLine() {
+        TimeEditor e = open(task("운동", d(18)).at("10:00").task(), d(18));
+        int wide = e.panel.getPreferredSize().width;
+        leave(e, e.start, "25:00");
+        leave(e, e.minutes, "30abc");
+        assertEquals(List.of(Typed.START_BAD, Typed.MINUTES_BAD), List.of(e.typedStart.notice.getText(), e.typedMinutes.notice.getText()));
+        for (TypedField t : List.of(e.typedStart, e.typedMinutes)) {
+            assertEquals(Theme.SUNDAY, t.notice.getForeground());
+            assertTrue(t.notice.getPreferredSize().width <= group(t));
+        }
+        assertEquals(List.of("10:00", 30, wide), List.of(e.start.getValue(), e.minutes.getValue(), e.panel.getPreferredSize().width));
     }
 }
