@@ -5,6 +5,7 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
@@ -33,7 +34,7 @@ import planningpet.schedule.model.TimetableLayout;
 
 /**
  * 일정관리의 일주일 시간표(07, 05 일정관리). 0시부터 다음 날 4시(28:00)까지 그린다(D-77). 옮기는 몫은 docs/porting/schedule.md
- * S5b, S5c2(누르기), S5d(자동 배치 뒤 진하게 보이기). 끌어 놓기는 C2다.
+ * S5b, S5c2(누르기), S5d(자동 배치 뒤 진하게 보이기)와 docs/porting/drag.md C2d(끄는 동안). 놓기와 놓은 뒤는 C2의 다른 몫이다.
  */
 public final class TimetablePanel extends JComponent {
     /** 한 시간의 높이. */
@@ -57,6 +58,10 @@ public final class TimetablePanel extends JComponent {
     /** 지금 진하게 그리는 블록과 그것을 끝내는 타이머(아직 없으면 null). */
     private final Set<Task> flashing = new HashSet<>();
     private Timer flashTimer;
+
+    /** 시간표의 한 자리: 날짜와 앱 하루의 분(D-77). */
+    record Spot(LocalDate day, int minute) {
+    }
 
     /**
      * 체크 칸은 reward의 complete와 uncomplete를 부르고, 두 번 누르기와 오른쪽 버튼 메뉴는 onEdit, onDelete에 알린다. 여는 창은
@@ -146,6 +151,13 @@ public final class TimetablePanel extends JComponent {
     /** 마지막으로 그린 체크 칸의 자리와 일정. 그린 차례다. */
     Map<Rectangle, Task> boxAreas() {
         return boxes;
+    }
+
+    /** 시간표 좌표 p의 날짜와 분. 날 칸 밖이면 null. */
+    Spot spotAt(Point p) {
+        int w = (getWidth() - GUTTER) / 7;
+        boolean out = w <= 0 || p.x < GUTTER || p.x >= GUTTER + 7 * w || p.y < 0 || p.y >= getHeight();
+        return out ? null : new Spot(monday.plusDays((p.x - GUTTER) / w), p.y * 60 / HOUR);
     }
 
     /** 자리 e의 블록. 겹치면 나중에 그린(위에 있는) 것이다. 없으면 null. */
