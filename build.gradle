@@ -47,3 +47,44 @@ test {
     // CI 기록에 검사 실패의 기대값과 실제값을 다 보인다.
     testLogging { exceptionFormat 'full' }
 }
+
+// 설치 파일(D-114, docs/porting/release.md R-a). 플러그인 없이 툴체인 JDK의 jpackage를 부른다.
+def osName = System.getProperty('os.name').toLowerCase()
+def isMac = osName.contains('mac')
+def isWindows = osName.contains('windows')
+
+tasks.register('installerInput', Sync) {
+    from jar
+    into layout.buildDirectory.dir('installer-input')
+}
+
+tasks.register('installer', Exec) {
+    description = 'macOS dmg, Windows msi를 build/installer에 만든다. -PinstallerType=app-image면 앱 폴더만 만든다.'
+    dependsOn 'installerInput'
+    def out = layout.buildDirectory.dir('installer')
+    def jpackage = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
+            .map { it.metadata.installationPath.file(isWindows ? 'bin/jpackage.exe' : 'bin/jpackage').asFile.path }
+    // O4 앱 이름 PlanningPet: 05, 06이 정하지 않음, 페르소나 투표 전 잠정
+    args '--type', providers.gradleProperty('installerType').getOrElse(isMac ? 'dmg' : 'msi'),
+            '--name', 'PlanningPet', '--app-version', version,
+            '--input', layout.buildDirectory.dir('installer-input').get().asFile,
+            '--main-jar', 'planning-pet-app.jar', '--main-class', 'planningpet.app.Main',
+            '--dest', out.get().asFile
+    // O2 아이콘은 창 아이콘의 발자국을 한 번 그려 둔 파일: 05, 06이 정하지 않음, 페르소나 투표 전 잠정
+    if (isMac) {
+        args '--icon', file('src/package/macos/PlanningPet.icns'), '--mac-package-identifier', 'com.planningpet.app'
+    }
+    if (isWindows) {
+        // 시작 메뉴는 늘 둔다. O1 바탕 화면 바로 가기와 모든 사용자 설치: 05, 06이 정하지 않음, 페르소나 투표 전 잠정
+        // 업그레이드 UUID는 고정해 다음 버전 MSI가 옛 설치를 바꿔 깐다(NFR-4).
+        args '--icon', file('src/package/windows/PlanningPet.ico'), '--win-menu', '--win-shortcut',
+                '--win-upgrade-uuid', '49d27511-106e-471b-b8f3-f77f91fa5d3e'
+    }
+    doFirst {
+        if (!isMac && !isWindows) {
+            throw new GradleException('설치 파일은 macOS와 Windows에서만 만든다(D-114)')
+        }
+        executable = jpackage.get()
+        out.get().asFile.deleteDir()
+    }
+}
