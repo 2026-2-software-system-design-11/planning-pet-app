@@ -2,6 +2,7 @@ package planningpet.schedule.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
@@ -9,6 +10,7 @@ import static planningpet.schedule.view.TypedFieldTest.field;
 import static planningpet.schedule.view.TypedFieldTest.leave;
 
 import java.awt.HeadlessException;
+import java.awt.Rectangle;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
 import java.awt.event.KeyEvent;
@@ -18,6 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JComponent;
 import javax.swing.JFormattedTextField;
+import javax.swing.JPanel;
 import javax.swing.JRootPane;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
@@ -98,7 +101,27 @@ class TaskDialogTest {
     void eTdlg1TitleAndWindow() {
         TaskDialog add = open(null);
         assertEquals(List.of("일정 추가", "일정 수정"), List.of(TaskDialog.title(null), TaskDialog.title(task("과제", d(16)).task())));
-        assertThrows(HeadlessException.class, () -> add.dialog(null));
+        assertThrows(HeadlessException.class, () -> add.dialog(new JPanel()));
+    }
+
+    /** 창 몸을 좋은 크기에 놓은 크기와 칸, 단추 자리. 프로토타입 TaskDialog.content를 proto-kit으로 같은 값에 놓은 수다. */
+    private static String body(TaskDialog t) {
+        Snap.layOut(t.panel, t.panel.getPreferredSize().width, t.panel.getPreferredSize().height);
+        StringBuilder out = new StringBuilder(t.panel.getWidth() + "x" + t.panel.getHeight());
+        for (JComponent c : t.delete == null ? List.of(t.form.panel, t.cancel, t.save) : List.of(t.form.panel, t.cancel, t.save, t.delete)) {
+            Rectangle r = SwingUtilities.convertRectangle(c.getParent(), c.getBounds(), t.panel);
+            out.append(" ").append(r.x).append(",").append(r.y).append(" ").append(r.width).append("x").append(r.height);
+        }
+        return out.toString();
+    }
+
+    @Test
+    void eTdlg7Body() {
+        assertEquals("461x452 0,0 461x406 355,411 48x36 408,411 48x36", body(open(null)));
+        Task t = task("보고서", d(16)).task();
+        assertEquals("461x437 0,0 461x391 355,396 48x36 408,396 48x36 4,391 48x36", body(open(t, t)));
+        TaskDialog add = open(null);
+        assertSame(add.panel, add.content());
     }
 
     @Test
