@@ -1,0 +1,140 @@
+package planningpet.pet.controller;
+
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import planningpet.app.controller.AppController;
+import planningpet.app.model.AppData;
+import planningpet.app.model.Examples;
+import planningpet.pet.model.PetKind;
+import planningpet.pet.model.PetState;
+import planningpet.pet.model.PetTalk;
+import planningpet.pet.model.Pose;
+import planningpet.pet.model.Situation;
+import planningpet.pet.model.Slot;
+import planningpet.pet.model.Wardrobe;
+import planningpet.pet.model.WearId;
+import planningpet.reward.model.Level;
+
+/**
+ * 펫 controller(06 28번, 30번, 07). 반려동물 고르기, 데려오기, 고른 펫 바꾸기, 화살표, 이름, 자세, 꾸미기 적용을 받아 22번 change로
+ * 감싼다(docs/porting/pet-controller.md, docs/porting/character.md, choose의 examples 인자는 docs/porting/examples.md C5b).
+ */
+public final class PetController {
+    private final AppData data;
+    private final AppController app;
+    private final PetTalk talk;
+
+    public PetController(AppData data, AppController app) {
+        this.data = data;
+        this.app = app;
+        this.talk = new PetTalk(data);
+    }
+
+    /** D-27: 앞뒤 공백을 지우고 10자까지, 비우면 고양이는 나비, 강아지는 바둑이. choose, adopt, rename이 같이 쓴다. */
+    static String nameOf(PetKind kind, String name) {
+        String n = name.strip();
+        // 06 읽는 법: 글자 수는 코드 포인트로 센다. 프로토타입은 UTF-16 단위로 잘라 이모지가 반쪽만 남았다.
+        String picked = n.codePointCount(0, n.length()) > 10 ? n.substring(0, n.offsetByCodePoints(0, 10)) : n;
+        return !picked.isEmpty() ? picked : PetState.defaultName(kind);
+    }
+
+    /**
+     * UC-17. 펫 목록을 이 펫 하나로 바꾸고 고른다(프로토타입과 같다). examples면 예시로 둘러보기이고 같은 change 안에서 오늘과 이번 주에
+     * 맞춘 예시 일정을 넣어 저장에 실패하면 함께 되돌아간다(D-74, 06 31번). 말하지 않는다(첫 말은 15번 FIRST_RUN).
+     */
+    public void choose(PetKind kind, String name, boolean examples) {
+        app.change("반려동물 고르기", () -> {
+            data.clearPets();
+            data.addPet(new PetState(kind, nameOf(kind, name)));
+            data.setActiveKind(kind);
+            if (examples) {
+                Examples.fill(data);
+            }
+        });
+    }
+
+    /**
+     * UC-20(D-48). 그 종류가 없으면 펫을 만들어 넣고 고르며, 새 펫이 ADOPTED를 메인과 나의 방 말풍선에 말한다(D-56, D-62). 이미 있으면
+     * 아무것도 하지 않고 false다. 저장에 실패해 되돌렸으면 데려오지 않았으므로 false다(06 30번 출력).
+     */
+    public boolean adopt(PetKind kind, String name) {
+        if (data.pet(kind) != null) {
+            return false;
+        }
+        app.change("펫 데려오기", () -> {
+            PetState pet = new PetState(kind, nameOf(kind, name));
+            data.addPet(pet);
+            data.setActiveKind(kind);
+            String line = talk.say(Situation.ADOPTED, pet);
+            app.say(line, null);
+            app.sayInRoom(line);
+        });
+        return data.pet(kind) != null;
+    }
+
+    /**
+     * UC-21(D-48). 그 종류의 펫이 있고 지금 고른 펫이 아니면 고르고, 새 펫이 SELECTED를 말한다(D-62). 그 말은 오늘 목록을 따라 다시
+     * 세면 USUAL이 된다(06 16번 다시 세기). 없거나 이미 고른 펫이면 아무것도 하지 않는다.
+     */
+    public void select(PetKind kind) {
+        if (data.pet(kind) == null || data.activePet().getKind() == kind) {
+            return;
+        }
+        app.change("고른 펫 바꾸기", () -> {
+            data.setActiveKind(kind);
+            app.say(talk.say(Situation.SELECTED), data.today());
+        });
+    }
+
+    /** UC-21 화살표(D-80). pets 차례에서 앞(-1)이나 다음(+1) 펫을 고르고 끝에서 처음으로 돈다. 고르기와 말은 select와 같다. */
+    public void step(int delta) {
+        List<PetState> all = data.getPets();
+        if (all.isEmpty()) { // 프로토타입은 펫이 없으면 ArithmeticException이다(docs/porting/character.md E-PET-26)
+            return;
+        }
+        select(all.get(Math.floorMod(all.indexOf(data.activePet()) + delta, all.size())).getKind());
+    }
+
+    /** UC-23(D-57). D-27 규칙으로 이름을 바꾸고 그 펫이 RENAMED를 메인 말풍선에 말한다(D-62). 종류는 바꾸지 않는다. */
+    public void rename(PetKind kind, String name) {
+        PetState pet = data.pet(kind);
+        if (pet == null) { // 그 종류의 펫이 없으면 select처럼 아무것도 하지 않는다. 프로토타입은 NullPointerException이다(E-PET-25)
+            return;
+        }
+        app.change("펫 이름 바꾸기", () -> {
+            pet.setName(nameOf(kind, name));
+            app.say(talk.say(Situation.RENAMED, pet), null);
+        });
+    }
+
+    /** UC-22(D-50). 다섯 자세 가운데 하나일 때만 바꾼다. 다섯 밖의 값은 Pose로 넘길 수 없어 null이 그 자리이고 아무것도 하지 않는다. */
+    public void pose(PetKind kind, Pose pose) {
+        PetState pet = data.pet(kind);
+        if (pose == null || pet == null) {
+            return;
+        }
+        app.change("자세 고르기", () -> pet.setPose(pose));
+    }
+
+    /**
+     * 06 28번(D-51) 꾸미기 적용. 그 펫의 레벨(10번)에서 열리지 않았거나 칸이 맞지 않는 장신구는 빼고 나머지로 wear를 바꾼다. 값이 null인
+     * 칸은 안 입음이다(프로토타입과 같다). 그 칸에 이미 입은 장신구는 레벨이 내려가 잠겼어도 빼지 않는다. 프로토타입과 일부러 다름:
+     * 프로토타입은 빼서 캐릭터 창의 "꾸미기 적용"이 켜진 채 남았다(docs/porting.md 4절 S8g). 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
+     */
+    public void applyWear(PetKind kind, Map<Slot, WearId> chosen) {
+        PetState pet = data.pet(kind);
+        if (pet == null) {
+            return;
+        }
+        int level = Level.of(pet.getExp()).getLevel();
+        Map<Slot, WearId> saved = pet.getWear();
+        Map<Slot, WearId> wear = new EnumMap<>(Slot.class);
+        chosen.forEach((slot, w) -> {
+            if (w != null && Wardrobe.slotOf(w) == slot && (Wardrobe.opensAt(w) <= level || saved.get(slot) == w)) {
+                wear.put(slot, w);
+            }
+        });
+        app.change("펫 꾸미기", () -> pet.setWear(wear));
+    }
+}
