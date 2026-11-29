@@ -9,6 +9,7 @@ import java.util.function.BiPredicate;
 import java.util.function.Function;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JSpinner;
@@ -23,10 +24,12 @@ import planningpet.schedule.model.FieldError;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
+import planningpet.schedule.model.Typed;
 
 /**
  * 시각 고치기 창(05 시각 고치기 창, D-32, UC-05). 시작 시각과 걸리는 시간만 고친다. 창 내용은 창 없이 만들어 검사하고, 띄우기는
- * S5f다(docs/porting/schedule.md S5e). 쳐 넣은 글 읽기(C1)의 칸 아래 글은 두지 않아 두 칸은 Swing 기본 편집기다.
+ * S5f다(docs/porting/schedule.md S5e). 두 칸에 쳐 넣은 글은 TypedField로 읽어 그 칸 묶음 바로 아래에 글을 보인다(D-98,
+ * docs/porting/typed.md C1f).
  */
 public final class TimeEditor {
     private static final List<String> FIELDS = List.of("시작 시각", "걸리는 시간");
@@ -35,10 +38,21 @@ public final class TimeEditor {
      * 저장까지 남는다. 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
      */
     static final boolean RECHECK = true;
+    /**
+     * 빨간 글은 접지 않는다(05 시각 고치기 창 1번, 2번 "빨간 글은 짧아 이 너비 안에 한 줄로 든다", S162). 프로토타입과 일부러 다름:
+     * 시작 칸은 친 글만큼 좁아져 "x"를 치면 빨간 글을 두 줄로 접었다. 그 글을 친 채 저장해 칸이 좁은 채 남으면 한 줄이 칸 묶음보다
+     * 조금 넓다. 그때 한 줄을 고른 것은 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
+     */
+    static final boolean RED_ONE_LINE = true;
     final JSpinner start = new JSpinner(new SpinnerListModel(Times.values()));
     /** 다음 날 새벽 값이면 칸 옆에 실제 날과 시각 "(토 01:30)"(D-77). */
     final JLabel realTime = new JLabel();
     final JSpinner minutes;
+    /** 두 칸에 쳐 넣은 글을 읽어 칸 묶음 바로 아래에 따로 글을 보인다(D-98). */
+    final TypedField typedStart;
+    final TypedField typedMinutes;
+    /** 칸 아래 글이 늘거나 줄면 창 크기를 다시 맞춘다. 띄우는 쪽(S5f)이 넣는다. */
+    Runnable relayout = () -> { };
     final JLabel error = new JLabel(" ");
     final JButton clear = new JButton("시각 빼기");
     final JButton cancel = new JButton("취소");
@@ -46,7 +60,7 @@ public final class TimeEditor {
     final Card panel = new Card(new BorderLayout(0, 6), Theme.BUBBLE_RADIUS);
     /** 창을 연 목록의 날. 시각 없는 기간 할 일에 시각을 정하면 날짜가 이 날로 옮겨진다(D-65). */
     final LocalDate day;
-    /** 실제 시각 글의 날. 시간표에 놓인 일은 그 날짜, 아니면 창을 연 날이다. */
+    /** 실제 시각 글의 날. 시간표에 놓인 일은 그 날짜, 아니면 창을 연 날이다. "밤 4시"로 읽으면 저장 값은 그 다음 날이다(D-98). */
     private final LocalDate base;
     /** 저장을 눌러 빨간 글을 채운 적이 있는지. */
     private boolean checked;
@@ -79,7 +93,16 @@ public final class TimeEditor {
         base = placed ? task.getDate() : day;
         realTime.setText(Times.real(base, from));
         minutes = Ui.minutes(task.getDurationMinutes());
-        start.addChangeListener(e -> realTime.setText(Times.real(base, Times.minuteOf(start.getValue()))));
+        typedMinutes = new TypedField(minutes, Typed::minutes, m -> m, () -> relayout.run());
+        typedStart = new TypedField(start, x -> Typed.start(x, base, task.period() ? task.getDueDate() : null), Times::value,
+                () -> relayout.run());
+        typedStart.saveWith(save);
+        typedMinutes.saveWith(save);
+        // 값이 바뀌면 실제 시각 글을 고치고, 그만큼 칸 묶음 폭이 바뀌니 칸 아래 글을 그 폭으로 다시 접는다(05 시각 고치기 창 1번).
+        start.addChangeListener(e -> {
+            realTime.setText(Times.real(base, Times.minuteOf(start.getValue())));
+            typedStart.refold();
+        });
         error.setForeground(Theme.SUNDAY);
         error.setFont(Theme.font(12));
         panel.setBorder(BorderFactory.createEmptyBorder(12, 14, 12, 14));
@@ -87,8 +110,12 @@ public final class TimeEditor {
         JPanel fields = new JPanel(new BorderLayout(0, 4));
         fields.add(new JLabel("<html><b>" + Ui.esc(task.getTitle()) + "</b></html>"), BorderLayout.NORTH);
         JPanel row = new JPanel(new BorderLayout(12, 0));
-        row.add(Ui.flow(new JLabel("시작 시각"), start, realTime), BorderLayout.WEST);
-        row.add(Ui.flow(new JLabel("걸리는 시간"), minutes, new JLabel("분")), BorderLayout.CENTER);
+        JPanel startRow = Ui.flow(new JLabel("시작 시각"), start, realTime);
+        typedStart.wrap = () -> folds(typedStart) ? startRow.getPreferredSize().width : 0;
+        row.add(column(startRow, typedStart.notice), BorderLayout.WEST);
+        JPanel minutesRow = Ui.flow(new JLabel("걸리는 시간"), minutes, new JLabel("분"));
+        typedMinutes.wrap = () -> folds(typedMinutes) ? minutesRow.getPreferredSize().width : 0;
+        row.add(column(minutesRow, typedMinutes.notice), BorderLayout.CENTER);
         fields.add(row, BorderLayout.CENTER);
         panel.add(fields, BorderLayout.NORTH);
         panel.add(error, BorderLayout.CENTER);
@@ -105,6 +132,19 @@ public final class TimeEditor {
         }
     }
 
+    /** 칸 아래 글을 접는가. 빨간 글은 접지 않는다(RED_ONE_LINE). */
+    private static boolean folds(TypedField t) {
+        return !(RED_ONE_LINE && Theme.SUNDAY.equals(t.notice.getForeground()));
+    }
+
+    /** 칸 묶음과 그 바로 아래 글. 묶음은 위에 붙는다. */
+    private static JPanel column(JComponent fields, JLabel notice) {
+        JPanel p = new JPanel(new BorderLayout(0, 2));
+        p.add(fields, BorderLayout.NORTH);
+        p.add(notice, BorderLayout.CENTER);
+        return p;
+    }
+
     /**
      * 06 2번 검사의 두 칸 문장을 " / "로 잇는다. 맞으면 null이다. 칸이 받는 값이면 끝이 다음 날 04:00을 넘을 때의 문장 하나다(D-77).
      * 프로토타입과 일부러 다름(E-TED-13): 프로토타입은 끝만 보아 5분 단위가 아니거나 범위 밖인 저장 값을 그대로 넘긴다.
@@ -115,18 +155,25 @@ public final class TimeEditor {
     }
 
     /**
-     * 창 값(timeOnly). 날짜는 옮겨 갈 날이라 기간 할 일은 창을 연 날, 그 밖은 그 일의 날짜다. 마감 칸은 비운다(task-edit.md "07 안에서
-     * 정한 것"). 제목, 유형, 메모는 그 일의 값이고 update의 timeOnly 길은 쓰지 않는다.
+     * 창 값(timeOnly). 날짜는 옮겨 갈 날이라 기간 할 일은 창을 연 날, 그 밖은 그 일의 날짜다. 시작 칸 값이 "밤 4시"로 읽은 값이면
+     * 실제 시각 글의 날에서 옮길 날 수만큼 뒤다(D-98). 마감 칸은 비운다(task-edit.md "07 안에서 정한 것"). 제목, 유형, 메모는 그 일의
+     * 값이고 update의 timeOnly 길은 쓰지 않는다.
      */
     TaskDraft draft() {
         int s = Times.minuteOf(start.getValue());
-        return new TaskDraft(task.getKind(), task.getTitle(), task.getCategory(), task.period() ? day : task.getDate(), null,
+        int days = typedStart.days(start.getValue());
+        LocalDate date = days > 0 ? base.plusDays(days) : task.period() ? day : task.getDate();
+        return new TaskDraft(task.getKind(), task.getTitle(), task.getCategory(), date, null,
                 LocalTime.of(s % Task.DAY / 60, s % 60), (int) minutes.getValue(), task.getMemo(), null, null, s >= Task.DAY,
                 null, null, true, true);
     }
 
-    /** 저장 단추. 검사에 걸리면 창 아래 문장만 채우고, 통과하면 저장 함수가 참일 때 닫는다. */
+    /** 저장 단추. 친 채 저장이면 막고, 검사에 걸리면 창 아래 문장만 채우고, 통과하면 저장 함수가 참일 때 닫는다. */
     private void save() {
+        // D-98: 받을 수 없는 글을 친 채 저장을 누르면 저장하지 않고 창을 남겨 그 칸 아래 빨간 글과 커서를 둔다.
+        if (typedStart.blocks() || typedMinutes.blocks()) {
+            return;
+        }
         String problem = check();
         if (problem != null) {
             checked = true;
