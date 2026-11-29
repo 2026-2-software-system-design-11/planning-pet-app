@@ -10,7 +10,11 @@ import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import javax.swing.BorderFactory;
+import javax.swing.JComponent;
+import javax.swing.RepaintManager;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -110,5 +114,31 @@ class BackdropTest {
         b.art(null);
         assertArrayEquals(Snap.pixels(painted(true, null)), Snap.pixels(Snap.paint(b, 1000, 680)));
         assertEquals(Color.RED.getRGB(), painted(false, red()).getRGB(70, 630));
+    }
+
+    /**
+     * 덧그림이 바뀌면 사이드바 쪽 띠(오른쪽 끝 + 4까지, 창 높이)를 다시 그리라고 하고, 같은 덧그림이면 하지 않는다. 프로토타입과 일부러
+     * 다름(stats-screen.md S9k E-BACK-10).
+     */
+    @Test
+    void eBack10RepaintsWhenArtChanges() {
+        Backdrop b = window(true);
+        Snap.layOut(b, 1000, 680);
+        List<String> asked = new ArrayList<>();
+        RepaintManager.setCurrentManager(new RepaintManager() {
+            @Override
+            public void addDirtyRegion(JComponent c, int x, int y, int w, int h) {
+                asked.add(x + "," + y + " " + w + "x" + h);
+            }
+        });
+        try {
+            BufferedImage art = red();
+            b.art(art);
+            b.art(art);
+            b.art(null);
+        } finally {
+            RepaintManager.setCurrentManager(null);
+        }
+        assertEquals(List.of("0,0 154x680", "0,0 154x680"), asked);
     }
 }

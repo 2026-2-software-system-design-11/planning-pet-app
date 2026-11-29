@@ -35,7 +35,11 @@ public class Backdrop extends JPanel {
 
     /** 지금 화면의 덧그림을 바꾼다. null이면 구름과 덤불만 그린다(docs/porting/stats-screen.md S9k). */
     public void art(BufferedImage art) {
-        this.art = art;
+        if (art != this.art) {
+            this.art = art;
+            // 프로토타입과 일부러 다름: 화면을 바꿀 때 Swing은 바뀐 부품 자리만 다시 그려 사이드바 아래의 앞 그림이 남는다(05 통계).
+            repaint(0, 0, side.getX() + side.getWidth() + 4, getHeight());
+        }
     }
 
     @Override
