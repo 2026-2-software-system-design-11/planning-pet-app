@@ -5,6 +5,7 @@ import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
@@ -18,6 +19,7 @@ import java.time.LocalDate;
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.Icon;
+import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -63,9 +65,12 @@ public final class StatsScreen extends JPanel {
     final Card trendCard = trendCard();
     final Card kindCard = kindCard();
     final Card summaryCard = summaryCard();
-    /** 머리 오른쪽의 주간과 월간 단추(D-47). 눌림은 refresh가 맞춘다. */
+    /** 머리 오른쪽의 주간과 월간 단추, 꺾쇠 단추 둘, 기간 글 칸(D-47). 눌림과 글은 refresh가 맞춘다. */
     final JToggleButton weekButton = new JToggleButton("주간");
     final JToggleButton monthButton = new JToggleButton("월간");
+    final JButton prevButton = new JButton();
+    final JButton nextButton = new JButton();
+    final JLabel periodLabel = new JLabel("", SwingConstants.CENTER);
     private final JComponent head = head();
 
     /** 처음 기간은 이번 주다(05 통계, D-55). 값은 처음 보일 때 refresh가 채운다. */
@@ -124,6 +129,8 @@ public final class StatsScreen extends JPanel {
         }
         weekButton.setSelected(!period.monthly());
         monthButton.setSelected(period.monthly());
+        periodLabel.setText(periodText(period));
+        periodLabel.getAccessibleContext().setAccessibleName("기간 " + periodText(period));
         Rate rate = stats.rate(period);
         donut.set(rate);
         doneRow.value = rate.done() + "개";
@@ -171,6 +178,7 @@ public final class StatsScreen extends JPanel {
         JPanel row = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         row.add(peek());
         row.add(modes());
+        row.add(nav());
         return row;
     }
 
@@ -208,6 +216,31 @@ public final class StatsScreen extends JPanel {
         weekButton.addActionListener(e -> setMonthly(false));
         monthButton.addActionListener(e -> setMonthly(true));
         return p;
+    }
+
+    /** 기간 옮기기의 흰 알약 판: 꺾쇠, 기간 글, 꺾쇠. 글 칸 폭은 넓은 기간 글에 맞춰 고정이다. */
+    private JPanel nav() {
+        JPanel p = new Plate(new BorderLayout(2, 0));
+        arrow(prevButton, StatsArt.Kind.LEFT, "이전 기간");
+        arrow(nextButton, StatsArt.Kind.RIGHT, "다음 기간");
+        prevButton.addActionListener(e -> step(-1));
+        nextButton.addActionListener(e -> step(1));
+        periodLabel.setFont(Theme.heavy(17));
+        periodLabel.setForeground(Theme.INK);
+        FontMetrics fm = periodLabel.getFontMetrics(periodLabel.getFont());
+        int w = Math.max(fm.stringWidth("2026년 12월"), fm.stringWidth("12/21 ~ 12/27")) + 20;
+        periodLabel.setPreferredSize(new Dimension(w, 38));
+        p.add(prevButton, BorderLayout.WEST);
+        p.add(periodLabel, BorderLayout.CENTER);
+        p.add(nextButton, BorderLayout.EAST);
+        return p;
+    }
+
+    private static void arrow(JButton b, StatsArt.Kind kind, String name) {
+        b.setIcon(StatsArt.icon(kind, 18, Theme.ICON));
+        b.setBorder(BorderFactory.createEmptyBorder(8, 9, 11, 9));
+        b.setToolTipText(name);
+        b.getAccessibleContext().setAccessibleName(name);
     }
 
     /** 흰 알약 판(그림자, 흰 알파 235, 테두리 CARD_EDGE). common.view.Pill은 누르는 알약 단추라 이름을 달리했다. */

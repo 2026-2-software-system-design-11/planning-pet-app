@@ -13,25 +13,31 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Insets;
 import java.awt.Rectangle;
+import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.time.DayOfWeek;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import javax.swing.AbstractButton;
 import javax.swing.Icon;
+import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JToggleButton;
+import javax.swing.SwingConstants;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.common.view.Card;
+import planningpet.common.view.Input;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
@@ -394,6 +400,12 @@ class StatsScreenTest {
         return s;
     }
 
+    /** 단추의 (5, 5)를 왼쪽 단추로 한 번 누르고 뗀다. */
+    private static void press(AbstractButton b) {
+        Input.mouse(b, MouseEvent.MOUSE_PRESSED);
+        Input.mouse(b, MouseEvent.MOUSE_RELEASED);
+    }
+
     /** 아이콘을 18x18 그림에 그린 점들. */
     private static int[] dots(Icon icon) {
         BufferedImage img = new BufferedImage(18, 18, BufferedImage.TYPE_INT_ARGB);
@@ -454,5 +466,48 @@ class StatsScreenTest {
         assertEquals(List.of(true, false), pressed(s));
         s.setMonthly(true);
         assertEquals(List.of(false, true), pressed(s));
+    }
+
+    @Test
+    void E_SHEAD_3_arrowButtons() {
+        StatsScreen s = head();
+        JButton[] arrows = {s.prevButton, s.nextButton};
+        StatsArt.Kind[] kinds = {StatsArt.Kind.LEFT, StatsArt.Kind.RIGHT};
+        String[] names = {"이전 기간", "다음 기간"};
+        for (int i = 0; i < 2; i++) {
+            assertArrayEquals(dots(StatsArt.icon(kinds[i], 18, Theme.ICON)), dots(arrows[i].getIcon()));
+            assertEquals(18, arrows[i].getIcon().getIconWidth());
+            assertEquals(new Insets(8, 9, 11, 9), arrows[i].getInsets());
+            assertEquals(names[i], arrows[i].getToolTipText());
+            assertEquals(names[i], arrows[i].getAccessibleContext().getAccessibleName());
+        }
+        press(s.prevButton);
+        assertEquals("11/9 ~ 11/15", text(s));
+        press(s.nextButton);
+        press(s.nextButton);
+        assertEquals("11/23 ~ 11/29", text(s));
+    }
+
+    @Test
+    void E_SHEAD_4_periodText() {
+        StatsScreen s = head();
+        JLabel l = s.periodLabel;
+        assertEquals(Theme.heavy(17), l.getFont());
+        assertEquals(Theme.INK, l.getForeground());
+        assertEquals(SwingConstants.CENTER, l.getHorizontalAlignment());
+        FontMetrics fm = l.getFontMetrics(l.getFont());
+        Dimension size = new Dimension(Math.max(fm.stringWidth("2026년 12월"), fm.stringWidth("12/21 ~ 12/27")) + 20, 38);
+        assertEquals(List.of("11/16 ~ 11/22", "기간 11/16 ~ 11/22", size),
+                List.of(l.getText(), l.getAccessibleContext().getAccessibleName(), l.getPreferredSize()));
+        s.setMonthly(true);
+        assertEquals(List.of("2026년 11월", "기간 2026년 11월", size),
+                List.of(l.getText(), l.getAccessibleContext().getAccessibleName(), l.getPreferredSize()));
+        // 2026~2099년의 주(두 한 주 시작)와 달의 글이 모두 칸 폭 안이다. 가장 넓은 "10/20 ~ 10/26"은 118, 칸은 131(Pretendard).
+        for (Period p : new Period[] {Period.week(d(16), DayOfWeek.MONDAY), Period.week(d(16), DayOfWeek.SUNDAY),
+            Period.month(d(16))}) {
+            for (; p.from().getYear() < 2100; p = p.step(1)) {
+                assertTrue(fm.stringWidth(StatsScreen.periodText(p)) <= size.width, StatsScreen.periodText(p));
+            }
+        }
     }
 }
