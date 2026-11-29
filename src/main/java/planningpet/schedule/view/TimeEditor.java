@@ -1,6 +1,9 @@
 package planningpet.schedule.view;
 
 import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.Point;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -14,6 +17,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JSpinner;
 import javax.swing.SpinnerListModel;
+import javax.swing.SwingUtilities;
 import planningpet.common.model.AppDay;
 import planningpet.common.view.Card;
 import planningpet.common.view.Theme;
@@ -197,5 +201,16 @@ public final class TimeEditor {
         if (scope != null && onClear.test(task, scope)) {
             close.run();
         }
+    }
+
+    /**
+     * 창의 왼쪽 위(화면 좌표, root의 화면 자리 rootOnScreen을 더함): 누른 단추 anchor 바로 아래 2px. 단추를 덮지 않아 빨리 두 번 누른 두
+     * 번째가 창에 닿지 않는다(D-102). 창이 root 오른쪽 밖으로 나가면 오른쪽 끝을 root 오른쪽 끝에 맞춰 왼쪽으로 밀고, root보다 넓으면
+     * 왼쪽 끝을 맞춘다(05 시각 고치기 창).
+     */
+    static Point spot(Component anchor, Dimension size, Component root, Point rootOnScreen) {
+        Point p = SwingUtilities.convertPoint(anchor, 0, 0, root);
+        return new Point(rootOnScreen.x + Math.max(0, Math.min(p.x, root.getWidth() - size.width)),
+                rootOnScreen.y + p.y + anchor.getHeight() + 2);
     }
 }

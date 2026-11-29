@@ -10,7 +10,9 @@ import static planningpet.schedule.model.Tasks.task;
 
 import java.awt.BorderLayout;
 import java.awt.Container;
+import java.awt.Dimension;
 import java.awt.Insets;
+import java.awt.Point;
 import java.awt.event.FocusEvent;
 import java.text.ParseException;
 import java.time.LocalDate;
@@ -18,8 +20,10 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.JButton;
 import javax.swing.JFormattedTextField;
 import javax.swing.JLabel;
+import javax.swing.JPanel;
 import javax.swing.JSpinner;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -375,5 +379,40 @@ class TimeEditorTest {
         field(e.start).setText("a");
         e.save.doClick();
         assertEquals(List.of(Typed.START_BAD, List.of()), List.of(e.typedStart.notice.getText(), calls));
+    }
+
+    /** 앱 창 내용 root 안 (x, y)에 크기 w x 26인 단추를 놓는다. */
+    private static JButton anchor(Container root, int x, int y, int w) {
+        JButton b = new JButton();
+        b.setBounds(x, y, w, 26);
+        root.add(b);
+        return b;
+    }
+
+    @Test
+    void tEdit45Spot() {
+        JPanel root = new JPanel(null);
+        root.setSize(1000, 680);
+        Dimension size = new Dimension(300, 120);
+        Point screen = new Point(100, 40);
+        JButton clock = anchor(root, 900, 300, 26);
+        JButton pill = anchor(root, 400, 200, 90);
+        assertEquals(new Point(800, 368), TimeEditor.spot(clock, size, root, screen));
+        assertEquals(new Point(500, 268), TimeEditor.spot(pill, size, root, screen));
+        root.setSize(250, 680);
+        assertEquals(new Point(100, 368), TimeEditor.spot(clock, size, root, screen));
+    }
+
+    @Test
+    void eTed9SpotEdge() {
+        JPanel root = new JPanel(null);
+        root.setSize(1000, 680);
+        JPanel inner = new JPanel(null);
+        inner.setBounds(20, 10, 900, 100);
+        root.add(inner);
+        Dimension size = new Dimension(300, 120);
+        assertEquals(new Point(800, 78), TimeEditor.spot(anchor(inner, 680, 0, 26), size, root, new Point(100, 40)));
+        assertEquals(new Point(800, 78), TimeEditor.spot(anchor(inner, 681, 0, 26), size, root, new Point(100, 40)));
+        assertEquals(new Point(799, 78), TimeEditor.spot(anchor(inner, 679, 0, 26), size, root, new Point(100, 40)));
     }
 }
