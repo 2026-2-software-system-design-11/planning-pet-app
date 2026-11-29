@@ -619,7 +619,7 @@ public final class TaskRows extends JPanel implements Scrollable {
                 String text = place.place(t, spot.day(), spot.minute());
                 dropOn.dropped(text, u, t, p);
                 // 놓을 수 없는 날에 놓아도 상자가 줄 자리로 돌아간다(까닭 글은 dropped가 띄운다). 물음에서 취소해 글이 없으면 돌아가는
-                // 상자도 없다(열린 선택 O7, 05, 06이 정하지 않음, 페르소나 투표 전 잠정, docs/pages/schedule.md).
+                // 상자도 없다(열린 선택 O7, 05, 06이 정하지 않음, 페르소나 투표 전 잠정, README.md 일정관리 절).
                 if (text != null && u == null) {
                     DragReturn.start(parts[0], back, dropOn.boxSize(t));
                 }
