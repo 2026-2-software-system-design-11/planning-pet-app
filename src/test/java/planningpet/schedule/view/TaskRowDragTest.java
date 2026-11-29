@@ -6,6 +6,7 @@ import static java.awt.event.MouseEvent.MOUSE_RELEASED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
@@ -78,9 +79,13 @@ class TaskRowDragTest {
         return (JComponent) screen.untimed.getComponent(i);
     }
 
-    /** i번째 줄의 제목 칸. */
+    /** i번째 줄의 where 자리 부품(제목 칸은 CENTER, 체크박스 칸은 WEST). */
+    private JComponent part(int i, String where) {
+        return (JComponent) ((BorderLayout) row(i).getLayout()).getLayoutComponent(where);
+    }
+
     private JComponent title(int i) {
-        return (JComponent) ((BorderLayout) row(i).getLayout()).getLayoutComponent(BorderLayout.CENTER);
+        return part(i, BorderLayout.CENTER);
     }
 
     /** day일 칸의 가운데, 14:08 자리(시간표 좌표, 앱 하루의 분 848). */
@@ -141,6 +146,60 @@ class TaskRowDragTest {
         });
     }
 
+    /** 체크박스, 5px와 6px, 머리줄 위에 놓기, 마우스 모양, 11-18에 놓기. */
+    @Test
+    void tEdit24GrabRow() throws Exception {
+        edt(() -> {
+            Task t = task("과제", d(17)).task();
+            open("2026-11-17T10:00", t);
+            fake(null);
+            Component box = part(0, BorderLayout.WEST).getComponent(0);
+            drag(box, at(18));
+            // 창에서는 체크박스 밖으로 나가면 나감 사건이 온다(drag.md C2f 알게 된 것).
+            Input.mouse(box, java.awt.event.MouseEvent.MOUSE_EXITED);
+            move(box, MOUSE_RELEASED, at(18));
+            assertEquals(List.of(false, List.of()), List.of(t.isDone(), screen.table.dimmed()));
+            assertSame(DragCursors.OPEN, row(0).getCursor());
+            Input.mouse(title(0), MOUSE_PRESSED, 10, 10);
+            Input.mouse(title(0), MOUSE_DRAGGED, 15, 10);
+            assertEquals(List.of(), screen.table.dimmed());
+            Input.mouse(title(0), MOUSE_DRAGGED, 16, 10);
+            assertEquals(List.of(d(16)), screen.table.dimmed());
+            move(title(0), MOUSE_RELEASED, new Point(100, 562));
+            assertEquals(List.of(), got);
+            drag(title(0), at(16));
+            assertSame(DragCursors.NO, title(0).getCursor());
+            move(title(0), MOUSE_DRAGGED, at(18));
+            assertSame(DragCursors.GRAB, title(0).getCursor());
+            move(title(0), MOUSE_RELEASED, at(18));
+            assertEquals(List.of("과제 2026-11-18 848"), got);
+        });
+    }
+
+    /** 놓은 글과 되돌리기, 까닭 글, 다시 끌기 시작. */
+    @Test
+    void tEdit25NoteAndUndo() throws Exception {
+        edt(() -> {
+            open("2026-11-17T10:00", task("과제", d(17)).task());
+            fake(null);
+            drag(title(0), at(18));
+            move(title(0), MOUSE_RELEASED, at(18));
+            DropNote note = screen.table.note;
+            assertEquals(List.of(true, 5000), List.of(note.undo.isVisible(), note.timer.getInitialDelay()));
+            note.undo.doClick(0);
+            assertEquals(List.of("과제 2026-11-18 848", "되돌리기"), got);
+            assertFalse(note.isVisible());
+            fake("지난 날에는 놓을 수 없어요");
+            drag(title(0), at(16));
+            move(title(0), MOUSE_RELEASED, at(16));
+            assertEquals(List.of("지난 날에는 놓을 수 없어요", false, 3000), List.of(note.text.getText(), note.undo.isVisible(),
+                    note.timer.getInitialDelay()));
+            drag(title(0), at(18));
+            assertFalse(note.isVisible());
+            move(title(0), MOUSE_RELEASED, new Point(100, 562));
+        });
+    }
+
     /** 끄는 동안 흐린 줄과 굴림 타이머, Esc, 이어서 놓기. */
     @Test
     void tEdit26DimRowAndEsc() throws Exception {
@@ -157,6 +216,21 @@ class TaskRowDragTest {
             assertNull(screen.untimed.rolling);
             move(title(0), MOUSE_RELEASED, at(18));
             assertEquals(List.of(), got);
+        });
+    }
+
+    @Test
+    void tEdit28DropOutsideTable() throws Exception {
+        edt(() -> {
+            open("2026-11-17T10:00", task("과제", d(17)).task());
+            fake("지난 날에는 놓을 수 없어요");
+            drag(title(0), at(18));
+            Input.mouse(title(0), MOUSE_RELEASED, 10, 10);
+            assertEquals(List.of(List.of(), false, 1), List.of(got, screen.table.note.isVisible(), returning()));
+            drag(title(0), at(16));
+            move(title(0), MOUSE_RELEASED, at(16));
+            assertEquals(List.of("지난 날에는 놓을 수 없어요", true, 2), List.of(screen.table.note.text.getText(),
+                    screen.table.note.isVisible(), returning()));
         });
     }
 
