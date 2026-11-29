@@ -36,6 +36,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
+import planningpet.app.model.MemoryStore;
+import planningpet.app.controller.AppController;
+import planningpet.app.view.AppWindow;
 import planningpet.common.view.Card;
 import planningpet.common.view.Input;
 import planningpet.common.view.Snap;
@@ -509,5 +512,70 @@ class StatsScreenTest {
                 assertTrue(fm.stringWidth(StatsScreen.periodText(p)) <= size.width, StatsScreen.periodText(p));
             }
         }
+    }
+
+    @Test
+    void E_SHEAD_5_whitePlates() {
+        JComponent row = head().headControls();
+        assertEquals(List.of(new Dimension(73, 64), new Dimension(186, 48), new Dimension(217, 48)),
+                Arrays.stream(row.getComponents()).map(Component::getPreferredSize).toList());
+        assertEquals(new Rectangle(10, 0, 73, 64), row.getComponent(0).getBounds());
+        for (int i = 1; i <= 2; i++) {
+            JComponent plate = (JComponent) row.getComponent(i);
+            assertFalse(plate.isOpaque());
+            assertEquals(new Insets(4, 5, 6, 5), plate.getInsets());
+            BufferedImage img = Snap.paint(plate);
+            Color inside = new Color(img.getRGB(4, 22), true);
+            assertTrue(inside.getAlpha() >= 235 && inside.getRed() >= 245 && inside.getBlue() >= 245, inside.toString());
+            assertEquals(Theme.CARD_EDGE.getRGB(), img.getRGB(plate.getWidth() / 2, 1) | 0xFF000000);
+            assertEquals(0, img.getRGB(0, 0) >>> 24);
+        }
+    }
+
+    @Test
+    void E_SHEAD_6_buttonsChangePeriodAndValues() {
+        StatsScreen s = head(stat1());
+        press(s.monthButton);
+        assertEquals(List.of("2026년 11월", new Rate(1, 2), true), List.of(s.periodLabel.getText(), s.donut.rate,
+                s.trend.monthly));
+        press(s.prevButton);
+        assertEquals(List.of("2026년 10월", new Rate(0, 0)), List.of(s.periodLabel.getText(), s.donut.rate));
+        assertTrue(s.rateEmpty.isVisible());
+        press(s.weekButton);
+        assertEquals(List.of("9/28 ~ 10/4", "기간 9/28 ~ 10/4", false), List.of(s.periodLabel.getText(),
+                s.periodLabel.getAccessibleContext().getAccessibleName(), s.trend.monthly));
+        press(s.nextButton);
+        assertEquals("10/5 ~ 10/11", s.periodLabel.getText());
+    }
+
+    /** 05 창 구조의 통계 부제. */
+    private static final String SUB = "나의 계획 실천과 일정 완료 추이를 한눈에 확인해요!";
+
+    private static JLabel subtitle(Component c) {
+        if (c instanceof JLabel l && String.valueOf(l.getText()).contains("한눈에")) {
+            return l;
+        }
+        for (Component k : c instanceof Container box ? box.getComponents() : new Component[0]) {
+            JLabel l = subtitle(k);
+            if (l != null) {
+                return l;
+            }
+        }
+        return null;
+    }
+
+    @Test
+    void E_SHEAD_7_headWidthShrinksSubtitle() {
+        assertEquals(new Dimension(516, 64), open().headControls().getPreferredSize());
+        AppData data = Apps.data("2026-11-17T12:00");
+        AppWindow w = new AppWindow(data, new AppController(data, new MemoryStore(), e -> { }));
+        StatsScreen s = new StatsScreen(data);
+        w.addScreen("통계", SUB, s, s.headControls());
+        Snap.layOut(w.root(), 1000, 680);
+        JLabel sub = subtitle(w.root());
+        assertEquals(List.of(222, 12, "<html>나의 계획 실천과 일정 완료<br>추이를 한눈에 확인해요!</html>"),
+                List.of(sub.getWidth(), sub.getFont().getSize(), sub.getText()));
+        assertEquals(null, sub.getIcon());
+        assertEquals(516, s.headControls().getWidth());
     }
 }
