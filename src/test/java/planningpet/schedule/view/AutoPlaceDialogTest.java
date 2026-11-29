@@ -76,10 +76,14 @@ class AutoPlaceDialogTest {
                         .map(a -> a.head.getText()).toList());
     }
 
-    /** 주의 마지막 날 밤: 지금을 5분 단위로 올린 때가 다음 달력 날짜면(23:57, 다음 날 01:00) 시작이 끝 뒤다. 23:55는 그날이다(E-APD-10). */
+    /**
+     * 프로토타입과 일부러 다름(E-APD-10, O5 잠정): 주의 마지막 날 밤에 지금을 5분 단위로 올린 때가 다음 달력 날짜면(23:57, 다음 날 01:00)
+     * 시작이 끝 뒤인 글 대신 놓을 시간이 남지 않았다고 쓴다. 23:55는 그날이다.
+     */
     @Test
     void eApd10LastNight() {
-        assertEquals(List.of("11월 22일 23:55부터 11월 22일" + TAIL, "11월 23일 09:00부터 11월 22일" + TAIL, "11월 23일 09:00부터 11월 22일" + TAIL),
+        String none = "이번 주에는 놓을 시간이 남지 않았어요";
+        assertEquals(List.of("11월 22일 23:55부터 11월 22일" + TAIL, none, none),
                 Stream.of("2026-11-22T23:55", "2026-11-22T23:57", "2026-11-23T01:00").map(t -> open(t, d(16)).head.getText()).toList());
     }
 
