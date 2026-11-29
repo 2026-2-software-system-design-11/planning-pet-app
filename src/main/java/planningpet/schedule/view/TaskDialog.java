@@ -1,8 +1,12 @@
 package planningpet.schedule.view;
 
 import java.awt.Component;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import javax.swing.JDialog;
 import javax.swing.JOptionPane;
+import planningpet.app.model.AppData;
 import planningpet.common.model.Words;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
@@ -21,6 +25,22 @@ public final class TaskDialog {
     private static final String[] SCOPES = {"이 일정만", "이후 반복 모두", "취소"};
 
     private TaskDialog() {
+    }
+
+    /** 앱의 입력 창 칸. 지금은 그때그때 앱 시계로 잰다(T-DEF-23). 반복 사본이면 반복 칸이 그 반복의 방식과 마지막 날짜를 보인다(D-42). */
+    static TaskForm form(AppData data, Clock clock, Task editing, LocalDate date) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        TaskForm f = editing == null ? new TaskForm(date, now, data.getWeekStart()) : new TaskForm(editing, now, data.getWeekStart());
+        f.clock = () -> LocalDateTime.now(clock);
+        if (editing != null && editing.getSeriesId() != null) {
+            f.showSeries(editing.getRepeat(), data.getBook().seriesEnd(editing));
+        }
+        return f;
+    }
+
+    /** 창 제목 줄. */
+    static String title(Task editing) {
+        return editing == null ? "일정 추가" : "일정 수정";
     }
 
     /** 겹침 물음(D-87). 넣기를 고르면 참. TaskController의 ask로 넘긴다. */
