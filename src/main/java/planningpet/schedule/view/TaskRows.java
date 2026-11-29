@@ -4,6 +4,7 @@ import java.awt.AWTEvent;
 import java.awt.AlphaComposite;
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -24,6 +25,7 @@ import java.awt.event.MouseEvent;
 import java.awt.font.FontRenderContext;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -132,6 +134,28 @@ public final class TaskRows extends JPanel implements Scrollable {
     /** 체크한 뒤 아직 제자리에 머무는 일이 있는가(D-88). */
     public boolean settling() {
         return !lingering.isEmpty();
+    }
+
+    /**
+     * 줄 t가 목록의 보이는 칸에 들게 굴린다(docs/porting/quick-add.md O2, 프로토타입과 일부러 다름). 다시 놓기(revalidate)를 기다리지
+     * 않고 보이는 칸과 목록을 지금 놓은 뒤 굴린다. t의 줄이 없으면 그대로다.
+     */
+    public void reveal(Task t) {
+        getParent().doLayout();
+        doLayout();
+        for (Component c : getComponents()) {
+            if (holds(c, t)) {
+                scrollRectToVisible(c.getBounds());
+            }
+        }
+    }
+
+    /** c나 그 안의 부품이 t의 체크인가. */
+    private static boolean holds(Component c, Task t) {
+        if (c instanceof JComponent j && j.getClientProperty(Task.class) == t) {
+            return true;
+        }
+        return c instanceof Container k && Arrays.stream(k.getComponents()).anyMatch(x -> holds(x, t));
     }
 
     /**
