@@ -18,7 +18,7 @@
 2. macOS에서 `./gradlew installer`를 치면 `build/installer/PlanningPet-1.0.0.dmg`가, Windows에서 `gradlew.bat installer`를 치면 `build/installer/PlanningPet-1.0.0.msi`가 생긴다. 둘 다 Java를 품는다. Windows는 WiX Toolset 3이 깔려 있어야 한다.
 3. `-PinstallerType=app-image`를 붙이면 설치 파일 대신 앱 폴더(macOS `build/installer/PlanningPet.app`)만 만든다. DMG를 만들 때 jpackage가 Finder로 디스크 창을 배치한다고 알려져 있어, 화면을 쓰는 중인 컴퓨터에서는 이 길로 본다.
 4. Linux에서 `./gradlew installer`를 치면 "설치 파일은 macOS와 Windows에서만 만든다(D-114)"를 보이고 멈춘다.
-5. GitHub의 Actions 탭에서 "Release" 워크플로를 수동으로 돌리면(또는 `build.gradle`, `release.yml`, `src/package/`를 바꾼 PR, main push) JAR, DMG, MSI가 그 실행의 산출물로 남는다. 이 워크플로는 릴리스, 태그, 초안을 만들지 않고 파일을 올리지 않는다. 올리기는 R-b다.
+5. GitHub의 Actions 탭에서 "Release" 워크플로를 수동으로 돌리면(또는 `build.gradle`, `release.yml`, `src/package/`를 바꾼 PR, main push) JAR, DMG, MSI가 그 실행의 산출물로 남는다. PR과 수동 실행에서는 릴리스, 태그, 초안을 만들지 않는다. main push에서만 R-b의 upload job이 초안을 만들어 올린다.
 
 ### 2. 정한 것과 그 까닭
 
@@ -91,3 +91,46 @@ Windows 러너는 WiX 3.14가 깔려 있다고 알려진 `windows-2022`로 두�
 - WiX: windows-2022 이미지 20261123.376의 설치 목록(actions/runner-images의 `Windows2022-Readme.md`)에 WiX Toolset 3.14.1.8722가 있다. jpackage는 WiX를 찾지 못하면 MSI를 만들지 않고 멈추는데 MSI가 만들어졌으므로 찾았다. jpackage가 `--verbose` 없이 WiX 판을 기록에 적지 않아 기록으로는 판을 보지 못했다.
 - 산출물은 2027-02-27까지 남는다(기본 90일).
 
+
+## R-b GitHub Releases에 초안으로 올리기 (#678)
+
+### 1. 릴리스 하는 차례
+
+조직 [CONTRIBUTING.md](https://github.com/2026-2-software-system-design-11/.github/blob/main/CONTRIBUTING.md)의 "릴리스" 흐름을 그대로 쓴다. 굵게 쓴 두 승인은 사람이 하고 에이전트는 하지 않는다.
+
+1. 버전을 올릴 때는 `build.gradle`의 `version`과 `SettingsScreen.VERSION`을 함께 고쳐 develop으로 PR을 연다(E-REL-6이 둘을 견준다).
+2. develop에서 Actions 탭의 "Release" 워크플로를 수동으로 돌려 JAR, DMG, MSI를 산출물로 만들고 R-c의 손 확인 목록을 본다. 수동 실행에서는 upload job이 건너뛰어 아무것도 올리지 않는다.
+3. develop에서 main으로 `release.md` 템플릿의 PR을 연다. 제목은 `release: v{버전}`이다.
+4. **사람이 그 PR을 머지한다(승인 1).**
+5. main push로 Release 워크플로가 돌고, jar job과 installer job이 끝나면 upload job이 `v{버전}` 초안을 만들어 세 파일을 올린다. 에이전트는 초안의 파일 목록과 크기를 읽기만 한다.
+6. **사람이 초안의 글과 파일을 보고 공개한다(승인 2).** 이때 `v{버전}` 태그가 그 커밋에 생기고 누구나 받을 수 있다. 첫 릴리스의 자동 글(`--generate-notes`)은 저장소 처음부터의 PR을 모두 늘어놓으므로 공개 전에 줄인다.
+
+### 2. 정한 것과 그 까닭
+
+- **올리기는 초안으로만 한다(#678 범위).** 공개 전에 사람이 한 번 본다. 워크플로에 공개하는 길은 없다.
+- **upload job은 main push에서만 돌고, `contents: write`는 이 job에만 둔다.** 저장소의 기본 워크플로 권한은 read이고 워크플로 전체는 `contents: read` 그대로다. PR과 수동 실행은 만들기만 한다.
+- **버전은 jar job이 `./gradlew -q printVersion`으로 읽어 job 출력값으로 넘긴다.** `build.gradle` 한 곳(R-a 2절)에서 태그 이름 `v{버전}`이 나온다. 수.수.수 꼴이 아니면 멈춘다.
+- **같은 버전의 릴리스가 있으면 멈춘다.** 초안은 태그가 없어 같은 태그 이름의 초안이 여럿 생길 수 있으므로, 태그가 아니라 릴리스 목록(쓰기 권한이 있으면 초안도 든다)에서 `v{버전}`을 찾는다. 목록을 읽지 못해도 멈춘다.
+- **upload job은 저장소를 checkout하지 않는다.** 산출물 셋과 `gh`만 쓴다. `--target`에 그 실행의 커밋을 넘겨 공개할 때 태그가 그 커밋에 생긴다.
+
+잠정으로 둔 것(05, 06이 정하지 않음, 페르소나 투표 전 잠정). 워크플로의 그 줄에도 같은 말을 적었다.
+
+| 선택 | 잠정 값 | 다른 선택지 | 자리 |
+|---|---|---|---|
+| 산출물을 남기는 날(Q2) | 7일. 공개 저장소라 로그인한 GitHub 사용자는 받을 수 있고, upload job은 같은 실행 안에서 받으므로 날 수와 상관없다 | 기본 90일, 더 짧게 | `release.yml`의 `retention-days` |
+
+Intel Mac(Q4)은 정해지지 않아 matrix를 바꾸지 않았다. macos-latest의 DMG는 arm64에서만 돈다.
+
+### 3. 입력의 경계
+
+| 번호 | 입력과 경계 | 넣은 값 | 프로토타입 결과 | 본 구현 |
+|---|---|---|---|---|
+| E-REL-8 | PR과 수동 실행 | `pull_request`, `workflow_dispatch` | 없음 | upload job은 건너뜀(이 PR의 CI 결과는 4절) |
+| E-REL-9 | 같은 버전의 릴리스(초안 포함)가 이미 있음 | 목록에 `v1.0.0` | 없음 | "v1.0.0 릴리스가 이미 있습니다. 버전을 올린 뒤 다시 릴리스하세요."로 멈추고 만들지 않음 |
+| E-REL-10 | 올리는 파일 셋 | 버전 1.0.0 | 없음 | `planning-pet-app.jar`, `PlanningPet-1.0.0.dmg`, `PlanningPet-1.0.0.msi`. 하나라도 없으면 만들기 전에 멈춤 |
+
+### 4. 검사하지 못한 것
+
+- **main push 길은 사람이 첫 release PR을 머지할 때 처음 돈다.** 그 전에는 upload job이 한 번도 돌지 않는다. 초안을 공개하는 일도 사람이 승인해야 한다. 에이전트는 main에 push하지 않고, 워크플로를 수동으로 돌리지 않고, 태그, 릴리스, 초안을 만들지 않는다.
+- E-REL-9, 10: upload job의 셸을 `gh` 대신 가짜 명령을 두고 이 Mac에서 돌렸다. 목록에 `v0.9.0`, `v1.0.0-rc`만 있으면 만들기로 가고, `v1.0.0`이 있으면 종료 코드 1과 위 글로 멈추고, 목록을 읽지 못하거나 MSI가 없으면 종료 코드 1로 멈췄다. 진짜 GitHub에서 초안이 목록에 드는지, `--generate-notes`의 글은 첫 실행에서야 보인다. 2026-11-29 저장소의 릴리스는 0개다(`gh api .../releases`를 읽기만 함).
+- E-REL-8: 이 PR의 Release 실행에서 upload job이 "skipped"로 보이는지(결과를 받으면 적는다).
