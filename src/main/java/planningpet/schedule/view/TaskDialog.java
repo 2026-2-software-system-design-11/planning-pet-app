@@ -9,6 +9,8 @@ import java.awt.event.KeyEvent;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.function.Predicate;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
@@ -22,8 +24,10 @@ import planningpet.common.view.Ui;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
+import planningpet.schedule.model.FieldError;
 import planningpet.schedule.model.Overlap;
 import planningpet.schedule.model.Task;
+import planningpet.schedule.model.TaskDraft;
 
 /**
  * 일정 입력 창(05 일정 입력 창, UC-03, UC-05, UC-06). 추가와 수정에 같은 창을 쓴다. 창 내용은 창 없이 만들어 검사하고, 물음 창 넷(05 그 밖의
@@ -44,6 +48,9 @@ public final class TaskDialog {
     final JButton cancel = new JButton("취소");
     final JButton save = new JButton("저장");
     final JPanel panel = new JPanel(new BorderLayout());
+    /** 물음 창의 부모와 물음. 부모는 프로토타입처럼 앱 창이고 dialog가 넣는다. 검사는 물음의 답을 바꿔 넣는다. */
+    private Component parent;
+    Predicate<Overlap> ask;
     /** 창을 닫는다. dialog가 넣는다. */
     Runnable close = () -> { };
 
@@ -53,6 +60,8 @@ public final class TaskDialog {
         this.tasks = tasks;
         this.editing = editing;
         form = form(data, clock, editing, date);
+        ask = o -> askOverlap(parent, o);
+        form.saveWith(save);
         // D-43: 오른쪽 아래에 취소, 저장 차례이고 삭제는 수정 창의 왼쪽 아래다.
         panel.add(form.panel, BorderLayout.CENTER);
         JPanel buttons = new JPanel(new BorderLayout());
@@ -62,6 +71,13 @@ public final class TaskDialog {
         buttons.add(right, BorderLayout.EAST);
         panel.add(buttons, BorderLayout.SOUTH);
         cancel.addActionListener(e -> close.run());
+        save.addActionListener(e -> {
+            if (trySave()) {
+                close.run();
+            } else {
+                form.relayout.run();
+            }
+        });
     }
 
     /** 앱의 입력 창 칸. 지금은 그때그때 앱 시계로 잰다(T-DEF-23). 반복 사본이면 반복 칸이 그 반복의 방식과 마지막 날짜를 보인다(D-42). */
@@ -94,11 +110,29 @@ public final class TaskDialog {
     public JDialog dialog(Window owner) {
         JDialog d = new JDialog(owner, title(editing), Dialog.ModalityType.APPLICATION_MODAL);
         into(d.getRootPane());
+        parent = owner;
         form.relayout = d::pack;
         close = d::dispose;
         d.pack();
         d.setLocationRelativeTo(owner);
         return d;
+    }
+
+    /**
+     * 저장 단추(프로토타입 trySave). 친 채 저장이면 막고(D-98), 검사에 걸리면 칸 아래에 모두 보이고 거짓이다(UC-03 5a). 통과하면 controller가
+     * 묻고 바꾼 결과다. 겹침에서 취소했거나 저장에 실패했으면 거짓이라 창이 남는다(T-OVL-1, T-SAVE-3).
+     */
+    private boolean trySave() {
+        if (form.blocked()) {
+            return false;
+        }
+        TaskDraft draft = form.draft();
+        List<FieldError> problems = draft.validate();
+        form.showErrors(problems);
+        if (!problems.isEmpty()) {
+            return false;
+        }
+        return tasks.add(draft, ask);
     }
 
     /** 겹침 물음(D-87). 넣기를 고르면 참. TaskController의 ask로 넘긴다. */

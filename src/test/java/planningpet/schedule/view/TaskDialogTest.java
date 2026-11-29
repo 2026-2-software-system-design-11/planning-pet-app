@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 import static planningpet.schedule.view.TypedFieldTest.field;
+import static planningpet.schedule.view.TypedFieldTest.leave;
 
 import java.awt.HeadlessException;
 import java.awt.event.FocusEvent;
@@ -25,6 +26,7 @@ import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
+import planningpet.common.view.Input;
 import planningpet.common.view.Snap;
 import planningpet.common.view.ThemeOn;
 import planningpet.common.view.Ui;
@@ -40,9 +42,11 @@ class TaskDialogTest {
     private final MemoryStore store = new MemoryStore();
     private final List<String> errors = new ArrayList<>();
     private AppData data;
+    private final List<String> asked = new ArrayList<>();
     private int closed;
+    private boolean insert;
 
-    /** 일정 have가 있는 앱에서 editing의 창(null이면 11-16 추가 창)을 연다. */
+    /** 일정 have가 있는 앱에서 editing의 창(null이면 11-16 추가 창)을 연다. 물음은 asked에 적고 insert로 답한다. */
     private TaskDialog open(Task editing, Task... have) {
         data = Apps.data(NOW, have);
         return dialog(editing);
@@ -52,6 +56,7 @@ class TaskDialogTest {
         TaskController tasks = new TaskController(data, new AppController(data, store, errors::add));
         TaskDialog dialog = new TaskDialog(data, Apps.clock(NOW), tasks, editing, d(16));
         dialog.close = () -> closed++;
+        dialog.ask = o -> asked.add(o.question()) && insert;
         return dialog;
     }
 
@@ -61,6 +66,10 @@ class TaskDialogTest {
         data.getBook().add(task("대학수학", d(16)).kind(Kind.FIXED).at("10:30").minutes(75)
                 .series(null, Repeat.weekly(DayOfWeek.MONDAY)).until(d(12, 28)).draft());
         return data.getBook().getTasks().stream().filter(t -> t.getDate().equals(d(month, day))).findFirst().orElseThrow();
+    }
+
+    private List<String> titles() {
+        return data.getBook().getTasks().stream().map(Task::getTitle).toList();
     }
 
     /** 칸이 받는 키 바인딩을 부른다. 칸이 먹었으면 참이고, 거짓이면 창의 기본 단추와 Esc 닫기로 간다. */
@@ -134,5 +143,60 @@ class TaskDialogTest {
         Task copy = weekly(11, 23);
         TaskForm f = TaskDialog.form(data, Apps.clock(NOW), copy, null);
         assertEquals(List.of("요일", d(12, 28), false), List.of(f.repeat.getSelectedItem(), Ui.dateOf(f.repeatEnd), f.repeat.isEnabled()));
+    }
+
+    @Test
+    void tOvl1Window() {
+        TaskDialog add = open(null, task("자소서 초안", d(16)).at("14:00").minutes(60).task());
+        add.form.title.setText("면접 준비");
+        add.form.timed.doClick();
+        add.form.start.setValue("14:30");
+        add.form.minutes.setValue(60);
+        add.save.doClick();
+        assertEquals(List.of(0, 1), List.of(closed, data.getBook().getTasks().size()));
+        insert = true;
+        add.save.doClick();
+        assertEquals(List.of(1, 2), List.of(closed, data.getBook().getTasks().size()));
+        assertEquals(List.of("14:00~15:00 '자소서 초안'과 30분 겹쳐요. 그래도 넣을까요?"), asked.subList(0, 1));
+    }
+
+    @Test
+    void tSave3Window() {
+        TaskDialog add = open(null);
+        store.failing = true;
+        add.form.title.setText("과제");
+        add.save.doClick();
+        assertEquals(List.of(0, 0, "과제"), List.of(closed, data.getBook().getTasks().size(), add.form.title.getText()));
+        assertEquals(List.of("일정 추가 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
+        store.failing = false;
+        add.save.doClick();
+        assertEquals(List.of(1, List.of("과제")), List.of(closed, titles()));
+    }
+
+    @Test
+    void eTdlg4InvalidStays() {
+        TaskDialog add = open(null, task("자소서 초안", d(16)).at("14:00").minutes(60).task());
+        add.form.timed.doClick();
+        add.form.start.setValue("14:30");
+        add.save.doClick();
+        assertEquals(List.of(0, 0, "제목을 써 주세요"), List.of(closed, asked.size(), add.form.error("제목")));
+        assertEquals(List.of(0, 1), List.of(store.saves, data.getBook().getTasks().size()));
+    }
+
+    @Test
+    void tType13And14SaveButton() {
+        TaskDialog add = open(null);
+        add.form.title.setText("과제");
+        try (Input.Focus focus = Input.focus()) {
+            field(add.form.minutes).setText("30abc");
+            for (int i = 0; i < 2; i++) {
+                add.save.getModel().setArmed(true);
+                add.save.getModel().setPressed(true);
+                leave(focus, add.form.minutes, add.save);
+                add.save.getModel().setPressed(false);
+                assertEquals(i, closed);
+            }
+        }
+        assertEquals(30, data.getBook().getTasks().get(0).getDurationMinutes());
     }
 }
