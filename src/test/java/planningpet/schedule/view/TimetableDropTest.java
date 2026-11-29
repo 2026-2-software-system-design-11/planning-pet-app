@@ -8,6 +8,7 @@ import static planningpet.schedule.model.Tasks.task;
 
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.time.DayOfWeek;
 import java.util.List;
 import javax.swing.JViewport;
 import org.junit.jupiter.api.Test;
@@ -20,6 +21,7 @@ import planningpet.common.view.Snap;
 import planningpet.common.view.ThemeOn;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.model.EditScope;
+import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Task;
 
 /**
@@ -32,6 +34,7 @@ class TimetableDropTest {
     private static final int H = TimetablePanel.HOUR * TimetablePanel.HOURS;
     /** 맨 아래로 굴린 보이는 칸의 맨 위. */
     private static final int BOTTOM = H - 428;
+    private static final String LAUNDRY = "{날} 22:00~00:30(다음 날)에 놓았어요";
     private static final String PULLED = "다음 날 04:00까지 끝나야 해서 16:00에 놓았어요";
     private AppData data;
     private ScheduleScreen screen;
@@ -83,5 +86,64 @@ class TimetableDropTest {
         open("2026-11-17T10:00", BOTTOM, longer);
         inside(drop(longer, PULLED), new Rectangle(239, 704, 60, 528));
         assertTrue(panel.getVisibleRect().contains(239, 704));
+    }
+
+    /** 빨래 11-18 22:00~00:30(다음 날)을 맨 아래로 굴린 채, 보이는 아래 끝 23:30, 딱 맞는 자리, 1px 모자란 자리에서 놓는다. */
+    @Test
+    void tEdit50NoteBelowBlock() {
+        Task t = task("빨래", d(18)).at("22:00").minutes(150).task();
+        Rectangle b = new Rectangle(177, 968, 60, 110);
+        open("2026-11-16T10:00", BOTTOM, t);
+        Rectangle note = drop(t, LAUNDRY.replace("{날}", "11/18"));
+        assertEquals(new Point(177, 1080), note.getLocation());
+        inside(note, b);
+        for (int bottom : new int[] {1034, 1082 + note.height, 1081 + note.height}) {
+            view.setViewPosition(new Point(0, bottom - 428));
+            Rectangle got = drop(t, LAUNDRY.replace("{날}", "11/18"));
+            assertEquals(bottom == 1082 + note.height ? 1080 : 966 - note.height, got.y);
+            inside(got, b);
+        }
+    }
+
+    /** 목 칸에서는 블록 왼쪽 끝에 맞추면 오른쪽 끝을 넘어 밀린다. 수 칸에서는 알바와 겹쳐 반 칸이 된 빨래 블록이 기준이다. */
+    @Test
+    void tEdit51NoteBelowPushedLeft() {
+        Task thu = task("빨래", d(19)).at("22:00").minutes(150).task();
+        open("2026-11-16T10:00", BOTTOM, thu);
+        Rectangle note = drop(thu, LAUNDRY.replace("{날}", "11/19"));
+        assertEquals(new Point(486 - note.width - 2, 1080), note.getLocation());
+        inside(note, new Rectangle(239, 968, 60, 110));
+        Task job = task("알바", d(18)).kind(Kind.FIXED).at("22:00").minutes(240).task();
+        Task wed = task("빨래", d(18)).at("22:00").minutes(150).task();
+        open("2026-11-16T10:00", BOTTOM, job, wed);
+        note = drop(wed, LAUNDRY.replace("{날}", "11/18"));
+        assertEquals(new Point(486 - note.width - 2, 1080), note.getLocation());
+        assertTrue(note.x < 208);
+        inside(note, new Rectangle(208, 968, 29, 110));
+    }
+
+    /** 긴 일은 16:00으로 당겨져 아래 자리가 없어 블록 위에 뜨고, 시간표가 굴러 글 상자와 블록 위 끝이 보인다. */
+    @Test
+    void tEdit52NoteAboveBlock() {
+        Task t = task("긴 일", d(18)).at("16:00").minutes(720).task();
+        open("2026-11-16T10:00", BOTTOM, t);
+        Rectangle note = drop(t, PULLED);
+        assertEquals(new Point(486 - note.width - 2, 702 - note.height), note.getLocation());
+        assertTrue(note.x < 177);
+        inside(note, new Rectangle(177, 704, 60, 528));
+        assertEquals(note.y, view.getViewPosition().y);
+    }
+
+    /** 한 주 시작이 일요일이면 화 칸이 셋째 칸이라 수 칸처럼 블록 바로 아래에 뜬다. */
+    @Test
+    void tEdit53SundayWeek() {
+        Task t = task("빨래", d(17)).at("22:00").minutes(150).task();
+        AppData sunday = Apps.data("2026-11-15T10:00", t);
+        sunday.setWeekStart(DayOfWeek.SUNDAY);
+        open(sunday, "2026-11-15T10:00", BOTTOM);
+        assertEquals(d(15), panel.monday);
+        Rectangle note = drop(t, LAUNDRY.replace("{날}", "11/17"));
+        assertEquals(new Point(177, 1080), note.getLocation());
+        inside(note, new Rectangle(177, 968, 60, 110));
     }
 }
