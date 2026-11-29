@@ -7,21 +7,27 @@ import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
 import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
+import planningpet.pet.model.PetKind;
+import planningpet.schedule.model.DeleteScope;
+import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Overlap;
 import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
+import planningpet.schedule.model.Tasks;
 
-/** 06 3번, 22번의 controller 몫과 docs/porting/task-dialog.md S4d 2절의 경계. 지금은 11-16 10:00이다. */
+/** 06 3~5번, 22번의 controller 몫과 docs/porting/task-dialog.md S4d, S4e 2절의 경계. 따로 적지 않으면 지금은 11-16 10:00이다. */
 class TaskControllerTest {
     private final MemoryStore store = new MemoryStore();
     private final List<String> errors = new ArrayList<>();
@@ -33,7 +39,12 @@ class TaskControllerTest {
 
     /** 일정 have가 있는 앱을 연다. */
     private void open(Task... have) {
-        data = Apps.data("2026-11-16T10:00", have);
+        open("2026-11-16T10:00", have);
+    }
+
+    /** now에 일정 have가 있는 앱을 연다. */
+    private void open(String now, Task... have) {
+        data = Apps.data(now, have);
         app = new AppController(data, store, errors::add);
         tasks = new TaskController(data, app);
         data.onChange(() -> heard++);
@@ -45,6 +56,41 @@ class TaskControllerTest {
             asked.add(o.question());
             return insert;
         };
+    }
+
+    /** 범위 물음을 "범위"로 적고 scope로 답한다(null은 취소). */
+    private Supplier<EditScope> scope(EditScope scope) {
+        return () -> {
+            asked.add("범위");
+            return scope;
+        };
+    }
+
+    /** T-ADD-3의 사본 7개: 고정 일정 "대학수학" 11-16(월)부터 12-28까지 월요일 10:30, 75분. */
+    private void weekly() {
+        open();
+        data.getBook().add(task("대학수학", d(16)).kind(Kind.FIXED).at("10:30").minutes(75)
+                .series(null, Repeat.weekly(DayOfWeek.MONDAY)).until(d(12, 28)).draft());
+    }
+
+    /** T-EDIT-43의 처음 상태: "영어 단어" 11-16~11-20 21:00, 30분, 매일. 11-18 사본은 끝내 10P를 받았다. 오늘은 11-18이다. */
+    private void english() {
+        Task[] copies = new Task[5];
+        for (int n = 16; n <= 20; n++) {
+            Tasks.Spec copy = task("영어 단어", d(n)).id("e" + n).seq(n).at("21:00").series("S", Repeat.DAILY);
+            copies[n - 16] = (n == 18 ? copy.done(d(18)).reward(10, 10, d(18), PetKind.CAT) : copy).task();
+        }
+        open("2026-11-18T10:00", copies);
+    }
+
+    /** 날짜가 date인 첫 일정. */
+    private Task at(LocalDate date) {
+        return data.getBook().getTasks().stream().filter(t -> t.getDate().equals(date)).findFirst().orElseThrow();
+    }
+
+    /** 일정마다 날짜. 넣은 순서다. */
+    private List<LocalDate> dates() {
+        return data.getBook().getTasks().stream().map(Task::getDate).toList();
     }
 
     /** "면접 준비" 11-16 at, 60분. */
@@ -165,5 +211,124 @@ class TaskControllerTest {
         tasks.add(task("E사 지원서", d(16)).period(d(16), d(22)).draft(), answer(true));
         app.change("숙제", () -> data.getBook().add(task("숙제2", d(16)).draft()));
         assertEquals("'E사 지원서' 넣었구나! 22일까지야.", app.getBubble().getLine());
+    }
+
+    @Test
+    void T_EDIT_8_dialogDateAndTitleAfter() {
+        weekly();
+        assertTrue(tasks.update(at(d(30)), task("대학수학 보강", d(12, 1)).kind(Kind.FIXED).at("10:30").minutes(75).draft(),
+                answer(true), scope(EditScope.THIS_AND_AFTER)));
+        assertEquals(List.of(d(16), d(23), d(12, 1), d(12, 7), d(12, 14), d(12, 21), d(12, 28)), dates());
+        assertEquals(List.of("대학수학", "대학수학", "대학수학 보강", "대학수학 보강", "대학수학 보강", "대학수학 보강", "대학수학 보강"),
+                data.getBook().getTasks().stream().map(Task::getTitle).toList());
+        assertEquals(List.of("범위"), asked);
+        assertEquals(1, store.saves);
+    }
+
+    @Test
+    void T_EDIT_43_dialogKeepsDoneCopy() {
+        english();
+        assertTrue(tasks.update(at(d(17)), task("영어 단어 복습", d(17)).at("21:00").memo("30개").draft(), answer(true),
+                scope(EditScope.THIS_AND_AFTER)));
+        String a = "영어 단어";
+        String b = "영어 단어 복습";
+        assertEquals(List.of(a, b, a, b, b), data.getBook().getTasks().stream().map(Task::getTitle).toList());
+        assertEquals(List.of("", "30개", "", "30개", "30개"), data.getBook().getTasks().stream().map(Task::getMemo).toList());
+        Task done = at(d(18));
+        assertEquals(List.of(true, 10, 10), List.of(done.isDone(), done.getRewardPoints(), done.getRewardExp()));
+    }
+
+    @Test
+    void T_OVL_4_editSkipsSelf() {
+        open(task("보고서", d(16)).at("10:00").task());
+        assertTrue(tasks.update(at(d(16)), task("보고서", d(16)).at("10:15").draft(), answer(false), scope(null)));
+        assertEquals(List.of(), asked);
+        assertEquals("10:15", at(d(16)).getStartTime().toString());
+    }
+
+    @Test
+    void T_DEL_2_onlyThisCopy() {
+        weekly();
+        tasks.delete(at(d(12, 7)), DeleteScope.ONLY_THIS);
+        assertEquals(List.of(d(16), d(23), d(30), d(12, 14), d(12, 21), d(12, 28)), dates());
+        assertEquals(List.of(1, 1), List.of(store.saves, heard));
+    }
+
+    @Test
+    void T_DEL_3_thisAndAfter() {
+        weekly();
+        tasks.delete(at(d(12, 7)), DeleteScope.THIS_AND_AFTER);
+        assertEquals(List.of(d(16), d(23), d(30)), dates());
+    }
+
+    @Test
+    void T_EDIT_49_deleteKeepsDoneCopy() {
+        english();
+        Task done = at(d(18));
+        tasks.delete(at(d(17)), DeleteScope.THIS_AND_AFTER);
+        assertEquals(List.of(d(16), d(18)), dates());
+        assertEquals(List.of(List.of(), List.of(done)), List.of(data.getBook().getDeletedRewarded(), data.getBook().rewardHistory()));
+        english();
+        done = at(d(18));
+        tasks.delete(done, DeleteScope.THIS_AND_AFTER);
+        assertEquals(List.of(d(16), d(17)), dates());
+        assertEquals(List.of(List.of(done), List.of(done)), List.of(data.getBook().getDeletedRewarded(), data.getBook().rewardHistory()));
+    }
+
+    @Test
+    void E_TCTL_5_notCopyNoScope() {
+        open(task("과제", d(16)).task());
+        assertTrue(tasks.update(at(d(16)), task("보고서", d(16)).draft(), answer(true), scope(null)));
+        assertEquals(List.of(), asked);
+        assertEquals("보고서", at(d(16)).getTitle());
+    }
+
+    @Test
+    void E_TCTL_6_overlapBeforeScope() {
+        weekly();
+        data.getBook().add(task("면접", d(30)).at("11:00").minutes(60).draft());
+        TaskDraft same = task("대학수학", d(30)).kind(Kind.FIXED).at("10:30").minutes(75).draft();
+        String question = "11:00~12:00 '면접'과 45분 겹쳐요. 그래도 넣을까요?";
+        assertFalse(tasks.update(at(d(30)), same, answer(false), scope(EditScope.ONLY_THIS)));
+        assertEquals(List.of(question), asked);
+        assertTrue(tasks.update(at(d(30)), same, answer(true), scope(EditScope.ONLY_THIS)));
+        assertEquals(List.of(question, question, "범위"), asked);
+    }
+
+    @Test
+    void E_TCTL_7_scopeCancelChangesNothing() {
+        weekly();
+        assertFalse(tasks.update(at(d(30)), task("보강", d(30)).kind(Kind.FIXED).at("10:30").minutes(75).draft(), answer(true),
+                scope(null)));
+        assertEquals("대학수학", at(d(30)).getTitle());
+        assertEquals(List.of(0, 0), List.of(store.saves, heard));
+    }
+
+    @Test
+    void E_TCTL_8_invalidUpdateChangesNothing() {
+        open(task("과제", d(16)).task());
+        assertFalse(tasks.update(at(d(16)), task("", d(16)).draft(), answer(true), scope(EditScope.ONLY_THIS)));
+        assertEquals(List.of(), asked);
+        assertEquals("과제", at(d(16)).getTitle());
+        assertEquals(List.of(0, 0), List.of(store.saves, heard));
+        assertEquals(List.of(), errors);
+    }
+
+    @Test
+    void E_TCTL_9_updateSaveFails() {
+        open(task("과제", d(16)).task());
+        store.failing = true;
+        assertFalse(tasks.update(at(d(16)), task("보고서", d(16)).draft(), answer(true), scope(null)));
+        assertEquals("과제", at(d(16)).getTitle());
+        assertEquals(List.of("일정 수정 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
+    }
+
+    @Test
+    void E_TCTL_10_deleteSaveFails() {
+        open(task("과제", d(16)).task());
+        store.failing = true;
+        tasks.delete(at(d(16)), DeleteScope.ONLY_THIS);
+        assertEquals(List.of("과제"), data.getBook().getTasks().stream().map(Task::getTitle).toList());
+        assertEquals(List.of("일정 삭제 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
     }
 }
