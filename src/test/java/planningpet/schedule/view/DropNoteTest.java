@@ -1,15 +1,20 @@
 package planningpet.schedule.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Dimension;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.JViewport;
 import org.junit.jupiter.api.Test;
+import planningpet.common.view.Input;
 import planningpet.common.view.Snap;
 
 /** 놓은 자리 옆 글 상자. 번호는 docs/porting/drag.md C2c 2절. 부모 판은 752 x 1232(시간표 높이)이고 보이는 칸은 y 440부터 높이 400이다. */
@@ -87,5 +92,37 @@ class DropNoteTest {
     void eNote6Lift() {
         assertEquals(new Point(300, maxY), open(300, maxY, 250, null));
         assertEquals(new Point(300, maxY), open(300, 1200, 250, null));
+    }
+
+    /** 되돌리기가 있으면 5초, 없으면 3초. 상자나 "되돌리기" 위에 올린 동안 멈추고 떼면 처음부터 다시, 다 되면 닫힌다. */
+    @Test
+    void eNote7Timer() {
+        open(300, 500, 250, null);
+        assertEquals(List.of(5000, true, true), List.of(note.timer.getInitialDelay(), note.timer.isRunning(), note.undo.isVisible()));
+        for (JComponent c : List.of(note, note.undo)) {
+            Input.mouse(c, MouseEvent.MOUSE_ENTERED);
+            assertFalse(note.timer.isRunning());
+            Input.mouse(c, MouseEvent.MOUSE_EXITED);
+            assertTrue(note.timer.isRunning());
+        }
+        note.timer.getActionListeners()[0].actionPerformed(null);
+        assertFalse(note.isVisible() || note.timer.isRunning());
+        Input.mouse(note, MouseEvent.MOUSE_EXITED);
+        assertFalse(note.timer.isRunning());
+        note.open("지난 날에는 놓을 수 없어요", null, 300, 500, 250, null);
+        assertEquals(List.of(3000, true, false), List.of(note.timer.getInitialDelay(), note.timer.isRunning(), note.undo.isVisible()));
+    }
+
+    /** "되돌리기"는 상자를 닫은 뒤 그 상자의 되돌리기를 한 번 부른다. 다시 연 상자는 새 되돌리기만 부른다. */
+    @Test
+    void eNote8Undo() {
+        note.open(TEXT, () -> heard.add("앞 " + note.isVisible()), 300, 500, 250, null);
+        open(300, 500, 250, null);
+        note.undo.doClick();
+        assertEquals(List.of("되돌리기"), heard);
+        assertFalse(note.isVisible() || note.timer.isRunning());
+        note.open(TEXT, () -> heard.add("닫힘 " + (note.isVisible() || note.timer.isRunning())), 300, 500, 250, null);
+        note.undo.doClick();
+        assertEquals(List.of("되돌리기", "닫힘 false"), heard);
     }
 }
