@@ -22,6 +22,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
 import javax.swing.JComponent;
+import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import planningpet.app.model.AppData;
@@ -49,6 +50,8 @@ public final class TimetablePanel extends JComponent {
     private static final Color NIGHT = new Color(0x1B, 0x22, 0x38, 14);
     /** 놓인 블록을 진하게 그리는 시간(D-89). */
     public static final int FLASH_MILLIS = 2000;
+    /** 끄는 동안 굴리는 보이는 칸 위, 아래 끝 띠의 폭(px). */
+    static final int EDGE = 30;
     private final AppData data;
     /** 보이는 주의 첫날(D-91). 일정관리 화면(S5c)이 주를 옮길 때 정한다. */
     LocalDate monday;
@@ -63,6 +66,8 @@ public final class TimetablePanel extends JComponent {
     /** D-99: 끄는 중인 일(끌지 않으면 null)과 따라오는 상자의 자리(시간표 밖이면 null). */
     private Task dragging;
     private Spot dragSpot;
+    /** 굴리다 남은 1px 아래 양. */
+    private double rollRest;
 
     /** 시간표의 한 자리: 날짜와 앱 하루의 분(D-77). */
     record Spot(LocalDate day, int minute) {
@@ -212,6 +217,34 @@ public final class TimetablePanel extends JComponent {
     List<LocalDate> dimmed() {
         return dragging == null ? List.of()
                 : IntStream.range(0, 7).mapToObj(monday::plusDays).filter(d -> blocked(dragging, d) != null).toList();
+    }
+
+    /**
+     * D-99: 끄는 동안 보이는 칸 높이 height에서 마우스 높이 y일 때 굴리는 빠르기(1초에 몇 분, 아래로 +, 위로 -). 끝 띠 안쪽 경계에서
+     * 60분, 끝에서 240분이고 그 사이는 끝에 가까울수록 빠르다. 끝 밖(머리줄 위, 시간표 아래 밖)은 240분이다.
+     */
+    static double rollSpeed(int y, int height) {
+        int d = y < EDGE ? EDGE - y : y > height - EDGE ? y - (height - EDGE) : 0;
+        return d == 0 ? 0 : (y < EDGE ? -1 : 1) * (60 + 180.0 * Math.min(d, EDGE) / EDGE);
+    }
+
+    /**
+     * 끄는 동안 마우스가 보이는 칸 좌표 inView에 millis 동안 있었으면 굴리고, 그 자리의 시간표 좌표(보이는 칸 밖이면 null)를 돌려준다.
+     * 마우스가 시간표(시각 글 칸 포함)의 가로 범위 밖(목록 위)이면 굴리지 않는다.
+     */
+    Point roll(Point inView, int millis) {
+        JViewport view = (JViewport) getParent();
+        if (inView.x >= 0 && inView.x < view.getWidth()) {
+            rollRest += rollSpeed(inView.y, view.getHeight()) * HOUR / 60 * millis / 1000;
+        } else {
+            rollRest = 0;
+        }
+        int step = (int) rollRest;
+        rollRest -= step;
+        int y = view.getViewPosition().y + step;
+        view.setViewPosition(new Point(0, Math.max(0, Math.min(getHeight() - view.getHeight(), y))));
+        Point p = new Point(inView.x + view.getViewPosition().x, inView.y + view.getViewPosition().y);
+        return getVisibleRect().contains(p) ? p : null;
     }
 
     /** 따라오는 상자의 크기: 날 칸 폭과 걸리는 시간만 한 높이. */

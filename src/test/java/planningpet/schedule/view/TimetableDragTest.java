@@ -11,6 +11,7 @@ import java.awt.Dimension;
 import java.awt.Point;
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.JViewport;
 import org.junit.jupiter.api.Test;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
@@ -104,5 +105,25 @@ class TimetableDragTest {
         TimetablePanel morning = panel("2026-11-18T04:00", t);
         morning.drag(t);
         assertEquals(List.of(List.of(d(16)), List.of(d(16), d(17))), List.of(night.dimmed(), morning.dimmed()));
+    }
+
+    /** 보이는 칸 752 x 400, 맨 위 13:00(y 572)에서 시간표 안, 같은 높이의 목록 위, 머리줄 위에 0.3초씩 둔다. */
+    @Test
+    void tEdit27Roll() {
+        assertEquals(List.of(66.0, 240.0, 240.0, -210.0, 0.0), List.of(TimetablePanel.rollSpeed(371, 400),
+                TimetablePanel.rollSpeed(400, 400), TimetablePanel.rollSpeed(450, 400), TimetablePanel.rollSpeed(5, 400),
+                TimetablePanel.rollSpeed(200, 400)));
+        TimetablePanel panel = panel("2026-11-17T10:00");
+        JViewport view = new JViewport();
+        view.setView(panel);
+        view.setSize(752, 400);
+        panel.setSize(752, H);
+        view.setViewPosition(new Point(0, 572));
+        List<String> seen = new ArrayList<>();
+        for (Point inView : List.of(new Point(100, 397), new Point(752, 397), new Point(100, -10))) {
+            Point got = panel.roll(inView, 300);
+            seen.add(view.getViewPosition().y + " " + (got == null ? "null" : got.x + "," + got.y));
+        }
+        assertEquals(List.of("620 100,1017", "620 null", "568 null"), seen);
     }
 }
