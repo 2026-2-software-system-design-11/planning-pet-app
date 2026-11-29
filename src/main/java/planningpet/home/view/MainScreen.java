@@ -5,6 +5,7 @@ import java.awt.Component;
 import java.time.LocalDate;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -21,7 +22,12 @@ import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.home.controller.HomeController;
 import planningpet.reward.controller.RewardController;
+import planningpet.schedule.model.Category;
+import planningpet.schedule.model.DefaultDates;
+import planningpet.schedule.model.Kind;
+import planningpet.schedule.model.Screen;
 import planningpet.schedule.model.Task;
+import planningpet.schedule.model.TaskDraft;
 import planningpet.schedule.view.TaskRows;
 
 /**
@@ -36,7 +42,7 @@ public final class MainScreen extends JPanel {
     final PetCard pet;
     final JLabel listTitle = new JLabel();
     final RoundField quick = new RoundField(Icons.Kind.PENCIL, "할 일을 쓰고 Enter");
-    /** D-40: 칸 옆 "추가"는 Enter와 같다(넣는 일은 C4). "일정 추가"는 목록 제목 줄 오른쪽이다. */
+    /** D-40: 칸 옆 "추가"는 Enter와 같다. "일정 추가"는 목록 제목 줄 오른쪽이다. */
     final JButton quickButton = new JButton("추가");
     final JButton addButton = new JButton("일정 추가");
     /** D-74: 예시 일정이 남았을 때만 보인다. */
@@ -51,6 +57,11 @@ public final class MainScreen extends JPanel {
     public Runnable clearSamples = () -> { };
     /** 펫 카드를 누르면 캐릭터 창을 연다(D-58, D-59). S8이 넣는다. */
     public Runnable openCharacter = () -> { };
+    /**
+     * 빠른 추가(UC-04, seq-uc04). Enter와 "추가"가 칸 글 그대로의 기본값 초안을 넘기고, 참이면 칸을 비운다. Main.open이
+     * TaskController.add로 넣는다(docs/porting/quick-add.md C4a).
+     */
+    public Predicate<TaskDraft> onQuickAdd = d -> false;
     /** 목록 줄의 연필, 휴지통(S4)과 시각 알약(S5). */
     public Consumer<Task> onEdit = t -> { };
     public Consumer<Task> onDelete = t -> { };
@@ -123,11 +134,18 @@ public final class MainScreen extends JPanel {
         }
     }
 
-    /** 빠른 추가 줄(05 입력 항목 5, D-40): 100자까지 받는 둥근 칸, 옆 "추가"(칸이 비면 흐림), 아래 안내. Enter와 "추가"는 C4가 잇는다. */
+    /** 빠른 추가 줄(05 입력 항목 5, D-40): 100자까지 받는 둥근 칸, 옆 "추가"(칸이 비면 흐림), 아래 안내. Enter와 "추가"는 같은 일을 한다. */
     private JPanel quickAdd() {
         JPanel panel = new JPanel(new BorderLayout(8, 6));
         panel.setBorder(BorderFactory.createEmptyBorder(8, 0, 0, 0));
         Ui.limit(quick, 100);
+        Runnable put = () -> {
+            if (onQuickAdd.test(quickDraft())) {
+                quick.setText("");
+            }
+        };
+        quick.addActionListener(e -> put.run());
+        quickButton.addActionListener(e -> put.run());
         quickButton.setEnabled(false);
         quick.getDocument().addDocumentListener(new DocumentListener() {
             private void sync() {
@@ -158,6 +176,16 @@ public final class MainScreen extends JPanel {
         panel.add(quickButton, BorderLayout.EAST);
         panel.add(hint, BorderLayout.SOUTH);
         return panel;
+    }
+
+    /**
+     * 빠른 추가의 초안(05 입력 항목 5, D-54): 06 14번 forAdd의 메인 날, 할 일, 기타, 시각 없음, 30분, 메모와 마감과 반복 없음.
+     * 앞뒤 공백과 빈 제목은 validate와 TaskBook.add가 다룬다(06 2번, 3번).
+     */
+    private TaskDraft quickDraft() {
+        LocalDate day = DefaultDates.forAdd(Screen.MAIN, calendar.selected(), null, data.today());
+        return new TaskDraft(Kind.TASK, quick.getText(), Category.OTHER, day, null, null, 30, "", null, null, false, null,
+                data.today(), false);
     }
 
     /** 달력에서 date를 고른다. 일정 시작 알림을 누르면 Tray가 부른다(07 seq-uc13). */
