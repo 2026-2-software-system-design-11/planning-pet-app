@@ -1,6 +1,6 @@
 # 단위 S8. 캐릭터 창
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S8(캐릭터 창)이다. 07의 `CharacterDialog`와 `PetController`([class-pet](../diagrams/class-pet.puml))의 `step`, `rename`, `pose`, `applyWear`를 옮긴다. 기준은 05 "캐릭터 창"과 그 아래 두 창, 06 27번, 28번, 30번, 07 [seq-uc21](../diagrams/seq-uc21.puml), [seq-uc22](../diagrams/seq-uc22.puml), [seq-uc23](../diagrams/seq-uc23.puml), 프로토타입 `pet/view/CharacterScreen`(574줄), `CharacterDialog`(85줄), `pet/controller/PetController`(122줄 가운데 S8 몫)와 그것들이 쓰는 자세 그림, `Pill`, `Images`, `Icons`다. 쪽 안내는 [docs/pages/character.md](../pages/character.md)다.
+[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S8(캐릭터 창)이다. 07의 `CharacterDialog`와 `PetController`([class-pet](../diagrams/class-pet.puml))의 `step`, `rename`, `pose`, `applyWear`를 옮긴다. 기준은 05 "캐릭터 창"과 그 아래 두 창, 06 27번, 28번, 30번, 07 [seq-uc21](../diagrams/seq-uc21.puml), [seq-uc22](../diagrams/seq-uc22.puml), [seq-uc23](../diagrams/seq-uc23.puml), 프로토타입 `pet/view/CharacterScreen`(574줄), `CharacterDialog`(85줄), `pet/controller/PetController`(122줄 가운데 S8 몫)와 그것들이 쓰는 자세 그림, `Pill`, `Images`, `Icons`다. 쪽 안내는 [README.md의 캐릭터 창 절](../../README.md#캐릭터-창)이다.
 
 화면 몫은 프로토타입 659줄이지만 그것이 쓰는 것(자세 넷의 그림, 알약 탭, 방 그림과 장신구 그림, 아이콘 여섯) 가운데 develop에 없는 것이 많아, 테스트까지 짐작하면 약 2,830줄이라 여덟으로 나눈다. 기대는 몫이 없는 것부터 놓았다.
 
