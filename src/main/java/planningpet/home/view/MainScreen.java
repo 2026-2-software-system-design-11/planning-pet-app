@@ -3,6 +3,7 @@ package planningpet.home.view;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -134,7 +135,10 @@ public final class MainScreen extends JPanel {
         }
     }
 
-    /** 빠른 추가 줄(05 입력 항목 5, D-40): 100자까지 받는 둥근 칸, 옆 "추가"(칸이 비면 흐림), 아래 안내. Enter와 "추가"는 같은 일을 한다. */
+    /**
+     * 빠른 추가 줄(05 입력 항목 5, D-40): 100자까지 받는 둥근 칸, 옆 "추가"(칸이 비면 흐림), 아래 안내. Enter와 "추가"는 같은 일을
+     * 하고, 넣었으면 칸을 비우고 새 줄이 보이게 목록을 굴린다(docs/porting/quick-add.md O2).
+     */
     private JPanel quickAdd() {
         JPanel panel = new JPanel(new BorderLayout(8, 6));
         panel.setBorder(BorderFactory.createEmptyBorder(8, 0, 0, 0));
@@ -142,6 +146,11 @@ public final class MainScreen extends JPanel {
         Runnable put = () -> {
             if (onQuickAdd.test(quickDraft())) {
                 quick.setText("");
+                // O2: 넣은 일은 맨 뒤에 붙고(TaskBook.add) 그 줄이 보이게 굴린다. 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
+                List<Task> all = data.getBook().getTasks();
+                if (!all.isEmpty()) {
+                    rows.reveal(all.get(all.size() - 1));
+                }
             }
         };
         quick.addActionListener(e -> put.run());

@@ -11,6 +11,7 @@ import javax.swing.AbstractButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JViewport;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import planningpet.app.controller.AppController;
@@ -18,6 +19,7 @@ import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.Examples;
 import planningpet.app.model.MemoryStore;
+import planningpet.common.view.Snap;
 import planningpet.common.view.ThemeOn;
 import planningpet.home.controller.HomeController;
 import planningpet.reward.controller.RewardController;
@@ -248,5 +250,22 @@ class QuickAddTest {
         Task made = data.getBook().getTasks().get(data.getBook().getTasks().size() - 1);
         assertEquals(List.of("새 일", false, samples, true), List.of(made.getTitle(), data.getSampleIds().contains(made.getId()),
                 Examples.samples(data).size(), m.sampleBar.isVisible()));
+    }
+
+    /** O2 잠정(프로토타입과 일부러 다름): 시각 없는 할 일 22줄을 맨 위에서 본 채 넣으면 새 줄이 보이게 목록을 굴린다(05 메인). */
+    @Test
+    void eQuick13RevealsNewRow() {
+        Task[] many = new Task[22];
+        for (int i = 0; i < many.length; i++) {
+            many[i] = task("할 일 " + (i + 1), d(14)).seq(i + 1).task();
+        }
+        MainScreen m = screen("2026-11-14T15:23", many);
+        Snap.layOut(m, 804, 554);
+        JViewport port = (JViewport) m.rows.getParent();
+        int top = port.getViewPosition().y;
+        put(m, "새 일");
+        Component row = m.rows.getComponent(m.rows.getComponentCount() - 1);
+        assertEquals(List.of(0, true, true, true), List.of(top, port.getViewPosition().y > 0,
+                port.getViewRect().contains(row.getBounds()), rows(m).endsWith(" / 새 일")));
     }
 }
