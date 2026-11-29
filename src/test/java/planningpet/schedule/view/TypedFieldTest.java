@@ -13,6 +13,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JFormattedTextField;
 import javax.swing.JLabel;
 import javax.swing.JSpinner;
@@ -295,6 +296,29 @@ class TypedFieldTest {
             press(focus, minutes, true);
             assertEquals(List.of(false, false), saves.get(3));
             assertEquals(List.of(30, "00:00"), List.of(minutes.getValue(), start.getValue()));
+        }
+    }
+
+    @Test
+    void tType14SaveAfterRedNotice() {
+        try (Input.Focus focus = Input.focus()) {
+            field(minutes).setText("30abc");
+            leave(focus, minutes, new JCheckBox());
+            assertNotice(typedMinutes, Typed.MINUTES_BAD, Theme.SUNDAY);
+            press(focus, null, true);
+            field(minutes).setText("30abc");
+            leave(focus, minutes, save);
+            press(focus, null, true);
+            field(minutes).setText("30abc");
+            press(focus, minutes, false);
+            press(focus, null, true);
+            assertEquals(List.of(List.of(false, false), List.of(false, false), List.of(false, false)), saves);
+            field(minutes).setText("30abc");
+            press(focus, minutes, true);
+            press(focus, minutes, true);
+            assertEquals(List.of(List.of(true, false), List.of(false, false)), saves.subList(3, 5));
+            assertEquals(List.of(minutes), asked);
+            assertEquals(List.of(30, "30"), List.of(minutes.getValue(), field(minutes).getText()));
         }
     }
 }
