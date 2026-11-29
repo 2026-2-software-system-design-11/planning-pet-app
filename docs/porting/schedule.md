@@ -16,7 +16,7 @@
 | S5e | #555 | `TimeEditor`의 창 내용과 단추, 처음 값, 저장 값, 시각 빼기 물음 창 |
 | S5f | #556 | `TimeEditor` 띄우기와 잇기, 창 자리 `spot`(S5e에서 넘김), `TaskController.clearTime`, 화면 비교 |
 | S5g | #692 | S5f에서 PR 크기 때문에 넘긴 일정관리에서 넣기: "일정 추가" 잇기, `AppController.sayAtHome`, `TaskController.setFromHome` |
-| S6 | #557 | `AutoPlaceDialog`, `TaskController.applyPlacement`(기록은 `docs/porting/auto-place-dialog.md`) |
+| S6 | #557 | `AutoPlaceDialog`, `TaskController.applyPlacement`(기록은 [auto-place-dialog.md](auto-place-dialog.md), 마지막 날 밤의 머리 글과 화면 비교는 S6b #695) |
 
 이 단위가 옮기지 않는 것:
 
@@ -463,4 +463,4 @@ S5e가 만든 `TimeEditor`를 앱 창 위에 띄우고, 저장을 `TaskControlle
 | 일정관리, 넓힌 창 | 1440x810에서 0 | (174, 94) 1244x692 | 0 |
 | 시각 고치기 창 내용("과제", "빨래") | | 312x133 | 0 |
 
-위 줄, 색 뜻, 시간표와 처음 보이는 자리, 목록 줄, 말풍선과 펫, 창 내용이 픽셀까지 같다. 자동 배치 결과 창(S6)은 그 이슈가 견준다. 일정관리에서 넣기(S5g)는 새 화면 부품이 없어 견주지 않는다(S5g 절). 마우스 올림, 툴팁, 물음 창, 끌어 놓기는 이 장면에 드러나지 않는다.
+위 줄, 색 뜻, 시간표와 처음 보이는 자리, 목록 줄, 말풍선과 펫, 창 내용이 픽셀까지 같다. 자동 배치 결과 창은 S6b(#695)가 견준다([auto-place-dialog.md](auto-place-dialog.md)). 일정관리에서 넣기(S5g)는 새 화면 부품이 없어 견주지 않는다(S5g 절). 마우스 올림, 툴팁, 물음 창, 끌어 놓기는 이 장면에 드러나지 않는다.
