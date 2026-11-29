@@ -468,4 +468,31 @@ class ScheduleScreenTest {
         assertEquals("true 191 191 [191] [181]", listBar());
         assertTrue(((JPanel) screen.untimed.getComponent(0)).getComponent(3).getWidth() > SecondLine.WIDTH);
     }
+
+    /** E-SCH-16(docs/porting/drag.md C2c 2절): "<", "오늘", ">"로 주를 옮기면 놓은 자리 옆 글 상자가 바로 닫힌다. */
+    @Test
+    void eSch16MoveClosesNote() {
+        open();
+        for (AbstractButton b : List.of(screen.prev, screen.today, screen.next)) {
+            screen.table.note.open("11/18 14:00~14:30에 놓았어요", () -> { }, 300, 500, 250, null);
+            b.doClick();
+            assertFalse(screen.table.note.isVisible() || screen.table.note.timer.isRunning(), b.getText());
+        }
+    }
+
+    /** E-SCH-17(drag.md C2c 2절): 보이는 중의 데이터 변경은 글 상자를 두고, 다른 화면으로 가면(보이지 않는 refresh) 닫는다. */
+    @Test
+    void eSch17HiddenClosesNote() {
+        open();
+        boolean[] on = {true};
+        screen.shown = () -> on[0];
+        DropNote note = screen.table.note;
+        assertEquals(List.of(screen.table, false), List.of(note.getParent(), note.isVisible()));
+        note.open("11/18 14:00~14:30에 놓았어요", () -> { }, 300, 500, 250, null);
+        data.changed();
+        assertTrue(note.isVisible() && note.timer.isRunning());
+        on[0] = false;
+        data.changed();
+        assertFalse(note.isVisible() || note.timer.isRunning());
+    }
 }

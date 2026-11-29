@@ -10,15 +10,20 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
+import java.time.LocalDate;
 import javax.swing.BorderFactory;
 import javax.swing.Icon;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
+import planningpet.app.model.AppData;
 import planningpet.common.view.Card;
 import planningpet.common.view.Icons;
 import planningpet.common.view.Theme;
+import planningpet.stats.model.Period;
+import planningpet.stats.model.Rate;
+import planningpet.stats.model.Stats;
 
 /**
  * 통계(05 통계, UC-24, D-55). 배치는 2026-11-23 통계 예시를 따른다(디자인 시스템 10절). 위 줄은 계획 달성률과 날짜별 일정 완료 추이,
@@ -31,6 +36,9 @@ public final class StatsScreen extends JPanel {
     static final String HELP_KIND = "셀 일정이 있는 유형만 보여요. 유형마다 끝낸 수 / 셀 일정 수예요.";
     static final String HELP_SUM = "이번 주(설정의 한 주 시작 요일부터 7일)와 이번 달의 달성률, 그 기간에 얻은 포인트(완료 보상과 출석)예요.";
 
+    private final AppData data;
+    private final Stats stats;
+    private Period period;
     final Donut donut = new Donut();
     final StatRow doneRow = new StatRow(StatRow.DONE, "완료한 일정");
     final StatRow leftRow = new StatRow(StatRow.LEFT, "미완료 일정");
@@ -49,13 +57,80 @@ public final class StatsScreen extends JPanel {
     final Card kindCard = kindCard();
     final Card summaryCard = summaryCard();
 
-    public StatsScreen() {
+    /** 처음 기간은 이번 주다(05 통계, D-55). 값은 처음 보일 때 refresh가 채운다. */
+    public StatsScreen(AppData data) {
         super(new GridBagLayout());
+        this.data = data;
+        this.stats = new Stats(data);
+        this.period = Period.week(data.today(), data.getWeekStart());
         setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 12));
         place(rateCard, 0, 0, 0.44, 0.55);
         place(trendCard, 1, 0, 0.56, 0.55);
         place(kindCard, 0, 1, 0.44, 0.45);
         place(summaryCard, 1, 1, 0.56, 0.45);
+    }
+
+    /** 지금 고른 기간. */
+    public Period period() {
+        return period;
+    }
+
+    /**
+     * 메뉴의 통계를 누를 때마다 주간 이번 주로 돌아간다. O1 잠정 (b)이고 05, 06이 정하지 않음, 페르소나 투표 전 잠정이다. 프로토타입은
+     * 마지막에 본 기간을 남겨 프로토타입과 일부러 다름이다(docs/porting/stats-screen.md E-SPER-7). S9k의 Main.open이 메뉴에 건다.
+     */
+    public void shown() {
+        period = Period.week(data.today(), data.getWeekStart());
+        refresh();
+    }
+
+    /** 주간(false)이나 월간(true)으로 바꾼다. 오늘이 든 기간이면 오늘을, 아니면 지금 기간의 첫날을 기준으로 잡는다. */
+    public void setMonthly(boolean monthly) {
+        if (monthly != period.monthly()) {
+            LocalDate base = period.contains(data.today()) ? data.today() : period.from();
+            period = monthly ? Period.month(base) : Period.week(base, data.getWeekStart());
+        }
+        refresh();
+    }
+
+    /** 앞(-1)이나 뒤(+1) 기간으로 옮긴다. */
+    public void step(int delta) {
+        period = period.step(delta);
+        refresh();
+    }
+
+    /** 고른 기간의 값을 카드 넷에 넣는다. 요약 둘은 고른 기간과 관계없이 이번 주와 이번 달이다(06 29번). */
+    public void refresh() {
+        LocalDate today = data.today();
+        if (!period.monthly() && period.from().getDayOfWeek() != data.getWeekStart()) {
+            // D-91: 한 주 시작을 바꾸면 보던 주의 첫날이 든 새 주로 바꾼다(06 29번 끝 줄).
+            period = Period.week(period.from(), data.getWeekStart());
+        }
+        Rate rate = stats.rate(period);
+        donut.set(rate);
+        doneRow.value = rate.done() + "개";
+        leftRow.value = (rate.total() - rate.done()) + "개";
+        totalRow.value = rate.total() + "개";
+        rateCards.show(rateBody, rate.total() == 0 ? "empty" : "data");
+        trend.set(stats.trend(period), today, period.monthly());
+        kinds.set(stats.byCategory(period));
+        Period week = Period.week(today, data.getWeekStart());
+        Period month = Period.month(today);
+        weekBox.set("이번 주", "(" + md(week.from()) + " ~ " + md(week.to()) + ")", stats.rate(week), stats.points(week));
+        monthBox.set("이번 달", "(" + month.from().getYear() + "년 " + month.from().getMonthValue() + "월)",
+                stats.rate(month), stats.points(month));
+        revalidate();
+        repaint();
+    }
+
+    /** 기간 글. 월간 "2026년 11월", 주간 "11/16 ~ 11/22". */
+    static String periodText(Period p) {
+        return p.monthly() ? p.from().getYear() + "년 " + p.from().getMonthValue() + "월" : md(p.from()) + " ~ " + md(p.to());
+    }
+
+    /** 날짜 글 "11/16". */
+    static String md(LocalDate d) {
+        return d.getMonthValue() + "/" + d.getDayOfMonth();
     }
 
     private void place(JComponent c, int x, int y, double wx, double wy) {

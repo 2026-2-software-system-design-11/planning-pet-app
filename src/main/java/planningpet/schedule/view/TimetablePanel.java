@@ -63,6 +63,8 @@ public final class TimetablePanel extends JComponent {
     /** 지금 진하게 그리는 블록과 그것을 끝내는 타이머(아직 없으면 null). */
     private final Set<Task> flashing = new HashSet<>();
     private Timer flashTimer;
+    /** 놓은 자리 옆 글 상자(D-99, docs/porting/drag.md C2c). */
+    final DropNote note = new DropNote();
     /** D-99: 끄는 중인 일(끌지 않으면 null)과 따라오는 상자의 자리(시간표 밖이면 null). */
     private Task dragging;
     private Spot dragSpot;
@@ -79,6 +81,7 @@ public final class TimetablePanel extends JComponent {
      */
     public TimetablePanel(AppData data, RewardController reward, Consumer<Task> onEdit, Consumer<Task> onDelete) {
         this.data = data;
+        add(note);
         setPreferredSize(new Dimension(300, HOUR * HOURS));
         setToolTipText("");
         addMouseListener(new MouseAdapter() {

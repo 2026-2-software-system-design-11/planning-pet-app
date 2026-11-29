@@ -18,7 +18,7 @@ final class KindBars extends JComponent {
     static final Color PLATE = new Color(0xF7FBFC);
     static final Color PLATE_EDGE = new Color(0xE8F2F5);
     static final Color LINE = new Color(0xEAF3F6);
-    private Map<Category, Rate> rates = Map.of();
+    Map<Category, Rate> rates = Map.of();
 
     /** 유형마다의 값. Stats.byCategory가 셀 일정이 있는 유형만 넘긴다(D-55). */
     void set(Map<Category, Rate> rates) {
