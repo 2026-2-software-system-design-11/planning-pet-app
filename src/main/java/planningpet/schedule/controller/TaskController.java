@@ -7,17 +7,19 @@ import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.pet.model.PetTalk;
 import planningpet.pet.model.Situation;
+import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Overlap;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
 
-/** 일정 controller(07). 일정 입력 창의 넣기와 고치기를 받아 TaskBook을 바꾸고 22번 change로 감싼다(docs/porting/task-dialog.md S4d, S4e). */
+/** 일정 controller(07). 일정 입력 창의 넣기, 고치기, 지우기를 받아 TaskBook을 바꾸고 22번 change로 감싼다(docs/porting/task-dialog.md S4d, S4e). */
 public final class TaskController {
     /** 넣기의 저장 실패 창 이름. 02 UC-03 이름이다(docs/porting/pet-controller.md와 같은 꼴). */
     static final String ADD = "일정 추가";
-    /** 고치기의 저장 실패 창 이름. 02 UC-05 이름이다. */
+    /** 고치기와 지우기의 저장 실패 창 이름. 02 UC-05, UC-06 이름이다. */
     static final String UPDATE = "일정 수정";
+    static final String DELETE = "일정 삭제";
     private final AppData data;
     private final AppController app;
     private final PetTalk talk;
@@ -68,5 +70,10 @@ public final class TaskController {
             return false;
         }
         return app.change(UPDATE, () -> data.getBook().update(task, draft, scope));
+    }
+
+    /** UC-06, 06 5번. 확인과 범위는 부르는 쪽이 먼저 묻는다(seq-uc06). 저장에 실패하면 change가 되돌리고 알린다. 펫은 말하지 않는다. */
+    public void delete(Task task, DeleteScope scope) {
+        app.change(DELETE, () -> data.getBook().delete(task, scope));
     }
 }
