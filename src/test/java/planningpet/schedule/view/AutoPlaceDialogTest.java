@@ -76,6 +76,13 @@ class AutoPlaceDialogTest {
                         .map(a -> a.head.getText()).toList());
     }
 
+    /** 주의 마지막 날 밤: 지금을 5분 단위로 올린 때가 다음 달력 날짜면(23:57, 다음 날 01:00) 시작이 끝 뒤다. 23:55는 그날이다(E-APD-10). */
+    @Test
+    void eApd10LastNight() {
+        assertEquals(List.of("11월 22일 23:55부터 11월 22일" + TAIL, "11월 23일 09:00부터 11월 22일" + TAIL, "11월 23일 09:00부터 11월 22일" + TAIL),
+                Stream.of("2026-11-22T23:55", "2026-11-22T23:57", "2026-11-23T01:00").map(t -> open(t, d(16)).head.getText()).toList());
+    }
+
     /** 표 글과 끝이 자정인 "24:00"(E-APD-2). 칸을 고칠 수 없고 열을 옮길 수 없고 표 크기는 560 x (40 + 20 x 줄 수)다(E-APD-3). */
     @Test
     void eApd2Table() {
