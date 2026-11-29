@@ -22,6 +22,7 @@ import planningpet.home.controller.HomeController;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.Category;
+import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
@@ -31,25 +32,43 @@ import planningpet.schedule.model.TaskDraft;
 class QuickAddTest {
     private final List<TaskDraft> sent = new ArrayList<>();
     private final MemoryStore store = new MemoryStore();
+    /** 저장 실패 창에 넘긴 글. */
+    private final List<String> errors = new ArrayList<>();
     private AppData data;
+    private AppController app;
+    private TaskController tasks;
     private int heard;
+    /** 겹침 물음 함수가 불린 수. */
+    private int asked;
 
-    /** 오늘 11-14 15:23, 보고서 10:00 60분과 시각 없는 토익 공부가 있는 홈. 빠른 추가는 받은 초안을 적고 TaskController.add로 넣는다. */
+    /** 오늘 11-14 15:23, 보고서 10:00 60분과 시각 없는 토익 공부가 있는 홈. */
     private MainScreen screen() {
-        data = Apps.data("2026-11-14T15:23", task("보고서", d(14)).at("10:00").minutes(60).task(),
+        return screen("2026-11-14T15:23", task("보고서", d(14)).at("10:00").minutes(60).task(),
                 task("토익 공부", d(14)).seq(2).task());
-        data.setNextSeq(3);
-        AppController app = new AppController(data, store, e -> { });
+    }
+
+    /** now에 일정 list가 있는 홈. 빠른 추가는 받은 초안을 적고 TaskController.add로 넣는다(겹치면 넣기). */
+    private MainScreen screen(String now, Task... list) {
+        data = Apps.data(now, list);
+        data.setNextSeq(list.length + 1);
+        app = new AppController(data, store, errors::add);
         MainScreen m = new MainScreen(data, app, new HomeController(data, app), new RewardController(data, app));
-        TaskController tasks = new TaskController(data, app);
+        tasks = new TaskController(data, app);
         m.onQuickAdd = d -> {
             sent.add(d);
-            return tasks.add(d, o -> true);
+            return tasks.add(d, o -> ++asked > 0);
         };
         data.onChange(m::refresh);
         data.onChange(() -> heard++);
         m.refresh();
         return m;
+    }
+
+    /** 칸에 text를 쓰고 Enter를 누른 뒤의 말풍선 글. */
+    private String put(MainScreen m, String text) {
+        m.quick.setText(text);
+        m.quick.postActionEvent();
+        return app.getBubble().getLine();
     }
 
     /** 일정의 제목을 넣은 차례로. */
@@ -140,5 +159,32 @@ class QuickAddTest {
         m.quickButton.doClick();
         assertEquals(List.of("새 일", true, "보고서 / 시각 없는 할 일 / 토익 공부"), List.of(m.quick.getText(),
                 m.quickButton.isEnabled(), rows(m)));
+    }
+
+    /** T-TALK-23의 빠른 추가 몫: 오늘 넣으면 이름과 남은 수, 다른 날이면 날짜(D-90). */
+    @Test
+    void T_TALK_23_quickAdded() {
+        MainScreen m = screen("2026-11-16T10:00", task("과제", d(16)).task());
+        String said = put(m, "통계 레포트");
+        m.showDay(d(20));
+        assertEquals("'통계 레포트' 넣었구나! 오늘 남은 일 2개야.|'은행 서류' 11/20에 넣었어.", said + "|" + put(m, "은행 서류"));
+    }
+
+    /** T-TALK-30의 빠른 추가 몫: "청소"를 지운 뒤 "영어 단어"를 넣고 지우면 오늘 수를 다시 센다(D-106). */
+    @Test
+    void T_TALK_30_quickRecount() {
+        MainScreen m = screen("2026-11-14T15:23", task("빨래", d(14)).task(), task("청소", d(14)).seq(2).task());
+        tasks.delete(data.getBook().getTasks().get(1), DeleteScope.ONLY_THIS);
+        String said = app.getBubble().getLine() + "|" + put(m, "영어 단어");
+        tasks.delete(data.getBook().getTasks().get(1), DeleteScope.ONLY_THIS);
+        assertEquals("오늘 할 일 1개 남았어.|'영어 단어' 넣었구나! 오늘 남은 일 2개야.|오늘 할 일 1개 남았어.",
+                said + "|" + app.getBubble().getLine());
+    }
+
+    /** 앱 하루는 04:00에 바뀌어 11-15 03:59의 오늘은 11-14다. 고른 11-14에 넣으면 오늘 넣은 말이다(06 1번, D-90). */
+    @Test
+    void eQuick10AppDayEnd() {
+        MainScreen m = screen("2026-11-15T03:59", task("토익 공부", d(14)).task());
+        assertEquals("'새 일' 넣었구나! 오늘 남은 일 2개야. " + d(14), put(m, "새 일") + " " + data.getBook().getTasks().get(1).getDate());
     }
 }
