@@ -331,4 +331,23 @@ class TaskControllerTest {
         assertEquals(List.of("과제"), data.getBook().getTasks().stream().map(Task::getTitle).toList());
         assertEquals(List.of("일정 삭제 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
     }
+
+    /** 시각 빼기는 저장 한 번과 알림 한 번이고 참이다. 고정 일정은 바뀌지 않는다(docs/porting/schedule.md S5f E-TCTL-11). */
+    @Test
+    void E_TCTL_11_clearTimeSavesOnce() {
+        open(task("과제", d(16)).at("14:00").task(), task("수업", d(16)).kind(Kind.FIXED).at("09:00").task());
+        assertTrue(tasks.clearTime(at(d(16)), EditScope.ONLY_THIS));
+        assertEquals(List.of(false, 1, 1), List.of(at(d(16)).timed(), store.saves, heard));
+        tasks.clearTime(data.getBook().getTasks().get(1), EditScope.ONLY_THIS);
+        assertEquals("09:00", data.getBook().getTasks().get(1).getStartTime().toString());
+    }
+
+    /** 시각 빼기의 저장이 실패하면 되돌리고 거짓이며 실패 창 이름은 "일정 수정"이다(S5f E-TCTL-12, O6 잠정). */
+    @Test
+    void E_TCTL_12_clearTimeSaveFails() {
+        open(task("과제", d(16)).at("14:00").task());
+        store.failing = true;
+        assertFalse(tasks.clearTime(at(d(16)), EditScope.ONLY_THIS));
+        assertEquals(List.of(true, List.of("일정 수정 저장에 실패해서 바꾸기 전으로 돌렸어요.")), List.of(at(d(16)).timed(), errors));
+    }
 }

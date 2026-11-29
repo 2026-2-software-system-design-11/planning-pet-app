@@ -17,7 +17,10 @@ import planningpet.schedule.model.TaskDraft;
 public final class TaskController {
     /** 넣기의 저장 실패 창 이름. 02 UC-03 이름이다(docs/porting/pet-controller.md와 같은 꼴). */
     static final String ADD = "일정 추가";
-    /** 고치기와 지우기의 저장 실패 창 이름. 02 UC-05, UC-06 이름이다. */
+    /**
+     * 고치기와 지우기의 저장 실패 창 이름. 02 UC-05, UC-06 이름이다. 시각 빼기도 UC-05라 UPDATE를 쓴다(O6, 05, 06이 정하지 않음,
+     * 페르소나 투표 전 잠정).
+     */
     static final String UPDATE = "일정 수정";
     static final String DELETE = "일정 삭제";
     private final AppData data;
@@ -70,6 +73,14 @@ public final class TaskController {
             return false;
         }
         return app.change(UPDATE, () -> data.getBook().update(task, draft, scope));
+    }
+
+    /**
+     * UC-05, 06 4번 시각 빼기(D-72). 범위는 시각 고치기 창이 먼저 묻는다(seq-uc05). 고정 일정은 TaskBook이 바꾸지 않는다. 뺐으면 참이고,
+     * 저장에 실패해 되돌렸으면 거짓이라 창이 남는다(O1). 펫은 말하지 않는다(프로토타입 clearTime).
+     */
+    public boolean clearTime(Task task, EditScope scope) {
+        return app.change(UPDATE, () -> data.getBook().clearTime(task, scope));
     }
 
     /** UC-06, 06 5번. 확인과 범위는 부르는 쪽이 먼저 묻는다(seq-uc06). 저장에 실패하면 change가 되돌리고 알린다. 펫은 말하지 않는다. */
