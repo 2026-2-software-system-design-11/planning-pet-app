@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static planningpet.schedule.model.Tasks.d;
+import static planningpet.schedule.model.Tasks.task;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -11,22 +13,53 @@ import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import java.time.DayOfWeek;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import planningpet.app.model.AppData;
+import planningpet.app.model.Apps;
 import planningpet.common.view.Card;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
+import planningpet.schedule.model.Category;
+import planningpet.schedule.model.Task;
+import planningpet.stats.model.Period;
+import planningpet.stats.model.Rate;
+import planningpet.stats.model.Stats;
 
-/** 통계 화면 틀. 번호는 docs/porting/stats-screen.md S9h 2절. 그림을 견주지 않고 배치, 글, 점 색을 본다. */
+/** 통계 화면. 번호는 docs/porting/stats-screen.md S9h, S9i 2절. 그림을 견주지 않고 배치, 글, 점 색, 부품이 받은 값을 본다. */
 @ExtendWith(ThemeOn.class)
 class StatsScreenTest {
+    /** 일정 tasks가 있는 앱 데이터의 화면. 지금은 11-17(화) 12:00, 한 주 시작 월요일이다. 값은 refresh 뒤에 들어간다. */
+    private static StatsScreen open(Task... tasks) {
+        return new StatsScreen(Apps.data("2026-11-17T12:00", tasks));
+    }
+
+    /** 06 29번 T-STAT-1의 일정: 11-16 끝낸 할 일(운동), 11-16 할 일(기타), 11-17 할 일, 11-18 할 일. */
+    private static Task[] stat1() {
+        return new Task[] {task("a", d(16)).category(Category.EXERCISE).done(d(16)).task(), task("b", d(16)).task(),
+            task("c", d(17)).task(), task("d", d(18)).task()};
+    }
+
+    /** 지금 now(앱 데이터의 시각)의 빈 화면. */
+    private static StatsScreen at(String now) {
+        return new StatsScreen(Apps.data(now));
+    }
+
+    private static String text(StatsScreen s) {
+        return StatsScreen.periodText(s.period());
+    }
+
     /** 카드 판 w x h의 화면(여백 8, 8, 8, 12)을 창 없이 배치한다. */
     private static StatsScreen screen(int w, int h) {
-        StatsScreen s = new StatsScreen();
+        StatsScreen s = open();
         Snap.layOut(s, w + 20, h + 16);
         return s;
     }
@@ -58,7 +91,7 @@ class StatsScreenTest {
         StatsScreen big = screen(1200, 800);
         Rectangle[] wide = {new Rectangle(8, 8, 534, 423), new Rectangle(554, 8, 653, 423),
             new Rectangle(8, 443, 534, 364), new Rectangle(554, 443, 653, 364)};
-        StatsScreen none = new StatsScreen();
+        StatsScreen none = open();
         assertDoesNotThrow(() -> Snap.layOut(none, 0, 0));
         for (int i = 0; i < 4; i++) {
             assertEquals(small[i], cards(s)[i].getBounds());
@@ -71,7 +104,7 @@ class StatsScreenTest {
 
     @Test
     void E_SBOARD_2_titleRows() {
-        StatsScreen s = new StatsScreen();
+        StatsScreen s = open();
         String[] names = {"계획 달성률", "날짜별 일정 완료 추이", "일정 유형별 달성률", "주간과 월간 요약"};
         String[] helps = {StatsScreen.HELP_RATE, StatsScreen.HELP_TREND, StatsScreen.HELP_KIND, StatsScreen.HELP_SUM};
         for (int i = 0; i < 4; i++) {
@@ -112,7 +145,7 @@ class StatsScreenTest {
 
     @Test
     void E_SBOARD_4_donutAndRows() {
-        StatsScreen s = new StatsScreen();
+        StatsScreen s = open();
         Container rows = s.doneRow.getParent();
         Snap.layOut(s.rateData, 317, 204);
         assertEquals(new Rectangle(0, 23, 158, 158), s.donut.getBounds());
@@ -151,5 +184,195 @@ class StatsScreenTest {
         for (Card c : cards(s)) {
             assertEquals(255, img.getRGB(c.getX() + 30, c.getY() + c.getHeight() - 30) >>> 24);
         }
+    }
+
+    @Test
+    void T_STAT_1_valuesOfThisWeek() {
+        StatsScreen s = open(stat1());
+        s.refresh();
+        assertEquals(new Rate(1, 2), s.donut.rate);
+        assertEquals("50%", Donut.percent(s.donut.rate));
+        assertEquals("(1 / 2)", Donut.count(s.donut.rate));
+        assertEquals(List.of("1개", "1개", "2개"), List.of(s.doneRow.value, s.leftRow.value, s.totalRow.value));
+        assertTrue(s.rateData.isVisible());
+        assertFalse(s.rateEmpty.isVisible());
+    }
+
+    @Test
+    void E_SPER_1_firstPeriodIsThisWeek() {
+        assertEquals("11/16 ~ 11/22", text(open()));
+        assertFalse(open().period().monthly());
+        assertEquals("11/16 ~ 11/22", text(at("2026-11-23T03:59")));
+        assertEquals("11/23 ~ 11/29", text(at("2026-11-23T04:00")));
+    }
+
+    @Test
+    void E_SPER_2_stepBackAndForth() {
+        StatsScreen s = open();
+        s.step(1);
+        assertEquals("11/23 ~ 11/29", text(s));
+        s.step(-2);
+        assertEquals("11/9 ~ 11/15", text(s));
+        StatsScreen m = open();
+        m.setMonthly(true);
+        m.step(1);
+        assertEquals("2026년 12월", text(m));
+        m.step(1);
+        assertEquals("2027년 1월", text(m));
+        m.step(-3);
+        assertEquals("2026년 10월", text(m));
+    }
+
+    @Test
+    void E_SPER_3_weekToMonthUsesTodayOrFirstDay() {
+        String[] months = {"2026년 11월", "2026년 11월", "2026년 12월"};
+        int[] steps = {0, 2, 3};
+        for (int i = 0; i < 3; i++) {
+            StatsScreen s = open();
+            s.step(steps[i]);
+            s.setMonthly(true);
+            assertEquals(months[i], text(s));
+            assertTrue(s.period().monthly());
+        }
+    }
+
+    @Test
+    void E_SPER_4_monthToWeekUsesTodayOrFirstDay() {
+        String[] weeks = {"11/16 ~ 11/22", "11/30 ~ 12/6", "9/28 ~ 10/4"};
+        int[] steps = {0, 1, -1};
+        for (int i = 0; i < 3; i++) {
+            StatsScreen s = open();
+            s.setMonthly(true);
+            s.step(steps[i]);
+            s.setMonthly(false);
+            assertEquals(weeks[i], text(s));
+        }
+    }
+
+    @Test
+    void E_SPER_6_sameModeKeepsPeriod() {
+        StatsScreen s = open();
+        s.step(-1);
+        s.setMonthly(false);
+        assertEquals("11/9 ~ 11/15", text(s));
+        s.setMonthly(true);
+        s.step(1);
+        s.setMonthly(true);
+        assertEquals("2026년 12월", text(s));
+    }
+
+    @Test
+    void T_STAT_6_emptyTextInFourPlaces() {
+        StatsScreen s = open();
+        s.refresh();
+        assertTrue(s.rateEmpty.isVisible());
+        assertFalse(s.rateData.isVisible());
+        assertTrue(s.trend.empty());
+        assertEquals(Map.of(), s.kinds.rates);
+        assertEquals(new Rate(0, 0), s.weekBox.rate);
+        assertEquals(new Rate(0, 0), s.monthBox.rate);
+    }
+
+    @Test
+    void T_STAT_9_previousWeekIsEmpty() {
+        StatsScreen s = open(task("P", d(9)).period(d(9), d(16)).task(), task("Q", d(16)).period(d(16), d(22)).task(),
+                task("R", d(10)).period(d(10), d(20)).done(d(16)).task());
+        s.refresh();
+        assertEquals(new Rate(1, 2), s.donut.rate);
+        assertTrue(s.rateData.isVisible());
+        s.step(-1);
+        assertEquals("11/9 ~ 11/15", text(s));
+        assertEquals(new Rate(0, 0), s.donut.rate);
+        assertTrue(s.rateEmpty.isVisible());
+    }
+
+    @Test
+    void T_STAT_10_sundayStart() {
+        AppData data = Apps.data("2026-11-17T12:00");
+        data.setWeekStart(DayOfWeek.SUNDAY);
+        StatsScreen s = new StatsScreen(data);
+        s.refresh();
+        assertEquals("11/15 ~ 11/21", text(s));
+        assertEquals(7, s.trend.buckets.size());
+        s.setMonthly(true);
+        assertEquals("2026년 11월", text(s));
+        assertEquals(5, s.trend.buckets.size());
+    }
+
+    @Test
+    void E_SPER_5_weekStartChangeMovesTheWeek() {
+        AppData data = Apps.data("2026-11-17T12:00");
+        StatsScreen s = new StatsScreen(data);
+        StatsScreen m = new StatsScreen(data);
+        m.setMonthly(true);
+        data.setWeekStart(DayOfWeek.SUNDAY);
+        s.refresh();
+        m.refresh();
+        assertEquals("11/15 ~ 11/21", text(s));
+        assertEquals(DayOfWeek.SUNDAY, s.period().from().getDayOfWeek());
+        assertEquals("2026년 11월", text(m));
+    }
+
+    /** T-STAT-1 일정에 11-16 출석이 있는 앱 데이터. */
+    private static AppData attended() {
+        AppData data = Apps.data("2026-11-17T12:00", stat1());
+        data.setAttendDays(Set.of(d(16)));
+        return data;
+    }
+
+    @Test
+    void E_SBOARD_7_partsGetValuesOfThePeriod() {
+        AppData data = attended();
+        Stats stats = new Stats(data);
+        StatsScreen s = new StatsScreen(data);
+        for (boolean monthly : new boolean[] {false, true}) {
+            s.setMonthly(monthly);
+            Period p = s.period();
+            assertEquals(stats.trend(p), s.trend.buckets);
+            assertEquals(d(17), s.trend.today);
+            assertEquals(monthly, s.trend.monthly);
+            assertEquals(stats.byCategory(p), s.kinds.rates);
+            Rate r = stats.rate(p);
+            assertEquals(r, s.donut.rate);
+            assertEquals(List.of(r.done() + "개", (r.total() - r.done()) + "개", r.total() + "개"),
+                    List.of(s.doneRow.value, s.leftRow.value, s.totalRow.value));
+        }
+    }
+
+    @Test
+    void E_SBOARD_8_summaryIsThisWeekAndThisMonth() {
+        AppData data = attended();
+        Stats stats = new Stats(data);
+        Period week = Period.week(d(17), DayOfWeek.MONDAY);
+        Period month = Period.month(d(17));
+        StatsScreen s = new StatsScreen(data);
+        s.step(-1);
+        StatsScreen m = new StatsScreen(data);
+        m.setMonthly(true);
+        m.step(-1);
+        for (StatsScreen x : new StatsScreen[] {s, m}) {
+            assertEquals(List.of("이번 주", "(11/16 ~ 11/22)"), List.of(x.weekBox.name, x.weekBox.range));
+            assertEquals(stats.rate(week), x.weekBox.rate);
+            assertEquals(20, x.weekBox.points);
+            assertEquals(List.of("이번 달", "(2026년 11월)"), List.of(x.monthBox.name, x.monthBox.range));
+            assertEquals(stats.rate(month), x.monthBox.rate);
+            assertEquals(stats.points(month), x.monthBox.points);
+        }
+        assertEquals(new Rate(1, 2), s.weekBox.rate);
+    }
+
+    @Test
+    void E_SPER_7_shownGoesBackToThisWeek() {
+        StatsScreen m = new StatsScreen(attended());
+        m.setMonthly(true);
+        m.step(-2);
+        m.shown();
+        assertFalse(m.period().monthly());
+        assertEquals("11/16 ~ 11/22", text(m));
+        assertEquals(new Rate(1, 2), m.donut.rate);
+        StatsScreen s = open();
+        s.step(3);
+        s.shown();
+        assertEquals("11/16 ~ 11/22", text(s));
     }
 }

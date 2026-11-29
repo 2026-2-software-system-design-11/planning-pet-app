@@ -20,10 +20,10 @@ final class SummaryBox extends JComponent {
     /** 이번 달 띠. 프로토타입이 StatsScreen.MONTH_BAND에 둔 값 그대로이고 쓰는 곳이 이 상자뿐이다. */
     static final Color MONTH_BAND = new Color(0xE4EEFC);
     private final boolean monthly;
-    private String name = "";
-    private String range = "";
-    private Rate rate = new Rate(0, 0);
-    private int points;
+    String name = "";
+    String range = "";
+    Rate rate = new Rate(0, 0);
+    int points;
 
     SummaryBox(boolean monthly) {
         this.monthly = monthly;
