@@ -57,6 +57,8 @@ public final class TimetablePanel extends JComponent {
     /** 지금 진하게 그리는 블록과 그것을 끝내는 타이머(아직 없으면 null). */
     private final Set<Task> flashing = new HashSet<>();
     private Timer flashTimer;
+    /** 놓은 자리 옆 글 상자(D-99, docs/porting/drag.md C2c). */
+    final DropNote note = new DropNote();
 
     /**
      * 체크 칸은 reward의 complete와 uncomplete를 부르고, 두 번 누르기와 오른쪽 버튼 메뉴는 onEdit, onDelete에 알린다. 여는 창은
@@ -64,6 +66,7 @@ public final class TimetablePanel extends JComponent {
      */
     public TimetablePanel(AppData data, RewardController reward, Consumer<Task> onEdit, Consumer<Task> onDelete) {
         this.data = data;
+        add(note);
         setPreferredSize(new Dimension(300, HOUR * HOURS));
         setToolTipText("");
         addMouseListener(new MouseAdapter() {

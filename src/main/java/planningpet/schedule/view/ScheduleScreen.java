@@ -203,6 +203,7 @@ public final class ScheduleScreen extends JPanel {
     public void move(LocalDate newStart) {
         start = newStart;
         showHint = true;
+        table.note.close();
         scrollPending = true;
         redraw.run();
     }
@@ -248,6 +249,10 @@ public final class ScheduleScreen extends JPanel {
         if (visible && (!wasShown || scrollPending)) {
             scrollTo(TimetableLayout.top(start, now));
             scrollPending = false;
+        }
+        // 다른 화면으로 가면 놓은 자리 옆 글 상자를 닫는다(05 일정관리 "끌어 놓기").
+        if (!visible) {
+            table.note.close();
         }
         wasShown = visible;
         table.repaint();
