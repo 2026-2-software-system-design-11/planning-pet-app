@@ -226,6 +226,7 @@ public final class Main {
         // 일정 입력 창(docs/porting/task-dialog.md S4m). "일정 추가"는 06 14번 forAdd의 메인 날, 연필과 두 번 누르기와 메뉴 "수정"은 그
         // 일정의 날짜로 연다(프로토타입 TaskController.add, edit).
         TaskController tasks = new TaskController(data, app);
+        tasks.setFromHome(() -> window.current().equals("홈")); // 일정관리에서 넣은 말은 홈 말풍선에만(D-94, 프로토타입 fromHome)
         home.openAdd = day -> shell.task(new TaskDialog(data, clock, tasks, null, DefaultDates.forAdd(Screen.MAIN, day, null, data.today())));
         home.onEdit = t -> shell.task(new TaskDialog(data, clock, tasks, t, t.getDate()));
         // 휴지통은 확인과 범위를 먼저 묻고 취소면 지우지 않는다(seq-uc06, 프로토타입 TaskController.delete).
@@ -243,11 +244,13 @@ public final class Main {
             }
         };
         home.onTime = openTime;
-        // 일정관리의 연필, 두 번 누르기, 메뉴, 휴지통, 시계 단추는 홈과 같은 함수다. "일정 추가"는 S5g(#692), 자동 배치는 S6이 넣는다.
+        // 일정관리의 연필, 두 번 누르기, 메뉴, 휴지통, 시계 단추는 홈과 같은 함수다. "일정 추가"는 화면이 넘긴 날(06 14번)로 같은 입력 창을
+        // 연다. 자동 배치는 S6이 넣는다.
         ScheduleScreen schedule = new ScheduleScreen(data, app, reward, clock);
         schedule.onEdit = home.onEdit;
         schedule.onDelete = home.onDelete;
         schedule.onTime = openTime;
+        schedule.openAdd = day -> shell.task(new TaskDialog(data, clock, tasks, null, day));
         schedule.shown = () -> window.current().equals("일정관리");
         schedule.redraw = window::redraw;
         window.watch(schedule::refresh);
