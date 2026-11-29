@@ -58,6 +58,7 @@ import planningpet.app.view.Tray;
 import planningpet.common.view.Card;
 import planningpet.common.view.Input;
 import planningpet.common.view.RoundButtonUI;
+import planningpet.common.view.RoundField;
 import planningpet.common.view.Snap;
 import planningpet.common.view.StatCard;
 import planningpet.common.view.Theme;
@@ -909,5 +910,20 @@ class MainStartTest {
         assertEquals(List.of(asked, asked), calls.stream().filter(c -> c.startsWith("예시 확인")).toList());
         assertEquals(List.of("true true [예시 일정 21개가 남아 있어요]", "false false [예시 일정이 없어요]", 0),
                 List.of(kept, samplesShown(), data.getBook().getTasks().size()));
+    }
+
+    /** 앱 창의 홈 빠른 추가가 controller로 넣는다(docs/porting/quick-add.md C4a E-MAIN-36). 값과 경계는 QuickAddTest가 본다. */
+    @Test
+    void eMain36QuickAddWired() {
+        AppData data = saved();
+        Main.start(store(LoadResult.loaded(data), false), folder, CLOCK, shell, false);
+        RoundField quick = parts(parts(root, MainScreen.class).get(0), RoundField.class).get(0);
+        quick.setText("과제");
+        quick.postActionEvent();
+        Task made = data.getBook().getTasks().get(0);
+        String card = parts(root, PetCard.class).get(0).getAccessibleContext().getAccessibleDescription();
+        assertTrue(card.endsWith(", '과제' 넣었구나! 오늘 남은 일 1개야."), card);
+        assertEquals(List.of("과제", d(16), 30, "", "저장"), List.of(made.getTitle(), made.getDate(), made.getDurationMinutes(),
+                quick.getText(), calls.get(calls.size() - 1)));
     }
 }

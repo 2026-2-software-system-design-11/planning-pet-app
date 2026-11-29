@@ -409,15 +409,16 @@ class MainScreenTest {
         assertEquals(List.of(false, false, false, false, false, true, true, false), got);
     }
 
+    /** 넣는 일과 그 경계는 QuickAddTest(docs/porting/quick-add.md C4a)가 본다. 처음 함수는 넣지 않는다. */
     @Test
-    void eScreen13EnterIsC4() {
+    void eScreen13QuickListeners() {
         base();
         MainScreen m = screen();
         data.changed();
         m.quick.setText("새 일");
         m.quick.postActionEvent();
         m.quickButton.doClick();
-        assertEquals("새 일 0 0 " + "[ ] 보고서 / 시각 없는 할 일 / [ ] 토익 공부 / 끝낸 일 1개 / [x] 빨래", m.quick.getText() + " "
+        assertEquals("새 일 1 1 " + "[ ] 보고서 / 시각 없는 할 일 / [ ] 토익 공부 / 끝낸 일 1개 / [x] 빨래", m.quick.getText() + " "
                 + m.quick.getActionListeners().length + " " + m.quickButton.getActionListeners().length + " " + rows(m.rows));
     }
 

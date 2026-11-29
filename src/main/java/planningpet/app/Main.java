@@ -237,6 +237,8 @@ public final class Main {
         TaskController tasks = new TaskController(data, app);
         tasks.setFromHome(() -> window.current().equals("홈")); // 일정관리에서 넣은 말은 홈 말풍선에만(D-94, 프로토타입 fromHome)
         home.openAdd = day -> shell.task(new TaskDialog(data, clock, tasks, null, DefaultDates.forAdd(Screen.MAIN, day, null, data.today())));
+        // 빠른 추가는 같은 add로 넣는다. 겹침 물음은 입력 창과 같지만 시각이 없어 불리지 않는다(docs/porting/quick-add.md C4a).
+        home.onQuickAdd = d -> tasks.add(d, o -> TaskDialog.askOverlap(home, o));
         home.onEdit = t -> shell.task(new TaskDialog(data, clock, tasks, t, t.getDate()));
         // 휴지통은 확인과 범위를 먼저 묻고 취소면 지우지 않는다(seq-uc06, 프로토타입 TaskController.delete).
         home.onDelete = t -> {
