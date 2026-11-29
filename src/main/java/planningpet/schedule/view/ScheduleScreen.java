@@ -87,7 +87,7 @@ public final class ScheduleScreen extends JPanel {
      */
     public TaskRows.Placer onPlace = (t, day, minute) -> null;
     public Runnable onUndo = () -> { };
-    /** "일정 추가"를 누르면 06 14번의 날을 받는다. 일정 입력 창은 S5f가 넣는다. */
+    /** "일정 추가"를 누르면 06 14번의 날을 받는다. 일정 입력 창은 S5g(#692)가 넣는다. */
     public Consumer<LocalDate> openAdd = day -> { };
     /** "자동 배치"를 누르면 보이는 주의 첫날을 받는다. 결과 창은 S6이 넣는다. */
     public Consumer<LocalDate> openAutoPlace = start -> { };

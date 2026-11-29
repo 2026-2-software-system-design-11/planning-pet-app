@@ -37,6 +37,7 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JSpinner;
 import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
@@ -78,6 +79,7 @@ import planningpet.schedule.model.TaskDraft;
 import planningpet.schedule.view.ScheduleScreen;
 import planningpet.schedule.view.TaskDialog;
 import planningpet.schedule.view.TaskRows;
+import planningpet.schedule.view.TimeEditor;
 import planningpet.settings.view.SettingsScreen;
 import planningpet.stats.model.Rate;
 import planningpet.stats.view.StatsScreen;
@@ -105,6 +107,8 @@ class MainStartTest {
     private CharacterDialog character;
     /** 띄우라고 받은 일정 입력 창. */
     private TaskDialog task;
+    /** 띄우라고 받은 시각 고치기 창. */
+    private TimeEditor time;
     /** 삭제 확인 창의 답. null은 취소다. */
     private DeleteScope deleteScope;
     private final Main.Shell shell = new Main.Shell() {
@@ -156,6 +160,11 @@ class MainStartTest {
         public DeleteScope confirmDelete(Task t) {
             calls.add("삭제 확인 " + t.getTitle() + " " + t.getDate());
             return deleteScope;
+        }
+
+        public void time(TimeEditor t, Component anchor) {
+            time = t;
+            calls.add("시각 창");
         }
 
         public void saveFailed(String text) { calls.add(text); }
@@ -762,5 +771,53 @@ class MainStartTest {
         stats.step(1);
         menu().get(3).doClick();
         assertEquals("2026-09-01 true, 2026-11-16 false, 2026-11-16", away + ", " + back + ", " + stats.period().from());
+    }
+
+    /**
+     * 일정관리 목록 줄의 연필, 휴지통, 시계 단추와 시간표의 두 번 누르기, 메뉴가 홈과 같은 함수를 부른다. 시계 단추로 연 창에서 저장하면
+     * 일정이 바뀐다(docs/porting/schedule.md S5f E-SCH-18).
+     */
+    @Test
+    void eSch18ScheduleWired() {
+        AppData data = saved(task("과제", d(18)).task());
+        Main.start(store(LoadResult.loaded(data), false), folder, CLOCK, shell, false);
+        MainScreen home = parts(root, MainScreen.class).get(0);
+        ScheduleScreen schedule = parts(root, ScheduleScreen.class).get(0);
+        button(schedule, "수정").doClick();
+        button(schedule, "삭제").doClick();
+        button(schedule, "시각 정하기").doClick();
+        parts(time.content(), JSpinner.class).get(0).setValue("14:00");
+        button(time.content(), "저장").doClick();
+        assertEquals(List.of("입력 창", "삭제 확인 과제 2026-11-18", "시각 창", "저장"), calls.subList(6, calls.size()));
+        assertEquals("14:00", data.getBook().getTasks().get(0).getStartTime().toString());
+        assertEquals(List.of(home.onEdit, home.onDelete, home.onTime), List.of(schedule.onEdit, schedule.onDelete, schedule.onTime));
+    }
+
+    /** today에 일정 have로 연 앱의 홈 알약과 일정관리 시계 단추가 받는 여는 함수. */
+    private TaskRows.TimeOpener opener(String today, Task... have) {
+        Main.start(store(LoadResult.loaded(Apps.data(today, have)), false), folder, Apps.clock(today), shell, false);
+        return parts(root, MainScreen.class).get(0).onTime;
+    }
+
+    /** 홈 17일의 기간 할 일과 끝낸 일의 알약은 동작을 불러도 창이 없고 일정 그대로다. 19일은 연다(06 T-EDIT-15의 부름 몫). */
+    @Test
+    void tEdit15PastPillNoWindow() {
+        Task apply = task("지원서", d(16)).period(d(16), d(22)).task();
+        Task toeic = task("토익", d(19)).done(d(19)).task();
+        TaskRows.TimeOpener open = opener("2026-11-19T10:00", apply, toeic);
+        open.open(apply, d(17), new JButton());
+        open.open(toeic, d(19), new JButton());
+        assertEquals(List.of(false, d(16), false), List.of(calls.contains("시각 창"), apply.getDate(), apply.timed()));
+        open.open(apply, d(19), new JButton());
+        assertEquals("시각 창", calls.get(calls.size() - 1));
+    }
+
+    /** 마감이 지난 "11/16 Q" 줄의 단추 동작은 창을 연 날이 11-16이라 창이 뜨지 않고 Q는 그대로다(06 T-EDIT-42의 부름 몫). */
+    @Test
+    void tEdit42PastDueNoWindow() {
+        Task q = task("Q", d(10)).period(d(10), d(16)).task();
+        opener("2026-11-18T10:00", q);
+        parts(root, ScheduleScreen.class).get(0).onTime.open(q, d(16), new JButton());
+        assertEquals(List.of(false, d(10), false), List.of(calls.contains("시각 창"), q.getDate(), q.timed()));
     }
 }

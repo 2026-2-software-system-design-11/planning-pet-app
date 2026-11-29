@@ -1,10 +1,12 @@
 package planningpet.app;
 
+import java.awt.Component;
 import java.awt.Desktop;
 import java.awt.Frame;
 import java.awt.Window;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -40,6 +42,8 @@ import planningpet.schedule.model.Screen;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.view.ScheduleScreen;
 import planningpet.schedule.view.TaskDialog;
+import planningpet.schedule.view.TaskRows;
+import planningpet.schedule.view.TimeEditor;
 import planningpet.settings.controller.SettingsController;
 import planningpet.settings.store.OsAutostart;
 import planningpet.settings.view.SettingsScreen;
@@ -107,6 +111,9 @@ public final class Main {
         /** 휴지통의 삭제 확인 창을 메인 창 내용 가운데에 띄우고 고른 범위를 돌려준다. 취소나 닫기는 null이다(D-41, D-42). */
         DeleteScope confirmDelete(Task task);
 
+        /** 시각 고치기 창을 누른 단추 anchor 아래에 띄우고 닫힐 때까지 기다린다(05 시각 고치기 창, 프로토타입 TimeEditor.open). */
+        void time(TimeEditor time, Component anchor);
+
         /** 저장 실패 창을 띄운다(AppController의 errors). */
         void saveFailed(String text);
 
@@ -172,6 +179,7 @@ public final class Main {
         public void adopt(AdoptDialog adopt, JOptionPane pane) { adopt.show(root, pane); }
         public void task(TaskDialog task) { task.dialog(root).setVisible(true); }
         public DeleteScope confirmDelete(Task task) { return TaskDialog.confirmDelete(root, task); }
+        public void time(TimeEditor time, Component anchor) { time.dialog(root, anchor).setVisible(true); }
         public void saveFailed(String text) { AppWindow.saveFailed(text); }
         public void exit(int code) { System.exit(code); }
     }
@@ -227,8 +235,19 @@ public final class Main {
                 tasks.delete(t, scope);
             }
         };
-        // 일정관리의 창 여는 함수(onEdit, onDelete, onTime, openAdd, openAutoPlace)는 S5f와 S6이 넣는다.
+        // 시각 고치기 창(docs/porting/schedule.md S5f). 홈 알약과 일정관리 시계 단추가 같은 여는 함수를 쓰고, 끝낸 일과 창을 연 날이 오늘
+        // 전인 기간 할 일은 열지 않는다(프로토타입 TaskController.editTime).
+        TaskRows.TimeOpener openTime = (t, day, at) -> {
+            if (TimeEditor.opens(t, day, data.today())) {
+                shell.time(TimeEditor.of(t, day, LocalDateTime.now(clock), tasks), at);
+            }
+        };
+        home.onTime = openTime;
+        // 일정관리의 연필, 두 번 누르기, 메뉴, 휴지통, 시계 단추는 홈과 같은 함수다. "일정 추가"는 S5g(#692), 자동 배치는 S6이 넣는다.
         ScheduleScreen schedule = new ScheduleScreen(data, app, reward, clock);
+        schedule.onEdit = home.onEdit;
+        schedule.onDelete = home.onDelete;
+        schedule.onTime = openTime;
         schedule.shown = () -> window.current().equals("일정관리");
         schedule.redraw = window::redraw;
         window.watch(schedule::refresh);
