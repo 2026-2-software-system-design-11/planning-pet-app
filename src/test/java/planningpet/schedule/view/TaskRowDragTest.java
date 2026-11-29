@@ -275,6 +275,24 @@ class TaskRowDragTest {
         });
     }
 
+    /** 끌기를 시작하고 멈출 때 마감 날 줄까지 다시 그리라고 한다(프로토타입과 일부러 다름). */
+    @Test
+    void eDrag4RepaintBothRows() throws Exception {
+        edt(() -> {
+            open("2026-11-17T10:00", task("P", d(17)).period(d(17), d(20)).task());
+            for (int step = 0; step < 2; step++) {
+                try (Input.Dirty dirty = Input.dirty()) {
+                    if (step == 0) {
+                        drag(title(0), at(18));
+                    } else {
+                        move(title(0), MOUSE_RELEASED, new Point(100, 562));
+                    }
+                    assertTrue(dirty.who().contains(screen.untimed), "걸음 " + step);
+                }
+            }
+        });
+    }
+
     /** 처음 놓기 함수는 글 없이 null이라 물음에서 취소한 때와 같다(열린 선택 O7 잠정). */
     @Test
     void eDrag3CancelledQuestion() throws Exception {
