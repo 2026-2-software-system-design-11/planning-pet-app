@@ -56,8 +56,8 @@ public final class AutoPlacer {
         return days(task, next, today).stream().anyMatch(d -> slot(book, task, d, List.of(), earliest, today) != null);
     }
 
-    /** 지금을 5분 단위로 올린 때. 초가 있으면 그 분을 지난 것으로 본다(D-38). */
-    private static LocalDateTime earliest(LocalDateTime now) {
+    /** 지금을 5분 단위로 올린 때. 초가 있으면 그 분을 지난 것으로 본다(D-38). 자동 배치 결과 창 머리 글의 시작 시각이다(S6). */
+    public static LocalDateTime earliest(LocalDateTime now) {
         LocalDateTime m = now.truncatedTo(ChronoUnit.MINUTES).plusMinutes(now.getSecond() > 0 ? 1 : 0);
         return m.plusMinutes((5 - m.getMinute() % 5) % 5);
     }
