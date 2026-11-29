@@ -17,7 +17,7 @@ package planningpet.schedule.controller {
     + placeAt(task : Task, day : LocalDate, start : int, ask : Predicate<Overlap>, chooseScope : Supplier<EditScope>) : String
     + undoPlace() : void
     + delete(task : Task, scope : DeleteScope) : void
-    + applyPlacement(p : Placement) : void
+    + applyPlacement(p : Placement) : boolean
     + clearSamples(confirm : Predicate<String>) : int
   }
 }
