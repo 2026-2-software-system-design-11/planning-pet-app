@@ -1,24 +1,30 @@
 package planningpet.schedule.view;
 
 import java.awt.BorderLayout;
+import java.awt.Dialog;
 import java.awt.Dimension;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.List;
+import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
 import planningpet.app.model.AppData;
 import planningpet.common.model.AppDay;
 import planningpet.common.model.Rules;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
+import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.AutoPlacer;
 import planningpet.schedule.model.Placement;
 import planningpet.schedule.model.Task;
@@ -38,9 +44,14 @@ public final class AutoPlaceDialog {
     final JPanel missed;
     private final JPanel panel = new JPanel(new BorderLayout(0, 8));
     private final Placement placement;
+    /** 창 닫기. 창을 만들면 그 창을 닫는다. */
+    Runnable close = () -> { };
 
-    /** 보이는 주의 첫날 weekStart와 지금 now의 자동 배치 안(06 18번)을 보인다. 이번 주인지는 지금의 앱 날짜와 설정의 한 주 시작으로 본다. */
-    public AutoPlaceDialog(AppData data, LocalDate weekStart, LocalDateTime now) {
+    /**
+     * 보이는 주의 첫날 weekStart와 지금 now의 자동 배치 안(06 18번)을 보인다. 이번 주인지는 지금의 앱 날짜와 설정의 한 주 시작으로 본다.
+     * 취소는 닫기만 하고, 적용은 안을 onApply에 넘긴 뒤 닫는다.
+     */
+    public AutoPlaceDialog(AppData data, LocalDate weekStart, LocalDateTime now, Consumer<Placement> onApply) {
         placement = AutoPlacer.place(data.getBook(), weekStart, now);
         boolean thisWeek = Rules.weekStart(AppDay.of(now), data.getWeekStart()).equals(weekStart);
         head = new JLabel(head(weekStart, thisWeek, AutoPlacer.earliest(now)));
@@ -63,6 +74,11 @@ public final class AutoPlaceDialog {
         scroll.setColumnHeaderView(table.getTableHeader());
         scroll.setPreferredSize(new Dimension(560, 40 + 20 * model.getRowCount()));
         apply.setEnabled(!placement.placed().isEmpty());
+        cancel.addActionListener(e -> close.run());
+        apply.addActionListener(e -> {
+            onApply.accept(placement);
+            close.run();
+        });
         panel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         panel.add(head, BorderLayout.NORTH);
         JPanel middle = new JPanel(new BorderLayout(0, 8));
@@ -75,6 +91,17 @@ public final class AutoPlaceDialog {
         JPanel buttons = new JPanel(new BorderLayout());
         buttons.add(Ui.flow(cancel, apply), BorderLayout.EAST);
         panel.add(buttons, BorderLayout.SOUTH);
+    }
+
+    /**
+     * 앱의 결과 창(seq-uc11). 적용은 applyPlacement로 저장하고 놓은 일을 shown(일정관리의 놓인 블록 보이기, D-89)에 넘긴다. 프로토타입은
+     * controller가 놓은 일을 들고 있다가 다음 refresh가 꺼내 썼다(takePlaced).
+     */
+    public static AutoPlaceDialog of(AppData data, LocalDate weekStart, LocalDateTime now, TaskController tasks, Consumer<List<Task>> shown) {
+        return new AutoPlaceDialog(data, weekStart, now, p -> {
+            tasks.applyPlacement(p);
+            shown.accept(p.placed().stream().map(Placement.Placed::task).toList());
+        });
     }
 
     /**
@@ -111,6 +138,19 @@ public final class AutoPlaceDialog {
     /** 창 내용. 앱에서 여는 검사가 단추를 찾는다. */
     public JComponent content() {
         return panel;
+    }
+
+    /**
+     * 창(프로토타입 open): 메인 창 내용 root가 든 앱 창 위의 앱 모달 창 "자동 배치 결과"이고 root 가운데에 둔다. 기본 단추와 Esc는 걸지
+     * 않는다(계획 4절 Q12). headless 검사는 창을 만들 수 없다.
+     */
+    public JDialog dialog(JComponent root) {
+        JDialog d = new JDialog(SwingUtilities.getWindowAncestor(root), "자동 배치 결과", Dialog.ModalityType.APPLICATION_MODAL);
+        d.setContentPane(panel);
+        close = d::dispose;
+        d.pack();
+        d.setLocationRelativeTo(root);
+        return d;
     }
 
     private static String day(LocalDate d) {

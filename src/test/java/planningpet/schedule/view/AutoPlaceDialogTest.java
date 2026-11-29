@@ -3,25 +3,33 @@ package planningpet.schedule.view;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
 import java.awt.Dimension;
+import java.awt.HeadlessException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import javax.swing.JLabel;
+import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 import javax.swing.table.TableModel;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import planningpet.app.controller.AppController;
+import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
+import planningpet.app.model.MemoryStore;
 import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
+import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Task;
 
@@ -29,10 +37,23 @@ import planningpet.schedule.model.Task;
 @ExtendWith(ThemeOn.class)
 class AutoPlaceDialogTest {
     private static final String TAIL = "까지, 할 일마다 그 날짜(기간 할 일은 기간) 안의 빈 시간에 놓았어요";
+    private final MemoryStore store = new MemoryStore();
+    /** 데이터 변경 "알림", 실패 창 글, 놓인 블록 보이기에 넘긴 일, "닫음"을 차례로 적는다. */
+    private final List<Object> calls = new ArrayList<>();
+
+    /** now에 일정 have로 연 앱의 결과 창(of, 11-16 주). */
+    private AutoPlaceDialog app(String now, Task... have) {
+        AppData data = Apps.data(now, have);
+        data.onChange(() -> calls.add("알림"));
+        AutoPlaceDialog a = AutoPlaceDialog.of(data, d(16), LocalDateTime.parse(now), new TaskController(data, new AppController(data, store, calls::add)),
+                calls::add);
+        a.close = () -> calls.add("닫음");
+        return a;
+    }
 
     /** now에 일정 have가 있는 앱에서 weekStart 주의 결과 창을 만든다. */
     private static AutoPlaceDialog open(String now, LocalDate weekStart, Task... have) {
-        return new AutoPlaceDialog(Apps.data(now, have), weekStart, LocalDateTime.parse(now));
+        return new AutoPlaceDialog(Apps.data(now, have), weekStart, LocalDateTime.parse(now), p -> { });
     }
 
     private static List<List<Object>> rows(AutoPlaceDialog a) {
@@ -85,5 +106,22 @@ class AutoPlaceDialogTest {
                 + "<font color='#E55C64'>그날 빈 시간이 모자라요</font></div></html>", "다른 일을 옮기거나, 걸리는 시간을 나누거나, 시각을 정해 보세요"),
                 box.stream().map(JLabel::getText).toList());
         assertEquals(List.of(Theme.bold(13), Theme.INK_DIM), List.of(box.get(0).getFont(), box.get(2).getForeground()));
+    }
+
+    /** 취소는 닫기만 하고 저장과 알림이 없다(E-APD-6). 적용은 저장한 뒤 놓은 일을 놓인 블록 보이기에 넘기고 닫는다. */
+    @Test
+    void eApd6Cancel() {
+        Task chore = task("빨래", d(18)).task();
+        AutoPlaceDialog a = app("2026-11-18T10:00", chore);
+        a.cancel.doClick();
+        assertEquals(List.of(List.of("닫음"), 0, false), List.of(List.copyOf(calls), store.saves, chore.timed()));
+        a.apply.doClick();
+        assertEquals(List.of(List.of("닫음", "알림", List.of(chore), "닫음"), 1, "10:00"), List.of(calls, store.saves, chore.getStartTime().toString()));
+    }
+
+    /** 창은 창 없이 만들 수 없다(E-APD-9). */
+    @Test
+    void eApd9Window() {
+        assertThrows(HeadlessException.class, () -> open("2026-11-18T10:00", d(16)).dialog(new JPanel()));
     }
 }
