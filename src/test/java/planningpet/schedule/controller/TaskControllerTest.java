@@ -121,4 +121,49 @@ class TaskControllerTest {
         assertEquals(1, heard);
         assertEquals(List.of(), errors);
     }
+
+    @Test
+    void T_TALK_21_weeklyAdded() {
+        open();
+        assertTrue(tasks.add(task("편의점 알바", d(16)).kind(Kind.FIXED).at("18:00").minutes(240)
+                .series(null, Repeat.weekly(DayOfWeek.TUESDAY, DayOfWeek.THURSDAY)).until(d(26)).draft(), answer(true)));
+        assertEquals("17일(화)부터 화, 목마다 넣었어요", app.getBubble().getLine());
+    }
+
+    @Test
+    void T_TALK_23_addedTodayAndOtherDay() {
+        open(task("과제", d(16)).task());
+        tasks.add(task("통계 레포트", d(16)).draft(), answer(true));
+        assertEquals("'통계 레포트' 넣었구나! 오늘 남은 일 2개야.", app.getBubble().getLine());
+        tasks.add(task("은행 서류", d(20)).draft(), answer(true));
+        assertEquals("'은행 서류' 11/20에 넣었어.", app.getBubble().getLine());
+    }
+
+    @Test
+    void E_TALK_25_dailySaysFirstCopy() {
+        open();
+        tasks.add(task("물 마시기", d(16)).series(null, Repeat.DAILY).until(d(20)).draft(), answer(true));
+        assertEquals("'물 마시기' 넣었구나! 오늘 남은 일 1개야.", app.getBubble().getLine());
+    }
+
+    @Test
+    void E_TCTL_2_todayAddedRecountsToUsual() {
+        open(task("과제", d(16)).task());
+        app.setHomeDay(() -> d(20));
+        tasks.add(task("통계 레포트", d(16)).draft(), answer(true));
+        app.change("숙제", () -> data.getBook().add(task("숙제", d(16)).draft()));
+        assertEquals("오늘 할 일 3개 남았어.", app.getBubble().getLine());
+    }
+
+    @Test
+    void E_TCTL_3_otherDayAndPeriodKeepLine() {
+        open();
+        app.setHomeDay(() -> d(20));
+        tasks.add(task("은행 서류", d(20)).draft(), answer(true));
+        app.change("숙제", () -> data.getBook().add(task("숙제", d(16)).draft()));
+        assertEquals("'은행 서류' 11/20에 넣었어.", app.getBubble().getLine());
+        tasks.add(task("E사 지원서", d(16)).period(d(16), d(22)).draft(), answer(true));
+        app.change("숙제", () -> data.getBook().add(task("숙제2", d(16)).draft()));
+        assertEquals("'E사 지원서' 넣었구나! 22일까지야.", app.getBubble().getLine());
+    }
 }
