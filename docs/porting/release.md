@@ -7,7 +7,7 @@
 | 단위 | 이슈 | 하는 일 |
 |---|---|---|
 | R-a | #677 | 앱 버전을 한 곳에 두기, 실행 JAR 이름 고정, 아이콘 파일, Gradle `installer` 작업, `.github/workflows/release.yml`의 만들기 몫 |
-| R-b | 아직 없음 | 만든 파일을 GitHub Releases에 초안으로 올리기, 릴리스 하는 차례, R-a PR의 CI 실행 결과 기록 |
+| R-b | #678 | 만든 파일을 GitHub Releases에 초안으로 올리기, 릴리스 하는 차례, R-a PR의 CI 실행 결과 기록 |
 | R-c | 아직 없음 | 설치 파일로 손으로 볼 것과 앱 창 전체 비교 |
 
 ## R-a 설치 파일 만들기 (#677)
@@ -48,8 +48,8 @@ Windows 러너는 WiX 3.14가 깔려 있다고 알려진 `windows-2022`로 두�
 
 | 번호 | 입력과 경계 | 넣은 값 | 프로토타입 결과 | 본 구현 |
 |---|---|---|---|---|
-| E-REL-1 | macOS 러너의 기본 종류 | `./gradlew installer` | 없음 | `PlanningPet-1.0.0.dmg`, `.app` 안에 Java(R-b가 PR CI 결과로 적는다) |
-| E-REL-2 | Windows 러너의 기본 종류 | `./gradlew installer` | 없음 | `PlanningPet-1.0.0.msi`(R-b가 PR CI 결과로 적는다) |
+| E-REL-1 | macOS 러너의 기본 종류 | `./gradlew installer` | 없음 | 산출물에 파일 1개, 묶음 79,457,545바이트(6절) |
+| E-REL-2 | Windows 러너의 기본 종류 | `./gradlew installer` | 없음 | 산출물에 파일 1개, 묶음 75,666,548바이트(6절) |
 | E-REL-3 | Linux | `./gradlew installer` | 없음 | 글을 보이고 멈춤, 설치 파일 없음(코드를 읽어 확인, 4절) |
 | E-REL-4 | 이 Mac의 앱 폴더 | `-PinstallerType=app-image` | 없음 | Finder 창 없이 `build/installer/PlanningPet.app`, 186MB(5절) |
 | E-REL-5 | 첫 수가 0인 버전을 macOS jpackage에 넘김 | `--app-version 0.1.0` | 없음 | 이 Mac에서 거절됨(5절). 버전이 1.0.0이라 기록만 한다 |
@@ -58,7 +58,7 @@ Windows 러너는 WiX 3.14가 깔려 있다고 알려진 `windows-2022`로 두�
 
 ### 4. 검사하지 못한 것
 
-- E-REL-1, 2: DMG와 MSI는 그 운영체제의 러너에서만 만든다. 이 PR의 CI 실행에서 본 파일 이름, 크기, job마다 걸린 시간, WiX 여부는 R-b가 적는다.
+- E-REL-1, 2: DMG와 MSI는 그 운영체제의 러너에서만 만든다. #682의 CI 실행 결과는 6절에 있다. 산출물을 받아 열어 보지 않아 DMG 안 `.app`에 Java가 들었는지는 R-c의 손 확인이다.
 - E-REL-3: 이 컴퓨터가 macOS라 Linux에서 돌리지 못했다. `installer` 작업이 jpackage를 부르기 전에 운영체제 이름에 mac도 windows도 없으면 멈추는 것을 코드로만 보았다.
 - 워크플로는 이 PR의 CI 실행에서 처음 돈다. Windows 러너가 줄 끝을 CRLF로 바꿀 수 있어 Windows job은 `./gradlew` 대신 `gradlew.bat`을 부른다(계획의 `shell: bash`와 다름).
 - 설치한 앱을 열어 보는 일(실행기가 `jpackage.app-path`를 넣는지, 아이콘과 이름이 보이는 모양)은 R-c의 손 확인이다.
@@ -73,3 +73,21 @@ Windows 러너는 WiX 3.14가 깔려 있다고 알려진 `windows-2022`로 두�
 - jpackage가 `.app`에 ad-hoc 서명(`codesign -dv`의 `Signature=adhoc`, 팀 없음)을 스스로 넣었다. arm64 Mac이 서명 없는 실행 파일을 돌리지 않아 넣는 것으로 안다. 신원이 있는 서명이 아니라 2절의 "서명하지 않는다"와 같다.
 - 같은 입력으로 jpackage에 `--app-version 0.1.0`을 넘기면 종료 코드 1과 "The first number in an app-version cannot be zero or negative"로 멈춘다(E-REL-5).
 - 아이콘 파일은 `AppWindow.icon()`과 같은 `Icons.draw(PAW, Theme.ICON)`을 창 없이 16~1024px로 그려, macOS `iconutil`로 `.icns`(16~512의 1배와 2배), PNG를 담은 `.ico`(16, 24, 32, 48, 64, 256)로 묶었다. 발자국 그림이 바뀌면 같은 법으로 다시 만든다.
+
+### 6. PR CI에서 만든 결과 (#682)
+
+#682의 Release 워크플로 실행 46229658858(2026-11-29, PR merge 커밋 `7c646d94`)이 통과했다. R-b(#678)가 `gh run view`, job과 산출물 API, job 기록을 읽어 적었다. 산출물은 받지 않았다.
+
+| job | 러너 이미지 | job 시간 | Gradle 단계 | 산출물 | 묶음 크기(zip) |
+|---|---|---|---|---|---|
+| jar | ubuntu-latest | 1분 38초 | `./gradlew build` 91초(테스트 포함) | `planning-pet-app-jar` | 20,358,808바이트 |
+| installer (macos-latest) | macos-26-arm64 20261123.0526.1, macOS 26.7.2 | 1분 28초 | `./gradlew installer -x test` 66초 | `installer-macos-latest` | 79,457,545바이트 |
+| installer (windows-2022) | windows-2022 20261123.376.1, Windows Server 2022 | 1분 39초 | `gradlew.bat installer -x test` 84초 | `installer-windows-2022` | 75,666,548바이트 |
+
+- 세 job이 같은 때(05:33:24~25) 시작했다. macOS arm64 러너가 붐벼 기다릴 수 있다는 GitHub 알림이 붙었지만 기다리지 않았다.
+- 세 job 모두 Temurin 21.0.13이다.
+- 파일 이름: 산출물마다 upload 기록이 "1 file uploaded"다. 기록에 이름은 없다. JAR는 경로를 이름으로 준 `planning-pet-app.jar`이고, 설치 파일은 `PlanningPet-*` 꼴에 맞은 하나라 jpackage의 `{이름}-{버전}` 규칙대로 `PlanningPet-1.0.0.dmg`, `PlanningPet-1.0.0.msi`로 본다(받아 보지 않음).
+- 크기는 upload-artifact가 압축 수준 6으로 묶은 zip의 크기다. DMG와 MSI는 이미 압축된 꼴이라 파일 크기도 이와 비슷할 것으로 본다(재지 않음).
+- WiX: windows-2022 이미지 20261123.376의 설치 목록(actions/runner-images의 `Windows2022-Readme.md`)에 WiX Toolset 3.14.1.8722가 있다. jpackage는 WiX를 찾지 못하면 MSI를 만들지 않고 멈추는데 MSI가 만들어졌으므로 찾았다. jpackage가 `--verbose` 없이 WiX 판을 기록에 적지 않아 기록으로는 판을 보지 못했다.
+- 산출물은 2027-02-27까지 남는다(기본 90일).
+
