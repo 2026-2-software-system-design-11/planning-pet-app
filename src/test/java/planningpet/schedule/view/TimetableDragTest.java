@@ -72,6 +72,18 @@ class TimetableDragTest {
         assertFalse(panel.note.isVisible() || panel.note.timer.isRunning());
     }
 
+    /** 놓지 못한 까닭 글은 손을 놓은 자리에서 오른쪽 아래로 12 옆에 3초 보인다. 물음에서 취소하면 상자가 없다. */
+    @Test
+    void eTdrag5WhyBesideHand() {
+        Task t = task("과제", d(17)).task();
+        TimetablePanel panel = panel("2026-11-17T10:00", t);
+        panel.dropped(null, null, t, new Point(150, 600));
+        assertFalse(panel.note.isVisible());
+        panel.dropped("지난 날에는 놓을 수 없어요", null, t, new Point(150, 600));
+        assertEquals(List.of(new Point(162, 612), false, 3000), List.of(panel.note.getLocation(),
+                panel.note.undo.isVisible(), panel.note.timer.getInitialDelay()));
+    }
+
     @Test
     void eTdrag1SpotEdges() {
         TimetablePanel panel = panel("2026-11-17T10:00");
