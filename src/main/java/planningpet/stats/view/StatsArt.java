@@ -17,6 +17,7 @@ import javax.swing.Icon;
 import planningpet.common.view.Icons;
 import planningpet.common.view.Theme;
 import planningpet.pet.model.PetKind;
+import planningpet.pet.model.Pose;
 import planningpet.pet.model.WearId;
 import planningpet.pet.view.PetArt;
 import planningpet.schedule.model.Category;
@@ -49,6 +50,8 @@ public final class StatsArt {
 
     /** 머리 오른쪽에서 내다보는 고양이(05 통계, 디자인 시스템 10절). 그림 파일 대신 펫 도형의 얼굴로 한 번 그려 둔다. */
     static final BufferedImage PEEK_CAT = peekCat();
+    /** 통계 화면일 때 사이드바 아래에서 자는 고양이(05 통계, D-50). 펫 도형의 자기 자세로 방석 위에 한 번 그려 둔다. */
+    static final BufferedImage SLEEP_CAT = sleepCat();
 
     private StatsArt() {
     }
@@ -58,6 +61,20 @@ public final class StatsArt {
         BufferedImage im = new BufferedImage(128, 112, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = im.createGraphics();
         PetArt.drawFace(g, PetKind.CAT, Set.of(WearId.BASIC_NECKLACE), 64, 60, 112);
+        g.dispose();
+        return im;
+    }
+
+    /** 300x200 투명 그림에 하늘색 방석 두 타원을 깔고 기본 목걸이를 한 고양이의 자기 자세를 그린다. 숨쉬기 없이 t 0이다. */
+    private static BufferedImage sleepCat() {
+        BufferedImage im = new BufferedImage(300, 200, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = im.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setColor(new Color(0x9CC9EA));
+        g.fill(new Ellipse2D.Double(24, 140, 252, 52));
+        g.setColor(new Color(0xC6E2F5));
+        g.fill(new Ellipse2D.Double(36, 136, 228, 40));
+        PetArt.drawAt(g, PetKind.CAT, Pose.SLEEP, Set.of(WearId.BASIC_NECKLACE), 0, 99, 150, 168, 230);
         g.dispose();
         return im;
     }
