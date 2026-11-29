@@ -2,18 +2,22 @@ package planningpet.schedule.controller;
 
 import java.time.LocalDate;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.pet.model.PetTalk;
 import planningpet.pet.model.Situation;
+import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Overlap;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
 
-/** 일정 controller(07). 일정 입력 창의 넣기를 받아 TaskBook을 바꾸고 22번 change로 감싼다(docs/porting/task-dialog.md S4d). */
+/** 일정 controller(07). 일정 입력 창의 넣기와 고치기를 받아 TaskBook을 바꾸고 22번 change로 감싼다(docs/porting/task-dialog.md S4d, S4e). */
 public final class TaskController {
     /** 넣기의 저장 실패 창 이름. 02 UC-03 이름이다(docs/porting/pet-controller.md와 같은 꼴). */
     static final String ADD = "일정 추가";
+    /** 고치기의 저장 실패 창 이름. 02 UC-05 이름이다. */
+    static final String UPDATE = "일정 수정";
     private final AppData data;
     private final AppController app;
     private final PetTalk talk;
@@ -44,5 +48,25 @@ public final class TaskController {
             LocalDate day = !weekly && !first.period() && first.getDate().equals(data.today()) ? first.getDate() : null;
             app.say(talk.say(weekly ? Situation.WEEKLY_ADDED : Situation.ADDED, first), day);
         });
+    }
+
+    /**
+     * UC-05, 06 4번. 검사(2번)를 통과하지 않으면 묻지도 바꾸지도 않는다. 자기 자신은 빼고 겹침을 재어(T-OVL-4) 겹치면 ask에 묻고,
+     * 그 다음 반복 사본일 때만 chooseScope에 범위를 묻는다(seq-uc05, D-42). 넣기가 아니거나 범위가 null(취소)이면 바꾸지 않는다.
+     * 반복 사본이 아니면 ONLY_THIS다. 고쳤으면 참이고, 저장에 실패해 되돌렸으면 거짓이다(06 22번 출력). 펫은 말하지 않는다(프로토타입 save).
+     */
+    public boolean update(Task task, TaskDraft draft, Predicate<Overlap> ask, Supplier<EditScope> chooseScope) {
+        if (!draft.validate().isEmpty()) {
+            return false;
+        }
+        Overlap overlap = data.getBook().overlap(draft, task);
+        if (overlap != null && !ask.test(overlap)) {
+            return false;
+        }
+        EditScope scope = task.getSeriesId() == null ? EditScope.ONLY_THIS : chooseScope.get();
+        if (scope == null) {
+            return false;
+        }
+        return app.change(UPDATE, () -> data.getBook().update(task, draft, scope));
     }
 }
