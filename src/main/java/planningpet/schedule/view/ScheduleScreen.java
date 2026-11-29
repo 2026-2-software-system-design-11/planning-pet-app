@@ -246,7 +246,7 @@ public final class ScheduleScreen extends JPanel {
         boolean visible = shown.getAsBoolean();
         // D-39: 화면을 열거나 주를 옮기면 SCHEDULE_HINT, 보이는 중에 바뀌면 새 펫 말이 있을 때 그 말, 없으면 SCHEDULE_HINT다. 다시 쓴
         // 말은 새 말이 아니다(D-106). 숨은 동안은 글을 두되 본 말 수는 따라간다. 새 말은 일정 밖의 말(출석, 브리핑)도 보인다(열린 선택
-        // O3, 05, 06이 정하지 않음, 페르소나 투표 전 잠정, docs/pages/schedule.md).
+        // O3, 05, 06이 정하지 않음, 페르소나 투표 전 잠정, README.md 일정관리 절).
         boolean newTalk = talk.getNewLines() != lastTalk;
         lastTalk = talk.getNewLines();
         if (visible) {
