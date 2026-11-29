@@ -87,7 +87,7 @@ class TypedFieldTest {
         return commit(s);
     }
 
-    private static JFormattedTextField field(JSpinner s) {
+    static JFormattedTextField field(JSpinner s) {
         return ((JSpinner.DefaultEditor) s.getEditor()).getTextField();
     }
 

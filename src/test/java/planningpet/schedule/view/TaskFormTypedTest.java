@@ -1,9 +1,11 @@
 package planningpet.schedule.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.schedule.model.Tasks.d;
+import static planningpet.schedule.view.TypedFieldTest.field;
 import static planningpet.schedule.view.TypedFieldTest.type;
 
 import java.time.DayOfWeek;
@@ -15,6 +17,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
 import planningpet.common.view.Ui;
+import planningpet.schedule.model.Tasks;
+import planningpet.schedule.model.Typed;
 
 /**
  * 일정 입력 창의 쳐 넣기: "밤 4시"로 날짜 칸 옮기기와 되돌리기, 30분 안내 숨기기, 친 채 저장 막기, 칸 아래 글의 폭. 번호는
@@ -82,5 +86,54 @@ class TaskFormTypedTest {
         f.period.doClick();
         assertEquals(List.of(false, d(17)), List.of(f.timed.isSelected(), Ui.dateOf(f.date)));
         assertNull(shown(f.startNotice));
+    }
+
+    @Test
+    void eForm21HandPickedDateStays() {
+        TaskForm f = form(true);
+        assertTrue(type(f.start, "밤 4시"));
+        Ui.setDate(f.date, d(19));
+        Ui.setDate(f.date, d(18));
+        f.timed.doClick();
+        assertEquals(d(18), Ui.dateOf(f.date));
+        f.timed.doClick();
+        f.start.setValue("09:00");
+        assertEquals(d(18), Ui.dateOf(f.date));
+    }
+
+    @Test
+    void eForm22ThirtyHintHidesAfterTyping() {
+        TaskForm f = form(false);
+        assertTrue(type(f.minutes, "30"));
+        assertTrue(f.minutesHint.isVisible());
+        assertTrue(type(f.minutes, "27"));
+        assertTrue(type(f.minutes, "30"));
+        assertEquals(30, f.minutes.getValue());
+        assertFalse(f.minutesHint.isVisible());
+    }
+
+    @Test
+    void eForm23PeriodEditStartIsNotRead() {
+        TaskForm f = new TaskForm(Tasks.task("과제", d(17)).period(d(17), d(20)).task(), NOW, DayOfWeek.MONDAY);
+        assertEquals(List.of(false, false, false), List.of(f.timed.isSelected(), f.start.isEnabled(), field(f.start).isEnabled()));
+        field(f.start).setText("abc");
+        assertFalse(f.blocked());
+        assertNull(shown(f.startNotice));
+    }
+
+    @Test
+    void tType13FormChecksFieldsInOrder() {
+        TaskForm f = form(true);
+        field(f.start).setText("25:00");
+        field(f.minutes).setText("30abc");
+        assertTrue(f.blocked());
+        assertEquals(List.of(Typed.START_BAD, Theme.SUNDAY), List.of(shown(f.startNotice), f.startNotice.getForeground()));
+        assertNull(shown(f.minutesNotice));
+        f.timed.doClick();
+        assertTrue(f.blocked());
+        assertEquals(Typed.MINUTES_BAD, shown(f.minutesNotice));
+        field(f.minutes).setText("");
+        assertFalse(f.blocked());
+        assertEquals(30, f.draft().durationMinutes());
     }
 }
