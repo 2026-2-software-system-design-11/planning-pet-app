@@ -1,9 +1,15 @@
 package planningpet.common.view;
 
+import java.awt.Rectangle;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.BooleanSupplier;
 import java.util.function.IntConsumer;
 import java.util.function.LongSupplier;
+import java.util.function.Supplier;
+import javax.swing.JComponent;
 
 /**
  * 움직임의 값과 시계(design-system.md 11절, D-122). 길이는 밀리초, 거리는 논리 픽셀이다. `Theme`이 색과 글꼴을 갖듯이 모든 부품이 이 값을 쓴다.
@@ -36,6 +42,10 @@ public final class Motion {
     private final List<Anim> anims = new ArrayList<>();
     private boolean reduced;
     private int delay;
+    private final Map<JComponent, Loop> loops = new LinkedHashMap<>();
+
+    /** 되풀이 움직임 하나. last는 마지막으로 다시 그린 시각이다. */
+    private record Loop(JComponent c, Supplier<Rectangle> dirty, BooleanSupplier visible, long[] last) { }
 
     /** 타이머 없이 tick을 손으로 부르는 Motion. 테스트가 가짜 시계로 쓴다. reduced는 설정 "움직임 줄이기"다. */
     public Motion(LongSupplier nanos, boolean reduced) {
@@ -65,14 +75,42 @@ public final class Motion {
         }
     }
 
+    /**
+     * 되풀이 움직임(숨쉬기)을 건다. visible이 참인 동안만 AMBIENT마다 c.repaint(dirty.get())를 부르고, 보이는 것이 없으면 타이머가 선다.
+     * 보임이 바뀌면 seen()을 부른다. 창을 띄우지 않는 테스트는 보임을 바꿔 끼운다.
+     */
+    public void loop(JComponent c, Supplier<Rectangle> dirty, BooleanSupplier visible) {
+        loops.put(c, new Loop(c, dirty, visible, new long[] {now()}));
+        schedule();
+    }
+
+    public void unloop(JComponent c) {
+        loops.remove(c);
+        schedule();
+    }
+
+    /** 보임이 바뀌었을 수 있을 때 부른다. 보이는 되풀이 움직임과 지나가는 움직임이 없으면 타이머가 선다. */
+    public void seen() {
+        schedule();
+    }
+
     /** 타이머가 부르는 한 틱. 테스트는 시계를 옮긴 뒤 이것을 부른다. */
     public void tick() {
         long t = now();
         anims.removeIf(a -> !a.step(t)); // step 안에서 play를 부르지 않는다.
+        for (Loop l : List.copyOf(loops.values())) {
+            if (!reduced && l.visible().getAsBoolean() && t - l.last()[0] >= AMBIENT * 1_000_000L) {
+                l.last()[0] = t;
+                l.c().repaint(l.dirty().get());
+            }
+        }
         schedule();
     }
 
-    /** 설정 "움직임 줄이기"(D-122). 켜는 순간 지나가는 움직임은 끝 값으로 건너뛴다. 끄면 지나간 움직임은 다시 하지 않는다. */
+    /**
+     * 설정 "움직임 줄이기"(D-122). 켜는 순간 지나가는 움직임은 끝 값으로 건너뛴다. 끄면 지나간 움직임은 다시 하지 않는다.
+     * 보이는 되풀이 움직임은 바뀐 펫 시각으로 한 번 다시 그린다.
+     */
     public void setReduced(boolean on) {
         if (on == reduced) {
             return;
@@ -83,15 +121,17 @@ public final class Motion {
             anims.clear();
             left.forEach(a -> a.step(END));
         }
+        loops.values().stream().filter(l -> l.visible().getAsBoolean()).forEach(l -> l.c().repaint(l.dirty().get()));
         schedule();
     }
 
-    /** 타이머가 도는지와 그 틱 간격(멈춤이면 0). */
+    /** 타이머가 도는지와 그 틱 간격. 지나가는 움직임이 있으면 FRAME, 보이는 되풀이 움직임만 있으면 AMBIENT, 멈춤이면 0. */
     public boolean running() { return delay != 0; }
     public int delay() { return delay; }
 
     private void schedule() {
-        int d = anims.isEmpty() ? 0 : FRAME;
+        boolean ambient = !reduced && loops.values().stream().anyMatch(l -> l.visible().getAsBoolean());
+        int d = !anims.isEmpty() ? FRAME : ambient ? AMBIENT : 0;
         if (d != delay) {
             delay = d;
             beat.accept(d);
