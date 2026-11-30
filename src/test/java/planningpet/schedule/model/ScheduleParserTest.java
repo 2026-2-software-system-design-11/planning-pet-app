@@ -48,4 +48,33 @@ class ScheduleParserTest {
     void T_PARSE_9_twoDatesAndEmptyTitle() {
         check("내일 10시 아니면 모레 2시", "2026-11-20 null 30 내일 10시 아니면 모레 2시", "내일 3시", "2026-11-15 15:00 30 내일 3시");
     }
+
+    @Test
+    void T_PARSE_3_timeOnlyGoesToPickedDay() {
+        check("3시 과제", "2026-11-20 15:00 30 과제", "새벽 1시 과제", "2026-11-20 01:00+ 30 과제");
+    }
+
+    @Test
+    void T_PARSE_5_meridiemLikeTimeField() {
+        check("7시 운동", "2026-11-20 19:00 30 운동", "8시 운동", "2026-11-20 20:00 30 운동",
+                "9시 운동", "2026-11-20 09:00 30 운동", "내일 7시 운동", "2026-11-15 19:00 30 운동",
+                "내일 새벽 1시 운동", "2026-11-15 01:00 30 운동");
+    }
+
+    @Test
+    void T_PARSE_6_pastAndYearlessDates() {
+        check("어제 3시 보고서", "2026-11-13 15:00 30 보고서", "3월 3일 개강", "2027-03-03 null 30 개강",
+                "10일 은행", "2026-12-10 null 30 은행");
+    }
+
+    @Test
+    void T_PARSE_11_roundsToFive() {
+        check("3시 7분 회의", "2026-11-20 15:05 30 회의", "2시간 뒤 전화", "2026-11-14 17:25 30 전화");
+    }
+
+    @Test
+    void T_PARSE_14_weekStart() {
+        assertEquals(d(11, 16), draft("다음 주 과제", NOW, DayOfWeek.MONDAY).date());
+        assertEquals(d(11, 15), draft("다음 주 과제", NOW, DayOfWeek.SUNDAY).date());
+    }
 }
