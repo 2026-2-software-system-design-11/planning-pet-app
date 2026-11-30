@@ -6,6 +6,7 @@ import java.awt.Container;
 import java.awt.Font;
 import java.awt.GraphicsEnvironment;
 import java.util.List;
+import javax.swing.BorderFactory;
 import javax.swing.JPanel;
 import javax.swing.UIManager;
 import javax.swing.plaf.ColorUIResource;
@@ -89,6 +90,30 @@ public final class Theme {
     /** 데이지 꽃잎과 가운데. */
     public static final Color DAISY = new Color(0xFEFCF4);
     public static final Color DAISY_HEART = new Color(0xFDD65E);
+    /** 주 행동 버튼/선택 알약 위 글자와 아이콘 색. */
+    public static final Color ON_PRIMARY = new Color(0xFFFDF9);
+    /** 보조 버튼 하단 그라데이션과 비활성 바탕. */
+    public static final Color BTN_BOTTOM = new Color(0xF7F4EE);
+    public static final Color BTN_DISABLED = new Color(0xEFECE4);
+    /** 통계 행, 칩, 잠긴 카드의 차분한 보조 표면. */
+    public static final Color SURFACE_MUTED = new Color(0xF2EEE6);
+    /** 월간 요약 상단 띠. */
+    public static final Color MONTH_BAND = new Color(0xECEFF4);
+    /** 통계 추이 차트 막대와 선. */
+    public static final Color CHART_BAR_TOP = new Color(0xB7D5C4);
+    public static final Color CHART_BAR_BOTTOM = new Color(0x8BBFA3);
+    public static final Color CHART_LINE = new Color(0x2D6A4F);
+    /** 차트와 시간표의 옅은 격자선. */
+    public static final Color GRID_LINE = new Color(0xF2EEE6);
+    /** 시간표 자정 아래 다음 날 음영. */
+    public static final Color NIGHT_TINT = new Color(0x2D, 0x26, 0x1C, 12);
+    /** 키보드 초점 고리. */
+    public static final Color FOCUS_RING = new Color(0x3B, 0x82, 0x66, 115);
+    /** 마감·오류·긴급 표시. */
+    public static final Color DANGER = new Color(0xC24135);
+    /** 사이드바 항목 호버 바탕. */
+    public static final Color NAV_HOVER = new Color(0xF2, 0xEE, 0xE6, 255);
+
     public static final int CARD_RADIUS = 18;
     public static final int BUTTON_RADIUS = 22;
     public static final int IMAGE_RADIUS = 16;
@@ -101,6 +126,11 @@ public final class Theme {
     private static final Font HEAVY = load("ExtraBold");
 
     private Theme() {
+    }
+
+    /** HTML 라벨용 6자리 16진 색 문자열(#RRGGBB). */
+    public static String hex(Color c) {
+        return String.format("#%02X%02X%02X", c.getRed(), c.getGreen(), c.getBlue());
     }
 
     /** 앱에 넣은 Pretendard(SIL OFL, planningpet/fonts, D-112). 못 읽으면 시스템 글꼴. */
@@ -160,8 +190,8 @@ public final class Theme {
         UIManager.put("ToggleButton.font", new FontUIResource(bold(14)));
         UIManager.put("ButtonUI", RoundButtonUI.class.getName());
         UIManager.put("ToggleButtonUI", RoundButtonUI.class.getName());
-        // 고르는 칸(D-97): 옆 입력 칸과 같은 흰 바탕, 펼친 목록의 고른 줄은 MINT_PALE.
         UIManager.put("ComboBoxUI", ComboUI.class.getName());
+        UIManager.put("ScrollBarUI", SlimScrollBarUI.class.getName());
         UIManager.put("ComboBox.background", new ColorUIResource(CARD_TOP));
         UIManager.put("ComboBox.disabledBackground", new ColorUIResource(CARD_TOP));
         UIManager.put("ComboBox.disabledForeground", new ColorUIResource(INK_DIM));
@@ -170,6 +200,17 @@ public final class Theme {
         for (String k : List.of("Panel", "CheckBox", "RadioButton", "OptionPane")) {
             UIManager.put(k + ".background", new ColorUIResource(BG));
         }
+        for (String k : List.of("TextField", "FormattedTextField", "TextArea", "Spinner", "List")) {
+            UIManager.put(k + ".background", new ColorUIResource(CARD_TOP));
+            UIManager.put(k + ".caretForeground", new ColorUIResource(INK));
+            UIManager.put(k + ".selectionBackground", new ColorUIResource(MINT_SOFT));
+            UIManager.put(k + ".selectionForeground", new ColorUIResource(INK));
+        }
+        UIManager.put("ToolTip.background", new ColorUIResource(CARD_TOP));
+        UIManager.put("ToolTip.foreground", new ColorUIResource(INK));
+        UIManager.put("ToolTip.border", BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(CARD_LINE, 1),
+                BorderFactory.createEmptyBorder(4, 8, 4, 8)));
         UIManager.put("ProgressBar.foreground", new ColorUIResource(MINT));
         UIManager.put("ProgressBar.background", new ColorUIResource(TRACK));
         UIManager.put("ProgressBar.selectionForeground", new ColorUIResource(INK));
@@ -186,6 +227,9 @@ public final class Theme {
         if (c instanceof javax.swing.JScrollPane s) {
             s.setOpaque(false);
             s.getViewport().setOpaque(false);
+            if (s.getColumnHeader() != null) {
+                s.getColumnHeader().setOpaque(false);
+            }
         }
         if (c instanceof Container k) {
             for (Component child : k.getComponents()) {
