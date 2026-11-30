@@ -72,6 +72,20 @@ public final class Motion {
         schedule();
     }
 
+    /** 설정 "움직임 줄이기"(D-122). 켜는 순간 지나가는 움직임은 끝 값으로 건너뛴다. 끄면 지나간 움직임은 다시 하지 않는다. */
+    public void setReduced(boolean on) {
+        if (on == reduced) {
+            return;
+        }
+        reduced = on;
+        if (on) {
+            List<Anim> left = List.copyOf(anims);
+            anims.clear();
+            left.forEach(a -> a.step(END));
+        }
+        schedule();
+    }
+
     /** 타이머가 도는지와 그 틱 간격(멈춤이면 0). */
     public boolean running() { return delay != 0; }
     public int delay() { return delay; }
