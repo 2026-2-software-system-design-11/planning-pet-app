@@ -91,6 +91,16 @@ class MotionTest {
         assertEquals(Motion.AMBIENT, m.delay());
     }
 
+    /** 창에 붙지 않은 부품(isShowing 거짓)은 숨긴 것과 같다. */
+    @Test
+    void m4DetachedComponentDoesNotLoop() {
+        JPanel pet = new JPanel();
+        m.loop(pet, Rectangle::new);
+        assertEquals(0, m.delay());
+        m.unloop(pet);
+        assertEquals(0, m.delay());
+    }
+
     @Test
     void m5PlayOverLoop() {
         looped(new boolean[] {true});

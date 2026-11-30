@@ -1,15 +1,22 @@
 package planningpet.common.view;
 
+import java.awt.Frame;
 import java.awt.Rectangle;
+import java.awt.Window;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntConsumer;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import javax.swing.JComponent;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 
 /**
  * 움직임의 값과 시계(design-system.md 11절, D-122). 길이는 밀리초, 거리는 논리 픽셀이다. `Theme`이 색과 글꼴을 갖듯이 모든 부품이 이 값을 쓴다.
@@ -43,6 +50,8 @@ public final class Motion {
     private boolean reduced;
     private int delay;
     private final Map<JComponent, Loop> loops = new LinkedHashMap<>();
+    /** 최소화를 듣는 창. 같은 창에 두 번 달지 않는다. */
+    private final Set<Window> watched = Collections.newSetFromMap(new WeakHashMap<>());
 
     /** 되풀이 움직임 하나. last는 마지막으로 다시 그린 시각이다. */
     private record Loop(JComponent c, Supplier<Rectangle> dirty, BooleanSupplier visible, long[] last) { }
@@ -59,6 +68,23 @@ public final class Motion {
         born = nanos.getAsLong();
     }
 
+    /** 앱에 하나 두는 Motion. 시스템 시계와 이벤트 스레드에서 도는 javax.swing.Timer 하나로 tick을 부른다. */
+    public static Motion swing(boolean reduced) {
+        Timer timer = new Timer(FRAME, null);
+        Motion m = new Motion(System::nanoTime, reduced, d -> {
+            if (d == 0) {
+                timer.stop();
+            } else {
+                timer.setDelay(d);
+                if (!timer.isRunning()) {
+                    timer.start();
+                }
+            }
+        });
+        timer.addActionListener(e -> m.tick());
+        return m;
+    }
+
     public long now() { return nanos.getAsLong(); }
     public boolean reduced() { return reduced; }
 
@@ -73,6 +99,19 @@ public final class Motion {
             anims.add(a);
             schedule();
         }
+    }
+
+    /** 되풀이 움직임(숨쉬기)을 건다. c가 창에 붙어 보이고 창이 최소화되지 않았을 때만 AMBIENT마다 c.repaint(dirty.get())를 부른다. */
+    public void loop(JComponent c, Supplier<Rectangle> dirty) {
+        if (c.getClientProperty(Motion.class) == null) {
+            c.putClientProperty(Motion.class, this);
+            c.addHierarchyListener(e -> {
+                watch(c);
+                seen();
+            });
+        }
+        watch(c);
+        loop(c, dirty, () -> shown(c));
     }
 
     /**
@@ -92,6 +131,18 @@ public final class Motion {
     /** 보임이 바뀌었을 수 있을 때 부른다. 보이는 되풀이 움직임과 지나가는 움직임이 없으면 타이머가 선다. */
     public void seen() {
         schedule();
+    }
+
+    private void watch(JComponent c) {
+        Window w = SwingUtilities.getWindowAncestor(c);
+        if (w != null && watched.add(w)) {
+            w.addWindowStateListener(e -> seen());
+        }
+    }
+
+    /** 창에 붙어 보이고 그 창이 최소화되지 않았는지. 최소화는 isShowing을 바꾸지 않는다. */
+    private static boolean shown(JComponent c) {
+        return c.isShowing() && !(SwingUtilities.getWindowAncestor(c) instanceof Frame f && (f.getExtendedState() & Frame.ICONIFIED) != 0);
     }
 
     /** 타이머가 부르는 한 틱. 테스트는 시계를 옮긴 뒤 이것을 부른다. */
