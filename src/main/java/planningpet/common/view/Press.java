@@ -31,6 +31,11 @@ public final class Press implements Motion.Anim {
         this.c = c;
     }
 
+    /** 앱의 Motion을 쓴다(Main). 창에 붙어 보이는 부품만 움직인다. */
+    public static void use(Motion m) {
+        use(m, Component::isShowing);
+    }
+
     /** 앱의 Motion과 보임 판단을 쓴다. null이면 처음 Motion이다. 안 보이는 부품의 움직임은 끝 값으로 건너뛴다. */
     public static void use(Motion m, Predicate<Component> visible) {
         motion = m == null ? STILL : m;

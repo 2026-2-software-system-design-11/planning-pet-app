@@ -28,6 +28,7 @@ import planningpet.app.view.Tray;
 import planningpet.app.view.UnreadableDialog;
 import planningpet.common.view.AppIcon;
 import planningpet.common.view.Motion;
+import planningpet.common.view.Press;
 import planningpet.common.view.Theme;
 import planningpet.home.controller.HomeController;
 import planningpet.home.view.MainScreen;
@@ -225,6 +226,7 @@ public final class Main {
      */
     private static void open(AppData data, AppController app, Path folder, Clock clock, Shell shell, boolean autostart) {
         AppWindow window = new AppWindow(data, app, Motion.swing(data.isReduceMotion())); // 움직임 시계는 앱에 하나(D-122)
+        Press.use(window.motion()); // 누름 반응(#720)도 같은 시계를 쓴다
         RewardController reward = new RewardController(data, app);
         MainScreen home = new MainScreen(data, app, new HomeController(data, app), reward);
         // 남은 예시(06 31번)는 데이터만 읽어 센다. "예시 지우기"는 아래에서 설정과 같은 clearSamples를 잇는다(docs/porting/examples.md).
