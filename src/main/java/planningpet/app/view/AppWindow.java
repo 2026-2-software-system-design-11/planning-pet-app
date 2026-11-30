@@ -40,6 +40,7 @@ import planningpet.common.view.AppIcon;
 import planningpet.common.view.Backdrop;
 import planningpet.common.view.Card;
 import planningpet.common.view.Icons;
+import planningpet.common.view.Motion;
 import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.StatCard;
 import planningpet.common.view.Theme;
@@ -90,10 +91,18 @@ public final class AppWindow {
     public Runnable onQuickFocus = () -> { };
     public Runnable onNewTask = () -> { };
     private String current = "";
+    private final Motion motion;
 
+    /** 타이머 없는 Motion으로 만든다. 창을 띄우지 않는 검사가 쓴다. */
     public AppWindow(AppData data, AppController app) {
+        this(data, app, new Motion(System::nanoTime, data.isReduceMotion()));
+    }
+
+    /** motion은 앱에 하나인 움직임 시계다(Main은 Motion.swing). 데이터 변경 알림마다 설정 "움직임 줄이기"를 넘긴다(D-122). */
+    public AppWindow(AppData data, AppController app, Motion motion) {
         this.data = data;
         this.app = app;
+        this.motion = motion;
         RewardController reward = new RewardController(data, app);
         navWrap.setBorder(BorderFactory.createEmptyBorder(16, 10, 12, 10));
         navWrap.add(logo(), BorderLayout.NORTH);
@@ -179,6 +188,11 @@ public final class AppWindow {
     /** 화면 전환이나 주 옮기기처럼 model을 바꾸지 않을 때 화면을 다시 그린다(D-46). */
     public void redraw() {
         views.forEach(Runnable::run);
+    }
+
+    /** 앱의 움직임 시계. 움직이는 부품이 받는다. */
+    public Motion motion() {
+        return motion;
     }
 
     /** 지금 보이는 화면의 이름. */
@@ -380,6 +394,7 @@ public final class AppWindow {
         boolean attended = data.today().equals(data.getAttendanceDay());
         attend.setText(attended ? "출석 완료" : "출석 +20P");
         attend.setEnabled(!attended);
+        motion.setReduced(data.isReduceMotion());
     }
 
     /** 가운데에 가장 가까운 띄어쓰기에서 두 줄로 나눈 HTML. 띄어쓰기가 없으면 그대로다. */

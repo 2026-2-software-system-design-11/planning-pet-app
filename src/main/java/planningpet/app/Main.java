@@ -27,6 +27,7 @@ import planningpet.app.view.AppWindow;
 import planningpet.app.view.Tray;
 import planningpet.app.view.UnreadableDialog;
 import planningpet.common.view.AppIcon;
+import planningpet.common.view.Motion;
 import planningpet.common.view.Theme;
 import planningpet.home.controller.HomeController;
 import planningpet.home.view.MainScreen;
@@ -223,7 +224,7 @@ public final class Main {
      * settings.md S10b). 설정은 이 컴퓨터의 운영체제 등록을 읽는다. 트레이를 먼저 달아야 창 닫기가 트레이 지원을 안다.
      */
     private static void open(AppData data, AppController app, Path folder, Clock clock, Shell shell, boolean autostart) {
-        AppWindow window = new AppWindow(data, app);
+        AppWindow window = new AppWindow(data, app, Motion.swing(data.isReduceMotion())); // 움직임 시계는 앱에 하나(D-122)
         RewardController reward = new RewardController(data, app);
         MainScreen home = new MainScreen(data, app, new HomeController(data, app), reward);
         // 남은 예시(06 31번)는 데이터만 읽어 센다. "예시 지우기"는 아래에서 설정과 같은 clearSamples를 잇는다(docs/porting/examples.md).
