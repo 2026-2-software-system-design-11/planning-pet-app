@@ -4,7 +4,10 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dialog;
 import java.awt.Dimension;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridLayout;
+import java.awt.RenderingHints;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -201,16 +204,28 @@ public final class AutoPlaceDialog {
 
     /** D-76: 표 아래 "놓지 못한 일" 칸. 일마다 굵은 제목과 날짜 글, 그 아래 빨간 까닭이고 맨 아래에 흐린 안내를 붙인다. */
     private JPanel unplaced(AppData data, LocalDate weekStart, LocalDateTime now) {
-        JPanel box = new JPanel();
+        JPanel box = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setColor(Theme.SURFACE_MUTED);
+                g.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, Theme.BUBBLE_RADIUS, Theme.BUBBLE_RADIUS);
+                g.setColor(Theme.CARD_EDGE);
+                g.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, Theme.BUBBLE_RADIUS, Theme.BUBBLE_RADIUS);
+                g.dispose();
+            }
+        };
         box.setOpaque(false);
         box.setLayout(new BoxLayout(box, BoxLayout.Y_AXIS));
+        box.setBorder(BorderFactory.createEmptyBorder(10, 14, 12, 14));
         box.setName("놓지 못한 일");
         JLabel title = new JLabel("놓지 못한 일");
         title.setFont(Theme.bold(13));
         box.add(title);
         for (Task t : placement.unplaced()) {
-            JLabel line = new JLabel("<html><div style='width:520px'><b>" + Ui.esc(t.getTitle()) + "</b> " + AutoPlacer.dateText(t)
-                    + "<br><font color='#E55C64'>" + AutoPlacer.reason(t, data.getBook(), weekStart, now) + "</font></div></html>");
+            JLabel line = new JLabel("<html><div style='width:400px'><b>" + Ui.esc(t.getTitle()) + "</b> " + AutoPlacer.dateText(t)
+                    + "<br><font color='" + Theme.hex(Theme.SUNDAY) + "'>" + AutoPlacer.reason(t, data.getBook(), weekStart, now) + "</font></div></html>");
             line.setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
             box.add(line);
         }

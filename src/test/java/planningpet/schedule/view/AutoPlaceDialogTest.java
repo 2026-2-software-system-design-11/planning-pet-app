@@ -28,6 +28,8 @@ import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
+import planningpet.common.view.Card;
+import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
 import planningpet.schedule.controller.TaskController;
@@ -108,7 +110,7 @@ class AutoPlaceDialogTest {
 
     /** 놓지 못한 일 한 줄: 굵은 제목과 날짜 글, 그 아래 빨간 까닭. */
     private static String line(String title, String date, String reason) {
-        return "<html><div style='width:520px'><b>" + title + "</b> " + date + "<br><font color='#E55C64'>" + reason + "</font></div></html>";
+        return "<html><div style='width:400px'><b>" + title + "</b> " + date + "<br><font color='#C24135'>" + reason + "</font></div></html>";
     }
 
     /** 06 T-AUTO-15의 창 몫: 11-22 23:40(남은 20분)에 놓지 못한 셋이 대상 순서대로 날짜 글과 빨간 까닭을 보인다. */
@@ -146,8 +148,8 @@ class AutoPlaceDialogTest {
         assertNull(open("2026-11-18T10:00", d(16), task("빨래", d(18)).task()).missed);
         List<JLabel> box = Arrays.stream(open("2026-11-18T23:50", d(16), task("<빨래&개기>", d(18)).task()).missed.getComponents())
                 .map(c -> (JLabel) c).toList();
-        assertEquals(List.of("놓지 못한 일", "<html><div style='width:520px'><b>&lt;빨래&amp;개기&gt;</b> 날짜 11/18(수)<br>"
-                + "<font color='#E55C64'>그날 빈 시간이 모자라요</font></div></html>", "다른 일을 옮기거나, 걸리는 시간을 나누거나, 시각을 정해 보세요"),
+        assertEquals(List.of("놓지 못한 일", "<html><div style='width:400px'><b>&lt;빨래&amp;개기&gt;</b> 날짜 11/18(수)<br>"
+                + "<font color='#C24135'>그날 빈 시간이 모자라요</font></div></html>", "다른 일을 옮기거나, 걸리는 시간을 나누거나, 시각을 정해 보세요"),
                 box.stream().map(JLabel::getText).toList());
         assertEquals(List.of(Theme.bold(13), Theme.INK_DIM), List.of(box.get(0).getFont(), box.get(2).getForeground()));
     }
@@ -161,6 +163,22 @@ class AutoPlaceDialogTest {
         assertEquals(List.of(List.of("닫음"), 0, false), List.of(List.copyOf(calls), store.saves, chore.timed()));
         a.apply.doClick();
         assertEquals(List.of(List.of("닫음", "알림", List.of(chore), "닫음"), 1, "10:00"), List.of(calls, store.saves, chore.getStartTime().toString()));
+    }
+
+    /**
+     * #717 웜 미니멀: 머리 글과 표와 "놓지 못한 일" 칸이 카드 하나에 들고, 머리 글은 시계 아이콘과 굵은 14, 표는 줄 높이 36에 세로선 없는 CARD_EDGE
+     * 가로선, 고른 줄 MINT_SOFT, 머리 줄 굵은 12 INK_SUB, 적용은 주 행동이다(디자인 시스템 10절 자동 배치 결과 창).
+     */
+    @Test
+    void i717Look() {
+        AutoPlaceDialog a = open("2026-11-18T23:00", d(16), task("빨래", d(18)).task(), task("일기", d(18)).minutes(60).task());
+        Component head = a.table.getTableHeader().getDefaultRenderer().getTableCellRendererComponent(a.table, "할 일", false, false, -1, 0);
+        assertEquals(List.of(a.head.getParent(), a.head.getParent()), List.of(SwingUtilities.getAncestorOfClass(Card.class, a.table),
+                SwingUtilities.getAncestorOfClass(Card.class, a.missed)));
+        assertEquals(List.of(Theme.bold(14), true, 36, false, Theme.CARD_EDGE, Theme.MINT_SOFT, Theme.bold(12), Theme.INK_SUB, true),
+                List.of(a.head.getFont(), a.head.getIcon() != null, a.table.getRowHeight(), a.table.getShowVerticalLines(), a.table.getGridColor(),
+                        a.table.getSelectionBackground(), head.getFont(), head.getForeground(),
+                        a.apply.getClientProperty(RoundButtonUI.PRIMARY)));
     }
 
     /** 창은 창 없이 만들 수 없다(E-APD-9). */
