@@ -20,6 +20,7 @@ import planningpet.app.model.Apps;
 import planningpet.app.model.Examples;
 import planningpet.app.model.MemoryStore;
 import planningpet.common.view.Snap;
+import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
 import planningpet.home.controller.HomeController;
 import planningpet.reward.controller.RewardController;
@@ -267,5 +268,45 @@ class QuickAddTest {
         Component row = m.rows.getComponent(m.rows.getComponentCount() - 1);
         assertEquals(List.of(0, true, true, true), List.of(top, port.getViewPosition().y > 0,
                 port.getViewRect().contains(row.getBounds()), rows(m).endsWith(" / 새 일")));
+    }
+
+    @Test
+    void eQuick14ReadsDateAndTime() {
+        MainScreen m = screen();
+        put(m, "내일 오후 3시 팀 회의");
+        put(m, "팀 회의");
+        List<Task> all = data.getBook().getTasks();
+        assertEquals(List.of("팀 회의", d(15), "15:00", 30, "팀 회의", d(14), false, 2),
+                List.of(all.get(2).getTitle(), all.get(2).getDate(), Task.hhmm(all.get(2).startMinute()),
+                        all.get(2).getDurationMinutes(), all.get(3).getTitle(), all.get(3).getDate(), all.get(3).timed(),
+                        store.saves));
+    }
+
+    @Test
+    void eQuick16CheckedValuesStay() {
+        MainScreen m = screen();
+        String hint = m.quickNote.getText();
+        put(m, "어제까지 보고서");
+        assertEquals(List.of(0, 0, "어제까지 보고서", "마감일이 오늘보다 전이에요", Theme.SUNDAY),
+                List.of(sent.size(), store.saves, m.quick.getText(), m.quickNote.getText(), m.quickNote.getForeground()));
+        m.quick.setText("보고서");
+        assertEquals(List.of(hint, Theme.INK_SUB), List.of(m.quickNote.getText(), m.quickNote.getForeground()));
+    }
+
+    @Test
+    void eQuick17TimeOnlyGoesToPickedDay() {
+        MainScreen m = screen();
+        m.showDay(d(21));
+        put(m, "3시 과제");
+        Task made = data.getBook().getTasks().get(2);
+        assertEquals(List.of("과제", d(21), "15:00"), List.of(made.getTitle(), made.getDate(), Task.hhmm(made.startMinute())));
+    }
+
+    @Test
+    void eQuick18TimeBringsOverlapQuestion() {
+        MainScreen m = screen();
+        put(m, "10시 회의");
+        Task made = data.getBook().getTasks().get(2);
+        assertEquals(List.of(1, "회의", d(14), "10:00"), List.of(asked, made.getTitle(), made.getDate(), Task.hhmm(made.startMinute())));
     }
 }

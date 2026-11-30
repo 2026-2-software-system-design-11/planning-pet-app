@@ -31,11 +31,11 @@ import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.home.controller.HomeController;
 import planningpet.reward.controller.RewardController;
-import planningpet.schedule.model.Category;
 import planningpet.schedule.model.DayPlan;
 import planningpet.schedule.model.DefaultDates;
-import planningpet.schedule.model.Kind;
+import planningpet.schedule.model.FieldError;
 import planningpet.schedule.model.Screen;
+import planningpet.schedule.model.ScheduleParser;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
 import planningpet.schedule.view.TaskRows;
@@ -74,6 +74,10 @@ public final class MainScreen extends JPanel {
     private final JToggleButton preset15 = presetPill(15, false);
     private final JToggleButton preset30 = presetPill(30, true);
     private final JToggleButton preset60 = presetPill(60, false);
+    /** 빠른 추가 칸 아래 줄. 안내이거나 검사에 걸린 빨간 글이다(D-119 Q13). */
+    JLabel quickNote;
+    private String quickHint;
+    private boolean quickWrong;
 
     public BooleanSupplier samples = () -> false;
     public Consumer<LocalDate> openAdd = day -> { };
@@ -242,7 +246,14 @@ public final class MainScreen extends JPanel {
                 BorderFactory.createEmptyBorder(10, 0, 0, 0)));
         Ui.limit(quick, 100);
         Runnable put = () -> {
-            if (onQuickAdd.test(quickDraft())) {
+            TaskDraft draft = quickDraft();
+            List<FieldError> wrong = quick.getText().isBlank() ? List.of() : draft.validate();
+            if (!wrong.isEmpty()) {
+                // D-119 Q13: 읽은 값이 검사에 걸리면 넣지 않고 칸 글을 둔 채 빨간 글로 보인다.
+                quickWrong = true;
+                quickNote.setText(wrong.get(0).message());
+                quickNote.setForeground(Theme.SUNDAY);
+            } else if (onQuickAdd.test(draft)) {
                 quick.setText("");
                 List<Task> all = data.getBook().getTasks();
                 if (!all.isEmpty()) {
@@ -257,6 +268,7 @@ public final class MainScreen extends JPanel {
         quick.getDocument().addDocumentListener(new DocumentListener() {
             private void sync() {
                 quickButton.setEnabled(!quick.getText().isBlank());
+                note();
             }
 
             @Override
@@ -289,16 +301,25 @@ public final class MainScreen extends JPanel {
         hint.setForeground(Theme.INK_SUB);
         hint.setFont(Theme.font(11));
         hint.setBorder(BorderFactory.createEmptyBorder(0, 4, 0, 0));
+        quickHint = hint.getText();
+        quickNote = hint;
         panel.add(quick, BorderLayout.CENTER);
         panel.add(right, BorderLayout.EAST);
         panel.add(hint, BorderLayout.SOUTH);
         return panel;
     }
 
+    /** 칸 글을 06 33번으로 읽은 초안(D-118). 읽은 것이 없으면 지금처럼 고른 날의 시각 없는 할 일이다. */
     private TaskDraft quickDraft() {
         LocalDate day = DefaultDates.forAdd(Screen.MAIN, calendar.selected(), null, data.today());
-        return new TaskDraft(Kind.TASK, quick.getText(), Category.OTHER, day, null, null, quickMinutes, "", null, null, false, null,
-                data.today(), false);
+        return ScheduleParser.parse(quick.getText(), data.now(), data.getWeekStart()).draft(day, quickMinutes, data.today());
+    }
+
+    /** 칸 글을 고치면 빨간 글을 지우고 안내로 돌아간다(05 입력 항목 5). */
+    private void note() {
+        quickWrong = false;
+        quickNote.setText(quickHint);
+        quickNote.setForeground(Theme.INK_SUB);
     }
 
     public void showDay(LocalDate date) {
