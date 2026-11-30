@@ -17,9 +17,11 @@ import java.util.Map;
 import java.util.Set;
 import javax.swing.JComponent;
 import planningpet.app.model.AppData;
+import planningpet.common.view.Breath;
 import planningpet.common.view.Card;
 import planningpet.common.view.Icons;
 import planningpet.common.view.Images;
+import planningpet.common.view.Motion;
 import planningpet.common.view.Theme;
 import planningpet.pet.model.Bubble;
 import planningpet.pet.model.PetKind;
@@ -80,6 +82,8 @@ public final class RoomView extends JComponent {
     /** 누른 펫과 그 말. 저장할 데이터가 아니라 이 view가 들고 있다가 데이터 변경에 비운다(07 Bubble). */
     private PetKind patted;
     private String patLine;
+    /** 펫 숨쉬기(design-system.md 11절). 다시 그리는 곳은 펫마다의 둘레다. */
+    final Breath breath = new Breath(this, this::breathArea);
 
     /** 미리보기 방. 펫, 말풍선, 마우스가 없어 펫 말을 읽지 않는다. */
     public RoomView(AppData data) {
@@ -150,6 +154,31 @@ public final class RoomView extends JComponent {
         return null;
     }
 
+    /** 펫이 앱의 Motion 시계로 숨쉰다. 미리보기 방은 펫이 없어 걸지 않는다. */
+    public void motion(Motion m) {
+        if (!preview) {
+            breath.use(m);
+        }
+    }
+
+    /** n마리 가운데 i번째 펫의 움직임 시각. 둘이면 강아지는 1.1초 늦어 같은 박자로 숨쉬지 않는다. */
+    double petT(int i, int n) {
+        return breath.t(n > 1 && i == 1 ? 1.1 : 0);
+    }
+
+    /** 펫마다의 둘레(부품 좌표)를 합친 곳. */
+    Rectangle breathArea() {
+        Rectangle f = frame();
+        int n = data.getPets().size();
+        Rectangle all = new Rectangle();
+        for (int i = 0; i < n; i++) {
+            Rectangle at = spot(i, n, f);
+            Rectangle one = Breath.around(f.x + at.x, f.y + at.y, at.width);
+            all = i == 0 ? one : all.union(one);
+        }
+        return all;
+    }
+
     /** 놓지 않았어도 놓은 것처럼 그리는 아이템(미리보기 방, D-53). 없으면 null이다. */
     public ItemId getPreviewItem() {
         return previewItem;
@@ -203,7 +232,7 @@ public final class RoomView extends JComponent {
             g.setColor(SHADOW);
             g.fillOval(px - size * 3 / 10, ground - size / 22, size * 3 / 5, size / 11);
             CharacterScreen.drawStage(g, p.getKind(), p.getPose(), p.getWear(), Level.of(p.getExp()).getStage(), px, ground,
-                    size);
+                    size, petT(i, n));
             int top = ground - CharacterScreen.drawnHeight(p, size) * 9 / 10;
             if (p == active) {
                 Icons.draw(g, Icons.Kind.HEART, px - size * 11 / 20, top + size / 14, size / 6, Theme.HEART);

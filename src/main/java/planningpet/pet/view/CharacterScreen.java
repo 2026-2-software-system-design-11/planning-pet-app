@@ -468,10 +468,16 @@ final class CharacterScreen extends JPanel {
         return h * 9 / 10;
     }
 
-    /** 단계를 정해 자세 pose로 그린다(D-50). 상자는 size에 단계 비율을 곱한 것이고 움직이지 않는다(t=0). */
+    /** 단계를 정해 자세 pose로 그린다(D-50). 상자는 size에 단계 비율을 곱한 것이고 움직이지 않는다(t=0, 자세 칸과 성장 단계). */
     static void drawStage(Graphics2D g, PetKind kind, Pose pose, Map<Slot, WearId> wear, int stage, int x, int ground,
             int size) {
-        PetArt.drawAt(g, kind, pose, wear.values(), 0, 99, x, ground, size * PetArt.stageScale(stage));
+        drawStage(g, kind, pose, wear, stage, x, ground, size, 0);
+    }
+
+    /** 움직임 시각 t(초)로 숨쉬며 그린다(design-system.md 11절). */
+    static void drawStage(Graphics2D g, PetKind kind, Pose pose, Map<Slot, WearId> wear, int stage, int x, int ground,
+            int size, double t) {
+        PetArt.drawAt(g, kind, pose, wear.values(), t, 99, x, ground, size * PetArt.stageScale(stage));
     }
 
     /** 큰 펫 그림의 실제 높이(바닥에서 머리 끝까지). 하트와 강조선 자리를 잰다. */
