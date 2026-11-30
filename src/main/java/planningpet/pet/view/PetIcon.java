@@ -1,6 +1,7 @@
 package planningpet.pet.view;
 
 import java.awt.Color;
+import java.awt.GradientPaint;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.geom.RoundRectangle2D;
@@ -12,14 +13,35 @@ import planningpet.common.view.Theme;
 
 /**
  * 설치 아이콘과 앱을 연 동안의 macOS Dock 아이콘(D-115): 민트 판 위에 사이드바 로고와 같은 고양이 얼굴(drawLogo)을 그린다.
- * design/tools/AppIcon.java가 이 그림을 .icns와 .ico로 묶는다(docs/porting/release.md R-a 2절).
+ * design/tools/AppIcon.java가 이 그림을 .icns와 .ico로 묶는다. 48 이상은 macOS 격자(1024 칸에 824 판, 둘레 100, 판 아래 그림자),
+ * 32 이하는 판을 넓히고 그림자를 빼고 얼굴을 키운다(docs/porting/release.md R-a 2절).
  */
 public final class PetIcon {
     private PetIcon() {
     }
 
+    /** 한 변 n 칸의 아이콘. 판은 세로 MINT_TOP에서 MINT_DEEP, 모서리 반지름은 판 폭의 22.5%다. */
+    public static BufferedImage draw(int n) {
+        boolean small = n <= 32;
+        double margin = small ? Math.floor(n / 32.0) : n * 100 / 1024.0;
+        double side = n - 2 * margin;
+        RoundRectangle2D plate = new RoundRectangle2D.Double(margin, margin, side, side, side * 0.45, side * 0.45);
+        BufferedImage im = new BufferedImage(n, n, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = im.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        if (!small) {
+            g.drawImage(shadow(plate, n), 0, 0, null);
+        }
+        g.setPaint(new GradientPaint(0, (float) margin, Theme.MINT_TOP, 0, (float) (margin + side), Theme.MINT_DEEP));
+        g.fill(plate);
+        double face = side * (small ? 0.90 : 0.76);
+        PetArt.drawLogo(g, n / 2.0 - face / 2, n / 2.0 - face / 2, face, face);
+        g.dispose();
+        return im;
+    }
+
     /** 판 아래로 퍼지는 그림자: INK 알파 77(0.30)의 판을 n의 12/1024만큼 내리고 반지름 14/1024 상자 흐림을 건다. */
-    public static BufferedImage shadow(RoundRectangle2D plate, int n) {
+    static BufferedImage shadow(RoundRectangle2D plate, int n) {
         BufferedImage s = new BufferedImage(n, n, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = s.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
