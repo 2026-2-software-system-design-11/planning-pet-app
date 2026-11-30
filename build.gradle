@@ -76,7 +76,7 @@ tasks.register('installer', Exec) {
             '--input', layout.buildDirectory.dir('installer-input').get().asFile,
             '--main-jar', 'planning-pet-app.jar', '--main-class', 'planningpet.app.Main',
             '--dest', out.get().asFile
-    // O2 아이콘은 창 아이콘의 발자국을 한 번 그려 둔 파일: 05, 06이 정하지 않음, 페르소나 투표 전 잠정
+    // 설치 아이콘은 민트 판 위의 펫 얼굴(D-115). design/tools/app-icon.sh가 그려 둔 파일이다. 창과 트레이는 발자국(D-47)
     if (isMac) {
         args '--icon', file('src/package/macos/PlanningPet.icns'), '--mac-package-identifier', 'com.planningpet.app'
     }
