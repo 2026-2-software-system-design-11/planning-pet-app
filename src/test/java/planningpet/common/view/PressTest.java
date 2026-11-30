@@ -2,7 +2,9 @@ package planningpet.common.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.awt.Color;
 import java.awt.Component;
+import javax.swing.JButton;
 import javax.swing.JPanel;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -86,5 +88,33 @@ class PressTest {
         at(16);
         assertEquals(0, p.value(), 1e-9);
         assertEquals(0, m.delay());
+    }
+
+    @Test
+    void buttonShrinksAndMixesButNotWhenDisabledOrClickedByCode() {
+        JButton b = new JButton("자동 배치");
+        b.setSize(75, 34);
+        Press q = Press.watch(b);
+        b.getModel().setArmed(true);
+        b.getModel().setPressed(true);
+        at(40);
+        assertEquals(0.953, q.scale(75, 34), 1e-3);
+        Color c = q.mix(Theme.MINT_TOP, Theme.MINT_DEEP);
+        assertEquals(Math.round(Theme.MINT_TOP.getRed() + (Theme.MINT_DEEP.getRed() - Theme.MINT_TOP.getRed()) * q.value()), c.getRed());
+        at(80);
+        assertEquals(Motion.pressScale(75, 34), q.scale(75, 34), 1e-9);
+        JButton off = new JButton("꺼짐");
+        off.setEnabled(false);
+        off.getModel().setArmed(true);
+        off.getModel().setPressed(true);
+        assertEquals(0, Press.watch(off).value(), 1e-9);
+        int[] acted = {0};
+        JButton code = new JButton("코드");
+        code.addActionListener(e -> acted[0]++);
+        Press.watch(code);
+        code.doClick(0);
+        at(96);
+        assertEquals(0, Press.of(code).value(), 1e-9);
+        assertEquals(1, acted[0]);
     }
 }

@@ -1,7 +1,10 @@
 package planningpet.common.view;
 
+import java.awt.Color;
 import java.awt.Component;
+import java.awt.Graphics2D;
 import java.util.function.Predicate;
+import javax.swing.AbstractButton;
 import javax.swing.JComponent;
 
 /**
@@ -22,7 +25,7 @@ public final class Press implements Motion.Anim {
     private int length;
     /** 돌아오기 시작할 시각. 기다리는 놓임이 없으면 -1이다. */
     private long releaseAt = -1;
-    private boolean down, playing;
+    private boolean down, playing, watched;
 
     private Press(JComponent c) {
         this.c = c;
@@ -40,6 +43,16 @@ public final class Press implements Motion.Anim {
         if (p == null) {
             p = new Press(c);
             c.putClientProperty(Press.class, p);
+        }
+        return p;
+    }
+
+    /** 단추 모델이 눌림이면서 누른 채 안에 있고 켜진 동안을 눌림으로 듣는다. 여러 번 불러도 한 번 단다. */
+    public static Press watch(AbstractButton b) {
+        Press p = of(b);
+        if (!p.watched) {
+            p.watched = true;
+            b.addChangeListener(e -> p.set(b.getModel().isPressed() && b.getModel().isArmed() && b.isEnabled()));
         }
         return p;
     }
@@ -96,5 +109,36 @@ public final class Press implements Motion.Anim {
     /** 마지막으로 그린 눌림 진행값. */
     public double value() {
         return p;
+    }
+
+    /** w x h 부품의 지금 배율. 움직임 줄이기이면 1이다. */
+    public double scale(int w, int h) {
+        return motion.reduced() ? 1 : 1 - (1 - Motion.pressScale(w, h)) * p;
+    }
+
+    /** (x, y)부터 w x h의 가운데를 기준으로 지금 배율을 g에 건다. 그림자, 바탕, 글, 초점 고리를 모두 그 안에서 그린다. */
+    public void apply(Graphics2D g, double x, double y, int w, int h) {
+        double s = scale(w, h);
+        if (s == 1) {
+            return;
+        }
+        g.translate(x + w / 2.0, y + h / 2.0);
+        g.scale(s, s);
+        g.translate(-(x + w / 2.0), -(y + h / 2.0));
+    }
+
+    /** 부품 전체에 배율을 건다. */
+    public void apply(Graphics2D g) {
+        apply(g, 0, 0, c.getWidth(), c.getHeight());
+    }
+
+    /** 쉴 때 색에서 눌린 색으로 p만큼 섞은 색. 채널마다 반올림한다. */
+    public Color mix(Color rest, Color pressed) {
+        return new Color(ch(rest.getRed(), pressed.getRed()), ch(rest.getGreen(), pressed.getGreen()),
+                ch(rest.getBlue(), pressed.getBlue()), ch(rest.getAlpha(), pressed.getAlpha()));
+    }
+
+    private int ch(int a, int b) {
+        return (int) Math.round(a + (b - a) * p);
     }
 }
