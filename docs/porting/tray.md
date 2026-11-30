@@ -31,6 +31,7 @@ S11b(#524)와 S11c(#537)에서 07 안에서 정한 것과 그 까닭(창 닫기,
 - **알림 뒤 첫 트레이 사건만 알림 누르기로 본다.** Windows의 Java `TrayIcon`은 알림 누르기와 아이콘 두 번 누르기를 같은 `ActionEvent`로만 알려 둘을 가르지 못한다. 그래서 일정 시작 알림을 띄운 뒤 처음 오는 사건 한 번은 그 알림의 날짜로 열고, 그 뒤의 사건과 알림이 없을 때의 사건은 열기와 같다. 처음 창 닫기 안내를 띄우면 남은 알림 날짜를 지운다(S11c). 운영체제가 알림 누르기를 알려 주는지는 05 "확인하지 않은 것"대로 손으로 본다.
 - **트레이 메뉴는 `menu()`가 돌려주는 이름과 함수의 차례(열기, 끝내기)다.** 열기는 `front`와 15번, 끝내기는 `AppController.quit`다. `PopupMenu`, `MenuItem`, `TrayIcon`은 headless에서 `HeadlessException`이라 메뉴와 알림의 동작은 함수로 검사하고, 운영체제에 다는 `install`은 3절에 적는다.
 - **창 닫기는 `AppWindow.close(traySupported, hide, notice)`가 한다(seq-uc19).** `frame`은 닫기 버튼을 `DO_NOTHING_ON_CLOSE`로 두고 그 사건에 이 함수를 잇는다. `onClose`가 `QUIT`이면 `quit`, `HIDE`면 숨기기, `HIDE_WITH_NOTICE`면 숨긴 뒤 `Tray.notice`다. `traySupported`는 `SystemTray.isSupported()`가 참이고 아이콘을 실제로 달았는지다. 달지 못하면 숨긴 창을 열 길이 없다.
+- **(#714) 알림 종류는 `MessageType.NONE`이고 macOS 알림 그림은 `AppIcon.install`이 정한다(D-121).** Windows는 `INFO`면 운영체제 정보 그림("i")을 붙이고 `NONE`이면 붙이지 않는다. Java는 알림에 앱이 고른 그림을 넣는 `NIIF_USER`를 쓰지 않아 Windows 알림에 펫 얼굴을 넣을 길은 없고, 알림 머리의 앱 그림은 운영체제가 정한다(JDK 21 `awt_TrayIcon.cpp`, 손 확인 M-4). macOS는 `ERROR`, `WARNING`이 아니면 `UIManager`의 `OptionPane.informationIcon`을 알림 오른쪽에 붙인다(`CTrayIcon`). 그래서 `AppIcon.install`이 이 값을 펫 얼굴로 바꾼다. 이 값을 쓰는 대화 창(`INFORMATION_MESSAGE`)은 앱에 없다.
 - **`Main`은 `setQuit`에 종료 코드 0의 끝내기를 넣는다.** 끝내기는 오류가 아니다. S11c에서 macOS Cmd+Q는 `Desktop.setQuitHandler`로 받아 Swing 스레드에서 `AppController.quit`를 부른다(트레이 메뉴의 끝내기와 같다). 그 기능이 없는 운영체제(Windows)에서는 잇지 않는다.
 - **`--autostart`면 메인 창을 만들되 띄우지 않고 15번을 부르지 않는다(07 실행 모드, T-BRF-3).** 트레이의 열기나 두 번째 실행의 신호가 처음 창을 띄우고 15번을 부른다. 트레이를 달지 못했으면 보통 실행처럼 창을 띄우고 15번을 부른다. 06, 05가 정하지 않음, 페르소나 투표 전 잠정이다. 창 없이 남으면 앱을 끝낼 길이 없어 그대로 두는 길은 뺐고, 창을 띄우며 안내 글을 보이는 길과 함께 투표에 올렸다. 이 갈래는 `Main.open`의 조건 한 줄이다. 데이터가 없는 첫 실행은 `--autostart`여도 고르기 창을 띄운다(펫이 없어 메인 창과 트레이가 없다). 고르기를 마치면 메인 창도 보통 실행처럼 띄운다. 그 사람은 방금 창에서 시작을 눌렀고, 숨기면 누른 뒤 보이는 것이 없다. 못 읽음 창도 같다.
 - **`Main`의 `Shell`에 `tray`(아이콘 달기)와 `front`를 더한다(S11b).** S11c는 `hide`, `quitKey`(Cmd+Q 잇기)를 더하고 `main`이 창을 만들기만 하게 바꾼다. 그 뒤 메인 창을 여는 차례는 Cmd+Q 잇기, 트레이 달기, 창 만들기, 앞으로 가져오기와 15번, 신호 잇기, 타이머다. 트레이를 먼저 달아야 창 닫기가 트레이 지원을 안다.
@@ -90,6 +91,6 @@ S11b(#524)와 S11c(#537)에서 07 안에서 정한 것과 그 까닭(창 닫기,
 
 창이나 운영체제의 트레이를 띄워야 해서 검사하지 않고 코드를 읽어 확인한 줄이다. 이 줄은 받은 함수를 부르기만 한다.
 
-- `Tray.install`: `SystemTray.isSupported()`, `menu()`의 차례대로 `MenuItem`을 단 `PopupMenu`, `AppWindow.icon()`의 `TrayIcon`, 아이콘의 사건을 알림 누르기에 잇기, `SystemTray.add`, 알림을 `TrayIcon.displayMessage`로 바꾸기.
+- `Tray.install`: `SystemTray.isSupported()`, `menu()`의 차례대로 `MenuItem`을 단 `PopupMenu`, `AppIcon.image(64)`의 `TrayIcon`(#714 전에는 `AppWindow.icon()`), 아이콘의 사건을 알림 누르기에 잇기, `SystemTray.add`, 알림을 `TrayIcon.displayMessage`로 바꾸기. #714부터 알림 종류는 `MessageType.NONE`이다(D-121).
 - `Main`의 `Swing`: `tray`는 `install`, `front`는 내려 둔 창을 펴서 보이고 앞으로, `timer`는 `Tray.start`.
 - S11c(#537)에서: `AppWindow.frame`의 `DO_NOTHING_ON_CLOSE`와 닫기 사건에 받은 함수 잇기, `Swing`의 `main`(창 만들기), `hide`(창 숨기기)와 `quitKey`(`Desktop.setQuitHandler`), `Main.main`이 인자에서 `--autostart`를 읽어 `start`에 넘기기. 이 컴퓨터에 실제 Cmd+Q 처리기를 다는 검사는 두지 않았다.
