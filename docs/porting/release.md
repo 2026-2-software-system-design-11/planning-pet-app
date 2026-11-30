@@ -22,7 +22,7 @@
 
 ### 2. 정한 것과 그 까닭
 
-- **버전은 `build.gradle`의 `version` 한 곳이다.** jpackage `--app-version`이 이 값을 쓰고, 테스트 JVM이 시스템 속성 `planningpet.version`으로 받아 설정 화면의 `SettingsScreen.VERSION`과 같은지 본다(E-REL-6). 첫 릴리스 버전은 1.0.0이다. 05 설정 그림은 0.1.0이었지만 macOS jpackage가 첫 수가 0인 버전을 받지 않는다고 알려져 있어(E-REL-5) 이 단위가 1.0.0으로 정하고 05 그림과 [settings.md](settings.md)를 먼저 고쳤다. 지금 버전은 1.0.1이다. 펫 얼굴 설치 아이콘(D-115)을 main의 릴리스 초안에 담으려고, 공개하지 않은 v1.0.0 초안을 지우지 않고 버전을 올렸다(#708, D-116, E-REL-9).
+- **버전은 `build.gradle`의 `version` 한 곳이다.** jpackage `--app-version`이 이 값을 쓰고, 테스트 JVM이 시스템 속성 `planningpet.version`으로 받아 설정 화면의 `SettingsScreen.VERSION`과 같은지 본다(E-REL-6). 처음 정한 버전은 1.0.0이다. 05 설정 그림은 0.1.0이었지만 macOS jpackage가 첫 수가 0인 버전을 받지 않는다고 알려져 있어(E-REL-5) 이 단위가 1.0.0으로 정하고 05 그림과 [settings.md](settings.md)를 먼저 고쳤다. 1.0.0으로는 초안 릴리스(발자국 설치 아이콘)까지 만들고 공개하지 않았다. 지금 버전은 1.0.1이다. 펫 얼굴 설치 아이콘(D-115)을 main의 릴리스 초안에 담으려고, v1.0.0 초안을 지우지 않고 버전을 올렸다(#708, D-116, E-REL-9).
 - **JAR 이름은 버전을 두어도 `planning-pet-app.jar`다.** `version`을 두면 Gradle이 이름에 버전을 붙여 [build.md](build.md), [tray.md](tray.md), README의 `java -jar` 명령이 틀어진다.
 - **플러그인 없이 툴체인 JDK의 `jpackage`를 `Exec` 작업으로 부른다.** D-114의 "외부 의존성이 늘지 않고"다. `--add-modules`를 두지 않아 jpackage 기본 모듈 묶음으로 Java를 품는다. 명세에 크기 요구가 없어 줄이지 않는다.
 - **macOS 묶음 식별자는 `com.planningpet.app`이다.** 컴퓨터 켤 때 실행의 LaunchAgent `Label`([settings.md](settings.md) S10a)과 같고 화면에 보이지 않는다.
@@ -57,7 +57,7 @@ Windows 러너는 WiX 3.14가 깔려 있다고 알려진 `windows-2022`로 두�
 | E-REL-2 | Windows 러너의 기본 종류 | `./gradlew installer` | 없음 | 산출물에 파일 1개, 묶음 75,666,548바이트(6절) |
 | E-REL-3 | Linux | `./gradlew installer` | 없음 | 글을 보이고 멈춤, 설치 파일 없음(코드를 읽어 확인, 4절) |
 | E-REL-4 | 이 Mac의 앱 폴더 | `-PinstallerType=app-image` | 없음 | Finder 창 없이 `build/installer/PlanningPet.app`, 186MB(5절) |
-| E-REL-5 | 첫 수가 0인 버전을 macOS jpackage에 넘김 | `--app-version 0.1.0` | 없음 | 이 Mac에서 거절됨(5절). 버전이 1.0.0이라 기록만 한다 |
+| E-REL-5 | 첫 수가 0인 버전을 macOS jpackage에 넘김 | `--app-version 0.1.0` | 없음 | 이 Mac에서 거절됨(5절). 버전의 첫 수가 1이라 기록만 한다 |
 | E-REL-6 | 설정 화면 버전과 Gradle 버전 | `version` 1.0.1 | 없음 | `SettingsScreen.VERSION`과 같음(`SettingsScreenTest`) |
 | E-REL-7 | 버전을 둔 JAR 이름 | `version` 1.0.1 | 없음 | `build/libs/planning-pet-app.jar` |
 
