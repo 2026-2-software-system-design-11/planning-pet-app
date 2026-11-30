@@ -55,3 +55,24 @@ PR 하나의 크기 한도(1절) 때문에 둘로 나눠 옮긴다. 이 기록(�
 
 - `Main.main`: `Theme.install` 뒤, 창을 만드는 `start` 전에 `AppIcon.install(PetIcon::draw)`를 부른다.
 - `AppIcon.install`: 목록의 큰 크기를 넘긴 펫 얼굴로 바꾸기(D-121), 주인 없이 뜨는 창의 주인(Swing 공유 프레임, `JOptionPane.getRootFrame()`)에 목록 달기, `UIManager`의 `OptionPane.informationIcon`을 64px 펫 얼굴로 바꾸기(macOS 알림 그림, [트레이](tray.md)), `Taskbar`가 아이콘을 받으면 512px 펫 얼굴을 Dock에 달기(D-115, D-108). headless면 `HeadlessException`이라 검사가 부르지 않는다.
+
+## 사이드바 움직임(#719)
+
+D-122와 design-system.md 11절의 사이드바 줄을 옮긴다. 프로토타입에 없는 움직임이라 비교 기준이 없다. 07 안에서 정한 것과 그 까닭:
+
+- **메뉴 판은 `common.view.NavRail`(배치는 그대로 `GridLayout(0, 1, 0, 4)`)이다.** 선택 표시(`NAV_PILL` 알약과 `MINT_DEEP` 막대)와 마우스 올림 알약을 단추가 아니라 판이 그려 표시가 단추 사이를 지나갈 수 있다. `RoundButtonUI`는 부모가 `NavRail`인 NAV 단추의 바탕을 그리지 않고, 할 일 목록의 묶음 제목과 "되돌리기" 같은 다른 NAV 단추는 지금대로 그린다.
+- **뜬 거리는 단추의 client property `NavRail.LIFT`로 넘기고 `RoundButtonUI`가 아이콘과 글을 그리기 전에 위로 옮긴다.** 소수 픽셀 그대로다.
+- **고른 상태와 본문은 누른 순간 바뀐다.** 움직임은 그림만 따라간다. 창이 안 보이면(`NavRail.shown`) 끝 모습으로 바로 둔다. 창 없는 검사는 보임을 바꿔 끼운다.
+
+| 번호 | 입력과 경계 | 넣은 값 | 본 구현 |
+|---|---|---|---|
+| NAV-1 | 홈을 고른 창에서 통계를 누름 | 0ms | 지금 화면 "통계", 통계 단추만 고름, 본문이 통계 |
+| NAV-2 | NAV-1 뒤 시각 | 0, 40, 90, 120, 240ms | 표시 y가 홈 y + (통계 y - 홈 y) x 0, 0.406, 0.778, 0.878, 1 |
+| NAV-3 | NAV-1 뒤 굵기 | 89, 90ms | 통계가 89ms에 Medium, 90ms에 Bold. 홈은 0ms부터 Medium |
+| NAV-4 | NAV-1 뒤 뜬 거리 | 0, 160, 240ms | 홈 2, 0, 0. 통계 0, 90ms부터 150ms 곡선 x 2, 2 |
+| NAV-5 | 120ms에 일정관리를 고름 | 120, 360ms | 표시가 120ms의 y에서 출발해 360ms에 일정관리 y. 통계는 120ms에 Medium이고 그때 뜬 거리에서 내려앉는다 |
+| NAV-6 | 고른 메뉴를 다시 누름 | 홈에서 홈 | 표시와 뜬 거리 그대로, 타이머가 서 있다. `onShow`는 불린다 |
+| NAV-7 | 단축키 | `ActionMap`의 "nav-4" | NAV-1, NAV-2와 같다 |
+| NAV-8 | 움직임 줄이기 | 켜고 통계를 고름 | 0ms에 표시가 통계 y, 통계 Bold와 2, 홈 Medium과 0 |
+| NAV-9 | 처음 만든 창 | 메뉴 다섯 | 처음 메뉴가 Bold와 2, 나머지 Medium과 0, 움직임 없음 |
+| NAV-10 | 판 밖 NAV 단추 | 할 일 목록의 묶음 제목에 마우스를 올림 | 단추가 지금처럼 `NAV_HOVER` 바탕을 그린다 |
