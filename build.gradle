@@ -4,7 +4,7 @@ plugins {
 }
 
 // 앱 버전은 여기 한 곳이다(docs/porting/release.md R-a). 설정 화면의 버전과 같은지 테스트가 본다(E-REL-6).
-version = '1.0.0'
+version = '1.0.1'
 
 java {
     toolchain {
