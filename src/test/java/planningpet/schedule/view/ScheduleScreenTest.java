@@ -19,6 +19,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.IntStream;
 import javax.swing.AbstractButton;
@@ -31,6 +32,8 @@ import org.junit.jupiter.api.Test;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.Pose;
+import planningpet.pet.model.Slot;
+import planningpet.pet.model.WearId;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
@@ -321,7 +324,7 @@ class ScheduleScreenTest {
         return (int) IntStream.range(0, 60).filter(y -> IntStream.range(0, 80).anyMatch(x -> img.getRGB(x, y) >>> 24 > 0)).count();
     }
 
-    /** 말풍선 아래 펫 칸은 고른 펫(고양이, 강아지)을 저장된 자세와 모습 단계 크기로 그린다(D-50). 1단계는 3단계의 0.72배다. */
+    /** 말풍선 아래 펫 칸은 고른 펫(고양이, 강아지)을 저장된 자세, 장신구, 모습 단계 크기로 그린다(D-50). 1단계는 3단계의 0.72배다. */
     @Test
     void eSch13PetSpot() {
         open();
@@ -339,6 +342,11 @@ class ScheduleScreenTest {
         assertFalse(petHas(bowl));
         data.activePet().setPose(Pose.EAT);
         assertTrue(petHas(bowl));
+        // #715: 저장된 장신구도 그린다. 밀짚모자 색 0xF4D58A(PetPaintBase.STRAW)가 머리에 생긴다.
+        int straw = 0xFFF4D58A;
+        assertFalse(petHas(straw));
+        data.activePet().setWear(Map.of(Slot.HAT, WearId.STRAW_HAT));
+        assertTrue(petHas(straw));
     }
 
     /** 06 19번 T-TT-9의 화면 몫: 자동 배치가 09:00에 놓은 A, B를 보이면 맨 위 08:00과 진하게, 2초 뒤 보통이다. 놓인 일이 없으면 그대로다. */
