@@ -103,6 +103,11 @@ public final class Theme {
     private Theme() {
     }
 
+    /** HTML 라벨용 6자리 16진 색 문자열(#RRGGBB). */
+    public static String hex(Color c) {
+        return String.format("#%02X%02X%02X", c.getRed(), c.getGreen(), c.getBlue());
+    }
+
     /** 앱에 넣은 Pretendard(SIL OFL, planningpet/fonts, D-112). 못 읽으면 시스템 글꼴. */
     private static Font load(String weight) {
         return load("/planningpet/fonts/Pretendard-" + weight + ".otf", weight);

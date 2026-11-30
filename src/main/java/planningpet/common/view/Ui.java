@@ -170,8 +170,12 @@ public final class Ui {
         }
         lines.add(line);
         Color c = label.getForeground();
+        Color bg = Theme.CARD_TOP;
         int a = c.getAlpha();
-        int rgb = (c.getRed() * a / 255 + 255 - a) << 16 | (c.getGreen() * a / 255 + 255 - a) << 8 | (c.getBlue() * a / 255 + 255 - a);
+        int r = (c.getRed() * a + bg.getRed() * (255 - a)) / 255;
+        int g = (c.getGreen() * a + bg.getGreen() * (255 - a)) / 255;
+        int b = (c.getBlue() * a + bg.getBlue() * (255 - a)) / 255;
+        int rgb = (r << 16) | (g << 8) | b;
         return String.format("<html><font color='#%06x'>", rgb) + String.join("<br>", lines.stream().map(Ui::esc).toList()) + "</font></html>";
     }
 
