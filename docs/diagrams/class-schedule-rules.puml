@@ -51,7 +51,7 @@ package planningpet.schedule.model {
   }
   class Parsed <<record>> {
     + draft(selected : LocalDate, chipMinutes : int, today : LocalDate) : TaskDraft
-    + preview(selected : LocalDate, chipMinutes : int, now : LocalDateTime) : String
+    + preview(selected : LocalDate, chipMinutes : int, now : LocalDateTime, weekStart : DayOfWeek) : String
   }
   class Task
   class TaskBook
