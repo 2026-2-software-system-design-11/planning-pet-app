@@ -12,8 +12,7 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.geom.Ellipse2D;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.Collection;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -261,7 +260,7 @@ public final class AdoptDialog {
     static final class Stage extends JComponent {
         private final PetKind kind;
         /** 새 펫이 입은 장신구(기본 목걸이, D-51). */
-        private final Set<WearId> wear;
+        private final Collection<WearId> wear;
         /** 만든 때. System.nanoTime 값이고 테스트가 tick(long)에 넘길 시각을 여기서 센다. */
         final long start = System.nanoTime();
         /** 펫의 움직임 시각과 튄 뒤 시간. 프로토타입은 둘 다 만든 뒤 지난 초라 처음 0.35초 동안 튄다. 처음 그림은 튀지 않은 99다. */
@@ -272,7 +271,7 @@ public final class AdoptDialog {
 
         Stage(PetKind kind) {
             this.kind = kind;
-            this.wear = new HashSet<>(new PetState(kind, "").getWear().values());
+            this.wear = new PetState(kind, "").getWear().values();
             setAlignmentX(0.5f);
             // 높이는 더 큰 고양이 앉기 그림(0.88)에 맞춰 강아지 창과 고양이 창의 크기가 같다. 위 18은 강조선, 아래 6은 그림자 자리다.
             setPreferredSize(new Dimension(W - 44, (int) Math.ceil(PET_BOX * PetArt.heightRatio(PetKind.CAT, Pose.SIT)) + 24));

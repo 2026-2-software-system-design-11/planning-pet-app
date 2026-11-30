@@ -12,7 +12,6 @@ import java.awt.RenderingHints;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.HashSet;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -315,7 +314,7 @@ public final class ScheduleScreen extends JPanel {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             PetState p = data.activePet();
             double box = (Math.min(getWidth(), getHeight()) - 8) * PetArt.stageScale(Level.of(p.getExp()).getStage());
-            PetArt.drawAt(g, p.getKind(), p.getPose(), new HashSet<>(p.getWear().values()), 0, 99, getWidth() / 2,
+            PetArt.drawAt(g, p.getKind(), p.getPose(), p.getWear().values(), 0, 99, getWidth() / 2,
                     getHeight() - 4, box);
             g.dispose();
         }

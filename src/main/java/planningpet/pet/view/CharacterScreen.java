@@ -17,9 +17,7 @@ import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.Arrays;
 import java.util.EnumMap;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.ToIntBiFunction;
 import java.util.stream.Collectors;
 import javax.swing.BorderFactory;
@@ -471,8 +469,7 @@ final class CharacterScreen extends JPanel {
     /** 단계를 정해 자세 pose로 그린다(D-50). 상자는 size에 단계 비율을 곱한 것이고 움직이지 않는다(t=0). */
     static void drawStage(Graphics2D g, PetKind kind, Pose pose, Map<Slot, WearId> wear, int stage, int x, int ground,
             int size) {
-        Set<WearId> worn = new HashSet<>(wear.values());
-        PetArt.drawAt(g, kind, pose, worn, 0, 99, x, ground, size * PetArt.stageScale(stage));
+        PetArt.drawAt(g, kind, pose, wear.values(), 0, 99, x, ground, size * PetArt.stageScale(stage));
     }
 
     /** 큰 펫 그림의 실제 높이(바닥에서 머리 끝까지). 하트와 강조선 자리를 잰다. */
@@ -583,7 +580,7 @@ final class CharacterScreen extends JPanel {
             }
             // D-81: 지은 이름과 레벨, 종류는 이름 옆에 작게.
             Pill tab = new Pill(q.getName(), null, 16).small(kind.label())
-                    .picture(PetArt.face(kind, new HashSet<>(q.getWear().values())))
+                    .picture(PetArt.face(kind, q.getWear().values()))
                     .second("Lv. " + Level.of(q.getExp()).getLevel());
             tab.setPreferredSize(new Dimension(Math.max(200, tab.getPreferredSize().width), 58));
             tab.setSelected(q == p);

@@ -13,7 +13,6 @@ import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
-import java.util.HashSet;
 import java.util.function.BiConsumer;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -416,7 +415,7 @@ public final class PetScreen extends JPanel {
     private Pill petPill(PetState q, ButtonGroup group) {
         PetKind kind = q.getKind();
         Pill pill = new Pill(q.getName(), null, 13).small(kind.label())
-                .picture(PetArt.face(kind, new HashSet<>(q.getWear().values())))
+                .picture(PetArt.face(kind, q.getWear().values()))
                 .second("Lv. " + Level.of(q.getExp()).getLevel());
         pill.setSelected(q == data.activePet());
         pill.addActionListener(e -> pets.select(kind));
