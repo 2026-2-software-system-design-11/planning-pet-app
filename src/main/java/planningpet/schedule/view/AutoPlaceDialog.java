@@ -1,8 +1,10 @@
 package planningpet.schedule.view;
 
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.Dialog;
 import java.awt.Dimension;
+import java.awt.GridLayout;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -17,12 +19,18 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
+import javax.swing.border.Border;
+import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import planningpet.app.model.AppData;
 import planningpet.common.model.AppDay;
 import planningpet.common.model.Rules;
 import planningpet.common.view.AppIcon;
+import planningpet.common.view.Card;
+import planningpet.common.view.Icons;
+import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.schedule.controller.TaskController;
@@ -42,13 +50,17 @@ public final class AutoPlaceDialog {
      * 뒤인 글이다(계획 O5 (b), 05, 06이 정하지 않음, 페르소나 투표 전 잠정).
      */
     static final String NO_TIME_LEFT = "이번 주에는 놓을 시간이 남지 않았어요";
+    /** 표 머리 줄과 줄의 높이, 열의 폭(디자인 시스템 10절 자동 배치 결과 창). */
+    static final int HEAD_ROW = 32;
+    static final int ROW = 36;
+    private static final int[] WIDTHS = {220, 110, 130, 100};
     final JButton cancel = new JButton("취소");
     final JButton apply = new JButton("적용");
     final JLabel head;
     final JTable table;
     /** "놓지 못한 일" 칸. 놓지 못한 일이 없으면 null이다. */
     final JPanel missed;
-    private final JPanel panel = new JPanel(new BorderLayout(0, 8));
+    private final JPanel panel = new JPanel(new BorderLayout(0, Theme.GAP));
     private final Placement placement;
     /** 창 닫기. 창을 만들면 그 창을 닫는다. */
     Runnable close = () -> { };
@@ -61,6 +73,11 @@ public final class AutoPlaceDialog {
         placement = AutoPlacer.place(data.getBook(), weekStart, now);
         boolean thisWeek = Rules.weekStart(AppDay.of(now), data.getWeekStart()).equals(weekStart);
         head = new JLabel(head(weekStart, thisWeek, AutoPlacer.earliest(now)));
+        head.setFont(Theme.bold(14));
+        head.setIcon(Icons.icon(Icons.Kind.CLOCK, 20, Theme.ICON));
+        head.setIconTextGap(8);
+        head.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.CARD_EDGE),
+                BorderFactory.createEmptyBorder(0, 0, 10, 0)));
         // D-43: 결과 표는 보기만 한다. 칸을 고치거나 열을 옮길 수 없다.
         DefaultTableModel model = new DefaultTableModel(new Object[] {"할 일", "날짜", "시각", "걸리는 시간"}, 0) {
             @Override
@@ -76,26 +93,38 @@ public final class AutoPlaceDialog {
         }
         table = new JTable(model);
         table.getTableHeader().setReorderingAllowed(false);
+        look(table);
         JScrollPane scroll = new JScrollPane(table);
         scroll.setColumnHeaderView(table.getTableHeader());
-        scroll.setPreferredSize(new Dimension(560, 40 + 20 * model.getRowCount()));
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        scroll.setOpaque(false);
+        scroll.getViewport().setOpaque(false);
+        scroll.getColumnHeader().setOpaque(false);
+        scroll.setPreferredSize(new Dimension(560, HEAD_ROW + ROW * model.getRowCount()));
+        apply.putClientProperty(RoundButtonUI.PRIMARY, Boolean.TRUE);
         apply.setEnabled(!placement.placed().isEmpty());
         cancel.addActionListener(e -> close.run());
         apply.addActionListener(e -> {
             onApply.accept(placement);
             close.run();
         });
-        panel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-        panel.add(head, BorderLayout.NORTH);
-        JPanel middle = new JPanel(new BorderLayout(0, 8));
+        panel.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
+        Card card = new Card(new BorderLayout(0, 10));
+        card.add(head, BorderLayout.NORTH);
+        JPanel middle = new JPanel(new BorderLayout(0, 12));
+        middle.setOpaque(false);
         middle.add(scroll, BorderLayout.CENTER);
         missed = placement.unplaced().isEmpty() ? null : unplaced(data, weekStart, now);
         if (missed != null) {
             middle.add(missed, BorderLayout.SOUTH);
         }
-        panel.add(middle, BorderLayout.CENTER);
+        card.add(middle, BorderLayout.CENTER);
+        panel.add(card, BorderLayout.CENTER);
         JPanel buttons = new JPanel(new BorderLayout());
-        buttons.add(Ui.flow(cancel, apply), BorderLayout.EAST);
+        JPanel pair = new JPanel(new GridLayout(1, 2, 8, 0));
+        pair.add(cancel);
+        pair.add(apply);
+        buttons.add(pair, BorderLayout.EAST);
         panel.add(buttons, BorderLayout.SOUTH);
     }
 
@@ -111,6 +140,49 @@ public final class AutoPlaceDialog {
                 shown.accept(p.placed().stream().map(Placement.Placed::task).toList());
             }
         });
+    }
+
+    /**
+     * 표 모양(디자인 시스템 10절): 머리 줄은 바탕 없이 굵은 12 INK_SUB와 아래 CARD_EDGE 선, 줄은 세로선 없이 CARD_EDGE 가로선, 할 일은 14 INK, 시각은 굵은
+     * 13 INK, 날짜와 걸리는 시간은 13 INK_SUB, 걸리는 시간만 오른쪽 맞춤이다. 고른 줄은 MINT_SOFT이고 칸 초점 테두리는 그리지 않는다.
+     */
+    private static void look(JTable t) {
+        t.setRowHeight(ROW);
+        t.setShowVerticalLines(false);
+        t.setGridColor(Theme.CARD_EDGE);
+        t.setIntercellSpacing(new Dimension(0, 1));
+        t.setOpaque(false);
+        t.setSelectionBackground(Theme.MINT_SOFT);
+        t.setSelectionForeground(Theme.INK);
+        t.getTableHeader().setOpaque(false);
+        Border pad = BorderFactory.createEmptyBorder(0, 10, 0, 10);
+        t.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean selected, boolean focus, int row, int col) {
+                super.getTableCellRendererComponent(table, value, selected, false, row, col);
+                setBorder(pad);
+                setOpaque(selected);
+                setFont(col == 0 ? Theme.font(14) : col == 2 ? Theme.bold(13) : Theme.font(13));
+                setForeground(col == 0 || col == 2 ? Theme.INK : Theme.INK_SUB);
+                setHorizontalAlignment(col == 3 ? SwingConstants.RIGHT : SwingConstants.LEFT);
+                return this;
+            }
+        });
+        t.getTableHeader().setDefaultRenderer((table, value, selected, focus, row, col) -> {
+            JLabel l = new JLabel(String.valueOf(value), col == 3 ? SwingConstants.RIGHT : SwingConstants.LEFT) {
+                @Override
+                public Dimension getPreferredSize() {
+                    return new Dimension(super.getPreferredSize().width, HEAD_ROW);
+                }
+            };
+            l.setForeground(Theme.INK_SUB);
+            l.setFont(Theme.bold(12));
+            l.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.CARD_EDGE), pad));
+            return l;
+        });
+        for (int i = 0; i < WIDTHS.length; i++) {
+            t.getColumnModel().getColumn(i).setPreferredWidth(WIDTHS[i]);
+        }
     }
 
     /**
@@ -130,6 +202,7 @@ public final class AutoPlaceDialog {
     /** D-76: 표 아래 "놓지 못한 일" 칸. 일마다 굵은 제목과 날짜 글, 그 아래 빨간 까닭이고 맨 아래에 흐린 안내를 붙인다. */
     private JPanel unplaced(AppData data, LocalDate weekStart, LocalDateTime now) {
         JPanel box = new JPanel();
+        box.setOpaque(false);
         box.setLayout(new BoxLayout(box, BoxLayout.Y_AXIS));
         box.setName("놓지 못한 일");
         JLabel title = new JLabel("놓지 못한 일");

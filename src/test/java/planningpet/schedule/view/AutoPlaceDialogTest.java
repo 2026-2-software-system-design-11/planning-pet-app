@@ -87,7 +87,7 @@ class AutoPlaceDialogTest {
                 Stream.of("2026-11-22T23:55", "2026-11-22T23:57", "2026-11-23T01:00").map(t -> open(t, d(16)).head.getText()).toList());
     }
 
-    /** 표 글과 끝이 자정인 "24:00"(E-APD-2). 칸을 고칠 수 없고 열을 옮길 수 없고 표 크기는 560 x (40 + 20 x 줄 수)다(E-APD-3). */
+    /** 표 글과 끝이 자정인 "24:00"(E-APD-2). 칸을 고칠 수 없고 열을 옮길 수 없고 표 크기는 560 x (32 + 36 x 줄 수)다(E-APD-3, #717). */
     @Test
     void eApd2Table() {
         Task job = task("알바", d(19)).kind(Kind.FIXED).at("09:00").minutes(720).task();
@@ -95,7 +95,7 @@ class AutoPlaceDialogTest {
         AutoPlaceDialog a = open("2026-11-18T10:00", d(16), task("빨래", d(18)).task(), job, night, task("일기", d(19)).minutes(60).task());
         assertEquals(List.of(List.of("빨래", "11월 18일", "10:00 ~ 10:30", "30분"), List.of("일기", "11월 19일", "23:00 ~ 24:00", "60분")), rows(a));
         assertFalse(a.table.isCellEditable(0, 0) || a.table.isCellEditable(1, 3) || a.table.getTableHeader().getReorderingAllowed());
-        assertEquals(List.of(new Dimension(560, 40), new Dimension(560, 60), new Dimension(560, 140)), Stream.of(0, 1, 5)
+        assertEquals(List.of(new Dimension(560, 32), new Dimension(560, 68), new Dimension(560, 212)), Stream.of(0, 1, 5)
                 .map(n -> SwingUtilities.getAncestorOfClass(JScrollPane.class, open("2026-11-18T10:00", d(16), chores(n)).table).getPreferredSize())
                 .toList());
     }
