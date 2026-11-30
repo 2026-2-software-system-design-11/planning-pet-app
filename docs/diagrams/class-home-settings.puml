@@ -18,6 +18,7 @@ package planningpet.settings.controller {
   class SettingsController {
     + setCalendarFixed(on : boolean) : void
     + setListClickTime(on : boolean) : void
+    + setReduceMotion(on : boolean) : void
     + setWeekStart(day : DayOfWeek) : void
     + setAutostart(on : boolean) : void
   }

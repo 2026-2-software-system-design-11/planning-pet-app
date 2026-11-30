@@ -59,6 +59,7 @@
 | | `trayNoticeShown` | 처음 창 닫기 안내를 했는지(D-29) |
 | | `calendarFixed` | 설정 "달력에 고정 일정 보이기". 처음 값은 false(D-86) |
 | | `listClickTime` | 설정 "목록 누르기"(줄을 한 번 누르면 시각 고치기 창 열기). 처음 값은 false(D-102) |
+| | `reduceMotion` | 설정 "움직임 줄이기". 켜면 움직임 없이 끝 모습이 바로 보인다(design-system.md 11절). 처음 값은 false(D-122) |
 | | `sampleIds` | 첫 실행에서 "예시로 둘러보기"로 넣은 예시 일정의 `id`. 예시 지우기가 지우고 비운다(D-74, 31번) |
 | | `sampleLooks` | 예시 일정마다 넣을 때의 제목, 시작 시각(`nextDay` 포함), 메모, 날짜. 이와 하나라도 다르면 고친 예시다(D-94, 31번). 예시 지우기가 비운다 |
 | | `weekStart` | 설정 "한 주 시작". `MONDAY` 또는 `SUNDAY`이고 처음 값은 `MONDAY`(D-91) |
@@ -633,7 +634,7 @@
 | T-STORE-3 | sqlite 파일이 아닌 `planningpet.db` | `load` | `UNREADABLE`. 파일 바이트가 그대로다 |
 | T-STORE-4 | 앱보다 높은 형식 번호의 파일 | `load` | `UNREADABLE`, "새 버전의 플래닝펫에서 만든 파일이에요". 파일 그대로 |
 | T-STORE-6 | 할 일 2만 개 | `save` 도중 프로세스를 강제 종료(`kill -9`), 20번 | 20번 모두 `load`가 바꾸기 전이나 뒤의 값 하나를 온전히 읽는다 |
-| T-STORE-7 | 앱보다 낮은 형식 번호의 파일(형식 2가 생기면 1 파일로 검사한다) | `load` 두 번 | 처음 값으로 새 값을 채워 읽는다. 같은 폴더의 `planningpet.v{옛 번호}.db`가 옮기기 전 바이트와 같고, 두 번째 `load`는 사본을 덮어쓰지 않는다 |
+| T-STORE-7 | 앱보다 낮은 형식 번호의 파일(형식 1 파일. 형식 2는 `reduceMotion`을 더했다, D-122) | `load` 두 번 | 처음 값으로 새 값을 채워 읽는다(`reduceMotion` false). 같은 폴더의 `planningpet.v{옛 번호}.db`가 옮기기 전 바이트와 같고, 두 번째 `load`는 사본을 덮어쓰지 않는다 |
 
 ## 22. `boolean AppController.change(String what, Runnable edit)`
 
