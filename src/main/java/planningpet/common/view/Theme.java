@@ -89,6 +89,30 @@ public final class Theme {
     /** 데이지 꽃잎과 가운데. */
     public static final Color DAISY = new Color(0xFEFCF4);
     public static final Color DAISY_HEART = new Color(0xFDD65E);
+    /** 주 행동 버튼/선택 알약 위 글자와 아이콘 색. */
+    public static final Color ON_PRIMARY = new Color(0xFFFDF9);
+    /** 보조 버튼 하단 그라데이션과 비활성 바탕. */
+    public static final Color BTN_BOTTOM = new Color(0xF7F4EE);
+    public static final Color BTN_DISABLED = new Color(0xEFECE4);
+    /** 통계 행, 칩, 잠긴 카드의 차분한 보조 표면. */
+    public static final Color SURFACE_MUTED = new Color(0xF2EEE6);
+    /** 월간 요약 상단 띠. */
+    public static final Color MONTH_BAND = new Color(0xECEFF4);
+    /** 통계 추이 차트 막대와 선. */
+    public static final Color CHART_BAR_TOP = new Color(0xB7D5C4);
+    public static final Color CHART_BAR_BOTTOM = new Color(0x8BBFA3);
+    public static final Color CHART_LINE = new Color(0x2D6A4F);
+    /** 차트와 시간표의 옅은 격자선. */
+    public static final Color GRID_LINE = new Color(0xF2EEE6);
+    /** 시간표 자정 아래 다음 날 음영. */
+    public static final Color NIGHT_TINT = new Color(0x2D, 0x26, 0x1C, 12);
+    /** 키보드 초점 고리. */
+    public static final Color FOCUS_RING = new Color(0x3B, 0x82, 0x66, 115);
+    /** 마감·오류·긴급 표시. */
+    public static final Color DANGER = new Color(0xC24135);
+    /** 사이드바 항목 호버 바탕. */
+    public static final Color NAV_HOVER = new Color(0xF2, 0xEE, 0xE6, 255);
+
     public static final int CARD_RADIUS = 18;
     public static final int BUTTON_RADIUS = 22;
     public static final int IMAGE_RADIUS = 16;
