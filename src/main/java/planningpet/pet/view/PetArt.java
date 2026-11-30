@@ -85,10 +85,23 @@ public final class PetArt {
     }
 
     /**
-     * 펫 칩과 작은 자리에 쓰는 얼굴(머리만). (cx, cy)는 얼굴 가운데, size는 얼굴 폭이다. 작게 그릴수록 선을 굵게 둔다. 입은 머리
-     * 장신구도 그리고 목걸이는 그리지 않는다.
+     * 작은 자리에 쓰는 얼굴(머리만). (cx, cy)는 얼굴 가운데, size는 얼굴 폭이다. 작게 그릴수록 선을 굵게 둔다. 입은 머리 장신구도
+     * 그리고 목 둘레는 그리지 않는다(로고).
      */
     public static void drawFace(Graphics2D g0, PetKind kind, Collection<WearId> wear, double cx, double cy, double size) {
+        paintHead(g0, kind, wear, cx, cy, size, false);
+    }
+
+    /**
+     * 얼굴과 턱 아래 목 둘레(목걸이, 스카프, 망토 고리, D-120). 자리와 크기는 drawFace와 같다. 목 둘레는 머리 가운데 아래 78,
+     * 반폭 58에 먼저 그리고 머리가 위를 덮는다. 앉은 몸(68)보다 10 내려 띠가 턱에 다 가리지 않는다. 펫 칩과 펫 탭이 쓴다(docs/porting/pet-art.md 8절).
+     */
+    public static void drawBust(Graphics2D g0, PetKind kind, Collection<WearId> wear, double cx, double cy, double size) {
+        paintHead(g0, kind, wear, cx, cy, size, true);
+    }
+
+    private static void paintHead(Graphics2D g0, PetKind kind, Collection<WearId> wear, double cx, double cy, double size,
+            boolean neck) {
         Graphics2D g = (Graphics2D) g0.create();
         PetPaintBase.hints(g);
         g.translate(cx, cy);
@@ -96,16 +109,22 @@ public final class PetArt {
         g.scale(k, k);
         PetPaintHead p = new PetPaintHead(g, kind, worn(wear), 0);
         p.line = size < 48 ? 9f : size < 90 ? 7.5f : PetPaintBase.LINE;
+        if (neck) {
+            p.neckWear(0, 78, 58);
+        }
         p.head(0, 0, 0);
         g.dispose();
     }
 
-    /** 펫 탭과 펫 칩의 얼굴 그림: 96x96 투명 그림에 폭 0.82배의 얼굴을 가운데, 위에서 0.56 자리에 그린다. 머리 장신구는 그리고 목걸이는 그리지 않는다. */
+    /**
+     * 펫 탭과 펫 칩의 얼굴 그림: 96x96 투명 그림에 폭 0.82배의 얼굴과 목 둘레(drawBust)를 가운데, 위에서 0.48 자리에 그린다. 목
+     * 둘레가 그림 안에 들도록 프로토타입의 0.56에서 올렸다(D-120).
+     */
     public static BufferedImage face(PetKind kind, Collection<WearId> wear) {
         int n = 96;
         BufferedImage im = new BufferedImage(n, n, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = im.createGraphics();
-        drawFace(g, kind, wear, n / 2.0, n * 0.56, n * 0.82);
+        drawBust(g, kind, wear, n / 2.0, n * 0.48, n * 0.82);
         g.dispose();
         return im;
     }
