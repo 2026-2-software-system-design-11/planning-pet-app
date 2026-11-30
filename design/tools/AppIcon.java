@@ -1,20 +1,17 @@
-import java.awt.Color;
 import java.awt.GradientPaint;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
-import java.awt.image.ConvolveOp;
-import java.awt.image.Kernel;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
-import java.util.Arrays;
 import javax.imageio.ImageIO;
 import planningpet.common.view.Theme;
 import planningpet.pet.view.PetArt;
+import planningpet.pet.view.PetIcon;
 
 /**
  * 설치 아이콘(#705): 민트 판 위에 사이드바 로고와 같은 고양이 얼굴(PetArt.drawLogo)을 창 없이 그린다. 쓰는 법은 app-icon.sh.
@@ -61,7 +58,7 @@ public final class AppIcon {
         Graphics2D g = im.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         if (!small) {
-            g.drawImage(shadow(plate, n), 0, 0, null);
+            g.drawImage(PetIcon.shadow(plate, n), 0, 0, null);
         }
         g.setPaint(new GradientPaint(0, (float) margin, Theme.MINT_TOP, 0, (float) (margin + side), Theme.MINT_DEEP));
         g.fill(plate);
@@ -69,20 +66,5 @@ public final class AppIcon {
         PetArt.drawLogo(g, n / 2.0 - face / 2, n / 2.0 - face / 2, face, face);
         g.dispose();
         return im;
-    }
-
-    /** 판 아래로 퍼지는 그림자: INK 알파 77(0.30)의 판을 n의 12/1024만큼 내리고 반지름 14/1024 상자 흐림을 건다. */
-    static BufferedImage shadow(RoundRectangle2D plate, int n) {
-        BufferedImage s = new BufferedImage(n, n, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = s.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setColor(new Color(Theme.INK.getRed(), Theme.INK.getGreen(), Theme.INK.getBlue(), 77));
-        g.translate(0, n * 12 / 1024.0);
-        g.fill(plate);
-        g.dispose();
-        int w = 2 * Math.max(1, (int) Math.round(n * 14 / 1024.0)) + 1;
-        float[] k = new float[w * w];
-        Arrays.fill(k, 1f / k.length);
-        return new ConvolveOp(new Kernel(w, w, k), ConvolveOp.EDGE_NO_OP, null).filter(s, null);
     }
 }
