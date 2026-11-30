@@ -15,14 +15,14 @@
 ### 1. 따라 할 단계
 
 1. 저장소 맨 위 폴더에서 `./gradlew build`를 친다. 버전을 두어도 `build/libs/planning-pet-app.jar`가 생긴다.
-2. macOS에서 `./gradlew installer`를 치면 `build/installer/PlanningPet-1.0.0.dmg`가, Windows에서 `gradlew.bat installer`를 치면 `build/installer/PlanningPet-1.0.0.msi`가 생긴다. 둘 다 Java를 품는다. Windows는 WiX Toolset 3이 깔려 있어야 한다.
+2. macOS에서 `./gradlew installer`를 치면 `build/installer/PlanningPet-1.0.1.dmg`가, Windows에서 `gradlew.bat installer`를 치면 `build/installer/PlanningPet-1.0.1.msi`가 생긴다. 둘 다 Java를 품는다. Windows는 WiX Toolset 3이 깔려 있어야 한다.
 3. `-PinstallerType=app-image`를 붙이면 설치 파일 대신 앱 폴더(macOS `build/installer/PlanningPet.app`)만 만든다. DMG를 만들 때 jpackage가 Finder로 디스크 창을 배치한다고 알려져 있어, 화면을 쓰는 중인 컴퓨터에서는 이 길로 본다.
 4. Linux에서 `./gradlew installer`를 치면 "설치 파일은 macOS와 Windows에서만 만든다(D-114)"를 보이고 멈춘다.
 5. GitHub의 Actions 탭에서 "Release" 워크플로를 수동으로 돌리면(또는 `build.gradle`, `release.yml`, `src/package/`를 바꾼 PR, main push) JAR, DMG, MSI가 그 실행의 산출물로 남는다. PR과 수동 실행에서는 릴리스, 태그, 초안을 만들지 않는다. main push에서만 R-b의 upload job이 초안을 만들어 올린다.
 
 ### 2. 정한 것과 그 까닭
 
-- **버전은 `build.gradle`의 `version` 한 곳이다.** jpackage `--app-version`이 이 값을 쓰고, 테스트 JVM이 시스템 속성 `planningpet.version`으로 받아 설정 화면의 `SettingsScreen.VERSION`과 같은지 본다(E-REL-6). 첫 릴리스 버전은 1.0.0이다. 05 설정 그림은 0.1.0이었지만 macOS jpackage가 첫 수가 0인 버전을 받지 않는다고 알려져 있어(E-REL-5) 이 단위가 1.0.0으로 정하고 05 그림과 [settings.md](settings.md)를 먼저 고쳤다.
+- **버전은 `build.gradle`의 `version` 한 곳이다.** jpackage `--app-version`이 이 값을 쓰고, 테스트 JVM이 시스템 속성 `planningpet.version`으로 받아 설정 화면의 `SettingsScreen.VERSION`과 같은지 본다(E-REL-6). 첫 릴리스 버전은 1.0.0이다. 05 설정 그림은 0.1.0이었지만 macOS jpackage가 첫 수가 0인 버전을 받지 않는다고 알려져 있어(E-REL-5) 이 단위가 1.0.0으로 정하고 05 그림과 [settings.md](settings.md)를 먼저 고쳤다. 지금 버전은 1.0.1이다. 펫 얼굴 설치 아이콘(D-115)을 main의 릴리스 초안에 담으려고, 공개하지 않은 v1.0.0 초안을 지우지 않고 버전을 올렸다(#708, D-116, E-REL-9).
 - **JAR 이름은 버전을 두어도 `planning-pet-app.jar`다.** `version`을 두면 Gradle이 이름에 버전을 붙여 [build.md](build.md), [tray.md](tray.md), README의 `java -jar` 명령이 틀어진다.
 - **플러그인 없이 툴체인 JDK의 `jpackage`를 `Exec` 작업으로 부른다.** D-114의 "외부 의존성이 늘지 않고"다. `--add-modules`를 두지 않아 jpackage 기본 모듈 묶음으로 Java를 품는다. 명세에 크기 요구가 없어 줄이지 않는다.
 - **macOS 묶음 식별자는 `com.planningpet.app`이다.** 컴퓨터 켤 때 실행의 LaunchAgent `Label`([settings.md](settings.md) S10a)과 같고 화면에 보이지 않는다.
@@ -58,8 +58,8 @@ Windows 러너는 WiX 3.14가 깔려 있다고 알려진 `windows-2022`로 두�
 | E-REL-3 | Linux | `./gradlew installer` | 없음 | 글을 보이고 멈춤, 설치 파일 없음(코드를 읽어 확인, 4절) |
 | E-REL-4 | 이 Mac의 앱 폴더 | `-PinstallerType=app-image` | 없음 | Finder 창 없이 `build/installer/PlanningPet.app`, 186MB(5절) |
 | E-REL-5 | 첫 수가 0인 버전을 macOS jpackage에 넘김 | `--app-version 0.1.0` | 없음 | 이 Mac에서 거절됨(5절). 버전이 1.0.0이라 기록만 한다 |
-| E-REL-6 | 설정 화면 버전과 Gradle 버전 | `version` 1.0.0 | 없음 | `SettingsScreen.VERSION`과 같음(`SettingsScreenTest`) |
-| E-REL-7 | 버전을 둔 JAR 이름 | `version` 1.0.0 | 없음 | `build/libs/planning-pet-app.jar` |
+| E-REL-6 | 설정 화면 버전과 Gradle 버전 | `version` 1.0.1 | 없음 | `SettingsScreen.VERSION`과 같음(`SettingsScreenTest`) |
+| E-REL-7 | 버전을 둔 JAR 이름 | `version` 1.0.1 | 없음 | `build/libs/planning-pet-app.jar` |
 
 ### 4. 검사하지 못한 것
 
@@ -134,7 +134,7 @@ Intel Mac(Q4)은 정해지지 않아 matrix를 바꾸지 않았다. macos-latest
 |---|---|---|---|---|
 | E-REL-8 | PR과 수동 실행 | `pull_request`, `workflow_dispatch` | 없음 | upload job은 건너뜀. PR은 #685의 Release 실행 46230819882에서 "skipped", 수동 실행은 코드로만 봄(4절) |
 | E-REL-9 | 같은 버전의 릴리스(초안 포함)가 이미 있음 | 목록에 `v1.0.0` | 없음 | "v1.0.0 릴리스가 이미 있습니다. 버전을 올린 뒤 다시 릴리스하세요."로 멈추고 만들지 않음 |
-| E-REL-10 | 올리는 파일 셋 | 버전 1.0.0 | 없음 | `planning-pet-app.jar`, `PlanningPet-1.0.0.dmg`, `PlanningPet-1.0.0.msi`. 하나라도 없으면 만들기 전에 멈춤 |
+| E-REL-10 | 올리는 파일 셋 | 버전 1.0.1 | 없음 | `planning-pet-app.jar`, `PlanningPet-1.0.1.dmg`, `PlanningPet-1.0.1.msi`. 하나라도 없으면 만들기 전에 멈춤 |
 
 ### 4. 검사하지 못한 것
 
