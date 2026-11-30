@@ -31,7 +31,7 @@ public final class Tray {
     /** 창을 보이고 앞으로 가져온다. Main이 넣는다. */
     private final Runnable front;
     private final Timer timer;
-    /** 운영체제 알림(제목, 내용). 트레이 아이콘을 달면 그 아이콘의 알림이 된다. 검사가 바꿔 끼운다. */
+    /** 운영체제 알림(제목, 내용). 트레이 아이콘을 달면 그 아이콘의 알림(정보 그림 없는 NONE, D-121)이 된다. 검사가 바꿔 끼운다. */
     BiConsumer<String, String> notify = (title, text) -> { };
     /** 마지막으로 띄운 일정 시작 알림의 할 일 날짜. 그 뒤 첫 사건을 알림 누르기로 본다. */
     private LocalDate alerted;
@@ -103,7 +103,7 @@ public final class Tray {
         } catch (AWTException e) {
             return false;
         }
-        notify = (title, text) -> icon.displayMessage(title, text, TrayIcon.MessageType.INFO);
+        notify = (title, text) -> icon.displayMessage(title, text, TrayIcon.MessageType.NONE);
         return true;
     }
 
