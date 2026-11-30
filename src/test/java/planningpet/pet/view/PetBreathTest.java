@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Rectangle;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import planningpet.app.controller.AppController;
@@ -67,6 +68,25 @@ class PetBreathTest {
             m.tick();
             assertEquals(List.of(1.3, 1.3), List.of(panel.portraitBreath.t(), dialog.screen.breath.t()));
             assertEquals(List.of(dialog.screen.stage), d.who());
+        }
+    }
+
+    /** BR-5: 움직임 줄이기이면 데려오기 창의 펫은 시계를 만들지 않아 튀지도 숨쉬지도 않는다(motion-spec 9.2절). 고르기 창(PickCard)은 그대로다. */
+    @Test
+    void br5ReducedAdoptStill() {
+        AppController app = new AppController(data, new MemoryStore(), e -> { });
+        PetScreen panel = new PetScreen(data, app, new PetController(data, app));
+        List<AdoptDialog> opened = new ArrayList<>();
+        panel.showAdopt = (d, pane) -> opened.add(d);
+        panel.openAdopt();
+        panel.motion(new Motion(() -> now[0], true));
+        panel.openAdopt();
+        AdoptDialog.Stage s = opened.get(1).stage;
+        s.addNotify();
+        try {
+            assertEquals(List.of(false, true, true, 0.0, 99.0), List.of(opened.get(0).stage.still, s.still, s.clock == null, s.t, s.since));
+        } finally {
+            s.removeNotify();
         }
     }
 }

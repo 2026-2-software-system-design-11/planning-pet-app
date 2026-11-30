@@ -87,6 +87,8 @@ public final class PetScreen extends JPanel {
     /** 흰 카드(모서리 14) 안 초상 104와 발자국, 이름, 작은 종류, 레벨, 경험치 글과 막대(05 나의 방, 06 10번). */
     final Card whoCard = new Card(new BorderLayout(), 14);
     final JComponent portrait = portrait();
+    /** 앱의 움직임 시계. 넘기지 않았으면 null이다. */
+    private Motion motion;
     /** 초상의 숨쉬기(design-system.md 11절). 다시 그리는 곳은 펫 둘레다. */
     final Breath portraitBreath = new Breath(portrait, () -> Breath.around(portrait.getWidth() / 2.0, portrait.getHeight() - 4,
             Math.min(portrait.getWidth(), portrait.getHeight() - 4)));
@@ -161,8 +163,9 @@ public final class PetScreen extends JPanel {
         refresh();
     }
 
-    /** 방의 펫과 초상이 앱의 Motion 시계로 숨쉰다(design-system.md 11절). */
+    /** 방의 펫과 초상이 앱의 Motion 시계로 숨쉰다(design-system.md 11절). 데려오기 창은 움직임 줄이기를 따른다. */
     public void motion(Motion m) {
+        motion = m;
         room.motion(m);
         portraitBreath.use(m);
     }
@@ -365,7 +368,7 @@ public final class PetScreen extends JPanel {
         if (kind == null) {
             return;
         }
-        AdoptDialog d = new AdoptDialog(kind);
+        AdoptDialog d = new AdoptDialog(kind, motion != null && motion.reduced());
         JOptionPane pane;
         do {
             pane = d.pane();
