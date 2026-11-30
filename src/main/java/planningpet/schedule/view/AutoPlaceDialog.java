@@ -6,8 +6,11 @@ import java.awt.Dialog;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GraphicsConfiguration;
 import java.awt.GridLayout;
+import java.awt.Insets;
 import java.awt.RenderingHints;
+import java.awt.Toolkit;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -64,6 +67,7 @@ public final class AutoPlaceDialog {
     /** "놓지 못한 일" 칸. 놓지 못한 일이 없으면 null이다. */
     final JPanel missed;
     private final JPanel panel = new JPanel(new BorderLayout(0, Theme.GAP));
+    private final JScrollPane scroll;
     private final Placement placement;
     /** 창 닫기. 창을 만들면 그 창을 닫는다. */
     Runnable close = () -> { };
@@ -97,7 +101,7 @@ public final class AutoPlaceDialog {
         table = new JTable(model);
         table.getTableHeader().setReorderingAllowed(false);
         look(table);
-        JScrollPane scroll = new JScrollPane(table);
+        scroll = new JScrollPane(table);
         scroll.setColumnHeaderView(table.getTableHeader());
         scroll.setBorder(BorderFactory.createEmptyBorder());
         scroll.setOpaque(false);
@@ -249,8 +253,25 @@ public final class AutoPlaceDialog {
         d.setContentPane(panel);
         close = d::dispose;
         d.pack();
+        GraphicsConfiguration gc = d.getGraphicsConfiguration();
+        Insets screen = Toolkit.getDefaultToolkit().getScreenInsets(gc);
+        Insets frame = d.getInsets();
+        fit(gc.getBounds().height - screen.top - screen.bottom - frame.top - frame.bottom);
+        d.pack();
         d.setLocationRelativeTo(root);
         return d;
+    }
+
+    /**
+     * 창 내용의 바라는 높이가 room을 넘으면 넘는 만큼 표 스크롤 판을 줄인다(머리 줄은 남긴다). 넘치는 줄은 표의 스크롤로 보여 단추 줄이 화면
+     * 안에 남는다(디자인 시스템 10절, auto-place-dialog.md E-APD-11). room은 창이 뜨는 화면의 쓸 수 있는 높이에서 창 틀을 뺀 값이다.
+     */
+    void fit(int room) {
+        int over = panel.getPreferredSize().height - room;
+        if (over > 0) {
+            Dimension z = scroll.getPreferredSize();
+            scroll.setPreferredSize(new Dimension(z.width, Math.max(HEAD_ROW, z.height - over)));
+        }
     }
 
     private static String day(LocalDate d) {

@@ -10,6 +10,7 @@ import static planningpet.schedule.model.Tasks.task;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.HeadlessException;
+import java.awt.Rectangle;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -17,6 +18,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -30,6 +32,7 @@ import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
 import planningpet.common.view.Card;
 import planningpet.common.view.RoundButtonUI;
+import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
 import planningpet.schedule.controller.TaskController;
@@ -179,6 +182,23 @@ class AutoPlaceDialogTest {
                 List.of(a.head.getFont(), a.head.getIcon() != null, a.table.getRowHeight(), a.table.getShowVerticalLines(), a.table.getGridColor(),
                         a.table.getSelectionBackground(), head.getFont(), head.getForeground(),
                         a.apply.getClientProperty(RoundButtonUI.PRIMARY)));
+    }
+
+    /**
+     * E-APD-11(QA D1): 창 내용이 화면의 쓸 수 있는 높이 768보다 길면 표만 줄여 그 안에 들고 단추 줄이 보인다. 넘치는 줄은 표에 남아 스크롤로
+     * 보인다. 들어가는 창은 그대로다.
+     */
+    @Test
+    void eApd11FitsScreen() {
+        AutoPlaceDialog many = open("2026-11-18T10:00", d(16), IntStream.range(0, 30).mapToObj(i -> task("일" + i, d(18 + i % 5)).task()).toArray(Task[]::new));
+        AutoPlaceDialog one = open("2026-11-18T10:00", d(16), task("빨래", d(18)).task());
+        many.fit(768);
+        one.fit(768);
+        JComponent c = many.content();
+        Snap.layOut(c, c.getPreferredSize().width, c.getPreferredSize().height);
+        Rectangle apply = SwingUtilities.convertRectangle(many.apply.getParent(), many.apply.getBounds(), c);
+        assertEquals(List.of(30, true, true, new Dimension(560, 68)), List.of(many.table.getRowCount(), c.getHeight() <= 768,
+                apply.height > 0 && apply.y + apply.height <= c.getHeight(), SwingUtilities.getAncestorOfClass(JScrollPane.class, one.table).getPreferredSize()));
     }
 
     /** 창은 창 없이 만들 수 없다(E-APD-9). */
