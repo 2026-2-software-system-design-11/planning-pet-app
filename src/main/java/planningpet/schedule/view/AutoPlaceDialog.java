@@ -22,6 +22,7 @@ import javax.swing.table.DefaultTableModel;
 import planningpet.app.model.AppData;
 import planningpet.common.model.AppDay;
 import planningpet.common.model.Rules;
+import planningpet.common.view.AppIcon;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.schedule.controller.TaskController;
@@ -156,7 +157,7 @@ public final class AutoPlaceDialog {
      * 않는다(계획 4절 Q12). headless 검사는 창을 만들 수 없다.
      */
     public JDialog dialog(JComponent root) {
-        JDialog d = new JDialog(SwingUtilities.getWindowAncestor(root), "자동 배치 결과", Dialog.ModalityType.APPLICATION_MODAL);
+        JDialog d = AppIcon.on(new JDialog(SwingUtilities.getWindowAncestor(root), "자동 배치 결과", Dialog.ModalityType.APPLICATION_MODAL));
         d.setContentPane(panel);
         close = d::dispose;
         d.pack();

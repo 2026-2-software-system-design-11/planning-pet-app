@@ -27,6 +27,7 @@ import javax.swing.JPanel;
 import javax.swing.JRootPane;
 import javax.swing.SwingConstants;
 import planningpet.app.model.AppData;
+import planningpet.common.view.AppIcon;
 import planningpet.common.view.Card;
 import planningpet.common.view.Icons;
 import planningpet.common.view.RoundButtonUI;
@@ -130,7 +131,7 @@ public final class PickDialog {
      * 닫은 뒤 앱을 끝내는 일은 Main이 한다. headless 검사는 창을 만들 수 없어 into와 onClose를 검사한다.
      */
     public JDialog dialog(Runnable closed) {
-        JDialog d = new JDialog((Frame) null, TITLE, true);
+        JDialog d = AppIcon.on(new JDialog((Frame) null, TITLE, true));
         into(d.getRootPane());
         d.addWindowListener(onClose(closed));
         d.pack();

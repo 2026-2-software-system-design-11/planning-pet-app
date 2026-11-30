@@ -1,5 +1,6 @@
 package planningpet.common.view;
 
+import java.awt.Component;
 import java.awt.Graphics2D;
 import java.awt.Image;
 import java.awt.Window;
@@ -8,10 +9,12 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.function.IntFunction;
 import java.util.stream.Stream;
+import javax.swing.JDialog;
+import javax.swing.JOptionPane;
 
 /**
- * 앱이 띄우는 창의 아이콘을 한 곳에서 정한다(D-47, D-115, D-121, #714). 운영체제는 목록에서 화면 배율에 맞는 크기를 골라
- * Windows 제목 줄에 작은 크기, 작업 표시줄과 Alt+Tab에 큰 크기를 쓴다.
+ * 앱이 띄우는 창의 아이콘을 한 곳에서 정한다(D-47, D-115, D-121, #714). 창을 만드는 문장은 모두 이 클래스를 거친다(AppIconTest가
+ * 소스를 본다). 운영체제는 목록에서 화면 배율에 맞는 크기를 골라 Windows 제목 줄에 작은 크기, 작업 표시줄과 Alt+Tab에 큰 크기를 쓴다.
  */
 public final class AppIcon {
     /** 발자국을 그리는 작은 크기(Windows 제목 줄, 배율 100~150%). */
@@ -47,5 +50,10 @@ public final class AppIcon {
     public static <W extends Window> W on(W window) {
         window.setIconImages(images);
         return window;
+    }
+
+    /** pane을 담은 대화 창(JOptionPane.createDialog)에 아이콘을 달아 돌려준다. */
+    public static JDialog dialog(JOptionPane pane, Component parent, String title) {
+        return on(pane.createDialog(parent, title));
     }
 }

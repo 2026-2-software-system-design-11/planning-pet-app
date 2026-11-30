@@ -426,7 +426,7 @@ public final class AppWindow {
 
     /** 저장 실패 창(05 그 밖의 창과 알림). */
     public static void saveFailed(String text) {
-        savePane(text).createDialog(null, SAVE_FAILED).setVisible(true);
+        AppIcon.dialog(savePane(text), null, SAVE_FAILED).setVisible(true);
     }
 
     /** 저장 실패 창 내용. */

@@ -33,6 +33,7 @@ import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
 import planningpet.app.model.AppData;
+import planningpet.common.view.AppIcon;
 import planningpet.common.view.Bar;
 import planningpet.common.view.Card;
 import planningpet.common.view.CircleButton;
@@ -143,7 +144,7 @@ final class CharacterScreen extends JPanel {
     static final String LEAVE = "꾸미기";
     /** 제목과 내용으로 물음 창을 띄우고 고른 단추의 번호를 돌려준다(창을 닫으면 -1). 검사가 바꿔 끼운다. */
     ToIntBiFunction<String, JOptionPane> ask = (title, pane) -> {
-        JDialog dialog = pane.createDialog(this, title);
+        JDialog dialog = AppIcon.dialog(pane, this, title);
         pane.selectInitialValue();
         dialog.setVisible(true);
         dialog.dispose();
