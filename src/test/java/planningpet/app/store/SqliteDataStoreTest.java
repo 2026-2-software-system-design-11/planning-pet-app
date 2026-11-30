@@ -36,9 +36,6 @@ import planningpet.schedule.model.TaskDraft;
 class SqliteDataStoreTest {
     private static final ZoneId ZONE = ZoneId.systemDefault();
     private static final Clock CLOCK = Clock.fixed(LocalDateTime.parse("2026-11-18T10:00").atZone(ZONE).toInstant(), ZONE);
-    /** 검사만 쓰는 형식 2. app 표에 처음 값이 calm인 열 mood를 더한다. */
-    private static final List<Schema.Step> TO_2 =
-            List.of(db -> db.createStatement().execute("ALTER TABLE app ADD COLUMN mood TEXT NOT NULL DEFAULT 'calm'"));
     @TempDir
     Path folder;
 
@@ -178,22 +175,21 @@ class SqliteDataStoreTest {
 
     @Test
     void T_STORE_7_olderVersionUpgradesWithCopy() throws Exception {
+        byte[] v1 = v1File();
         AppData data = Filled.data(CLOCK);
-        store().save(data);
-        byte[] v1 = Files.readAllBytes(file());
+        data.setReduceMotion(false); // 형식 2에 생긴 값은 06 처음 값으로 채운다(D-122).
         for (int i = 0; i < 2; i++) {
-            assertEquals(Filled.values(data), Filled.values(new SqliteDataStore(folder, CLOCK, TO_2).load().data()));
+            assertEquals(Filled.values(data), Filled.values(reload()));
         }
-        assertEquals("2 calm", value("SELECT (SELECT user_version FROM pragma_user_version) || ' ' || mood FROM app"));
+        assertEquals("2 0", value("SELECT (SELECT user_version FROM pragma_user_version) || ' ' || reduce_motion FROM app"));
         assertArrayEquals(v1, Files.readAllBytes(copyV1()));
     }
 
     @Test
     void E_STORE_11_failedUpgradeUntouched() throws Exception {
-        store().save(Filled.data(CLOCK));
-        byte[] v1 = Files.readAllBytes(file());
+        byte[] v1 = v1File();
         List<Schema.Step> fails = List.of(db -> {
-            TO_2.get(0).apply(db);
+            Schema.STEPS.get(0).apply(db);
             throw new SQLException("검사가 낸 실패");
         });
         assertEquals(LoadResult.unreadable(LoadResult.Reason.UPGRADE_FAILED),
@@ -203,11 +199,19 @@ class SqliteDataStoreTest {
     }
 
     @Test
-    void E_STORE_12_copyNotOverwritten() throws IOException {
-        store().save(Filled.data(CLOCK));
+    void E_STORE_12_copyNotOverwritten() throws Exception {
+        v1File();
         Files.writeString(copyV1(), "옛 사본");
-        assertEquals(LoadResult.Status.LOADED, new SqliteDataStore(folder, CLOCK, TO_2).load().status());
+        assertEquals(LoadResult.Status.LOADED, store().load().status());
         assertEquals("옛 사본", Files.readString(copyV1()));
+    }
+
+    /** 모든 값을 채운 데이터를 형식 1 파일(app 표에 reduce_motion이 없음)로 저장하고 그 바이트를 돌려준다. */
+    private byte[] v1File() throws Exception {
+        store().save(Filled.data(CLOCK));
+        sql("ALTER TABLE app DROP COLUMN reduce_motion");
+        sql("PRAGMA user_version = 1");
+        return Files.readAllBytes(file());
     }
 
     private Path copyV1() {
