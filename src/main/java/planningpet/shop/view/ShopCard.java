@@ -106,7 +106,7 @@ public final class ShopCard extends JToggleButton {
             int b = 22;
             int bx = x + w - b + 6;
             int by = y - 6;
-            g.setColor(Color.WHITE);
+            g.setColor(Theme.CARD_TOP);
             g.fillOval(bx - 2, by - 2, b + 4, b + 4);
             Icons.draw(g, Icons.Kind.CHECK, bx, by, b, Theme.MINT_DEEP);
         }

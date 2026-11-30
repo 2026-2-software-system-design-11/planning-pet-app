@@ -13,7 +13,7 @@ class CardTest {
     @Test
     void eCard1UsualSize() throws IOException {
         Card card = new Card(new FlowLayout());
-        assertEquals(new Insets(14, 16, 18, 16), card.getInsets());
+        assertEquals(new Insets(14, 16, 16, 16), card.getInsets());
         assertFalse(card.isOpaque());
         Snap.assertLooksLikePrototype("card-200x100", card, 200, 100);
         Snap.assertLooksLikePrototype("card-1000x700", new Card(new FlowLayout()), 1000, 700);

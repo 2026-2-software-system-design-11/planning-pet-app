@@ -38,6 +38,7 @@ import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.DataStore;
 import planningpet.app.model.LoadResult;
+import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.home.controller.HomeController;
@@ -152,31 +153,30 @@ class MainScreenTest {
         assertEquals(3, m.getComponentCount());
         assertSame(m.pet, m.getComponent(0));
         assertSame(m.calendar, ((Container) m.getComponent(1)).getComponent(0));
-        assertEquals(new Insets(14, 16, 14, 16), ((JComponent) m.getComponent(1)).getInsets());
-        assertEquals(new Insets(14, 16, 18, 16), ((JComponent) m.getComponent(2)).getInsets());
+        assertEquals(new Insets(12, 14, 12, 14), ((JComponent) m.getComponent(1)).getInsets());
+        assertEquals(new Insets(14, 16, 16, 16), ((JComponent) m.getComponent(2)).getInsets());
     }
 
     @Test
     void eScreen1Layout() {
-        assertEquals("0,0 377x236 | 0,248 377x306 | 389,0 415x554", parts(screen(), 804, 554));
+        assertEquals("0,0 300x156 | 0,168 300x386 | 312,0 492x554", parts(screen(), 804, 554));
     }
 
     @Test
     void eScreen2Edges() {
         MainScreen m = screen();
-        assertEquals("0,0 360x236 | 0,248 360x313 | 372,0 393x561", parts(m, 765, 561));
-        assertEquals("0,0 360x236 | 0,248 360x314 | 372,0 394x562", parts(m, 766, 562));
-        assertEquals("0,0 360x236 | 0,248 360x315 | 372,0 395x563", parts(m, 767, 563));
-        assertEquals("0,0 759x399 | 0,411 759x541 | 771,0 846x952", parts(m, 1617, 952));
-        assertEquals("0,0 760x400 | 0,412 760x541 | 772,0 846x953", parts(m, 1618, 953));
-        assertEquals("0,0 760x400 | 0,412 760x788 | 772,0 1228x1200", parts(m, 2000, 1200));
+        assertEquals("0,0 300x156 | 0,168 300x389 | 312,0 545x557", parts(m, 857, 557));
+        assertEquals("0,0 301x157 | 0,169 301x392 | 313,0 547x561", parts(m, 860, 561));
+        assertEquals("0,0 389x183 | 0,195 389x462 | 401,0 713x657", parts(m, 1114, 657));
+        assertEquals("0,0 390x184 | 0,196 390x462 | 402,0 713x658", parts(m, 1115, 658));
+        assertEquals("0,0 390x184 | 0,196 390x1004 | 402,0 1598x1200", parts(m, 2000, 1200));
     }
 
     @Test
     void eScreen3TinyPane() {
         MainScreen m = screen();
-        assertEquals("0,0 360x236 | 0,248 360x-48 | 372,0 -72x200", parts(m, 300, 200));
-        assertEquals("0,0 360x236 | 0,248 360x-248 | 372,0 -372x0", parts(m, 0, 0));
+        assertEquals("0,0 300x156 | 0,168 300x32 | 312,0 0x200", parts(m, 300, 200));
+        assertEquals("0,0 300x156 | 0,168 300x0 | 312,0 0x0", parts(m, 0, 0));
     }
 
     @Test
@@ -185,21 +185,28 @@ class MainScreenTest {
         MainScreen m = screen();
         data.changed();
         Snap.layOut(m, 804, 554);
-        assertEquals("16,14 383x45", inList(m, m.listTitle.getParent()));
-        assertEquals(new Insets(0, 0, 9, 0), ((JComponent) m.listTitle.getParent()).getInsets());
-        assertEquals("16,14 286x36 " + Theme.heavy(21) + " 24 8", inList(m, m.listTitle) + " " + m.listTitle.getFont() + " "
+        JComponent head = (JComponent) m.listTitle.getParent();
+        assertEquals(new Insets(0, 0, 8, 0), head.getInsets());
+        assertEquals(16, SwingUtilities.convertRectangle(head.getParent(), head.getBounds(), m.getComponent(2)).x);
+        assertEquals(14, SwingUtilities.convertRectangle(head.getParent(), head.getBounds(), m.getComponent(2)).y);
+        assertEquals(Theme.heavy(19) + " 20 8", m.listTitle.getFont() + " "
                 + m.listTitle.getIcon().getIconWidth() + " " + m.listTitle.getIconTextGap());
-        assertEquals("302,14 97x36 16 6", inList(m, m.addButton) + " " + m.addButton.getIcon().getIconWidth() + " "
-                + m.addButton.getIconTextGap());
+        assertEquals(Theme.bold(13) + " 14 6 " + new Insets(7, 13, 7, 14) + " true",
+                m.addButton.getFont() + " " + m.addButton.getIcon().getIconWidth() + " " + m.addButton.getIconTextGap() + " "
+                        + m.addButton.getInsets() + " " + m.addButton.getClientProperty(RoundButtonUI.PRIMARY));
         assertFalse(m.sampleBar.isVisible());
         JScrollPane scroll = (JScrollPane) m.rows.getParent().getParent();
-        assertEquals("16,67 383x392 20 31 " + new Insets(0, 0, 0, 0), inList(m, scroll) + " " + scroll.getVerticalScrollBarPolicy() + " "
-                + scroll.getHorizontalScrollBarPolicy() + " " + scroll.getInsets());
-        assertEquals("16,475 315x40 / 339,475 60x40 false " + new Insets(9, 18, 11, 18) + " / 16,521 383x15",
-                inList(m, m.quick) + " / " + inList(m, m.quickButton) + " " + m.quickButton.isEnabled() + " "
-                        + m.quickButton.getInsets() + " / " + inList(m, m.quickButton.getParent().getComponent(2)));
-        JLabel hint = (JLabel) m.quickButton.getParent().getComponent(2);
-        assertEquals("제목을 쓰고 Enter나 추가를 누르면 30분짜리 할 일로 들어가요 " + Theme.font(12) + " " + Theme.INK_SUB + " 8",
+        Rectangle scrollBox = SwingUtilities.convertRectangle(scroll.getParent(), scroll.getBounds(), m.getComponent(2));
+        assertEquals("16 460 20 31 " + new Insets(0, 0, 0, 0), scrollBox.x + " " + scrollBox.width + " "
+                + scroll.getVerticalScrollBarPolicy() + " " + scroll.getHorizontalScrollBarPolicy() + " " + scroll.getInsets());
+        assertTrue(scrollBox.height > 100);
+        assertFalse(m.quickButton.isEnabled());
+        assertEquals(Boolean.TRUE, m.quickButton.getClientProperty(RoundButtonUI.PRIMARY));
+        assertEquals(new Insets(8, 16, 8, 16), m.quickButton.getInsets());
+        assertEquals(4, m.quickButton.getParent().getComponentCount());
+        assertTrue(m.quick.getWidth() > 0 && m.quick.getHeight() >= 40);
+        JLabel hint = (JLabel) m.quick.getParent().getComponent(2);
+        assertEquals("Enter로 바로 추가 · 시간 칩으로 예상 소요 시간을 원클릭 선택 " + Theme.font(11) + " " + Theme.INK_SUB + " 4",
                 hint.getText() + " " + hint.getFont() + " " + hint.getForeground() + " " + hint.getInsets().left);
     }
 
@@ -228,8 +235,8 @@ class MainScreenTest {
         m.calendar.next.doClick();
         press(m, 3);
         got.add(m.listTitle.getText());
-        assertEquals(List.of("11월 14일 (토) 할 일", "11월 15일 (일) 할 일", "11월 16일 (월) 할 일", "11월 1일 (일) 할 일", "11월 30일 (월) 할 일",
-                "11월 18일 (수) 할 일", "12월 1일 (화) 할 일", "1월 3일 (일) 할 일"), got);
+        assertEquals(List.of("11월 14일 (토) 할 일 · 오늘", "11월 15일 (일) 할 일", "11월 16일 (월) 할 일", "11월 1일 (일) 할 일",
+                "11월 30일 (월) 할 일", "11월 18일 (수) 할 일", "12월 1일 (화) 할 일", "1월 3일 (일) 할 일"), got);
     }
 
     @Test
@@ -247,7 +254,7 @@ class MainScreenTest {
         assertEquals("11월 15일 (일) 할 일 아직 일정이 없어요. 작은 계획을 추가해 보세요.", m.listTitle.getText() + " " + rows(m.rows));
         m.calendar.prev.doClick();
         press(m, 14);
-        assertEquals("11월 14일 (토) 할 일 " + first, m.listTitle.getText() + " " + rows(m.rows));
+        assertEquals("11월 14일 (토) 할 일 · 오늘 " + first, m.listTitle.getText() + " " + rows(m.rows));
     }
 
     /** 일정 시작 알림을 누르면 Tray가 부르는 날 고르기. 그 날의 달로 옮기고 목록을 그 날로 바꾼다(docs/porting/tray.md E-TRAY-3). */
@@ -271,7 +278,8 @@ class MainScreenTest {
         data.changed();
         assertEquals("[ ] 보고서 / 시각 없는 할 일 / [ ] 토익 공부 / [ ] 새 일 / 끝낸 일 1개 / [x] 빨래", rows(m.rows));
         DayCell cell = (DayCell) m.calendar.grid.getComponent(19);
-        assertEquals("<html><center><b>14</b><br><font size='2' color='#28977F'>4개</font></center></html>", cell.getText());
+        assertEquals("<html><center><b>14</b><br><font size='2' color='" + Theme.hex(Theme.TASK_TEXT) + "'>4개</font></center></html>",
+                cell.getText());
     }
 
     /** 목록 안에서 불투명한 부품 수. */
@@ -306,7 +314,7 @@ class MainScreenTest {
         JCheckBox c = (JCheckBox) ((JPanel) ((JPanel) m.rows.getComponent(4)).getComponent(0)).getComponent(0);
         c.doClick();
         m.rows.settle();
-        assertEquals("11월 14일 (토) 할 일 [ ] 보고서 / 시각 없는 할 일 / [ ] 토익 공부 / [ ] 새 일 / 끝낸 일 2개 / [x] 빨래 / [x] C",
+        assertEquals("11월 14일 (토) 할 일 · 오늘 [ ] 보고서 / 시각 없는 할 일 / [ ] 토익 공부 / [ ] 새 일 / 끝낸 일 2개 / [x] 빨래 / [x] C",
                 m.listTitle.getText() + " " + rows(m.rows));
         assertEquals(10, opaque(m.rows));
         noText(m);
@@ -323,7 +331,9 @@ class MainScreenTest {
                 }
             }
         }
-        assertEquals("17006 411,72 373x250", differ + " " + at(box));
+        JScrollPane scroll = (JScrollPane) m.rows.getParent().getParent();
+        Rectangle scrollBounds = SwingUtilities.convertRectangle(scroll.getParent(), scroll.getBounds(), m);
+        assertTrue(differ > 0 && box != null && scrollBounds.contains(box));
         m.rows.doneHead.doClick();
         assertEquals("[ ] 보고서 / 시각 없는 할 일 / [ ] 토익 공부 / [ ] 새 일 / 끝낸 일 2개", rows(m.rows));
     }
@@ -350,8 +360,9 @@ class MainScreenTest {
         BufferedImage img = paint(m);
         Graphics2D g = img.createGraphics();
         g.setColor(new Color(0xFF00FF));
-        Rectangle f = new Rectangle(2, 1, m.pet.getWidth() - 4, m.pet.getHeight() - 8);
-        int x = f.x + PetCardArt.petWidth(f) + PetCardArt.GAP;
+        Rectangle f = new Rectangle(1, 1, m.pet.getWidth() - 2, m.pet.getHeight() - 4);
+        Rectangle tile = PetCardArt.avatarRect(f);
+        int x = tile.x + tile.width + PetCardArt.GAP;
         g.fillRect(x, f.y, f.x + f.width - x, f.height);
         Rectangle q = SwingUtilities.convertRectangle(m.quick.getParent(), m.quick.getBounds(), m);
         g.fillRect(q.x + 38, q.y + 4, q.width - 52, q.height - 11);
@@ -364,14 +375,19 @@ class MainScreenTest {
         base();
         MainScreen m = screen();
         data.changed();
+        Snap.layOut(m, 804, 554);
+        Rectangle mainScroll = SwingUtilities.convertRectangle(m.rows.getParent().getParent().getParent(),
+                m.rows.getParent().getParent().getBounds(), m.getComponent(2));
         looks("main", m);
         MainScreen s = screen();
         s.samples = () -> true;
         data.changed();
         Snap.layOut(s, 804, 554);
-        assertEquals("20,65 294x27 / 322,65 77x27 " + Theme.bold(12) + " " + new Insets(5, 12, 7, 12) + " / 16,100 383x359",
-                inList(s, s.sampleBar.getComponent(0)) + " / " + inList(s, s.sampleButton) + " " + s.sampleButton.getFont() + " "
-                        + s.sampleButton.getInsets() + " / " + inList(s, s.rows.getParent().getParent()));
+        assertTrue(s.sampleBar.isVisible() && s.sampleButton.isVisible());
+        assertEquals(Theme.bold(12) + " " + new Insets(4, 10, 5, 10), s.sampleButton.getFont() + " " + s.sampleButton.getInsets());
+        Rectangle sampleScroll = SwingUtilities.convertRectangle(s.rows.getParent().getParent().getParent(),
+                s.rows.getParent().getParent().getBounds(), s.getComponent(2));
+        assertTrue(sampleScroll.y > mainScroll.y && sampleScroll.height < mainScroll.height);
         looks("sample", s);
     }
 

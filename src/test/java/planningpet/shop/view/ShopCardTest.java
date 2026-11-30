@@ -74,7 +74,7 @@ class ShopCardTest {
         assertEquals(Theme.MINT.getRGB(), on.getRGB(2, 60));
         assertTrue(on.getRGB(3, 60) != Theme.MINT_PALE.getRGB(), "굵은 테두리");
         assertEquals(Theme.MINT_DEEP.getRGB(), on.getRGB(88, 13), "배지");
-        assertEquals(Color.WHITE.getRGB(), on.getRGB(84, 13), "배지 흰 테");
+        assertEquals(Theme.CARD_TOP.getRGB(), on.getRGB(84, 13), "배지 흰 테");
         assertEquals(Theme.CARD_TOP.getRGB(), off.getRGB(6, 100));
         assertEquals(Theme.CARD_EDGE.getRGB(), off.getRGB(2, 60));
         assertEquals(Theme.CARD_TOP.getRGB(), off.getRGB(3, 60));

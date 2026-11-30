@@ -47,8 +47,8 @@ final class RoundCheck {
             boolean over = b.getModel().isRollover();
             if (b.isSelected()) {
                 g.setPaint(new GradientPaint(0, 0, Theme.MINT_TOP, 0, s, Theme.MINT_DEEP));
-                g.fillRoundRect(0, 0, s, s, 8, 8);
-                g.setColor(Color.WHITE);
+                g.fillRoundRect(0, 0, s, s, 6, 6);
+                g.setColor(Theme.ON_PRIMARY);
                 g.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                 Path2D p = new Path2D.Double();
                 p.moveTo(s * 0.27, s * 0.52);
@@ -57,15 +57,15 @@ final class RoundCheck {
                 g.draw(p);
             } else {
                 g.setColor(over ? Theme.MINT_PALE : Theme.CARD_TOP);
-                g.fillRoundRect(0, 0, s, s, 8, 8);
+                g.fillRoundRect(0, 0, s, s, 6, 6);
                 g.setColor(over ? Theme.MINT : Theme.CARD_LINE);
                 g.setStroke(new BasicStroke(1.5f));
-                g.drawRoundRect(1, 1, s - 2, s - 2, 7, 7);
+                g.drawRoundRect(1, 1, s - 2, s - 2, 5, 5);
             }
             if (b.isFocusOwner()) {
-                g.setColor(new Color(0x1F, 0xB9, 0x9C, 110));
+                g.setColor(Theme.FOCUS_RING);
                 g.setStroke(new BasicStroke(1.5f));
-                g.drawRoundRect(-2, -2, s + 4, s + 4, 11, 11);
+                g.drawRoundRect(-2, -2, s + 4, s + 4, 9, 9);
             }
             g.dispose();
         }

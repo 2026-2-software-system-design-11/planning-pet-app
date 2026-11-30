@@ -8,6 +8,7 @@ import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
+import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.time.Clock;
@@ -36,6 +37,7 @@ import planningpet.common.view.Icons;
 import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
+import planningpet.pet.view.PetArt;
 
 /**
  * 앱의 창 틀. 번호는 docs/porting/frame.md 2절. 기준 그림은 프로토타입 App을 Theme.install 뒤에 만들어 글을 모두 비우고
@@ -182,12 +184,12 @@ class AppWindowTest {
     @Test
     void eWin1Bounds() {
         AppWindow w = window();
-        assertEquals(new Dimension(1000, 680), w.root().getPreferredSize());
+        assertEquals(new Dimension(AppWindow.DEFAULT_WIDTH, AppWindow.DEFAULT_HEIGHT), w.root().getPreferredSize());
         w.root().setSize(1000, 680);
         w.root().doLayout();
-        assertEquals(new Rectangle(10, 10, 140, 660), at(w.root(), 0).getBounds());
-        assertEquals(new Rectangle(162, 10, 828, 660), at(w.root(), 1).getBounds());
-        assertEquals(new Dimension(0, 64), at(w.root(), 0, 0, 0).getPreferredSize());
+        assertEquals(new Rectangle(10, 10, AppWindow.SIDEBAR_WIDTH, 660), at(w.root(), 0).getBounds());
+        assertEquals(new Rectangle(198, 10, 792, 660), at(w.root(), 1).getBounds());
+        assertEquals(new Dimension(38, 38), at(w.root(), 0, 0, 0).getPreferredSize());
     }
 
     @Test
@@ -202,16 +204,25 @@ class AppWindowTest {
         looksLikePrototype("frame-600x400", window(), 600, 400);
     }
 
-    /** 사이드바 로고 얼굴 자리(폭 124, 높이 64)는 PetArt.drawLogo의 사이드바 그림과 같다(pet-art.md E-LOGO-6). */
+    /** 사이드바 로고 얼굴 자리(38x38)는 둥근 MINT_PALE 엠블럼 안에 PetArt.drawLogo를 그린다. */
     @Test
-    void eLogo6SidebarFace() throws IOException {
+    void eLogo6SidebarFace() {
         Component face = at(window().root(), 0, 0, 0);
-        face.setSize(124, 64);
-        BufferedImage img = new BufferedImage(124, 64, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = img.createGraphics();
+        face.setSize(38, 38);
+        BufferedImage got = new BufferedImage(38, 38, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = got.createGraphics();
         face.paint(g);
         g.dispose();
-        Snap.assertLooksLikePrototype("pet-logo-side", img);
+        BufferedImage want = new BufferedImage(38, 38, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D wg = want.createGraphics();
+        wg.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        wg.setColor(Theme.MINT_PALE);
+        wg.fillRoundRect(0, 0, 38, 38, 10, 10);
+        wg.setColor(Theme.MINT_LINE);
+        wg.drawRoundRect(0, 0, 37, 37, 10, 10);
+        PetArt.drawLogo(wg, 3, 3.0, 32, 32);
+        wg.dispose();
+        assertArrayEquals(Snap.pixels(want), Snap.pixels(got));
     }
 
     @Test
@@ -224,11 +235,11 @@ class AppWindowTest {
         AppWindow w = window();
         JLabel name = (JLabel) at(w.root(), 0, 0, 1, 0);
         JLabel en = (JLabel) at(w.root(), 0, 0, 1, 1);
-        assertEquals(List.of("플래닝펫", Theme.heavy(22), Theme.INK, SwingConstants.CENTER),
+        assertEquals(List.of("플래닝펫", Theme.heavy(16), Theme.INK, SwingConstants.LEFT),
                 List.of(name.getText(), name.getFont(), name.getForeground(), name.getHorizontalAlignment()));
-        assertEquals(List.of("Planning Pet", Theme.font(11), Theme.INK_SUB, SwingConstants.CENTER),
+        assertEquals(List.of("Planning Pet", Theme.font(11), Theme.INK_SUB, SwingConstants.LEFT),
                 List.of(en.getText(), en.getFont(), en.getForeground(), en.getHorizontalAlignment()));
-        assertEquals(List.of(Boolean.TRUE, Theme.bold(13), new java.awt.Insets(7, 14, 9, 14)),
+        assertEquals(List.of(Boolean.TRUE, Theme.bold(12), new java.awt.Insets(6, 12, 7, 12)),
                 List.of(w.attend.getClientProperty(RoundButtonUI.PRIMARY), w.attend.getFont(), w.attend.getInsets()));
     }
 
@@ -254,12 +265,12 @@ class AppWindowTest {
         assertEquals(6, nav.length);
         for (int i = 0; i < nav.length; i++) {
             JToggleButton b = (JToggleButton) nav[i];
-            assertEquals(List.of(i == 0, Theme.bold(17), 10, 22), List.of(b.isSelected(), b.getFont(), b.getIconTextGap(),
+            assertEquals(List.of(i == 0, Theme.bold(15), 10, 19), List.of(b.isSelected(), b.getFont(), b.getIconTextGap(),
                     b.getIcon().getIconWidth()), b.getText());
         }
         assertEquals("홈", w.current());
-        assertArrayEquals(pixels(Icons.icon(Icons.Kind.GEAR, 22, Theme.ICON)), pixels(((JToggleButton) nav[4]).getIcon()));
-        assertArrayEquals(pixels(Icons.icon(Icons.Kind.PAW, 22, Theme.ICON)), pixels(((JToggleButton) nav[5]).getIcon()));
+        assertArrayEquals(pixels(Icons.icon(Icons.Kind.GEAR, 19, Theme.ICON)), pixels(((JToggleButton) nav[4]).getIcon()));
+        assertArrayEquals(pixels(Icons.icon(Icons.Kind.PAW, 19, Theme.ICON)), pixels(((JToggleButton) nav[5]).getIcon()));
     }
 
     /** 프로토타입 기준 그림과 같은 창: 부제는 빈 글, 나의 방은 200x62 카드, 통계는 빈 패널을 오른쪽에 둔다. */
@@ -323,13 +334,13 @@ class AppWindowTest {
         AppWindow w = window();
         w.addScreen("나의 방", text, new JPanel());
         JLabel sub = (JLabel) at(w.root(), 1, 0, 0, 0, 1, 1);
-        int full = sub.getFontMetrics(Theme.font(13)).stringWidth(text) + 6 + 13;
+        int full = sub.getFontMetrics(Theme.font(13)).stringWidth(text);
         int small = sub.getFontMetrics(Theme.font(12)).stringWidth(text);
-        Object[][] want = {{full, text, 13, true}, {full - 1, text, 12, false}, {small, text, 12, false},
-            {small - 1, two, 12, false}, {0, two, 12, false}, {full, text, 13, true}};
+        Object[][] want = {{full, text, 13}, {full - 1, text, 12}, {small, text, 12},
+            {small - 1, two, 12}, {0, two, 12}, {full, text, 13}};
         for (Object[] row : want) {
             sub.setBounds(0, 0, (int) row[0], 20);
-            assertEquals(List.of(row[1], row[2], row[3]), List.of(sub.getText(), sub.getFont().getSize(), sub.getIcon() != null),
+            assertEquals(List.of(row[1], row[2], false), List.of(sub.getText(), sub.getFont().getSize(), sub.getIcon() != null),
                     "폭 " + row[0]);
         }
     }

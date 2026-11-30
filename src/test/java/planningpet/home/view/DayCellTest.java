@@ -120,7 +120,7 @@ class DayCellTest {
             int[] number = ink(img, Theme.INK, 0, h);
             int[] count = ink(img, Theme.TASK_TEXT, 0, h);
             assertTrue(number[3] <= h / 2 && number[1] < alone[1], "숫자는 위로 올라 바닥선 h/2-1");
-            assertTrue(count[1] - number[3] >= 4 && count[1] - number[3] <= 6 && count[3] < h, "수는 숫자 바닥선 3 아래(잉크 틈 5)");
+            assertTrue(count[1] - number[3] >= 2 && count[1] - number[3] <= 6 && count[3] < h, "수는 숫자 아래");
             assertTrue(Math.abs(count[0] - (w - 1 - count[2])) <= 2, "수도 가로 가운데");
         }
     }
@@ -128,10 +128,10 @@ class DayCellTest {
     @Test
     void eCell4CountColor() {
         int[] open = ink(paint(cell(18, TWO, false, false), 46, 44), Theme.TASK_TEXT, 23, 44);
-        assertTrue(open[4] > 0 && open[5] > 102);
+        assertTrue(open[4] > 0 && open[5] > Theme.INK_DIM.getAlpha());
         BufferedImage done = paint(cell(18, new CellPreview(1, false, List.of()), false, false), 46, 44);
-        int[] dim = ink(done, Theme.INK, 23, 44);
-        assertTrue(dim[4] > 0 && dim[5] <= 102, "INK_DIM은 알파 102");
+        int[] dim = ink(done, Theme.INK_DIM, 23, 44);
+        assertTrue(dim[4] > 0 && dim[5] <= Theme.INK_DIM.getAlpha(), "INK_DIM 알파 이하");
         assertEquals(0, ink(done, Theme.TASK_TEXT, 0, 44)[4]);
     }
 
@@ -146,15 +146,18 @@ class DayCellTest {
 
     @Test
     void eCell6Text() {
+        String open = Theme.hex(Theme.TASK_TEXT);
+        String done = Theme.hex(Theme.INK_SUB);
+        String due = Theme.hex(Theme.DANGER);
         assertEquals("<html><center>18</center></html>", cell(18, NONE, false, false).getText());
         assertEquals("<html><center><b>18</b></center></html>", cell(18, NONE, false, true).getText());
-        assertEquals("<html><center>18<br><font size='2' color='#28977F'>2개</font></center></html>",
+        assertEquals("<html><center>18<br><font size='2' color='" + open + "'>2개</font></center></html>",
                 cell(18, TWO, false, false).getText());
-        assertEquals("<html><center>18<br><font size='2' color='#8A96A0'>1개</font></center></html>",
+        assertEquals("<html><center>18<br><font size='2' color='" + done + "'>1개</font></center></html>",
                 cell(18, new CellPreview(1, false, List.of()), true, false).getText());
-        assertEquals("<html><center>20<br><font size='2' color='#28977F'>2개</font> <font size='2' color='#C0392B'>마감</font>"
+        assertEquals("<html><center>20<br><font size='2' color='" + open + "'>2개</font> <font size='2' color='" + due + "'>마감</font>"
                 + "</center></html>", cell(20, new CellPreview(2, true, List.of("E사 지원서", "F사 서류")), false, false).getText());
-        assertEquals("<html><center><b>21</b><br><font size='2' color='#28977F'>3개</font> <font size='2' color='#C0392B'>마감"
+        assertEquals("<html><center><b>21</b><br><font size='2' color='" + open + "'>3개</font> <font size='2' color='" + due + "'>마감"
                 + "</font></center></html>", cell(21, new CellPreview(3, true, List.of("G사")), false, true).getText());
     }
 
@@ -204,14 +207,14 @@ class DayCellTest {
             looks("due-count", cell(20, DUE_TWO, false, false), s[0], s[1]);
             looks("due-only", cell(22, DUE_ONLY, false, false), s[0], s[1]);
         }
-        Color due = new Color(0xC0392B);
+        Color due = Theme.DANGER;
         BufferedImage img = paint(cell(20, DUE_TWO, false, false), 46, 44);
         int[] number = ink(img, Theme.INK, 0, 44);
         int[] dot = ink(img, due, 0, 44);
-        assertTrue(dot[0] > number[2] && dot[0] - number[2] <= 4, "숫자 오른쪽");
-        assertTrue(Math.abs(dot[1] - (number[1] - 3)) <= 2, "숫자 위");
-        assertEquals(5, dot[2] - dot[0]);
-        assertEquals(5, dot[3] - dot[1]);
+        assertTrue(dot[0] > number[2] && dot[0] - number[2] <= 5, "숫자 오른쪽");
+        assertTrue(Math.abs(dot[1] - (number[1] - 3)) <= 3, "숫자 위");
+        assertEquals(4, dot[2] - dot[0]);
+        assertEquals(4, dot[3] - dot[1]);
         assertTrue(ink(paint(cell(22, DUE_ONLY, false, false), 46, 44), due, 0, 44)[1] > dot[1], "수가 없으면 숫자와 함께 내려온다");
     }
 

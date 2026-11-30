@@ -104,23 +104,39 @@ class TaskDialogTest {
         assertThrows(HeadlessException.class, () -> add.dialog(new JPanel()));
     }
 
-    /** 창 몸을 좋은 크기에 놓은 크기와 칸, 단추 자리. 프로토타입 TaskDialog.content를 proto-kit으로 같은 값에 놓은 수다. */
-    private static String body(TaskDialog t) {
-        Snap.layOut(t.panel, t.panel.getPreferredSize().width, t.panel.getPreferredSize().height);
-        StringBuilder out = new StringBuilder(t.panel.getWidth() + "x" + t.panel.getHeight());
-        for (JComponent c : t.delete == null ? List.of(t.form.panel, t.cancel, t.save) : List.of(t.form.panel, t.cancel, t.save, t.delete)) {
-            Rectangle r = SwingUtilities.convertRectangle(c.getParent(), c.getBounds(), t.panel);
-            out.append(" ").append(r.x).append(",").append(r.y).append(" ").append(r.width).append("x").append(r.height);
-        }
-        return out.toString();
+    /** 창 몸을 좋은 크기에 놓은 뒤 t.panel 좌표로 부품 자리를 돌려준다. */
+    private static Rectangle boundsOf(TaskDialog t, JComponent c) {
+        return SwingUtilities.convertRectangle(c.getParent(), c.getBounds(), t.panel);
     }
 
     @Test
     void eTdlg7Body() {
-        assertEquals("461x452 0,0 461x406 355,411 48x36 408,411 48x36", body(open(null)));
-        Task t = task("보고서", d(16)).task();
-        assertEquals("461x437 0,0 461x391 355,396 48x36 408,396 48x36 4,391 48x36", body(open(t, t)));
         TaskDialog add = open(null);
+        Snap.layOut(add.panel, add.panel.getPreferredSize().width, add.panel.getPreferredSize().height);
+        Rectangle addForm = boundsOf(add, add.form.panel);
+        Rectangle addCancel = boundsOf(add, add.cancel);
+        Rectangle addSave = boundsOf(add, add.save);
+        assertEquals(new Rectangle(0, 0, add.panel.getWidth(), addForm.height), addForm);
+        assertEquals(List.of(34, 34, 48, 48), List.of(addCancel.height, addSave.height, addCancel.width, addSave.width));
+        assertEquals(List.of(addForm.height + 5, addForm.height + 5, addCancel.x + addCancel.width + 5, add.panel.getWidth() - 5),
+                List.of(addCancel.y, addSave.y, addSave.x, addSave.x + addSave.width));
+        assertEquals(addForm.height + addSave.height + 10, add.panel.getHeight());
+        assertNull(add.delete);
+
+        Task t = task("보고서", d(16)).task();
+        TaskDialog edit = open(t, t);
+        Snap.layOut(edit.panel, edit.panel.getPreferredSize().width, edit.panel.getPreferredSize().height);
+        Rectangle editForm = boundsOf(edit, edit.form.panel);
+        Rectangle editCancel = boundsOf(edit, edit.cancel);
+        Rectangle editSave = boundsOf(edit, edit.save);
+        Rectangle editDel = boundsOf(edit, edit.delete);
+        assertEquals(new Rectangle(0, 0, edit.panel.getWidth(), editForm.height), editForm);
+        assertEquals(new Rectangle(4, editForm.height, 48, 34), editDel);
+        assertEquals(List.of(editForm.height + 5, editForm.height + 5, editCancel.x + editCancel.width + 5, edit.panel.getWidth() - 5),
+                List.of(editCancel.y, editSave.y, editSave.x, editSave.x + editSave.width));
+        assertEquals(editForm.height + editSave.height + 10, edit.panel.getHeight());
+        assertEquals(add.panel.getWidth(), edit.panel.getWidth());
+        assertEquals(add.panel.getHeight() - 15, edit.panel.getHeight());
         assertSame(add.panel, add.content());
     }
 

@@ -225,15 +225,18 @@ class CalendarPanelTest {
     @Test
     void eMon8FixedSetting() {
         p4();
+        String open = Theme.hex(Theme.TASK_TEXT);
+        String done = Theme.hex(Theme.INK_SUB);
+        String due = Theme.hex(Theme.DANGER);
         for (boolean fixed : new boolean[] {false, true}) {
             CalendarPanel c = panel("2026-11-16T10:00", DayOfWeek.MONDAY, fixed);
-            assertEquals(fixed ? "<html><center>19<br><font size='2' color='#28977F'>1개</font></center></html>"
+            assertEquals(fixed ? "<html><center>19<br><font size='2' color='" + open + "'>1개</font></center></html>"
                     : "<html><center>19</center></html>", cell(c, 19).getText());
-            assertEquals("<html><center>18<br><font size='2' color='#28977F'>3개</font></center></html>", cell(c, 18).getText());
-            assertEquals("<html><center>13<br><font size='2' color='#8A96A0'>1개</font></center></html>", cell(c, 13).getText());
-            assertEquals("<html><center>20<br><font size='2' color='#28977F'>2개</font> <font size='2' color='#C0392B'>마감"
+            assertEquals("<html><center>18<br><font size='2' color='" + open + "'>3개</font></center></html>", cell(c, 18).getText());
+            assertEquals("<html><center>13<br><font size='2' color='" + done + "'>1개</font></center></html>", cell(c, 13).getText());
+            assertEquals("<html><center>20<br><font size='2' color='" + open + "'>2개</font> <font size='2' color='" + due + "'>마감"
                     + "</font></center></html>", cell(c, 20).getText());
-            assertEquals("<html><center>22 <font size='2' color='#C0392B'>마감</font></center></html>", cell(c, 22).getText());
+            assertEquals("<html><center>22 <font size='2' color='" + due + "'>마감</font></center></html>", cell(c, 22).getText());
             assertEquals("E사 지원서 마감, F사 서류 마감", cell(c, 20).getToolTipText());
         }
     }
@@ -253,8 +256,8 @@ class CalendarPanelTest {
     void eHead1TitleRow() {
         CalendarPanel c = panel("2026-11-16T10:00", DayOfWeek.MONDAY);
         assertEquals("2026년 11월", c.title.getText());
-        assertEquals(Theme.heavy(21), c.title.getFont());
-        assertEquals("24 8", c.title.getIcon().getIconWidth() + " " + c.title.getIconTextGap());
+        assertEquals(Theme.heavy(17), c.title.getFont());
+        assertEquals("18 7", c.title.getIcon().getIconWidth() + " " + c.title.getIconTextGap());
         JPanel head = (JPanel) c.title.getParent();
         assertEquals(new Insets(0, 0, 9, 0), head.getInsets());
         JPanel arrows = (JPanel) head.getComponent(1);
@@ -262,14 +265,14 @@ class CalendarPanelTest {
         FlowLayout flow = (FlowLayout) arrows.getLayout();
         assertEquals(FlowLayout.RIGHT + " 4 0", flow.getAlignment() + " " + flow.getHgap() + " " + flow.getVgap());
         assertEquals(Theme.bold(12), c.today.getFont());
-        assertEquals(new Insets(5, 12, 7, 12), c.today.getInsets());
-        assertEquals(new Dimension(44, 27), c.today.getPreferredSize());
+        assertEquals(new Insets(5, 10, 6, 10), c.today.getInsets());
+        assertEquals(new Dimension(40, 26), c.today.getPreferredSize());
         assertEquals(new Dimension(32, 32), c.prev.getPreferredSize());
         Snap.layOut(c, 328, 300);
         assertEquals(new Rectangle(0, 0, 328, 41), head.getBounds());
         assertEquals(new Rectangle(0, 41, 328, 25), c.week.getBounds());
         assertEquals(new Rectangle(0, 70, 328, 230), c.grid.getBounds());
-        assertEquals("4,2 52,0 88,0", c.today.getX() + "," + c.today.getY() + " " + c.prev.getX() + "," + c.prev.getY() + " "
+        assertEquals("4,3 48,0 84,0", c.today.getX() + "," + c.today.getY() + " " + c.prev.getX() + "," + c.prev.getY() + " "
                 + c.next.getX() + "," + c.next.getY());
     }
 
@@ -356,9 +359,10 @@ class CalendarPanelTest {
     @Test
     void eSel1PressPicksTheDay() {
         CalendarPanel c = picked18();
+        String open = Theme.hex(Theme.TASK_TEXT);
         assertEquals(d(11, 18), c.selected());
-        assertEquals("<html><center><b>18</b><br><font size='2' color='#28977F'>2개</font></center></html>", cell(c, 18).getText());
-        assertEquals("<html><center>16<br><font size='2' color='#28977F'>1개</font></center></html>", cell(c, 16).getText());
+        assertEquals("<html><center><b>18</b><br><font size='2' color='" + open + "'>2개</font></center></html>", cell(c, 18).getText());
+        assertEquals("<html><center>16<br><font size='2' color='" + open + "'>1개</font></center></html>", cell(c, 16).getText());
         assertTrue(c.today.isEnabled());
         assertNull(c.today.getToolTipText());
         press(cell(c, 18));
@@ -406,7 +410,8 @@ class CalendarPanelTest {
         c.today.doClick();
         c.refresh();
         assertEquals("2026년 11월 42 2026-11-16", c.title.getText() + " " + c.grid.getComponentCount() + " " + c.selected());
-        assertEquals("<html><center><b>16</b><br><font size='2' color='#28977F'>1개</font></center></html>", cell(c, 16).getText());
+        assertEquals("<html><center><b>16</b><br><font size='2' color='" + Theme.hex(Theme.TASK_TEXT) + "'>1개</font></center></html>",
+                cell(c, 16).getText());
         assertEquals("<html><center>5</center></html>", cell(c, 5).getText());
         assertFalse(c.today.isEnabled());
         assertEquals("오늘을 보고 있어요", c.today.getToolTipText());
@@ -459,7 +464,8 @@ class CalendarPanelTest {
         CalendarPanel c = wired("2026-11-16T10:00");
         press(cell(c, 18));
         assertEquals("11월 18일 할 일은 2개야. 세는 날 2026-11-18 알림 1", said());
-        assertEquals("<html><center><b>18</b><br><font size='2' color='#28977F'>2개</font></center></html>", cell(c, 18).getText());
+        assertEquals("<html><center><b>18</b><br><font size='2' color='" + Theme.hex(Theme.TASK_TEXT) + "'>2개</font></center></html>",
+                cell(c, 18).getText());
         press(cell(c, 18));
         assertEquals("11월 18일 할 일은 2개야. 세는 날 2026-11-18 알림 2", said());
         press(cell(c, 16));
@@ -478,7 +484,8 @@ class CalendarPanelTest {
         CalendarPanel c = wired("2026-11-16T10:00");
         app.change("일정 추가", () -> data.getBook().add(new TaskDraft(Kind.TASK, "다", Category.OTHER, d(11, 19), null, null, 30, "",
                 null, null, false, null, null, false)));
-        assertEquals("<html><center>19<br><font size='2' color='#28977F'>1개</font></center></html>", cell(c, 19).getText());
+        assertEquals("<html><center>19<br><font size='2' color='" + Theme.hex(Theme.TASK_TEXT) + "'>1개</font></center></html>",
+                cell(c, 19).getText());
         assertEquals(1, heard);
     }
 

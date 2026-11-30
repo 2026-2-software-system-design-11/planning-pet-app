@@ -44,6 +44,9 @@ test {
     useJUnitPlatform()
     systemProperty 'java.awt.headless', 'true'
     systemProperty 'planningpet.version', version
+    if (System.getProperty('planningpet.updateSnapshots')) {
+        systemProperty 'planningpet.updateSnapshots', System.getProperty('planningpet.updateSnapshots')
+    }
     // CI 기록에 검사 실패의 기대값과 실제값을 다 보인다.
     testLogging { exceptionFormat 'full' }
 }

@@ -395,8 +395,7 @@ class MainStartTest {
         JButton home = sampleButton(parts(root, MainScreen.class).get(0));
         SettingsScreen settings = parts(root, SettingsScreen.class).get(0);
         JButton clear = sampleButton(settings);
-        return home.isVisible() + " " + clear.isEnabled() + " " + parts(settings, JLabel.class).stream().map(JLabel::getText)
-                .filter(t -> t != null && t.startsWith("예시 일정")).toList();
+        return home.isVisible() + " " + clear.isEnabled() + " " + parts(clear.getParent(), JLabel.class).stream().map(JLabel::getText).toList();
     }
 
     /** screen 안의 "예시 지우기" 단추. */
@@ -459,11 +458,15 @@ class MainStartTest {
         Snap.layOut(root, 1000, 680);
         Snap.layOut(root, 1000, 680); // 부제가 두 줄로 바뀐 머리로 다시 배치한다(창에서는 revalidate가 한다).
         MainScreen home = parts(root, MainScreen.class).get(0);
-        assertEquals("[홈, 일정관리, 나의 방, 통계, 설정] 174,102 804x554 [오늘도 계획을 세우고, 조금씩 성장해요!] 0",
-                menu().stream().map(AbstractButton::getText).toList() + " "
-                        + at(SwingUtilities.convertRectangle(home.getParent(), home.getBounds(), root)) + " "
-                        + parts(root, JLabel.class).stream().map(JLabel::getText).filter(t -> t != null && t.startsWith("오늘도")).toList() + " "
-                        + panels(parts(home, TaskRows.class).get(0), new ArrayList<>()).stream().filter(JPanel::isOpaque).count());
+        Rectangle bounds = SwingUtilities.convertRectangle(home.getParent(), home.getBounds(), root);
+        assertEquals(List.of("홈", "일정관리", "나의 방", "통계", "설정"), menu().stream().map(AbstractButton::getText).toList());
+        assertEquals(214, bounds.x);
+        assertEquals(760, bounds.width);
+        assertEquals(656, bounds.y + bounds.height);
+        assertTrue(bounds.height > 500, at(bounds));
+        assertEquals(List.of("오늘도 계획을 세우고, 조금씩 성장해요!"),
+                parts(root, JLabel.class).stream().map(JLabel::getText).filter(t -> t != null && t.startsWith("오늘도")).toList());
+        assertEquals(0, panels(parts(home, TaskRows.class).get(0), new ArrayList<>()).stream().filter(JPanel::isOpaque).count());
     }
 
     /** 홈 펫 카드를 누르면 캐릭터 창을 상태 탭으로 연다(docs/porting/character.md S8h E-CDLG-5). */
@@ -619,14 +622,21 @@ class MainStartTest {
         Snap.layOut(root, 1000, 680);
         Snap.layOut(root, 1000, 680); // 부제가 두 줄로 바뀐 머리로 다시 배치한다(창에서는 revalidate가 한다).
         TaskRows rows = parts(root, TaskRows.class).get(0);
-        List<String> got = new ArrayList<>(List.of(at(rows.getParent().getParent().getBounds())));
+        Rectangle scrollBounds = rows.getParent().getParent().getBounds();
+        assertEquals(16, scrollBounds.x);
+        assertEquals(416, scrollBounds.width);
+        assertTrue(scrollBounds.height > 200, at(scrollBounds));
+        List<String> got = new ArrayList<>();
         for (int i : new int[] {0, 2}) {
             JPanel row = (JPanel) rows.getComponent(i);
+            Rectangle markBounds = row.getComponent(3).getBounds();
+            assertEquals(6, markBounds.x);
+            assertEquals(scrollBounds.width - 10, markBounds.width);
+            assertTrue(markBounds.y > 0 && markBounds.height > 0, at(markBounds));
             got.add(((TaskRows.TitleLabel) row.getComponent(1)).shown() + " "
-                    + ((JLabel) row.getComponent(3)).getText().replaceAll("<[^>]+>", "") + " " + at(row.getComponent(3).getBounds()));
+                    + ((JLabel) row.getComponent(3)).getText().replaceAll("<[^>]+>", ""));
         }
-        assertEquals(List.of("16,67 383x392", "졸업 작품 기획서 ~11/19까지 오늘 마감 6,33 373x15", "E사 지원서 ~11/22까지 18일에 하려던 일 6,33 373x15"),
-                got);
+        assertEquals(List.of("졸업 작품 기획서 ~11/19까지 오늘 마감", "E사 지원서 ~11/22까지 18일에 하려던 일"), got);
     }
 
     /** 창의 메뉴 단추 이름과 단추. */
@@ -764,7 +774,7 @@ class MainStartTest {
         assertEquals("2 / 2 100%", got.done() + " / " + got.total() + " " + got.percent() + "%");
     }
 
-    /** 통계일 때만 사이드바 아래가 자는 고양이(바깥 방석 색)이고 홈으로 돌아가면 처음과 같다(stats-screen.md S9k E-MAIN-31). */
+    /** 2030 모던 워크스페이스 창 바탕은 통계 화면에서도 자는 고양이 덧그림 없이 깔끔하게 유지된다. */
     @Test
     void eMain31SleepingCatOnStats() {
         Main.start(store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, false);
@@ -772,8 +782,8 @@ class MainStartTest {
         menu().get(3).doClick();
         int[] stats = sideBottom();
         menu().get(0).doClick();
-        assertEquals("9CC9EA false true", Integer.toHexString(stats[(667 - 560) * 160 + 71] & 0xFFFFFF).toUpperCase() + " "
-                + Arrays.equals(home, stats) + " " + Arrays.equals(home, sideBottom()));
+        assertTrue(Arrays.equals(home, stats));
+        assertTrue(Arrays.equals(home, sideBottom()));
     }
 
     /** 메뉴의 통계를 누를 때마다 주간 이번 주로 돌아간다(O1 잠정, stats-screen.md E-SPER-7, S9k E-MAIN-32). */

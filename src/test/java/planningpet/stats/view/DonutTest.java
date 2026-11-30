@@ -47,7 +47,7 @@ class DonutTest {
             }
         }
         assertTrue(ink > 0, "흰 원판 가운데의 INK 글");
-        assertEquals(0xFFFFFF, rgb(img, C, C - 40), "글 위의 흰 원판");
+        assertEquals(Theme.CARD_TOP.getRGB() & 0xFFFFFF, rgb(img, C, C - 40), "글 위의 흰 원판");
     }
 
     @Test

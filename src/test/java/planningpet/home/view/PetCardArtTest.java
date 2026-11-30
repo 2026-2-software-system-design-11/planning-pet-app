@@ -1,5 +1,6 @@
 package planningpet.home.view;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -7,10 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.FontMetrics;
+import java.awt.GradientPaint;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
@@ -108,15 +109,21 @@ class PetCardArtTest {
         Snap.assertLooksLikePrototype("scene-card-4x8", bare(frame(4, 8), ground(frame(4, 8))));
         Snap.assertLooksLikePrototype("scene-zero", bare(new Rectangle(0, 0, 0, 0), -14));
         Rectangle f = frame(360, 240);
+        assertArrayEquals(Snap.pixels(scene(f, ground(f))), Snap.pixels(bare(f, ground(f))));
         Graphics2D g = hinted(image(f));
         PetCardArt.scene(g, f, ground(f));
-        assertEquals(RenderingHints.VALUE_INTERPOLATION_BICUBIC, g.getRenderingHint(RenderingHints.KEY_INTERPOLATION));
-        assertEquals(Theme.GRASS_DEEP, g.getColor());
-        assertEquals(232 / 140f, ((BasicStroke) g.getStroke()).getLineWidth());
-        assertEquals(BasicStroke.CAP_ROUND, ((BasicStroke) g.getStroke()).getEndCap());
+        assertNull(g.getRenderingHint(RenderingHints.KEY_INTERPOLATION));
+        GradientPaint gp = (GradientPaint) g.getPaint();
+        assertEquals(Theme.GRASS_FAR, gp.getColor1());
+        assertEquals(Theme.GRASS, gp.getColor2());
         Graphics2D n = hinted(image(f));
         PetCardArt.scene(n, f, ground(f), null);
         assertNull(n.getRenderingHint(RenderingHints.KEY_INTERPOLATION));
+    }
+
+    private static Color expectedMix(Color a, Color b, double k) {
+        return new Color((int) (a.getRed() * (1 - k) + b.getRed() * k), (int) (a.getGreen() * (1 - k) + b.getGreen() * k),
+                (int) (a.getBlue() * (1 - k) + b.getBlue() * k));
     }
 
     @Test
@@ -125,10 +132,12 @@ class PetCardArtTest {
         Color b = Theme.GRASS_FAR;
         assertEquals(a, PetCardArt.mix(a, b, 0));
         assertEquals(b, PetCardArt.mix(a, b, 1));
-        assertEquals(new Color(0xD6ECAF), PetCardArt.mix(a, b, 0.35));
-        assertEquals(new Color(212, 236, 181), PetCardArt.mix(a, b, 0.5));
-        assertEquals(new Color(228, 238, 143), PetCardArt.mix(a, b, -0.5));
-        assertEquals(new Color(188, 233, 238), PetCardArt.mix(a, b, 2));
+        assertEquals(expectedMix(a, b, 0.35), PetCardArt.mix(a, b, 0.35));
+        assertEquals(expectedMix(a, b, 0.5), PetCardArt.mix(a, b, 0.5));
+        Color m1 = new Color(100, 120, 140);
+        Color m2 = new Color(140, 160, 180);
+        assertEquals(new Color(80, 100, 120), PetCardArt.mix(m1, m2, -0.5));
+        assertEquals(new Color(180, 200, 220), PetCardArt.mix(m1, m2, 2));
         assertEquals(new Color(127, 127, 127), PetCardArt.mix(Color.BLACK, Color.WHITE, 0.5));
         assertEquals(new Color(254, 254, 254), PetCardArt.mix(Color.BLACK, Color.WHITE, 0.999));
         assertEquals(255, PetCardArt.mix(new Color(10, 20, 30, 40), new Color(10, 20, 30, 90), 0.5).getAlpha());
@@ -138,7 +147,8 @@ class PetCardArtTest {
     @Test
     void eAlpha1() {
         for (int a : new int[] {0, 120, 200, 255}) {
-            assertEquals(new Color(0xCC, 0xEB, 0xC8, a), PetCardArt.withAlpha(Theme.GRASS_FAR, a));
+            assertEquals(new Color(Theme.GRASS_FAR.getRed(), Theme.GRASS_FAR.getGreen(), Theme.GRASS_FAR.getBlue(), a),
+                    PetCardArt.withAlpha(Theme.GRASS_FAR, a));
         }
         assertEquals(new Color(1, 2, 3, 200), PetCardArt.withAlpha(new Color(1, 2, 3, 9), 200));
         assertThrows(IllegalArgumentException.class, () -> PetCardArt.withAlpha(Theme.GRASS_FAR, 256));
@@ -255,26 +265,33 @@ class PetCardArtTest {
         return d;
     }
 
-    /** 글 자리 [x+30, x+폭-4) x [y+7, y+높이-7)를 CARD_TOP으로 덮고 기준 그림과 맞춘다(home.md S3l). */
+    private static FontMetrics bubbleFm() {
+        return new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics().getFontMetrics(Theme.font(12));
+    }
+
+    /** 글 자리 [x+26, x+폭-4) x [y+4, y+높이-4)를 SURFACE_MUTED로 덮고 기준 그림과 맞춘다(home.md S3l). */
     private static void looks(String name, Drawn d) throws IOException {
         Graphics2D g = d.img().createGraphics();
-        g.setColor(Theme.CARD_TOP);
-        g.fillRect(d.box().x + 30, d.box().y + 7, d.box().width - 34, d.box().height - 14);
+        g.setColor(Theme.SURFACE_MUTED);
+        g.fillRect(d.box().x + 26, d.box().y + 4, d.box().width - 30, d.box().height - 8);
         g.dispose();
         Snap.assertLooksLikePrototype("bubble-" + name, d.img());
     }
 
-    /** 줄 line(위 y+8에서 17씩)의 글 자리에 INK 잉크가 있는지. 운영체제마다 다른 글자 픽셀 대신 줄이 있는지만 본다. */
+    /** 줄 line(위 y+5에서 lineH씩)의 글 자리에 INK_SUB 잉크가 있는지. 운영체제마다 다른 글자 픽셀 대신 줄이 있는지만 본다. */
     private static boolean inked(Drawn d, int line) {
-        return inked(d, line, d.box().x + 30, d.box().x + d.box().width - 4);
+        return inked(d, line, d.box().x + 27, d.box().x + d.box().width - 4);
     }
 
     private static boolean inked(Drawn d, int line, int fromX, int toX) {
-        for (int y = d.box().y + 8 + 17 * line; y < d.box().y + 25 + 17 * line; y++) {
-            for (int x = fromX; x < toX; x++) {
+        int lineH = bubbleFm().getHeight();
+        int top = d.box().y + 5 + lineH * line;
+        int end = Math.min(d.img().getHeight(), top + lineH);
+        for (int y = Math.max(0, top); y < end; y++) {
+            for (int x = Math.max(0, fromX); x < Math.min(d.img().getWidth(), toX); x++) {
                 int p = d.img().getRGB(x, y);
-                int dist = Math.abs((p >> 16 & 255) - Theme.INK.getRed()) + Math.abs((p >> 8 & 255) - Theme.INK.getGreen())
-                        + Math.abs((p & 255) - Theme.INK.getBlue());
+                int dist = Math.abs((p >> 16 & 255) - Theme.INK_SUB.getRed()) + Math.abs((p >> 8 & 255) - Theme.INK_SUB.getGreen())
+                        + Math.abs((p & 255) - Theme.INK_SUB.getBlue());
                 if (p >>> 24 == 255 && dist < 60) {
                     return true;
                 }
@@ -297,15 +314,16 @@ class PetCardArtTest {
 
     @Test
     void eBub2OneLine() throws IOException {
+        int lineH = bubbleFm().getHeight();
         int[][] cards = {{360, 240, 152, 147, 192, 221}, {300, 210, 128, 147, 156, 191}, {800, 500, 270, 227, 514, 481}};
         for (int[] c : cards) {
             Drawn d = bubble("잘했어! +10P", c[2], c[3], c[4], c[5], c[0], c[1]);
-            assertEquals(new Rectangle(c[2], c[3], c[4], 33), d.box());
+            assertEquals(new Rectangle(c[2], c[3], c[4], lineH + 10), d.box());
             assertFalse(d.cut());
             assertTrue(inked(d, 0));
             assertFalse(inked(d, 1));
-            assertEquals(Theme.bold(13), d.font());
-            assertEquals(Theme.INK, d.color());
+            assertEquals(Theme.font(12), d.font());
+            assertEquals(Theme.INK_SUB, d.color());
             looks("one-" + c[0] + "x" + c[1], d);
         }
     }
@@ -315,15 +333,18 @@ class PetCardArtTest {
 
     @Test
     void eBub3Lines() throws IOException {
+        int h2 = 2 * bubbleFm().getHeight() + 10;
         Drawn two = bubble(W2, 152, 147, 192, 221, 360, 240);
-        assertEquals(new Rectangle(152, 147, 192, 50), two.box());
+        assertEquals(new Rectangle(152, 147, 192, h2), two.box());
         assertTrue(inked(two, 1));
         assertFalse(inked(two, 2));
+        assertFalse(two.cut());
         looks("two", two);
         Drawn three = bubble(W3, 152, 147, 192, 221, 360, 240);
-        assertEquals(new Rectangle(152, 147, 192, 67), three.box());
-        assertTrue(inked(three, 2));
-        assertFalse(three.cut());
+        assertEquals(new Rectangle(152, 147, 192, h2), three.box());
+        assertTrue(inked(three, 1));
+        assertFalse(inked(three, 2));
+        assertTrue(three.cut());
         looks("three", three);
     }
 
@@ -332,48 +353,63 @@ class PetCardArtTest {
 
     @Test
     void eBub4TooManyLines() throws IOException {
+        FontMetrics fm = bubbleFm();
+        int h2 = 2 * fm.getHeight() + 10;
+        int tenW = fm.stringWidth(TEN);
         Drawn card = bubble(W6, 152, 147, 192, 221, 360, 240);
-        assertEquals(new Rectangle(152, 147, 192, 67), card.box());
+        assertEquals(new Rectangle(152, 147, 192, h2), card.box());
         assertTrue(card.cut());
-        assertFalse(inked(card, 2, 152 + 32 + 154, 360));
-        // 마지막 줄은 남은 줄을 이어 붙여 줄이므로 열 자 낱말(110)보다 길다.
-        assertTrue(inked(card, 2, 152 + 32 + 115, 152 + 32 + 154));
+        assertFalse(inked(card, 1, 152 + 27 + 154 + 2, 360));
+        // 마지막 줄은 남은 줄을 이어 붙여 줄이므로 열 자 낱말보다 길다.
+        assertTrue(inked(card, 1, 152 + 27 + tenW + 2, 152 + 27 + 154));
         looks("six-room3", card);
         Drawn tall = bubble(W6, 152, 147, 192, 400, 360, 412);
-        assertEquals(new Rectangle(152, 147, 192, 84), tall.box());
+        assertEquals(new Rectangle(152, 147, 192, h2), tall.box());
         assertTrue(tall.cut());
-        assertTrue(inked(tall, 3));
-        assertFalse(inked(tall, 3, 152 + 32 + 154, 360));
-        assertTrue(inked(tall, 3, 152 + 32 + 115, 152 + 32 + 154));
+        assertTrue(inked(tall, 1));
+        assertFalse(inked(tall, 2));
+        assertFalse(inked(tall, 1, 152 + 27 + 154 + 2, 360));
+        assertTrue(inked(tall, 1, 152 + 27 + tenW + 2, 152 + 27 + 154));
         looks("six-tall", tall);
     }
 
     @Test
     void eBub5LittleRoomBelow() throws IOException {
-        Object[][] cases = {{"six-room2", W6, 200, 50}, {"three-room2", W3, 197, 50}, {"three-room1", W3, 196, 33}, {"six-below-top", W6, 100, 33}};
+        int lineH = bubbleFm().getHeight();
+        int h1 = lineH + 10;
+        int h2 = 2 * lineH + 10;
+        Object[][] cases = {{"six-room2", W6, 147 + h2, h2}, {"three-room2", W3, 147 + h2, h2},
+            {"three-room1", W3, 147 + h2 - 1, h1}};
         for (Object[] c : cases) {
             Drawn d = bubble((String) c[1], 152, 147, 192, (int) c[2], 360, 240);
             assertEquals(new Rectangle(152, 147, 192, (int) c[3]), d.box());
             assertTrue(d.cut());
             looks((String) c[0], d);
         }
+        for (int bottom : new int[] {100, 147 + 23}) {
+            Drawn d = bubble(W6, 152, 147, 192, bottom, 360, 240);
+            assertNull(d.box());
+            assertFalse(d.cut());
+        }
     }
 
     @Test
     void eBub6Moved() throws IOException {
+        int h2 = 2 * bubbleFm().getHeight() + 10;
         Drawn d = bubble(W2, 30, 20, 192, 221, 360, 240);
-        assertEquals(new Rectangle(30, 20, 192, 50), d.box());
+        assertEquals(new Rectangle(30, 20, 192, h2), d.box());
         looks("moved", d);
     }
 
-    /** 프로토타입은 wrap이 끝나지 않아 결과가 없다. S3k E-WRAP-6의 고침대로 한 줄에 한 글자씩 놓인다. */
+    /** 좁은 폭(w=40)에서도 wrap이 끝나고 2줄로 줄이며, w < 40이면 그리지 않고 null을 돌려준다. */
     @Test
     void eBub7NarrowerThanOneLetter() {
+        int h2 = 2 * bubbleFm().getHeight() + 10;
         Drawn narrow = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> bubble("잘했어! +10P", 152, 147, 40, 400, 360, 412));
-        assertEquals(new Rectangle(152, 147, 40, 84), narrow.box());
+        assertEquals(new Rectangle(152, 147, 40, h2), narrow.box());
         assertTrue(narrow.cut());
         Drawn zero = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> bubble("잘했어", 152, 147, 0, 400, 360, 412));
-        assertEquals(new Rectangle(152, 147, 0, 67), zero.box());
+        assertNull(zero.box());
         assertFalse(zero.cut());
     }
 
@@ -391,7 +427,7 @@ class PetCardArtTest {
     void ePcard1PetInCardSizes() throws IOException {
         PetState cat = new PetState(PetKind.CAT, "나비");
         int[][] sizes = {{360, 240}, {300, 210}, {800, 500}};
-        double[] fill = {0.7915, 0.7826, 0.8147};
+        double[] fill = {0.8261, 0.8222, 0.8425};
         for (int i = 0; i < sizes.length; i++) {
             int w = sizes[i][0];
             int h = sizes[i][1];
@@ -412,7 +448,7 @@ class PetCardArtTest {
 
     @Test
     void ePcard2KindsAndStages() throws IOException {
-        double[][] fill = {{0.7915, 0.8199, 0.8436, 0.6919, 0.7156, 0.7393}, {0.7826, 0.8098, 0.8370, 0.6848, 0.7065, 0.7283}};
+        double[][] fill = {{0.8261, 0.8502, 0.8792, 0.7198, 0.7440, 0.7681}, {0.8222, 0.8444, 0.8722, 0.7167, 0.7389, 0.7611}};
         int[][] sizes = {{360, 240}, {300, 210}};
         int i = 0;
         for (PetKind kind : PetKind.values()) {

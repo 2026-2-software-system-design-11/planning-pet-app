@@ -268,8 +268,8 @@ class TaskPlanTest {
             assertEquals(64, rows.getScrollableBlockIncrement(null, o, -1));
         }
         JScrollPane sp = scroll(rows);
-        // 높이 200은 목록 높이 252보다 작아 세로 막대(폭 17)가 보인다.
-        for (int[] w : new int[][] {{300, 283}, {480, 463}, {700, 683}}) {
+        // 높이 200은 목록 높이 252보다 작아 슬림 세로 막대(폭 10)가 보인다.
+        for (int[] w : new int[][] {{300, 290}, {480, 470}, {700, 690}}) {
             Snap.layOut(sp, w[0], 200);
             assertEquals(new Dimension(w[1], 252), rows.getSize());
         }
@@ -297,8 +297,10 @@ class TaskPlanTest {
         // 프로토타입 메인 창 1000x680의 할 일 카드 스크롤 창 크기다(docs/porting/task-rows.md S3w). 창 전체는 MainScreen이 본다.
         Snap.layOut(scroll(rows), 383, 392);
         assertEquals("졸업 작품 기획서 시각 정하기 0,0 383x54, [기간 안에 할 일] 0,54 75x33, E사 지원서 시각 정하기 0,87 383x54", kids(rows));
-        String[][] want = {{"졸업 작품 기획서", "<font color='#8A96A0'>~11/19까지</font> <font color='#C0392B'>오늘 마감</font>"},
-            {"E사 지원서", "<font color='#8A96A0'>~11/22까지</font> <font color='#8A96A0'>18일에 하려던 일</font>"}};
+        String sub = Theme.hex(Theme.INK_SUB);
+        String danger = Theme.hex(Theme.DANGER);
+        String[][] want = {{"졸업 작품 기획서", "<font color='" + sub + "'>~11/19까지</font> <font color='" + danger + "'>오늘 마감</font>"},
+            {"E사 지원서", "<font color='" + sub + "'>~11/22까지</font> <font color='" + sub + "'>18일에 하려던 일</font>"}};
         for (int i = 0; i < 2; i++) {
             JPanel row = (JPanel) rows.getComponent(i * 2);
             assertEquals(want[i][0], ((TaskRows.TitleLabel) row.getComponent(1)).shown());

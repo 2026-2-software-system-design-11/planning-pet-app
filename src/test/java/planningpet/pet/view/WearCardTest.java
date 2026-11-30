@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.awt.Color;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import planningpet.common.view.Snap;
@@ -42,7 +41,7 @@ class WearCardTest {
     @Test
     void eDress4CardFill() {
         Runnable none = () -> { };
-        assertEquals(List.of(Theme.MINT_PALE.getRGB(), Theme.CARD_TOP.getRGB(), new Color(0xEEF2F5).getRGB()),
+        assertEquals(List.of(Theme.MINT_PALE.getRGB(), Theme.CARD_TOP.getRGB(), Theme.SURFACE_MUTED.getRGB()),
                 List.of(fill(new WearCard(WearId.BASIC_NECKLACE, 1, true, none)), fill(new WearCard(WearId.SCARF, 2, false, none)),
                         fill(new WearCard(WearId.CAPE, 2, false, none))));
     }

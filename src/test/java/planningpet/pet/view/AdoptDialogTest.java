@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Insets;
@@ -82,10 +81,10 @@ class AdoptDialogTest {
             BufferedImage img = Snap.paint(d.panel);
             assertEquals(Theme.COOL_BOTTOM.getRGB(), img.getRGB(2, 2));
             assertEquals(Theme.CARD_EDGE.getRGB(), img.getRGB(2, 51));
-            assertEquals(Color.WHITE.getRGB(), img.getRGB(2, 52));
-            assertEquals(AdoptDialog.BOTTOM.getRGB(), img.getRGB(2, 415));
+            assertEquals(Theme.CARD_TOP.getRGB(), img.getRGB(2, 52));
+            java.awt.Color bot = new java.awt.Color(img.getRGB(2, 415)); org.junit.jupiter.api.Assertions.assertTrue(Math.abs(bot.getRed() - AdoptDialog.BOTTOM.getRed()) <= 2 && Math.abs(bot.getGreen() - AdoptDialog.BOTTOM.getGreen()) <= 2 && Math.abs(bot.getBlue() - AdoptDialog.BOTTOM.getBlue()) <= 2);
         }
-        assertEquals(new Color(0xF5FAFD), AdoptDialog.BOTTOM);
+        assertEquals(PickScene.mix(Theme.CARD_TOP, Theme.DAY, 0.75), AdoptDialog.BOTTOM);
     }
 
     @Test

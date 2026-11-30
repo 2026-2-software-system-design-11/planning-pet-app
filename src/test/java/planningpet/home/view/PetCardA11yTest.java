@@ -1,9 +1,11 @@
 package planningpet.home.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.FontMetrics;
 import java.awt.Rectangle;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
@@ -13,6 +15,7 @@ import javax.accessibility.AccessibleRole;
 import javax.swing.ToolTipManager;
 import org.junit.jupiter.api.Test;
 import planningpet.app.model.AppData;
+import planningpet.common.view.Theme;
 import planningpet.pet.model.Bubble;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
@@ -101,30 +104,40 @@ class PetCardA11yTest {
         return "<html><div style='width:260px'>" + text + "</div></html>";
     }
 
+    private static FontMetrics bubbleFm() {
+        return new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics().getFontMetrics(Theme.font(12));
+    }
+
     @Test
     void ePtip1Plain() {
+        FontMetrics fm = bubbleFm();
+        int lineH = fm.getHeight();
         PetCard none = card(null, 360, 240, true);
         assertEquals("", none.getToolTipText());
         assertTrue(List.of(none.getMouseListeners()).contains(ToolTipManager.sharedInstance()));
-        assertEquals(List.of(OPEN, OPEN), List.of(tip(none, 5, 5), tip(none, 200, 160)));
-        assertEquals(OPEN, tip(card("잘했어! +10P", 360, 240, true), 200, 160));
-        assertEquals(OPEN, tip(card(W6, 360, 240, false), 200, 160), "그리기 전");
+        assertEquals(List.of(OPEN, OPEN), List.of(tip(none, 5, 5), tip(none, 200, 100)));
+        assertEquals(OPEN, tip(card("잘했어! +10P", 360, 240, true), 200, 100));
+        assertEquals(OPEN, tip(card(W6, 360, 240, false), 200, 100), "그리기 전");
         PetCard big = card(W6, 800, 500, true);
-        assertEquals(new Rectangle(270, 227, 514, 50), big.bubbleBox);
-        assertEquals(OPEN, tip(big, 300, 240));
+        int bigLines = PetCardArt.wrap(W6, fm, 642 - 38).size();
+        assertEquals(new Rectangle(143, 89, 642, bigLines * lineH + 10), big.bubbleBox);
+        assertFalse(big.bubbleCut);
+        assertEquals(OPEN, tip(big, 300, 100));
     }
 
     @Test
     void ePtip2CutBubble() {
+        int lineH = bubbleFm().getHeight();
         PetCard c = card(W6, 360, 240, true);
-        assertEquals(new Rectangle(152, 147, 192, 67), c.bubbleBox);
-        for (int[] in : new int[][] {{200, 160}, {152, 147}, {343, 213}}) {
+        Rectangle b = new Rectangle(143, 89, 202, 2 * lineH + 10);
+        assertEquals(b, c.bubbleBox);
+        for (int[] in : new int[][] {{200, 100}, {b.x, b.y}, {b.x + b.width - 1, b.y + b.height - 1}}) {
             assertEquals(wide(W6), tip(c, in[0], in[1]), in[0] + "," + in[1]);
         }
-        for (int[] out : new int[][] {{344, 160}, {200, 214}, {151, 160}, {200, 146}, {5, 5}}) {
+        for (int[] out : new int[][] {{b.x + b.width, 100}, {200, b.y + b.height}, {b.x - 1, 100}, {200, b.y - 1}, {5, 5}}) {
             assertEquals(OPEN, tip(c, out[0], out[1]), out[0] + "," + out[1]);
         }
-        assertEquals(wide("&lt;b&gt;굵게&lt;/b&gt; &amp; " + W6), tip(card("<b>굵게</b> & " + W6, 360, 240, true), 200, 160));
+        assertEquals(wide("&lt;b&gt;굵게&lt;/b&gt; &amp; " + W6), tip(card("<b>굵게</b> & " + W6, 360, 240, true), 200, 100));
     }
 
     /** 줄였는지와 자리는 마지막으로 그린 값이다. 변경 알림 뒤 다시 그리기 전에는 새 말을 넓은 꼴로 보인다. */
@@ -139,8 +152,8 @@ class PetCardA11yTest {
         c.paint(new BufferedImage(364, 244, BufferedImage.TYPE_INT_ARGB).createGraphics());
         b.say("짧아");
         d.changed();
-        assertEquals(wide("짧아"), tip(c, 200, 160));
+        assertEquals(wide("짧아"), tip(c, 200, 100));
         b.say("");
-        assertEquals(wide(""), tip(c, 200, 160));
+        assertEquals(wide(""), tip(c, 200, 100));
     }
 }

@@ -89,7 +89,7 @@ class TitleLabelTest {
     @Test
     void eWrow1DateAndTitleWidth() {
         TaskRows.TitleLabel l = dated("11/19 ", "단어", false);
-        assertEquals("<html>11/19 토익 공부 <font size='2' color='#8A96A0'>메모</font></html>", l.getText());
+        assertEquals("<html>11/19 토익 공부 <font size='2' color='" + Theme.hex(Theme.INK_SUB) + "'>메모</font></html>", l.getText());
         FontRenderContext frc = l.getFontMetrics(l.getFont()).getFontRenderContext();
         int date = Ui.width("11/19 ", l.getFont(), frc);
         int whole = date + Ui.width("토익 공부", l.getFont(), frc) + l.getFontMetrics(Theme.font(11)).stringWidth("메모") + 5;
@@ -132,7 +132,7 @@ class TitleLabelTest {
     void eTitle3Memo() {
         TaskRows.TitleLabel l = label("토익 공부", "단어 50개", false, 200, 24);
         draws(l, "토익 공부", 17, -1, true);
-        assertEquals("<html>토익 공부 <font size='2' color='#8A96A0'>메모</font></html>", l.getText());
+        assertEquals("<html>토익 공부 <font size='2' color='" + Theme.hex(Theme.INK_SUB) + "'>메모</font></html>", l.getText());
         draws(label(LONG, "단어 50개", false, 120, 24), "졸업 작품 기획…", 17, -1, true);
     }
 
@@ -151,7 +151,7 @@ class TitleLabelTest {
         draws(label(LONG, "", true, 120, 24), "졸업 작품 기획서 마…", 17, 12, false);
         TaskRows.TitleLabel memo = label("토익 공부", "단어", true, 200, 24);
         draws(memo, "토익 공부", 17, 12, true);
-        assertEquals("<html><s>토익 공부</s> <font size='2' color='#8A96A0'>메모</font></html>", memo.getText());
+        assertEquals("<html><s>토익 공부</s> <font size='2' color='" + Theme.hex(Theme.INK_SUB) + "'>메모</font></html>", memo.getText());
     }
 
     @Test

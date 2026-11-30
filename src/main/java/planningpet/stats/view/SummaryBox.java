@@ -17,8 +17,8 @@ import planningpet.stats.model.Rate;
  * 오른쪽 얻은 포인트. 띠 높이와 글은 테스트가 보도록 static으로 뺐다(docs/porting/stats-screen.md S9g).
  */
 final class SummaryBox extends JComponent {
-    /** 이번 달 띠. 프로토타입이 StatsScreen.MONTH_BAND에 둔 값 그대로이고 쓰는 곳이 이 상자뿐이다. */
-    static final Color MONTH_BAND = new Color(0xE4EEFC);
+    /** 이번 달 띠. Theme.MONTH_BAND를 따른다. */
+    static final Color MONTH_BAND = Theme.MONTH_BAND;
     private final boolean monthly;
     String name = "";
     String range = "";
@@ -61,7 +61,7 @@ final class SummaryBox extends JComponent {
         int h = getHeight() - 6;
         int r = Theme.CARD_RADIUS;
         Card.shadow(g, 2, 1, w, h, r);
-        g.setColor(Color.WHITE);
+        g.setColor(Theme.CARD_TOP);
         g.fillRoundRect(2, 1, w, h, r, r);
         g.setColor(Theme.CARD_EDGE);
         g.drawRoundRect(2, 1, w - 1, h - 1, r, r);

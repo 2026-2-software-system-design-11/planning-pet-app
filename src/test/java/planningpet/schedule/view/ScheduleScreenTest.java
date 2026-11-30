@@ -102,9 +102,9 @@ class ScheduleScreenTest {
         assertEquals(List.of(screen.scroll), Arrays.asList(center.getComponents()));
         assertEquals(List.of(screen.table, screen.header), List.of(screen.scroll.getViewport().getView(), screen.scroll.getColumnHeader().getView()));
         Card side = (Card) layout.getLayoutComponent(BorderLayout.EAST);
-        assertEquals(240, side.getWidth());
+        assertEquals(252, side.getWidth());
         BorderLayout sides = (BorderLayout) side.getLayout();
-        assertEquals("<html><b>시각 없는 할 일</b></html>", ((JLabel) sides.getLayoutComponent(BorderLayout.NORTH)).getText());
+        assertEquals("시각 없는 할 일 (0)", ((JLabel) sides.getLayoutComponent(BorderLayout.NORTH)).getText());
         assertEquals(screen.untimed, ((JScrollPane) sides.getLayoutComponent(BorderLayout.CENTER)).getViewport().getView());
     }
 
@@ -119,15 +119,17 @@ class ScheduleScreenTest {
     void eSch3Header() {
         open();
         assertEquals(List.of("월 16", "화 17", "수 18", "목 19", "금 20", "토 21", "일 22"), header());
-        assertEquals(new Insets(0, 52, 0, 0), screen.header.getInsets());
-        List<Boolean> opaque = Arrays.stream(screen.header.getComponents()).map(Component::isOpaque).toList();
-        assertEquals(List.of(false, false, true, false, false, false, false), opaque);
-        assertEquals(Theme.DAY_SELECTED, screen.header.getComponent(2).getBackground());
+        assertEquals(new Insets(6, 52, 7, 0), screen.header.getInsets());
+        List<Boolean> heavy = Arrays.stream(screen.header.getComponents()).map(c -> c.getFont().equals(Theme.heavy(13))).toList();
+        assertEquals(List.of(false, false, true, false, false, false, false), heavy);
+        assertEquals(Theme.ICON, screen.header.getComponent(2).getForeground());
+        assertTrue(Arrays.stream(Snap.pixels(Snap.paint((JComponent) screen.header.getComponent(2), 80, 24)))
+                .anyMatch(p -> p == Theme.DAY_SELECTED.getRGB()));
         data.setWeekStart(DayOfWeek.SUNDAY);
         screen.refresh();
         assertEquals(List.of("일 15", "월 16", "화 17", "수 18", "목 19", "금 20", "토 21"), header());
         screen.next.doClick();
-        assertEquals(List.of(), Arrays.stream(screen.header.getComponents()).filter(Component::isOpaque).toList());
+        assertEquals(List.of(), Arrays.stream(screen.header.getComponents()).filter(c -> c.getFont().equals(Theme.heavy(13))).toList());
     }
 
     @Test
@@ -369,7 +371,7 @@ class ScheduleScreenTest {
             boolean checked = ((AbstractButton) ((JPanel) row.getComponent(0)).getComponent(0)).isSelected();
             boolean dim = ((JPanel) row.getComponent(2)).getComponent(0).getForeground().equals(Theme.INK_DIM);
             return ((checked ? "v " : "") + ((JLabel) row.getComponent(1)).getText() + marks + (dim ? " 흐림" : ""))
-                    .replace("<s>", "-").replace("</s>", "-").replaceAll("<font color='#C0392B'>(.*?)</font>", "($1)")
+                    .replace("<s>", "-").replace("</s>", "-").replaceAll("<font color='" + Theme.hex(Theme.DANGER) + "'>(.*?)</font>", "($1)")
                     .replaceAll("<[^>]+>", "");
         }).toList();
     }
@@ -454,18 +456,18 @@ class ScheduleScreenTest {
                 + rows.stream().map(r -> r.getComponent(3).getWidth()).distinct().toList();
     }
 
-    /** E-SCH-15(S5a 3절): 폭 240 카드의 목록은 줄이 넘칠 때만 세로 막대가 생기고 줄은 보기 폭을 따른다. 막대가 있어도 둘째 줄은 170보다 넓다. */
+    /** E-SCH-15(S5a 3절): 폭 252 카드의 목록은 줄이 넘칠 때만 세로 막대가 생기고 줄은 보기 폭을 따른다. 막대가 있어도 둘째 줄은 170보다 넓다. */
     @Test
     void eSch15ListScrollBar() {
         open(task("M", d(17)).at("10:00").period(d(16), d(20)).seq(1).task(), task("과제", d(19)).seq(2).task());
         assertEquals(List.of("11/18 M ~11/20까지 17일에 하려던 일", "11/19 과제", "11/20 M 17일에 하려던 일 (마감)"), rows());
-        assertEquals("false 208 208 [208] [198]", listBar());
+        assertEquals("false 220 220 [220] [210]", listBar());
         List<Task> tasks = new ArrayList<>();
         for (int day = 16; day <= 22; day++) {
             tasks.add(task("운동", d(day)).id("r" + day).seq(day).series("s", Repeat.DAILY).task());
         }
         open(tasks.toArray(Task[]::new));
-        assertEquals("true 191 191 [191] [181]", listBar());
+        assertEquals("true 203 203 [203] [193]", listBar());
         assertTrue(((JPanel) screen.untimed.getComponent(0)).getComponent(3).getWidth() > SecondLine.WIDTH);
     }
 
