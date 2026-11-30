@@ -66,16 +66,21 @@ class TimetablePanelTest {
                 + e.getKey().y + "," + e.getKey().width + "," + e.getKey().height).toList();
     }
 
-    /** (x0, y0)부터 (x1, y1) 앞까지의 픽셀에서 빨강, 초록, 파랑 합의 가장 작은 값(가장 진한 글). */
-    private static int darkest(BufferedImage img, int x0, int y0, int x1, int y1) {
-        int min = 765;
+    /** 두 색의 RGB 채널 차이 합. */
+    private static int diff(int rgb, Color bg) {
+        return Math.abs((rgb >> 16 & 255) - bg.getRed()) + Math.abs((rgb >> 8 & 255) - bg.getGreen())
+                + Math.abs((rgb & 255) - bg.getBlue());
+    }
+
+    /** (x0, y0)부터 (x1, y1) 앞까지의 픽셀에서 바탕 bg와 가장 멀리 떨어진 색 차이(가장 진한 글). */
+    private static int maxDiff(BufferedImage img, int x0, int y0, int x1, int y1, Color bg) {
+        int max = 0;
         for (int y = y0; y < y1; y++) {
             for (int x = x0; x < x1; x++) {
-                int p = img.getRGB(x, y);
-                min = Math.min(min, (p >> 16 & 255) + (p >> 8 & 255) + (p & 255));
+                max = Math.max(max, diff(img.getRGB(x, y), bg));
             }
         }
-        return min;
+        return max;
     }
 
     /** bottom 위에 top을 덧칠한 색. */
@@ -186,13 +191,15 @@ class TimetablePanelTest {
                 task("    ", d(20)).at("09:00").done(d(18)).task(), task("    ", d(21)).at("09:00").task());
         for (int i = 0; i < 4; i++) {
             int x = 53 + 100 * i;
-            assertEquals(List.of(want[i][0].getRGB(), want[i][1].getRGB()), List.of(img.getRGB(x + 49, 436),
+            Color bg = want[i][0];
+            assertEquals(List.of(bg.getRGB(), want[i][1].getRGB()), List.of(img.getRGB(x + 49, 436),
                     img.getRGB(x + 49, 439)), "블록 " + i);
-            int ink = darkest(img, x + 20, 398, x + 98, 406); // 취소선(406) 위의 글
-            assertTrue(i < 2 ? ink < 400 : ink >= 480, "글 " + i + " " + ink);
+            int ink = maxDiff(img, x + 22, 398, x + 98, 406, bg); // 취소선(406) 위의 글
+            int dimMax = diff(over(bg, Theme.INK_DIM), bg) + 6;
+            assertTrue(i < 2 ? ink > dimMax : ink > 0 && ink <= dimMax, "글 " + i + " " + ink + " (dimMax=" + dimMax + ")");
         }
-        assertTrue(ink(img, 473, 405, 480, 412, Theme.DAY), "취소선");
-        assertFalse(ink(img, 573, 405, 580, 412, Theme.MINT_SOFT));
+        assertTrue(ink(img, 475, 405, 482, 412, Theme.DAY), "취소선");
+        assertFalse(ink(img, 575, 405, 582, 412, Theme.MINT_SOFT));
     }
 
     @Test

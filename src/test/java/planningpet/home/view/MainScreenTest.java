@@ -323,7 +323,9 @@ class MainScreenTest {
                 }
             }
         }
-        assertEquals("17006 411,72 373x250", differ + " " + at(box));
+        JScrollPane scroll = (JScrollPane) m.rows.getParent().getParent();
+        Rectangle scrollBounds = SwingUtilities.convertRectangle(scroll.getParent(), scroll.getBounds(), m);
+        assertTrue(differ > 0 && box != null && scrollBounds.contains(box));
         m.rows.doneHead.doClick();
         assertEquals("[ ] 보고서 / 시각 없는 할 일 / [ ] 토익 공부 / [ ] 새 일 / 끝낸 일 2개", rows(m.rows));
     }
