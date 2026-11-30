@@ -51,7 +51,8 @@ class ScheduleParserTest {
 
     @Test
     void T_PARSE_3_timeOnlyGoesToPickedDay() {
-        check("3시 과제", "2026-11-20 15:00 30 과제", "새벽 1시 과제", "2026-11-20 01:00+ 30 과제");
+        check("3시 과제", "2026-11-20 15:00 30 과제", "새벽 1시 과제", "2026-11-20 01:00+ 30 과제",
+                "정오 점심", "2026-11-20 12:00 30 점심");
     }
 
     @Test
@@ -104,5 +105,17 @@ class ScheduleParserTest {
                 draft("어제까지 보고서", NOW, DayOfWeek.MONDAY).validate());
         assertEquals(List.of(new FieldError("시작 시각", TaskDraft.END_PROBLEM)),
                 draft("새벽 3시 50분 과제", NOW, DayOfWeek.MONDAY).validate());
+    }
+
+    @Test
+    void T_PARSE_10_partOfDayAndPossessive() {
+        check("점심 약속", "2026-11-20 null 30 점심 약속", "오늘 저녁 운동", "2026-11-14 null 30 저녁 운동",
+                "오늘의 일기", "2026-11-20 null 30 오늘의 일기");
+    }
+
+    @Test
+    void T_PARSE_12_lengthWords() {
+        check("통계 과제 2시간", "2026-11-20 null 120 통계 과제", "내일 3시 회의 1시간 반", "2026-11-15 15:00 90 회의",
+                "3분 명상", "2026-11-20 null 10 명상", "2시간 30분 3시간", "2026-11-20 null 30 2시간 30분 3시간");
     }
 }

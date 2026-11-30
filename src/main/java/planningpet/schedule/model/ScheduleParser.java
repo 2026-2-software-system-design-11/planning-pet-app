@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -21,6 +22,11 @@ import kochrono.WeekStart;
  * 시각 칸 규칙(32번)으로 읽는다. 화면과 저장을 모르는 순수 함수다.
  */
 public final class ScheduleParser {
+    // D-119 Q11: 때 말만으로는 시각을 읽지 않는다. ko-chrono-java가 관례로 시각을 주는 말이다.
+    private static final Pattern WORD_TIME = Pattern.compile("(?:^|\\s)(?:아침|점심|저녁|밤|낮|퇴근)$");
+    // D-119 Q17: 32번 minutes가 읽는 걸리는 시간 말.
+    private static final Pattern LENGTH = Pattern.compile(
+            "(?<![\\S])(?:\\d{1,3}(?:\\.\\d{1,3})?\\s*시간(?:\\s*(?:반|\\d{1,3}\\s*분))?|\\d{1,4}\\s*분|반\\s*시간)(?![\\S])");
     // 날짜 말 바로 뒤에 붙은 조사는 함께 뺀다(ko-chrono-java parseEvent와 같은 목록).
     private static final Pattern PARTICLE = Pattern.compile("^(?:에는|에도|에|엔|은|는|도|까지는|까지|부터|쯤|께|경)(?=[\\s,.!?]|$)");
 
@@ -32,9 +38,27 @@ public final class ScheduleParser {
         Parsed none = new Parsed(text, null, null, null, null, null);
         ParseOptions options = ParseOptions.defaults().withReferenceDate(now.atZone(ZoneOffset.UTC))
                 .withWeekStart(weekStart == DayOfWeek.SUNDAY ? WeekStart.SUNDAY : WeekStart.MONDAY);
-        List<ParseResult> found = KoChrono.parseAll(text, options);
+        List<ParseResult> found = new ArrayList<>();
+        for (ParseResult r : KoChrono.parseAll(text, options)) {
+            // D-119 Q16: "오늘의 일기"의 "오늘"은 날짜로 읽지 않는다.
+            if (text.startsWith("의", r.index() + r.text().length())) {
+                continue;
+            }
+            Matcher w = WORD_TIME.matcher(r.text());
+            if (r.hasTime() && w.find()) {
+                String rest = r.text().substring(0, w.start()).strip();
+                if (rest.isEmpty()) {
+                    continue;
+                }
+                r = new ParseResult(r.date(), r.end(), rest, r.index(), false, r.recurrence(), r.ambiguity(), r.tense());
+            }
+            found.add(r);
+        }
+        if (found.isEmpty()) {
+            return lengthOnly(text);
+        }
         if (found.size() != 1) {
-            return none; // 읽은 것이 없거나 날짜 표현이 둘 이상이다(D-119 Q9).
+            return none; // D-119 Q9
         }
         ParseResult r = found.get(0);
         String said = r.text();
@@ -67,11 +91,31 @@ public final class ScheduleParser {
                 start -= Task.DAY;
             }
         }
-        String title = cut(text, r.index(), r.index() + said.length());
-        if (title.isBlank()) {
-            title = text; // D-119 Q10
+        Parsed p = new Parsed(cut(text, r.index(), r.index() + said.length()), date, start, minutes, due, repeat);
+        return minutes == null ? withLength(p, text) : withTitle(p, text);
+    }
+
+    private static Parsed lengthOnly(String text) {
+        return withLength(new Parsed(text, null, null, null, null, null), text);
+    }
+
+    /** D-119 Q17: 제목에 걸리는 시간 말이 하나 있으면 32번 minutes로 읽고 뺀다. 둘 이상이면 읽지 않는다. */
+    private static Parsed withLength(Parsed p, String text) {
+        Matcher m = LENGTH.matcher(p.title());
+        if (m.find()) {
+            int at = m.start();
+            String token = m.group();
+            if (!m.find()) {
+                p = new Parsed(cut(p.title(), at, at + token.length()), p.date(), p.start(), Typed.minutes(token).value(),
+                        p.dueDate(), p.repeat());
+            }
         }
-        return new Parsed(title, date, start, minutes, due, repeat);
+        return withTitle(p, text);
+    }
+
+    /** D-119 Q10: 읽은 말을 빼고 제목이 비면 쓴 글 전체가 제목이다. */
+    private static Parsed withTitle(Parsed p, String text) {
+        return p.title().isBlank() ? new Parsed(text, p.date(), p.start(), p.minutes(), p.dueDate(), p.repeat()) : p;
     }
 
     /** 시각 칸(32번)이 그 말 전체를 날을 옮기지 않고 읽으면 앱 하루의 분, 아니면 null. 정오는 12:00, 자정은 00:00(다음 날)이다. */
