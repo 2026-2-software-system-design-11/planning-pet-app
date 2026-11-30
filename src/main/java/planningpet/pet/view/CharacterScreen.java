@@ -35,6 +35,7 @@ import javax.swing.SwingConstants;
 import planningpet.app.model.AppData;
 import planningpet.common.view.AppIcon;
 import planningpet.common.view.Bar;
+import planningpet.common.view.Breath;
 import planningpet.common.view.Card;
 import planningpet.common.view.CircleButton;
 import planningpet.common.view.Icons;
@@ -85,6 +86,9 @@ final class CharacterScreen extends JPanel {
     final CircleButton nextPet = new CircleButton(Icons.Kind.RIGHT, 40, "다음 펫", false);
     /** 방 그림 위 큰 펫 무대. */
     final JComponent stage = stage();
+    /** 큰 펫의 숨쉬기(design-system.md 11절). 자세 칸과 성장 단계는 멈춘 그림이라 걸지 않는다(D-122). */
+    final Breath breath = new Breath(stage, () -> Breath.around(stage.getWidth() / 2.0, ground(stage.getHeight()),
+            petSize(stage.getWidth(), stage.getHeight())));
     /** 왼쪽 열(펫 탭, 방 카드, 자세 칸). */
     final JPanel left = new JPanel(new BorderLayout(0, 10));
     /** 오른쪽 카드(폭 420). */
@@ -508,7 +512,7 @@ final class CharacterScreen extends JPanel {
                 }
                 g.setColor(new Color(0x9A, 0x6A, 0x45, 40));
                 g.fillOval(w / 2 - size * 3 / 10, ground - size / 22, size * 3 / 5, size / 11);
-                drawStage(g, p.getKind(), p.getPose(), draft, Level.of(p.getExp()).getStage(), w / 2, ground, size);
+                drawStage(g, p.getKind(), p.getPose(), draft, Level.of(p.getExp()).getStage(), w / 2, ground, size, breath.t());
                 BufferedImage yarn = Images.item(ItemId.YARN_BALL);
                 if (yarn != null) {
                     Images.fitBottom(g, yarn, w / 2 - size * 3 / 5, ground - size / 6, size / 5, size / 5);

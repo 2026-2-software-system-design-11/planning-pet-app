@@ -6,9 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.awt.Rectangle;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
+import planningpet.app.model.MemoryStore;
+import planningpet.common.view.Input;
 import planningpet.common.view.Motion;
+import planningpet.pet.controller.PetController;
 import planningpet.pet.model.Bubble;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
@@ -47,5 +51,22 @@ class PetBreathTest {
             assertTrue(area.contains(f.x + at.x, f.y + at.y - at.width / 2), area + " " + at);
         }
         assertTrue(area.width < 400 && area.height < 400, area.toString());
+    }
+
+    /** BR-1, BR-6: 펫 패널 초상과 캐릭터 창 큰 펫이 시계의 t로 숨쉰다. 캐릭터 창에서 시계가 다시 그리는 것은 큰 펫 무대뿐이라 자세 칸은 멈춘 그림이다. */
+    @Test
+    void br1PortraitAndCharacterStage() {
+        AppController app = new AppController(data, new MemoryStore(), e -> { });
+        PetScreen panel = new PetScreen(data, app, new PetController(data, app));
+        CharacterDialog dialog = new CharacterDialog(data, new PetController(data, app));
+        panel.motion(m);
+        dialog.motion(m);
+        dialog.screen.breath.use(m, () -> true);
+        try (Input.Dirty d = Input.dirty()) {
+            now[0] = 1_300_000_000L;
+            m.tick();
+            assertEquals(List.of(1.3, 1.3), List.of(panel.portraitBreath.t(), dialog.screen.breath.t()));
+            assertEquals(List.of(dialog.screen.stage), d.who());
+        }
     }
 }
