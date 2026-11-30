@@ -347,6 +347,8 @@ class ScheduleScreenTest {
         assertFalse(petHas(straw));
         data.activePet().setWear(Map.of(Slot.HAT, WearId.STRAW_HAT));
         assertTrue(petHas(straw));
+        data.activePet().setWear(Map.of());
+        assertFalse(petHas(straw), "벗기면 모자가 없다");
     }
 
     /** 06 19번 T-TT-9의 화면 몫: 자동 배치가 09:00에 놓은 A, B를 보이면 맨 위 08:00과 진하게, 2초 뒤 보통이다. 놓인 일이 없으면 그대로다. */

@@ -237,7 +237,7 @@ class CharacterDressTest {
 
     /**
      * E-EVERY-4(docs/porting/pet-art.md 8.2절, D-120): 밀짚모자를 입혀 보면 적용 전에도 자세 칸과 성장 단계가 모자를 쓰고, 펫 탭 얼굴은
-     * 적용된 모습 그대로다.
+     * 적용된 모습 그대로다. 적용하면 펫 탭 얼굴도 바뀐다.
      */
     @Test
     void eEvery4TryingOnShowsInPosesAndGrowth() {
@@ -255,5 +255,8 @@ class CharacterDressTest {
         assertTrue(WearEverywhereTest.count(Snap.paint(pose, 100, 100)) > before[0], "자세 칸");
         assertTrue(WearEverywhereTest.count(Snap.paint(s.stages, 300, 84)) > before[1], "성장 단계");
         assertTrue(Arrays.equals(tabBefore, Snap.pixels(Snap.paint(tab, 200, 58))), "펫 탭 얼굴");
+        s.apply.doClick(0);
+        tab = (JComponent) s.petTabs.getComponent(0);
+        assertFalse(Arrays.equals(tabBefore, Snap.pixels(Snap.paint(tab, 200, 58))), "적용한 뒤 펫 탭 얼굴");
     }
 }
