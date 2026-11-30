@@ -268,8 +268,8 @@ class TaskPlanTest {
             assertEquals(64, rows.getScrollableBlockIncrement(null, o, -1));
         }
         JScrollPane sp = scroll(rows);
-        // 높이 200은 목록 높이 252보다 작아 세로 막대(폭 17)가 보인다.
-        for (int[] w : new int[][] {{300, 283}, {480, 463}, {700, 683}}) {
+        // 높이 200은 목록 높이 252보다 작아 슬림 세로 막대(폭 10)가 보인다.
+        for (int[] w : new int[][] {{300, 290}, {480, 470}, {700, 690}}) {
             Snap.layOut(sp, w[0], 200);
             assertEquals(new Dimension(w[1], 252), rows.getSize());
         }

@@ -128,13 +128,15 @@ public final class ScheduleScreen extends JPanel {
                 BorderLayout.SOUTH);
         add(top, BorderLayout.NORTH);
         scroll = new JScrollPane(table, JScrollPane.VERTICAL_SCROLLBAR_ALWAYS, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setBorder(BorderFactory.createLineBorder(Theme.CARD_EDGE, 1));
         scroll.setColumnHeaderView(header);
         scroll.getViewport().setViewPosition(new Point(0, 8 * TimetablePanel.HOUR));
         Card tableCard = new Card(new BorderLayout());
+        tableCard.setBorder(BorderFactory.createEmptyBorder(10, 12, 12, 12));
         tableCard.add(scroll);
         add(tableCard, BorderLayout.CENTER);
         Card side = new Card(new BorderLayout(0, 8));
-        side.setPreferredSize(new Dimension(240, 0));
+        side.setPreferredSize(new Dimension(252, 0));
         side.add(new JLabel("<html><b>시각 없는 할 일</b></html>"), BorderLayout.NORTH);
         JScrollPane sideScroll = new JScrollPane(untimed, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
                 JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);

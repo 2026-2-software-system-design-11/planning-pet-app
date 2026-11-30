@@ -102,7 +102,7 @@ class ScheduleScreenTest {
         assertEquals(List.of(screen.scroll), Arrays.asList(center.getComponents()));
         assertEquals(List.of(screen.table, screen.header), List.of(screen.scroll.getViewport().getView(), screen.scroll.getColumnHeader().getView()));
         Card side = (Card) layout.getLayoutComponent(BorderLayout.EAST);
-        assertEquals(240, side.getWidth());
+        assertEquals(252, side.getWidth());
         BorderLayout sides = (BorderLayout) side.getLayout();
         assertEquals("<html><b>시각 없는 할 일</b></html>", ((JLabel) sides.getLayoutComponent(BorderLayout.NORTH)).getText());
         assertEquals(screen.untimed, ((JScrollPane) sides.getLayoutComponent(BorderLayout.CENTER)).getViewport().getView());
@@ -454,18 +454,18 @@ class ScheduleScreenTest {
                 + rows.stream().map(r -> r.getComponent(3).getWidth()).distinct().toList();
     }
 
-    /** E-SCH-15(S5a 3절): 폭 240 카드의 목록은 줄이 넘칠 때만 세로 막대가 생기고 줄은 보기 폭을 따른다. 막대가 있어도 둘째 줄은 170보다 넓다. */
+    /** E-SCH-15(S5a 3절): 폭 252 카드의 목록은 줄이 넘칠 때만 세로 막대가 생기고 줄은 보기 폭을 따른다. 막대가 있어도 둘째 줄은 170보다 넓다. */
     @Test
     void eSch15ListScrollBar() {
         open(task("M", d(17)).at("10:00").period(d(16), d(20)).seq(1).task(), task("과제", d(19)).seq(2).task());
         assertEquals(List.of("11/18 M ~11/20까지 17일에 하려던 일", "11/19 과제", "11/20 M 17일에 하려던 일 (마감)"), rows());
-        assertEquals("false 208 208 [208] [198]", listBar());
+        assertEquals("false 220 220 [220] [210]", listBar());
         List<Task> tasks = new ArrayList<>();
         for (int day = 16; day <= 22; day++) {
             tasks.add(task("운동", d(day)).id("r" + day).seq(day).series("s", Repeat.DAILY).task());
         }
         open(tasks.toArray(Task[]::new));
-        assertEquals("true 191 191 [191] [181]", listBar());
+        assertEquals("true 203 203 [203] [193]", listBar());
         assertTrue(((JPanel) screen.untimed.getComponent(0)).getComponent(3).getWidth() > SecondLine.WIDTH);
     }
 

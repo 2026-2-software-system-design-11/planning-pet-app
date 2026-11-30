@@ -6,6 +6,7 @@ import java.awt.Container;
 import java.awt.Font;
 import java.awt.GraphicsEnvironment;
 import java.util.List;
+import javax.swing.BorderFactory;
 import javax.swing.JPanel;
 import javax.swing.UIManager;
 import javax.swing.plaf.ColorUIResource;
@@ -189,8 +190,8 @@ public final class Theme {
         UIManager.put("ToggleButton.font", new FontUIResource(bold(14)));
         UIManager.put("ButtonUI", RoundButtonUI.class.getName());
         UIManager.put("ToggleButtonUI", RoundButtonUI.class.getName());
-        // 고르는 칸(D-97): 옆 입력 칸과 같은 흰 바탕, 펼친 목록의 고른 줄은 MINT_PALE.
         UIManager.put("ComboBoxUI", ComboUI.class.getName());
+        UIManager.put("ScrollBarUI", SlimScrollBarUI.class.getName());
         UIManager.put("ComboBox.background", new ColorUIResource(CARD_TOP));
         UIManager.put("ComboBox.disabledBackground", new ColorUIResource(CARD_TOP));
         UIManager.put("ComboBox.disabledForeground", new ColorUIResource(INK_DIM));
@@ -199,6 +200,17 @@ public final class Theme {
         for (String k : List.of("Panel", "CheckBox", "RadioButton", "OptionPane")) {
             UIManager.put(k + ".background", new ColorUIResource(BG));
         }
+        for (String k : List.of("TextField", "FormattedTextField", "TextArea", "Spinner", "List")) {
+            UIManager.put(k + ".background", new ColorUIResource(CARD_TOP));
+            UIManager.put(k + ".caretForeground", new ColorUIResource(INK));
+            UIManager.put(k + ".selectionBackground", new ColorUIResource(MINT_SOFT));
+            UIManager.put(k + ".selectionForeground", new ColorUIResource(INK));
+        }
+        UIManager.put("ToolTip.background", new ColorUIResource(CARD_TOP));
+        UIManager.put("ToolTip.foreground", new ColorUIResource(INK));
+        UIManager.put("ToolTip.border", BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(CARD_LINE, 1),
+                BorderFactory.createEmptyBorder(4, 8, 4, 8)));
         UIManager.put("ProgressBar.foreground", new ColorUIResource(MINT));
         UIManager.put("ProgressBar.background", new ColorUIResource(TRACK));
         UIManager.put("ProgressBar.selectionForeground", new ColorUIResource(INK));
@@ -215,6 +227,9 @@ public final class Theme {
         if (c instanceof javax.swing.JScrollPane s) {
             s.setOpaque(false);
             s.getViewport().setOpaque(false);
+            if (s.getColumnHeader() != null) {
+                s.getColumnHeader().setOpaque(false);
+            }
         }
         if (c instanceof Container k) {
             for (Component child : k.getComponents()) {
