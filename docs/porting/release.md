@@ -30,13 +30,18 @@
 - **Windows 시작 메뉴 바로 가기(`--win-menu`)는 늘 넣는다.** jpackage 기본 MSI에는 바로 가기가 없어 설치한 사람이 앱을 열 곳을 찾지 못한다(porting.md 3절 "사용자가 무슨 일이 일어났는지 모름"의 가장 작은 고침).
 - **설치 파일 job은 테스트를 건너뛴다(`-x test`).** 테스트는 ubuntu JAR job과 PR CI가 돈다. macOS와 Windows에서 테스트를 돌리는 일은 명세에 없다.
 - **설치 파일은 서명하지 않는다.** 서명은 유료 계정과 비밀 값이 필요하고 명세에 없다.
+- **설치 아이콘은 민트 판 위의 펫 얼굴이다(D-115, #705).** 얼굴은 사이드바 로고와 같은 `PetArt.drawLogo`의 고양이다. 판과 여백과 작은 크기는 아래처럼 골랐다.
+  - 판: 둥근 네모(모서리 반지름은 판 폭의 22.5%)를 `MINT_TOP`에서 `MINT_DEEP`으로 위에서 아래로 채운다. 주 행동 버튼과 같은 채움이라 강조색이 민트 하나라는 디자인 시스템 1절과 맞는다. 고양이의 흰 털과 회색 무늬, 짙은 외곽선이 판 위에서 갈린다. 창 바탕 `BG_TOP`(`#CDEEF5`)은 흰 털(`#FFFEFC`)과 밝기가 가까워 고르지 않았다.
+  - 여백과 그림자(48px 이상): macOS Big Sur 이후 앱 아이콘 격자로 알려진 1024 칸 안 824 판(둘레 100)을 쓰고, 판 아래에 `INK` 알파 0.30 그림자를 12/1024 내려 14/1024 흐린다. Dock에서 다른 앱과 같은 크기와 높이로 보이게 하려는 것이다. Apple 템플릿 원문은 이번에 열어 보지 않았다.
+  - 작은 크기(32px 이하): 판을 넓히고(둘레는 n/32를 내림해 16과 24는 0, 32는 1) 그림자를 빼고 얼굴을 판 폭의 0.76배에서 0.90배로 키운다. 처음에 16px 둘레를 0.5px로 두었더니 판 가장자리가 흐려져 둘레를 온 픽셀로 맞췄다. 얼굴의 선 굵기는 `PetArt.drawFace`가 크기마다 정한 값 그대로다.
+  - Windows도 같은 그림을 담는다. Windows는 판을 요구하지 않지만 두 운영체제에서 같은 앱으로 보이게 하려는 것이다. 그래서 `.ico`의 48, 64, 256은 둘레가 있어 캔버스를 꽉 채운 아이콘보다 조금 작게 보인다.
 
 잠정으로 둔 것(05, 06이 정하지 않음, 페르소나 투표 전 잠정). 코드와 워크플로의 그 줄에도 같은 말을 적었다.
 
 | 선택 | 잠정 값 | 다른 선택지 | 자리 |
 |---|---|---|---|
 | O1 Windows 설치 꼴 | 시작 메뉴와 바탕 화면 바로 가기(`--win-shortcut`), 모든 사용자(Program Files, 관리자 확인 창) | 시작 메뉴만, 또는 사용자별 설치(`--win-per-user-install`) | `build.gradle` `installer` |
-| O2 아이콘 파일 | 창 아이콘과 같은 발자국(D-47)을 창 없이 한 번 그려 만든 `src/package/macos/PlanningPet.icns`, `src/package/windows/PlanningPet.ico`를 커밋 | 빌드가 그때마다 그림(약 60줄) | `src/package/` |
+| O2 아이콘 파일 | 그림은 D-115(#705)로 닫았다. 민트 판 위의 펫 얼굴을 `design/tools/app-icon.sh`로 창 없이 한 번 그려 만든 `src/package/macos/PlanningPet.icns`, `src/package/windows/PlanningPet.ico`를 커밋 | 빌드가 그때마다 그림(약 60줄) | `src/package/`, `design/tools/` |
 | O3 워크플로가 도는 때 | 수동 실행, 경로 조건이 맞는 PR, main push에서 만들기만 하고 산출물로 둔다 | main push에서만, 또는 수동 실행에서만 | `release.yml` `on` |
 | O4 앱 이름 | `PlanningPet`(데이터 폴더, settings.md의 앱 경로 예, LaunchAgent와 같음) | `플래닝펫` | `build.gradle` `--name` |
 
@@ -72,7 +77,7 @@ Windows 러너는 WiX 3.14가 깔려 있다고 알려진 `windows-2022`로 두�
 - 품은 Java(`Contents/runtime`)의 모듈 목록에 `java.desktop`과 `java.sql`이 있다. `Contents/app/PlanningPet.cfg`는 JAR 경로, `planningpet.app.Main`, `-Djpackage.app-version=1.0.0`이다.
 - jpackage가 `.app`에 ad-hoc 서명(`codesign -dv`의 `Signature=adhoc`, 팀 없음)을 스스로 넣었다. arm64 Mac이 서명 없는 실행 파일을 돌리지 않아 넣는 것으로 안다. 신원이 있는 서명이 아니라 2절의 "서명하지 않는다"와 같다.
 - 같은 입력으로 jpackage에 `--app-version 0.1.0`을 넘기면 종료 코드 1과 "The first number in an app-version cannot be zero or negative"로 멈춘다(E-REL-5).
-- 아이콘 파일은 `AppWindow.icon()`과 같은 `Icons.draw(PAW, Theme.ICON)`을 창 없이 16~1024px로 그려, macOS `iconutil`로 `.icns`(16~512의 1배와 2배), PNG를 담은 `.ico`(16, 24, 32, 48, 64, 256)로 묶었다. 발자국 그림이 바뀌면 같은 법으로 다시 만든다.
+- 아이콘 파일은 `AppWindow.icon()`과 같은 `Icons.draw(PAW, Theme.ICON)`을 창 없이 16~1024px로 그려, macOS `iconutil`로 `.icns`(16~512의 1배와 2배), PNG를 담은 `.ico`(16, 24, 32, 48, 64, 256)로 묶었다. 2026-11-30 #705에서 같은 묶음을 펫 얼굴로 다시 만들었다(D-115). 지금은 macOS에서 `sh design/tools/app-icon.sh`가 그리고 묶어 두 파일을 바꾼다. 펫 얼굴이 바뀌면 이 스크립트를 다시 돌린다.
 
 ### 6. PR CI에서 만든 결과 (#682)
 
