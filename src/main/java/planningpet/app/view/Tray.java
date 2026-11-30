@@ -14,6 +14,7 @@ import java.util.function.BiConsumer;
 import javax.swing.Timer;
 import planningpet.app.controller.AppController;
 import planningpet.app.controller.DayWatcher;
+import planningpet.common.view.AppIcon;
 import planningpet.home.view.MainScreen;
 import planningpet.schedule.model.Reminder;
 
@@ -94,7 +95,7 @@ public final class Tray {
             item.addActionListener(e -> run.run());
             popup.add(item);
         });
-        TrayIcon icon = new TrayIcon(AppWindow.icon(), AppWindow.TITLE, popup);
+        TrayIcon icon = new TrayIcon(AppIcon.image(64), AppWindow.TITLE, popup);
         icon.setImageAutoSize(true);
         icon.addActionListener(e -> clicked());
         try {
