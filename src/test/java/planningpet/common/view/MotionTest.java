@@ -2,11 +2,42 @@ package planningpet.common.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /** 움직임의 값과 시계(design-system.md 11절, D-122). 시계는 가짜 시계로 옮기고 Thread.sleep을 쓰지 않는다. */
 class MotionTest {
+    private final long[] now = {0};
+    private final Motion m = new Motion(() -> now[0], false);
+
+    /** 시계를 ms로 옮기고 한 틱. */
+    private void at(int ms) {
+        now[0] = ms * 1_000_000L;
+        m.tick();
+    }
+
+    /** ms까지 가는 지나가는 움직임. 그린 시각을 drawn에 적는다. */
+    private static Motion.Anim until(int ms, List<Long> drawn) {
+        return t -> {
+            drawn.add(t);
+            return t < ms * 1_000_000L;
+        };
+    }
+
+    @Test
+    void m3TimerOnlyWhilePlaying() {
+        assertEquals(List.of(false, 0), List.of(m.running(), m.delay()));
+        List<Long> drawn = new ArrayList<>();
+        m.play(until(100, drawn));
+        at(50);
+        assertEquals(List.of(true, Motion.FRAME), List.of(m.running(), m.delay()));
+        at(100);
+        assertEquals(List.of(0L, 50_000_000L, 100_000_000L), drawn);
+        assertEquals(0.1, m.petSeconds(), 1e-9);
+        assertEquals(List.of(false, 0), List.of(m.running(), m.delay()));
+    }
+
     @Test
     void m1StandardCurve() {
         double[] x = {0.1, 0.25, 0.333, 0.5, 0.75};

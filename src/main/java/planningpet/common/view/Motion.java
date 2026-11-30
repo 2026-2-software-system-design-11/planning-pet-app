@@ -1,7 +1,13 @@
 package planningpet.common.view;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.IntConsumer;
+import java.util.function.LongSupplier;
+
 /**
- * 움직임의 값(design-system.md 11절, D-122). 길이는 밀리초, 거리는 논리 픽셀이다. `Theme`이 색과 글꼴을 갖듯이 모든 부품이 이 값을 쓴다.
+ * 움직임의 값과 시계(design-system.md 11절, D-122). 길이는 밀리초, 거리는 논리 픽셀이다. `Theme`이 색과 글꼴을 갖듯이 모든 부품이 이 값을 쓴다.
+ * 진행값은 틱 수가 아니라 시각으로 센다(Timer는 늦은 틱을 합친다). 타이머는 앱에 하나이고 움직임이 없으면 선다.
  */
 public final class Motion {
     /** 눌림, 눌린 모습을 보이는 가장 짧은 시간, 놓임(스위치 손잡이 옮김도). */
@@ -16,6 +22,67 @@ public final class Motion {
     public static final int FRAME = 16, AMBIENT = 40;
     /** 고른 메뉴가 뜬 거리, 고민할 때 펫이 기우는 각도(도), 스위치 손잡이가 누르는 동안 늘어나는 폭. */
     public static final double NAV_LIFT_PX = 2, THINK_TILT_DEG = 6, SWITCH_KNOB_STRETCH = 4;
+    /** 끝 값을 그리게 하는 시각. 지나가는 움직임의 step에 넘기면 진행값이 1이 된다. */
+    public static final long END = Long.MAX_VALUE / 4;
+
+    /** 지나가는 움직임 하나. step은 시각 now(나노초)의 모습을 그리고, 끝났으면 false를 돌려준다. */
+    public interface Anim {
+        boolean step(long now);
+    }
+
+    private final LongSupplier nanos;
+    private final long born;
+    private final IntConsumer beat; // 타이머를 켜고 끄는 일. 받은 값은 틱 간격이고 0이면 멈춤이다.
+    private final List<Anim> anims = new ArrayList<>();
+    private boolean reduced;
+    private int delay;
+
+    /** 타이머 없이 tick을 손으로 부르는 Motion. 테스트가 가짜 시계로 쓴다. reduced는 설정 "움직임 줄이기"다. */
+    public Motion(LongSupplier nanos, boolean reduced) {
+        this(nanos, reduced, d -> { });
+    }
+
+    private Motion(LongSupplier nanos, boolean reduced, IntConsumer beat) {
+        this.nanos = nanos;
+        this.reduced = reduced;
+        this.beat = beat;
+        born = nanos.getAsLong();
+    }
+
+    public long now() { return nanos.getAsLong(); }
+    public boolean reduced() { return reduced; }
+
+    /** 펫 움직임의 시각 t(초). 앱에 하나라 두 창의 같은 펫이 같은 박자다. 움직임 줄이기이면 늘 0이다. */
+    public double petSeconds() { return reduced ? 0 : (now() - born) / 1e9; }
+
+    /** 지나가는 움직임을 걸고 지금 시각으로 한 번 그린다. 움직임 줄이기이면 끝 값으로 그리고 걸지 않는다. */
+    public void play(Anim a) {
+        if (reduced) {
+            a.step(END);
+        } else if (a.step(now())) {
+            anims.add(a);
+            schedule();
+        }
+    }
+
+    /** 타이머가 부르는 한 틱. 테스트는 시계를 옮긴 뒤 이것을 부른다. */
+    public void tick() {
+        long t = now();
+        anims.removeIf(a -> !a.step(t)); // step 안에서 play를 부르지 않는다.
+        schedule();
+    }
+
+    /** 타이머가 도는지와 그 틱 간격(멈춤이면 0). */
+    public boolean running() { return delay != 0; }
+    public int delay() { return delay; }
+
+    private void schedule() {
+        int d = anims.isEmpty() ? 0 : FRAME;
+        if (d != delay) {
+            delay = d;
+            beat.accept(d);
+        }
+    }
 
     /** 생각 점 i(0, 1, 2)의 반지름 1.6, 2.2, 2.8. */
     public static double thinkDotR(int i) {
