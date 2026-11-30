@@ -51,6 +51,7 @@ MainScreen ..> HomeController
 MainScreen *-- planningpet.schedule.view.TaskRows
 MainScreen ..> planningpet.schedule.controller.TaskController
 MainScreen ..> planningpet.schedule.model.DefaultDates
+MainScreen ..> planningpet.schedule.model.ScheduleParser
 CalendarPanel ..> HomeController
 CalendarPanel ..> planningpet.app.controller.AppController
 HomeController ..> planningpet.pet.model.PetTalk

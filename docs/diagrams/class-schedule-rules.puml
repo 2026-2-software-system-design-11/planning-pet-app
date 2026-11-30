@@ -46,6 +46,13 @@ package planningpet.schedule.model {
     {static} + minutes(text : String) : Read
     {static} + start(text : String, day : LocalDate, due : LocalDate) : Read
   }
+  class ScheduleParser {
+    {static} + parse(text : String, now : LocalDateTime, weekStart : DayOfWeek) : Parsed
+  }
+  class Parsed <<record>> {
+    + draft(selected : LocalDate, chipMinutes : int, today : LocalDate) : TaskDraft
+    + preview(selected : LocalDate, chipMinutes : int, now : LocalDateTime) : String
+  }
   class Task
   class TaskBook
   class TaskDraft
@@ -76,4 +83,7 @@ TimetablePanel ..> planningpet.reward.controller.RewardController
 AutoPlacer ..> TaskBook
 Reminders ..> TaskBook
 CalendarCell ..> TaskBook
+ScheduleParser ..> Parsed
+ScheduleParser ..> Typed
+Parsed ..> TaskDraft
 @enduml
