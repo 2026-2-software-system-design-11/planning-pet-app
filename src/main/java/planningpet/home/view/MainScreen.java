@@ -34,6 +34,7 @@ import planningpet.reward.controller.RewardController;
 import planningpet.schedule.model.DayPlan;
 import planningpet.schedule.model.DefaultDates;
 import planningpet.schedule.model.FieldError;
+import planningpet.schedule.model.Parsed;
 import planningpet.schedule.model.Screen;
 import planningpet.schedule.model.ScheduleParser;
 import planningpet.schedule.model.Task;
@@ -74,7 +75,7 @@ public final class MainScreen extends JPanel {
     private final JToggleButton preset15 = presetPill(15, false);
     private final JToggleButton preset30 = presetPill(30, true);
     private final JToggleButton preset60 = presetPill(60, false);
-    /** 빠른 추가 칸 아래 줄. 안내이거나 검사에 걸린 빨간 글이다(D-119 Q13). */
+    /** 빠른 추가 칸 아래 줄. 안내, 읽은 값의 미리 보기, 검사에 걸린 빨간 글 가운데 하나다(D-119 Q13~Q15). */
     JLabel quickNote;
     private String quickHint;
     private boolean quickWrong;
@@ -268,6 +269,7 @@ public final class MainScreen extends JPanel {
         quick.getDocument().addDocumentListener(new DocumentListener() {
             private void sync() {
                 quickButton.setEnabled(!quick.getText().isBlank());
+                quickWrong = false;
                 note();
             }
 
@@ -301,24 +303,38 @@ public final class MainScreen extends JPanel {
         hint.setForeground(Theme.INK_SUB);
         hint.setFont(Theme.font(11));
         hint.setBorder(BorderFactory.createEmptyBorder(0, 4, 0, 0));
-        quickHint = hint.getText();
+        // D-119 Q15: 날짜와 시각도 읽는다는 것을 예로 알린다.
+        quickHint = hint.getText() + ". 예: 내일 오후 3시 팀 회의";
         quickNote = hint;
+        note();
         panel.add(quick, BorderLayout.CENTER);
         panel.add(right, BorderLayout.EAST);
         panel.add(hint, BorderLayout.SOUTH);
         return panel;
     }
 
-    /** 칸 글을 06 33번으로 읽은 초안(D-118). 읽은 것이 없으면 지금처럼 고른 날의 시각 없는 할 일이다. */
-    private TaskDraft quickDraft() {
-        LocalDate day = DefaultDates.forAdd(Screen.MAIN, calendar.selected(), null, data.today());
-        return ScheduleParser.parse(quick.getText(), data.now(), data.getWeekStart()).draft(day, quickMinutes, data.today());
+    /** 칸 글을 06 33번으로 읽은 값(D-118). 읽은 것이 없으면 글 그대로의 제목이다. */
+    private Parsed quickParsed() {
+        return ScheduleParser.parse(quick.getText(), data.now(), data.getWeekStart());
     }
 
-    /** 칸 글을 고치면 빨간 글을 지우고 안내로 돌아간다(05 입력 항목 5). */
+    private LocalDate quickDay() {
+        return DefaultDates.forAdd(Screen.MAIN, calendar.selected(), null, data.today());
+    }
+
+    /** 읽은 것이 없으면 지금처럼 고른 날의 시각 없는 할 일이다. */
+    private TaskDraft quickDraft() {
+        return quickParsed().draft(quickDay(), quickMinutes, data.today());
+    }
+
+    /** 칸 아래 줄을 미리 보기나 안내로 맞춘다(D-119 Q14). 빨간 글은 칸 글을 고칠 때까지 둔다(05 입력 항목 5). */
     private void note() {
-        quickWrong = false;
-        quickNote.setText(quickHint);
+        if (quickWrong || quickNote == null) {
+            return;
+        }
+        String preview = quick.getText().isBlank() ? null
+                : quickParsed().preview(quickDay(), quickMinutes, data.now(), data.getWeekStart());
+        quickNote.setText(preview != null ? preview : quickHint);
         quickNote.setForeground(Theme.INK_SUB);
     }
 
@@ -359,6 +375,7 @@ public final class MainScreen extends JPanel {
 
     public void refresh() {
         LocalDate date = calendar.selected();
+        note();
         String todayTag = date.equals(data.today()) ? " · 오늘" : "";
         listTitle.setText(date.getMonthValue() + "월 " + date.getDayOfMonth() + "일 ("
                 + WEEK.charAt(date.getDayOfWeek().getValue() - 1) + ") 할 일" + todayTag);

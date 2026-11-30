@@ -285,21 +285,26 @@ class QuickAddTest {
     @Test
     void eQuick16CheckedValuesStay() {
         MainScreen m = screen();
-        String hint = m.quickNote.getText();
         put(m, "어제까지 보고서");
         assertEquals(List.of(0, 0, "어제까지 보고서", "마감일이 오늘보다 전이에요", Theme.SUNDAY),
                 List.of(sent.size(), store.saves, m.quick.getText(), m.quickNote.getText(), m.quickNote.getForeground()));
-        m.quick.setText("보고서");
-        assertEquals(List.of(hint, Theme.INK_SUB), List.of(m.quickNote.getText(), m.quickNote.getForeground()));
+        m.quick.setText("어제까지 보고서 준비");
+        assertEquals(List.of("11월 13일(금)부터 11월 13일(금)까지 기간 할 일로 넣어요. 지금보다 전이에요", Theme.INK_SUB),
+                List.of(m.quickNote.getText(), m.quickNote.getForeground()));
     }
 
     @Test
     void eQuick17TimeOnlyGoesToPickedDay() {
         MainScreen m = screen();
+        m.showDay(d(20));
+        m.quick.setText("3시 과제");
+        String first = m.quickNote.getText();
         m.showDay(d(21));
-        put(m, "3시 과제");
+        String second = m.quickNote.getText();
+        m.quick.postActionEvent();
         Task made = data.getBook().getTasks().get(2);
-        assertEquals(List.of("과제", d(21), "15:00"), List.of(made.getTitle(), made.getDate(), Task.hhmm(made.startMinute())));
+        assertEquals(List.of("11월 20일(금) 15:00으로 넣어요", "11월 21일(토) 15:00으로 넣어요", "과제", d(21), "15:00"),
+                List.of(first, second, made.getTitle(), made.getDate(), Task.hhmm(made.startMinute())));
     }
 
     @Test
@@ -308,5 +313,18 @@ class QuickAddTest {
         put(m, "10시 회의");
         Task made = data.getBook().getTasks().get(2);
         assertEquals(List.of(1, "회의", d(14), "10:00"), List.of(asked, made.getTitle(), made.getDate(), Task.hhmm(made.startMinute())));
+    }
+
+    @Test
+    void eQuick15PreviewAndHint() {
+        MainScreen m = screen();
+        String hint = m.quickNote.getText();
+        m.quick.setText("내일 오후 3시 팀 회의");
+        String read = m.quickNote.getText();
+        m.quick.setText("팀 회의");
+        String plain = m.quickNote.getText();
+        m.quick.setText("");
+        assertEquals(List.of("11월 15일(일) 15:00으로 넣어요", hint, hint, true, Theme.INK_SUB),
+                List.of(read, plain, m.quickNote.getText(), hint.endsWith(". 예: 내일 오후 3시 팀 회의"), m.quickNote.getForeground()));
     }
 }
