@@ -375,7 +375,7 @@ final class CharacterScreen extends JPanel {
         name.setToolTipText(shown.equals(fullName) ? null : fullName);
     }
 
-    /** 성장 단계: 같은 앉은 그림의 세 크기를 화살표로 잇고 지금 단계에 연민트 바탕을 깐다(D-50). 저장된 장신구로 그린다. */
+    /** 성장 단계: 같은 앉은 그림의 세 크기를 화살표로 잇고 지금 단계에 연민트 바탕을 깐다(D-50). 큰 펫처럼 입혀 보는 장신구(draft)로 그린다(D-120). */
     private JComponent growth() {
         JComponent v = new JComponent() {
             @Override
@@ -393,7 +393,7 @@ final class CharacterScreen extends JPanel {
                         g.setColor(Theme.MINT_PALE);
                         g.fillRoundRect(cx - cell / 2 + 12, 0, cell - 24, getHeight(), 16, 16);
                     }
-                    drawStage(g, p.getKind(), Pose.SIT, p.getWear(), i, cx, getHeight() - 6, size);
+                    drawStage(g, p.getKind(), Pose.SIT, draft, i, cx, getHeight() - 6, size);
                     if (i < 3) {
                         Icons.draw(g, Icons.Kind.RIGHT, cell * i - 9, getHeight() / 2 - 9, 18, Theme.MINT_DEEP);
                     }
@@ -528,7 +528,7 @@ final class CharacterScreen extends JPanel {
         }
     }
 
-    /** 자세 칸 하나. 그림 아래에 이름을 늘 적고 고른 자세는 민트 테두리다(D-84). 누르면 바로 바뀐다(D-50). */
+    /** 자세 칸 하나. 그림 아래에 이름을 늘 적고 고른 자세는 민트 테두리다(D-84). 누르면 바로 바뀐다(D-50). 큰 펫처럼 입혀 보는 장신구로 그린다(D-120). */
     private JComponent poseCard(PetState p, Pose pose) {
         JToggleButton b = new JToggleButton(pose.label(), pose == p.getPose()) {
             @Override
@@ -549,7 +549,7 @@ final class CharacterScreen extends JPanel {
                 FontMetrics fm = g.getFontMetrics();
                 int label = fm.getHeight() + 8;
                 int size = Math.min(w - 8, h - label - 6);
-                drawStage(g, p.getKind(), pose, p.getWear(), 3, 2 + w / 2, h - label, size);
+                drawStage(g, p.getKind(), pose, draft, 3, 2 + w / 2, h - label, size);
                 g.setColor(isSelected() ? Theme.ICON : Theme.INK);
                 g.drawString(getText(), 2 + (w - fm.stringWidth(getText())) / 2, h - 4 - fm.getDescent());
                 g.dispose();

@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import javax.swing.JComponent;
 import javax.swing.JOptionPane;
 import javax.swing.JToggleButton;
 import org.junit.jupiter.api.Test;
@@ -18,6 +19,7 @@ import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
 import planningpet.common.view.Pill;
 import planningpet.common.view.RoundButtonUI;
+import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
 import planningpet.pet.controller.PetController;
@@ -231,5 +233,27 @@ class CharacterDressTest {
         assertEquals(List.of("꾸미기", "입혀 본 장신구를 적용할까요?", JOptionPane.QUESTION_MESSAGE, "적용"),
                 List.of(CharacterScreen.LEAVE, pane.getMessage(), pane.getMessageType(), pane.getInitialValue()));
         assertEquals(List.of("적용", "버리기", "취소"), Arrays.asList(pane.getOptions()));
+    }
+
+    /**
+     * E-EVERY-4(docs/porting/pet-art.md 8.2절, D-120): 밀짚모자를 입혀 보면 적용 전에도 자세 칸과 성장 단계가 모자를 쓰고, 펫 탭 얼굴은
+     * 적용된 모습 그대로다.
+     */
+    @Test
+    void eEvery4TryingOnShowsInPosesAndGrowth() {
+        CharacterScreen s = screen(130);
+        Snap.layOut(s, 800, 580);
+        JComponent pose = (JComponent) s.poses.getComponent(0);
+        JComponent tab = (JComponent) s.petTabs.getComponent(0);
+        long[] before = {WearEverywhereTest.count(Snap.paint(pose, 100, 100)),
+            WearEverywhereTest.count(Snap.paint(s.stages, 300, 84))};
+        int[] tabBefore = Snap.pixels(Snap.paint(tab, 200, 58));
+        slot(s, Slot.HAT);
+        card(s, 0).doClick(0);
+        pose = (JComponent) s.poses.getComponent(0);
+        tab = (JComponent) s.petTabs.getComponent(0);
+        assertTrue(WearEverywhereTest.count(Snap.paint(pose, 100, 100)) > before[0], "자세 칸");
+        assertTrue(WearEverywhereTest.count(Snap.paint(s.stages, 300, 84)) > before[1], "성장 단계");
+        assertTrue(Arrays.equals(tabBefore, Snap.pixels(Snap.paint(tab, 200, 58))), "펫 탭 얼굴");
     }
 }
