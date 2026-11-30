@@ -41,6 +41,7 @@ import planningpet.common.view.Backdrop;
 import planningpet.common.view.Card;
 import planningpet.common.view.Icons;
 import planningpet.common.view.Motion;
+import planningpet.common.view.NavRail;
 import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.StatCard;
 import planningpet.common.view.Theme;
@@ -67,7 +68,7 @@ public final class AppWindow {
             "나의 방", Icons.Kind.ROOM, "통계", Icons.Kind.CHART, "설정", Icons.Kind.GEAR);
     private final AppData data;
     private final AppController app;
-    private final JPanel nav = new JPanel(new GridLayout(0, 1, 0, 4));
+    private final NavRail nav = new NavRail();
     private final Card navWrap = new Card(new BorderLayout(), Theme.CARD_RADIUS + 2).filled(Theme.SIDE);
     private final Backdrop root = new Backdrop(new BorderLayout(Theme.GAP, 0), navWrap);
     private final Card main = new Card(new BorderLayout(0, 10), Theme.CARD_RADIUS + 2).filled(Theme.PANEL);
@@ -212,7 +213,7 @@ public final class AppWindow {
         Icons.Kind kind = ICONS.getOrDefault(name, Icons.Kind.PAW);
         JToggleButton b = new JToggleButton(name);
         b.putClientProperty(RoundButtonUI.NAV, Boolean.TRUE);
-        b.setFont(Theme.bold(15));
+        b.setFont(Theme.font(15)); // 고르면 NavRail이 Bold로 바꾼다(D-122)
         b.setHorizontalAlignment(SwingConstants.LEFT);
         b.setIcon(Icons.icon(kind, 19, Theme.ICON));
         b.setDisabledIcon(Icons.icon(kind, 19, Theme.INK_DIM));
@@ -259,6 +260,7 @@ public final class AppWindow {
         b.addActionListener(e -> selectNav(name));
         if (navGroup.getButtonCount() == 1) {
             b.setSelected(true);
+            nav.select(b);
             current = name;
         }
     }
@@ -284,6 +286,9 @@ public final class AppWindow {
         for (Component c : nav.getComponents()) {
             JToggleButton b = (JToggleButton) c;
             b.setSelected(b.getText().equals(name));
+            if (b.getText().equals(name)) {
+                nav.select(b);
+            }
         }
         redraw();
     }

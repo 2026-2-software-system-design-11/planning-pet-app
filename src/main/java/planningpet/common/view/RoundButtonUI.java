@@ -16,7 +16,8 @@ import javax.swing.plaf.basic.BasicGraphicsUtils;
 /**
  * 디자인 시스템 5절의 버튼. 모던 라운드 사각형(arc=2*BUTTON_RADIUS).
  * 기본은 카드 바탕에 1px 테두리, 주 행동(PRIMARY)과 눌린 토글은 액센트 채움에 ON_PRIMARY 글자,
- * 내비게이션(NAV)은 선택 시 좌측 액센트 바와 NAV_PILL 바탕이다.
+ * 내비게이션(NAV)은 선택 시 좌측 액센트 바와 NAV_PILL 바탕이다. 사이드바(NavRail 안)의 NAV 바탕은 NavRail이 그리고, 단추는
+ * NavRail.LIFT만큼 아이콘과 글을 올려 그린다.
  */
 public final class RoundButtonUI extends BasicButtonUI {
     /** 내비게이션 버튼에 붙이는 표시. */
@@ -56,7 +57,9 @@ public final class RoundButtonUI extends BasicButtonUI {
         int w = b.getWidth() - 2;
         int h = b.getHeight() - 3;
         int arc = Math.min(h, 2 * Theme.BUTTON_RADIUS);
-        if (nav) {
+        if (nav && b.getParent() instanceof NavRail) {
+            // 바탕은 NavRail이 그린다. 선택 표시가 메뉴 사이를 미끄러진다(D-122).
+        } else if (nav) {
             int navArc = Math.min(h, 12);
             if (b.isSelected()) {
                 g.setColor(Theme.NAV_PILL);
@@ -92,9 +95,11 @@ public final class RoundButtonUI extends BasicButtonUI {
             g.drawRoundRect(3, 3, w - 5, h - 5, Math.max(4, arc - 4), Math.max(4, arc - 4));
         }
         g.dispose();
-        Graphics2D t = (Graphics2D) graphics;
+        Graphics2D t = (Graphics2D) graphics.create();
         t.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-        super.paint(graphics, c);
+        t.translate(0, -NavRail.lift(b));
+        super.paint(t, c);
+        t.dispose();
     }
 
     @Override
