@@ -100,7 +100,7 @@ final class Donut extends JComponent {
             g.setColor(Theme.CARD_SHADOW);
             g.fill(new Ellipse2D.Double(ix - i + 1, iy + i, inner + 2 * i - 2, inner + i));
         }
-        g.setColor(Color.WHITE);
+        g.setColor(Theme.CARD_TOP);
         g.fill(new Ellipse2D.Double(ix, iy, inner, inner));
 
         int cx = getWidth() / 2;

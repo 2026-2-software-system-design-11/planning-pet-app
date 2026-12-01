@@ -34,7 +34,7 @@ class StatRowTest {
         for (int y = 0; y < img.getHeight(); y++) {
             for (int x = 0; x < img.getWidth(); x++) {
                 Color c = new Color(img.getRGB(x, y), true);
-                if (c.getAlpha() == 255 && c.getRed() < 0x80 && c.getGreen() < 0x80 && c.getBlue() < 0x80) {
+                if (c.getAlpha() == 255 && Math.abs(c.getRed() - Theme.INK.getRed()) <= 45 && Math.abs(c.getGreen() - Theme.INK.getGreen()) <= 45 && Math.abs(c.getBlue() - Theme.INK.getBlue()) <= 45) {
                     b[0] = Math.min(b[0], x);
                     b[1] = Math.min(b[1], y);
                     b[2] = Math.max(b[2], x + 1);
@@ -50,7 +50,7 @@ class StatRowTest {
         for (int y = 8; y < 28; y++) {
             for (int x = 10; x < 30; x++) {
                 Color c = new Color(img.getRGB(x, y));
-                if (c.getRed() < 0x60 && c.getGreen() > 0xA0) {
+                if (c.getGreen() - c.getRed() >= 25 && Math.abs(c.getRed() - Theme.MINT_DEEP.getRed()) <= 25 && Math.abs(c.getGreen() - Theme.MINT_DEEP.getGreen()) <= 25 && Math.abs(c.getBlue() - Theme.MINT_DEEP.getBlue()) <= 25) {
                     return true;
                 }
             }

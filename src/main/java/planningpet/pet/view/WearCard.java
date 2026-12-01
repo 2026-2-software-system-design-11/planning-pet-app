@@ -68,7 +68,7 @@ final class WearCard extends JButton {
         int cw = getWidth() - 5;
         int ch = getHeight() - 12;
         Card.shadow(g, x, y, cw, ch, 14);
-        g.setColor(!open ? new Color(0xEEF2F5) : on ? Theme.MINT_PALE : Theme.CARD_TOP);
+        g.setColor(!open ? Theme.SURFACE_MUTED : on ? Theme.MINT_PALE : Theme.CARD_TOP);
         g.fillRoundRect(x, y, cw, ch, 14, 14);
         g.setColor(on ? Theme.MINT : Theme.CARD_EDGE);
         g.setStroke(new BasicStroke(on ? 2.2f : 1f));
@@ -87,7 +87,7 @@ final class WearCard extends JButton {
         String t = getText();
         g.drawString(t, x + (cw - g.getFontMetrics().stringWidth(t)) / 2, y + ch - 10);
         if (on) {
-            g.setColor(Color.WHITE);
+            g.setColor(Theme.CARD_TOP);
             g.fillOval(x + cw - 18, y - 8, 24, 24);
             Icons.draw(g, Icons.Kind.CHECK, x + cw - 16, y - 6, 20, Theme.MINT_DEEP);
         }

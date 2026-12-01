@@ -15,8 +15,8 @@ final class StatRow extends JComponent {
     static final int DONE = 0;
     static final int LEFT = 1;
     static final int TOTAL = 2;
-    /** 줄 바탕. 프로토타입이 Theme 밖에 적은 값 그대로다. */
-    static final Color FILL = new Color(0xF4FAFB);
+    /** 줄 바탕. Theme.SURFACE_MUTED를 따른다. */
+    static final Color FILL = Theme.SURFACE_MUTED;
     private final int kind;
     private final String name;
     /** 오른쪽 끝의 값 글("{수}개"). StatsScreen이 넣고 다시 그린다. */
