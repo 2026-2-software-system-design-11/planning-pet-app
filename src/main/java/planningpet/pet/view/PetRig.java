@@ -33,11 +33,15 @@ final class PetRig {
     /** 표정(emotions) 하나: 갈래마다 보일 variant와 파츠 움직임. */
     record Face(Map<String, String> variants, Map<String, Move> moves) { }
 
+    /** 장신구 자리(anchors) 하나: 부모 파츠, 가운데 (x, y), 폭과 높이, 기울기(도), 그리는 차례 z. */
+    record Anchor(String parent, double x, double y, double w, double h, double rot, int z) { }
+
     private static final Map<String, PetRig> CACHE = new HashMap<>();
     /** z 차례(같으면 파일 차례)의 파츠. */
     final List<Part> parts = new ArrayList<>();
     final Map<String, Part> byId = new HashMap<>();
     final Map<String, Face> faces = new HashMap<>();
+    final Map<String, Anchor> anchors = new HashMap<>();
     final String name;
     /** 바닥 y와 발 가운데 x. */
     final double groundY;
@@ -67,6 +71,8 @@ final class PetRig {
                     num(map(o), "sy", 1), num(map(o), "dx", 0), num(map(o), "dy", 0))));
             faces.put(k, new Face(variants, moves));
         });
+        map(json.get("anchors")).forEach((k, v) -> anchors.put(k, new Anchor((String) map(v).get("parent"), num(map(v), "x"),
+                num(map(v), "y"), num(map(v), "width"), num(map(v), "height"), num(map(v), "rotationDeg"), (int) num(map(v), "z"))));
     }
 
     /** 종류와 모습 단계의 한 벌. 단계 1 이하는 레벨 1~3, 2는 4~6, 3 이상은 7~10의 그림이다. */
