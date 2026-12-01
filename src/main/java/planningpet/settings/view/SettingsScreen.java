@@ -42,6 +42,8 @@ public final class SettingsScreen extends JPanel {
     static final String AUTOSTART_FAILED = "컴퓨터 켤 때 실행을 바꾸지 못했어요";
     static final String FOLDER_FAILED = "폴더를 열지 못했어요";
     static final String FOLDER_HELP = "아래 경로를 복사해 파일 탐색기에서 열어 주세요.";
+    /** 05 설정 7번 칸 아래 안내(잠정). */
+    static final String MOTION_HINT = "켜면 메뉴와 단추의 움직임, 펫의 숨쉬기, 자동 배치 전 펫의 고민이 멈추고 바뀐 모습이 바로 보여요";
     private final AppData data;
     private final Autostart os;
     final JCheckBox autostart = new JCheckBox("컴퓨터 켤 때 같이 실행");
@@ -53,6 +55,7 @@ public final class SettingsScreen extends JPanel {
     final JCheckBox listClickTime = new JCheckBox("줄을 한 번 누르면 시각 고치기 창 열기");
     final JButton sampleButton = new JButton("예시 지우기");
     final JLabel sampleCount = Ui.hint("");
+    final JCheckBox reduceMotion = new JCheckBox("움직임 줄이기");
     public IntSupplier samples = () -> 0;
     public Runnable clearSamples = () -> { };
     public BooleanSupplier shown = () -> true;
@@ -83,6 +86,7 @@ public final class SettingsScreen extends JPanel {
         sunday.addActionListener(e -> settings.setWeekStart(DayOfWeek.SUNDAY));
         listClickTime.addActionListener(e -> settings.setListClickTime(listClickTime.isSelected()));
         sampleButton.addActionListener(e -> clearSamples.run());
+        reduceMotion.addActionListener(e -> settings.setReduceMotion(reduceMotion.isSelected()));
 
         JPanel stack = new JPanel();
         stack.setLayout(new BoxLayout(stack, BoxLayout.Y_AXIS));
@@ -112,6 +116,7 @@ public final class SettingsScreen extends JPanel {
         // 3. 예시 일정 및 앱 정보 카드
         Section info = new Section("데이터 정리 및 앱 정보", "예시 일정 정리와 현재 설치된 버전을 확인해요");
         info.row("예시 일정", Ui.flow(sampleButton, sampleCount), null);
+        info.row("움직임", reduceMotion, Ui.hint(MOTION_HINT)); // 05 설정 7번(D-122)
         JLabel ver = new JLabel("v" + VERSION);
         ver.setFont(Theme.bold(14));
         ver.setForeground(Theme.ICON);
@@ -182,6 +187,7 @@ public final class SettingsScreen extends JPanel {
         }
         calendarFixed.setSelected(data.isCalendarFixed());
         listClickTime.setSelected(data.isListClickTime());
+        reduceMotion.setSelected(data.isReduceMotion());
         monday.setSelected(data.getWeekStart() == DayOfWeek.MONDAY);
         sunday.setSelected(data.getWeekStart() == DayOfWeek.SUNDAY);
         int count = samples.getAsInt();

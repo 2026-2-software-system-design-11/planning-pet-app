@@ -35,6 +35,8 @@ import planningpet.app.model.LoadResult;
 import planningpet.common.view.AppIcon;
 import planningpet.common.view.Card;
 import planningpet.common.view.Icons;
+import planningpet.common.view.Motion;
+import planningpet.common.view.NavRail;
 import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
@@ -266,7 +268,7 @@ class AppWindowTest {
         assertEquals(6, nav.length);
         for (int i = 0; i < nav.length; i++) {
             JToggleButton b = (JToggleButton) nav[i];
-            assertEquals(List.of(i == 0, Theme.bold(15), 10, 19), List.of(b.isSelected(), b.getFont(), b.getIconTextGap(),
+            assertEquals(List.of(i == 0, i == 0 ? Theme.bold(15) : Theme.font(15), 10, 19), List.of(b.isSelected(), b.getFont(), b.getIconTextGap(),
                     b.getIcon().getIconWidth()), b.getText());
         }
         assertEquals("홈", w.current());
@@ -315,6 +317,41 @@ class AppWindowTest {
         }
         ((JToggleButton) nav[1]).doClick(); // 자기 카드가 없는 화면은 공통 카드 둘(연속 접속, 보유)로 돌아온다.
         assertEquals(List.of("일정관리", 2), List.of(w.current(), ((Container) visible(at(w.root(), 1, 0, 1))).getComponentCount()));
+    }
+
+    /** NAV-1, NAV-6(docs/porting/frame.md "사이드바 움직임(#719)"). 고른 상태와 본문은 누른 순간 바뀐다. 같은 메뉴는 onShow만 부른다. */
+    @Test
+    void nav1ChoiceAndBodyChangeAtOnce() {
+        AppWindow w = withScreens();
+        int[] shownHome = {0};
+        w.onShow("홈", () -> shownHome[0]++);
+        Component[] nav = ((Container) at(w.root(), 0, 1, 0)).getComponents();
+        ((JToggleButton) nav[0]).doClick();
+        assertEquals(List.of(1, 2.0, "홈"), List.of(shownHome[0], NavRail.lift((JToggleButton) nav[0]), w.current()));
+        ((JToggleButton) nav[3]).doClick();
+        assertEquals(List.of("통계", true, false), List.of(w.current(), ((JToggleButton) nav[3]).isSelected(),
+                ((JToggleButton) nav[0]).isSelected()));
+        assertEquals(visible(at(w.root(), 1, 1)), ((Container) at(w.root(), 1, 1)).getComponent(3));
+    }
+
+    /** NAV-7: 단축키(ActionMap의 "nav-4")로 옮겨도 메뉴를 누른 것과 같이 미끄러진다. */
+    @Test
+    void nav7ShortcutSlides() {
+        long[] clock = {0};
+        AppWindow w = new AppWindow(data, app, new Motion(() -> clock[0], false));
+        for (String name : List.of("홈", "일정관리", "나의 방", "통계", "설정")) {
+            w.addScreen(name, "", new JPanel());
+        }
+        Snap.layOut(w.root(), 1000, 680);
+        NavRail rail = (NavRail) at(w.root(), 0, 1, 0);
+        rail.shown = () -> true;
+        w.root().getActionMap().get("nav-4").actionPerformed(null);
+        Component[] nav = rail.getComponents();
+        assertEquals(List.of("통계", (double) nav[0].getY()), List.of(w.current(), rail.pillY()));
+        clock[0] = 90_000_000L;
+        w.motion().tick();
+        assertEquals(nav[0].getY() + (nav[3].getY() - nav[0].getY()) * Motion.standard(90.0 / 240), rail.pillY(), 1e-9);
+        assertEquals(Theme.bold(15), nav[3].getFont());
     }
 
     @Test
