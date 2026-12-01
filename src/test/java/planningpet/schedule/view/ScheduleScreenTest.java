@@ -1,5 +1,6 @@
 package planningpet.schedule.view;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -19,6 +20,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -42,6 +44,8 @@ import planningpet.app.model.MemoryStore;
 import planningpet.common.view.Card;
 import planningpet.common.view.Input;
 import planningpet.common.view.Motion;
+import planningpet.common.view.Press;
+import planningpet.common.view.PressClock;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.reward.controller.RewardController;
@@ -532,5 +536,154 @@ class ScheduleScreenTest {
         on[0] = false;
         data.changed();
         assertFalse(note.isVisible() || note.timer.isRunning());
+    }
+
+    /**
+     * #718 고민하는 펫의 모습(design-system.md 11절): 기울기는 140ms 동안 6도로(90ms에는 아직 가는 중), 점 i는 60 + 100i ms부터 120ms 동안 커진다(곡선
+     * STANDARD 0.25에 0.607, 0.5에 0.878). 고민 중이 아니면 기울기와 점이 없다. 점이 보이는 때도 그려진다.
+     */
+    @Test
+    void thPetSpotPose() {
+        open();
+        List<Double> got = new ArrayList<>();
+        for (double ms : new double[] {-1, 35, 90, 220, 380}) {
+            screen.pet.thinkMs = ms;
+            got.add(screen.pet.tilt());
+            got.add(screen.pet.dot(0));
+            got.add(screen.pet.dot(1));
+            got.add(screen.pet.dot(2));
+            Snap.paint(screen.pet, 120, 60);
+        }
+        double[] want = {0, 0, 0, 0, 6 * 0.607, 0, 0, 0, 6 * Motion.standard(90 / 140.0), 0.607, 0, 0, 6, 1, 0.878, 0, 6, 1, 1, 1};
+        assertArrayEquals(want, got.stream().mapToDouble(Double::doubleValue).toArray(), 4e-3);
+    }
+
+    private final long[] clock = {0}; // #718 고민의 가짜 시계(나노초)
+    private final boolean[] seen = {true}; // 일정관리가 보이는지
+
+    /** 놓을 할 일이 있는 화면을 가짜 시계 Motion에 건다. 누르면 "만듦"(누른 때 창 만들기), 고민 뒤 "창"(띄우기)을 적는다. */
+    private Motion thinker(boolean reduced) {
+        heard.clear();
+        clock[0] = 0;
+        seen[0] = true;
+        open(task("과제", d(19)).task());
+        Motion m = new Motion(() -> clock[0], reduced);
+        screen.motion(m);
+        screen.later = Runnable::run;
+        screen.showing = () -> seen[0];
+        screen.active = () -> true;
+        screen.openAutoPlace = start -> {
+            heard.add("만듦");
+            screen.think(() -> heard.add("창"));
+        };
+        return m;
+    }
+
+    private void at(Motion m, int ms) {
+        clock[0] = ms * 1_000_000L;
+        m.tick();
+    }
+
+    /** #718 TH-1, TH-2: 누르면 창을 바로 만들고, 140ms에 6도, 479ms에 점 셋이 다 보이고 창은 아직, 480ms에 창 한 번 뒤 쉼 모습이다. */
+    @Test
+    void th1th2ThinkThenOpen() {
+        Motion m = thinker(false);
+        screen.autoPlace.doClick();
+        List<String> pressed = List.copyOf(heard);
+        at(m, 140);
+        double tilt = screen.pet.tilt();
+        at(m, 479);
+        List<Object> dots = List.of(screen.pet.dot(0), screen.pet.dot(1), screen.pet.dot(2), heard.size());
+        at(m, 480);
+        assertEquals(List.of(List.of("만듦"), 6.0, List.of(1.0, 1.0, 1.0, 1), List.of("만듦", "창"), 0.0, 0.0, 0),
+                List.of(pressed, tilt, dots, heard, screen.pet.tilt(), screen.pet.dot(2), m.delay()));
+    }
+
+    /** #718 TH-6: 움직임 줄이기이면 고민 없이 누른 때 창이 뜬다. */
+    @Test
+    void th6ReducedOpensAtOnce() {
+        thinker(true);
+        screen.autoPlace.doClick();
+        assertEquals(List.of(List.of("만듦", "창"), 0.0, 0.0), List.of(heard, screen.pet.tilt(), screen.pet.dot(0)));
+    }
+
+    /** #718 TH-4(D-122): 고민 중에 다시 누르면 무시한다. 창은 처음 누른 때부터 480ms에 한 번이다. */
+    @Test
+    void th4PressAgainIgnored() {
+        Motion m = thinker(false);
+        screen.autoPlace.doClick();
+        at(m, 200);
+        screen.autoPlace.doClick();
+        at(m, 479);
+        List<String> before = List.copyOf(heard);
+        at(m, 480);
+        at(m, 1000);
+        assertEquals(List.of(List.of("만듦"), List.of("만듦", "창")), List.of(before, heard));
+    }
+
+    /** #718 TH-5(D-122 C1): 고민 중에 일정관리가 안 보이거나, 다음 주로 옮기거나, 데이터가 바뀌면 그때 멈추고 창을 띄우지 않는다. */
+    @Test
+    void th5StopOnChange() {
+        List<Runnable> changes = List.of(() -> seen[0] = false, () -> screen.next.doClick(), () -> data.changed());
+        List<Object> got = new ArrayList<>();
+        for (Runnable change : changes) {
+            Motion m = thinker(false);
+            screen.autoPlace.doClick();
+            at(m, 200);
+            change.run();
+            at(m, 216);
+            double tilt = screen.pet.tilt();
+            at(m, 1000);
+            got.add(List.of(tilt, screen.pet.dot(0), List.copyOf(heard), m.delay()));
+        }
+        assertEquals(Collections.nCopies(3, List.of(0.0, 0.0, List.of("만듦"), 0)), got);
+    }
+
+    /** #718 TH-2, TH-5의 단추: 고민 동안 자동 배치 단추가 다 눌린 채(p 1)이고, 창을 띄우거나 안 보임, 데이터 변경, 주 옮김으로 멈추면 160ms 동안 돌아온다. */
+    @Test
+    void thButtonHeld() {
+        try (PressClock pc = new PressClock()) {
+            open(task("과제", d(19)).task());
+            Press q = Press.watch(screen.autoPlace);
+            screen.motion(pc.motion);
+            List<Runnable> later = new ArrayList<>(); // 앱의 invokeLater처럼 틱이 끝난 뒤 부른다.
+            screen.later = later::add;
+            screen.showing = () -> seen[0];
+            screen.active = () -> true;
+            screen.openAutoPlace = start -> screen.think(() -> heard.add("창"));
+            List<Runnable> stops = List.of(() -> { }, () -> seen[0] = false, () -> data.changed(), () -> screen.next.doClick());
+            List<Object> got = new ArrayList<>();
+            for (int k = 0; k < stops.size(); k++) { // 처음은 480ms 뒤 창, 나머지는 200ms에 멈춤
+                int t = 1000 * k;
+                seen[0] = true;
+                PressClock.hold(screen.autoPlace);
+                pc.at(t + 80);
+                screen.autoPlace.getModel().setPressed(false); // 놓으면 액션이 불려 고민이 시작된다.
+                pc.at(t + 200);
+                got.add(q.value());
+                stops.get(k).run();
+                pc.at(t + (k == 0 ? 560 : 216));
+                later.forEach(Runnable::run);
+                later.clear();
+                pc.at(t + (k == 0 ? 720 : 376));
+                got.add(q.value());
+            }
+            assertEquals(List.of(List.of(1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0), List.of("창")), List.of(got, heard));
+        }
+    }
+
+    /** #718 TH-8(#718 QA S-1): 고민 중에 앱 창이 활성 창이 아니게 되면(앱이 띄운 일정 추가 같은 다른 창, 다른 앱) 멈추고 창을 띄우지 않는다. */
+    @Test
+    void th8StopWhenWindowInactive() {
+        Motion m = thinker(false);
+        boolean[] active = {true};
+        screen.active = () -> active[0];
+        screen.autoPlace.doClick();
+        at(m, 200);
+        active[0] = false;
+        at(m, 216);
+        double tilt = screen.pet.tilt();
+        at(m, 1000);
+        assertEquals(List.of(0.0, List.of("만듦"), 0), List.of(tilt, heard, m.delay()));
     }
 }

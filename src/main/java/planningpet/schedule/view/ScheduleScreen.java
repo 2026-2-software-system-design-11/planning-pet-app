@@ -1,15 +1,19 @@
 package planningpet.schedule.view;
 
+import java.awt.AlphaComposite;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.Frame;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridLayout;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.Window;
+import java.awt.geom.Ellipse2D;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -24,6 +28,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.common.model.Rules;
@@ -31,6 +36,7 @@ import planningpet.common.view.Breath;
 import planningpet.common.view.Card;
 import planningpet.common.view.Icons;
 import planningpet.common.view.Motion;
+import planningpet.common.view.Press;
 import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
@@ -100,6 +106,15 @@ public final class ScheduleScreen extends JPanel {
     public Runnable redraw = this::refresh;
     /** 앱 창이 이 화면을 고른 채인지(settings.md S10c와 같은 꼴). Main이 넣는다. */
     public BooleanSupplier shown = () -> true;
+    private Motion motion; // 앱의 움직임 시계. 숨쉬기와 자동 배치 전 고민이 쓴다.
+    /** 지금 하는 자동 배치 전 고민(design-system.md 11절, D-122). null이면 고민 중이 아니다. */
+    private Think think;
+    /** 고민 끝에 창 띄우기를 넘기는 곳. 고민은 Motion 틱 안에서 끝나 앱은 모달 창을 다음 이벤트 차례에 연다. 창 없는 테스트는 바로 부른다. */
+    public Consumer<Runnable> later = SwingUtilities::invokeLater;
+    /** 이 화면이 창에 붙어 보이고 창이 최소화되지 않았는지. 창 없는 테스트가 바꿔 끼운다. */
+    public BooleanSupplier showing = this::showingNow;
+    /** 앱 창이 활성 창인지. 앱의 다른 창이나 다른 앱이 앞에 오면 거짓이다(#718 QA S-1). 창 없는 테스트가 바꿔 끼운다. */
+    public BooleanSupplier active = () -> SwingUtilities.getWindowAncestor(this) instanceof Window w && w.isActive();
 
     /**
      * app은 말풍선이 읽는 펫 말, clock은 처음 보이는 자리와 자동 배치의 지금이다. 데이터 변경 알림에 refresh를 거는 일은 화면을 넣는
@@ -121,7 +136,13 @@ public final class ScheduleScreen extends JPanel {
         prev.addActionListener(e -> move(start.minusWeeks(1)));
         next.addActionListener(e -> move(start.plusWeeks(1)));
         today.addActionListener(e -> move(thisWeekStart()));
-        autoPlace.addActionListener(e -> openAutoPlace.accept(start));
+        // D-122: 고민 중에 다시 누르면 무시하고, 데이터가 바뀌면 멈춘다.
+        autoPlace.addActionListener(e -> {
+            if (think == null) {
+                openAutoPlace.accept(start);
+            }
+        });
+        data.onChange(this::stopThink);
         add.putClientProperty(RoundButtonUI.PRIMARY, Boolean.TRUE);
         add.setIcon(Icons.icon(Icons.Kind.PLUS, 14, Theme.ON_PRIMARY));
         add.setIconTextGap(6);
@@ -164,7 +185,81 @@ public final class ScheduleScreen extends JPanel {
 
     /** 오른쪽 아래 펫이 앱의 Motion 시계로 숨쉰다(design-system.md 11절). */
     public void motion(Motion m) {
+        motion = m;
         pet.breath.use(m);
+    }
+
+    /**
+     * 자동 배치 결과 창을 펫의 고민(design-system.md 11절, D-122) 뒤에 띄운다. 창은 부르는 쪽이 누른 때 만들어 show에 담는다. 움직임
+     * 줄이기, Motion 없음, 일정관리가 안 보임(창 없는 테스트, 코드의 doClick)이면 고민 없이 바로 띄운다.
+     */
+    public void think(Runnable show) {
+        if (motion == null || motion.reduced() || !seen()) {
+            show.run();
+            return;
+        }
+        think = new Think(show);
+        motion.play(think);
+    }
+
+    /** 고민을 끝낸다. 창을 띄우기 전이면 띄우지 않는다(D-122 C1). 펫은 쉼 모습으로 돌아간다. */
+    private void stopThink() {
+        if (think != null) {
+            think = null;
+            pet.thinkMs = -1;
+            pet.repaint();
+            Press.of(autoPlace).hold(false); // 단추가 160ms 동안 돌아온다.
+        }
+    }
+
+    /** 고민을 이어 가도 되는지: 일정관리를 고른 채 보이고 앱 창이 활성 창이다(D-122 C1, #718 QA S-1). */
+    private boolean seen() {
+        return shown.getAsBoolean() && showing.getAsBoolean() && active.getAsBoolean();
+    }
+
+    private boolean showingNow() {
+        return isShowing() && !(SwingUtilities.getWindowAncestor(this) instanceof Frame f && (f.getExtendedState() & Frame.ICONIFIED) != 0);
+    }
+
+    /** 고민 하나. 일정관리가 안 보이면 멈추고, THINK가 지나면 쉼 모습으로 돌아가며 창을 띄운다. 멈춘 고민은 다음 틱에 빠진다. */
+    private final class Think implements Motion.Anim {
+        private final Runnable show;
+        private final long from = motion.now();
+
+        Think(Runnable show) {
+            this.show = show;
+            Press.of(autoPlace).hold(true); // 고민 동안 단추가 눌린 모습이다(D-122).
+        }
+
+        @Override
+        public boolean step(long now) {
+            if (think != this) {
+                return false;
+            }
+            if (!seen()) {
+                end(() -> { });
+                return false;
+            }
+            double ms = (now - from) / 1e6;
+            if (ms < Motion.THINK) {
+                pet.thinkMs = ms;
+                pet.repaint();
+                return true;
+            }
+            end(show);
+            return false;
+        }
+
+        /** 고민을 끝낸다. 틱 안에서는 play와 모달 창을 부를 수 없어 단추 놓기와 then을 later로 넘긴다. */
+        private void end(Runnable then) {
+            think = null;
+            pet.thinkMs = -1;
+            pet.repaint();
+            later.accept(() -> {
+                Press.of(autoPlace).hold(false);
+                then.run();
+            });
+        }
     }
 
     /** 보이는 주의 첫날. */
@@ -229,6 +324,7 @@ public final class ScheduleScreen extends JPanel {
 
     /** 보이는 주를 newStart로 옮기고 다시 그린다. 다음 refresh가 처음 보이는 자리로 내린다(D-89). */
     public void move(LocalDate newStart) {
+        stopThink(); // D-122: 고민 중에 보이는 주가 바뀌면 멈춘다.
         start = newStart;
         showHint = true;
         table.note.close();
@@ -312,6 +408,8 @@ public final class ScheduleScreen extends JPanel {
         private final AppData data;
         /** 숨쉬기(design-system.md 11절). 칸이 80x60으로 작아 칸 전체를 다시 그린다. */
         final Breath breath = new Breath(this, () -> new Rectangle(0, 0, getWidth(), getHeight()));
+        /** 자동 배치 전 고민을 시작한 지 몇 ms인지. 고민 중이 아니면 음수다. */
+        double thinkMs = -1;
 
         PetSpot(AppData data) {
             this.data = data;
@@ -324,9 +422,36 @@ public final class ScheduleScreen extends JPanel {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             PetState p = data.activePet();
             double box = (Math.min(getWidth(), getHeight()) - 8) * PetArt.stageScale(Level.of(p.getExp()).getStage());
-            PetArt.drawAt(g, p.getKind(), p.getPose(), p.getWear().values(), breath.t(), 99, getWidth() / 2,
-                    getHeight() - 4, box);
+            int cx = getWidth() / 2;
+            int ground = getHeight() - 4;
+            Graphics2D body = (Graphics2D) g.create();
+            if (tilt() != 0) {
+                body.rotate(Math.toRadians(tilt()), cx, ground); // 발 가운데를 기준으로 점 쪽(오른쪽)으로 기운다.
+            }
+            PetArt.drawAt(body, p.getKind(), p.getPose(), p.getWear().values(), breath.t(), 99, cx, ground, box);
+            body.dispose();
+            // 생각 점 셋: 머리 끝 top의 오른쪽 위에 칸 좌표로(기울기와 상관없이) 커지며 2 떠오른다.
+            double top = ground - box * PetArt.heightRatio(p.getKind(), p.getPose());
+            g.setColor(Theme.ICON);
+            for (int i = 0; i < 3; i++) {
+                double q = dot(i);
+                double r = Motion.thinkDotR(i) * q;
+                if (q > 0) {
+                    g.setComposite(AlphaComposite.SrcOver.derive((float) q));
+                    g.fill(new Ellipse2D.Double(cx + 0.5 * box + 6 * i - r, top + 0.16 * box - 5 * i - 2 * q - r, 2 * r, 2 * r));
+                }
+            }
             g.dispose();
+        }
+
+        /** 고민할 때 발 가운데를 기준으로 오른쪽으로 기운 각도(도). 140ms 동안 0에서 6으로 간다. */
+        double tilt() {
+            return thinkMs < 0 ? 0 : Motion.THINK_TILT_DEG * Motion.standard(thinkMs / Motion.THINK_TILT);
+        }
+
+        /** 생각 점 i(0, 1, 2)의 진행값. 60 + 100i ms부터 120ms 동안 0에서 1로 간다. */
+        double dot(int i) {
+            return thinkMs < 0 ? 0 : Motion.standard((thinkMs - Motion.THINK_DOT_START - Motion.THINK_DOT_GAP * i) / Motion.THINK_DOT_GROW);
         }
     }
 }
