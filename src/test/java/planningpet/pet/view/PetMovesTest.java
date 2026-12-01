@@ -1,9 +1,11 @@
 package planningpet.pet.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Point2D;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import planningpet.pet.model.PetKind;
@@ -41,5 +43,21 @@ class PetMovesTest {
     void tRig11Head() {
         assertEquals(2.5, PetMoves.look(PetRig.of(PetKind.CAT, 3), Pose.SIT, 0.85, true).moves().get("head_base").rot(), 1e-9);
         assertEquals(-2.5, PetMoves.look(PetRig.of(PetKind.CAT, 3), Pose.SIT, 2.55, true).moves().get("head_base").rot(), 1e-9);
+    }
+
+    /** T-RIG-11: 4.3초에 오른 귀가 바깥으로, 꼬리 마디는 8분의 1 주기 늦고, 3.9초에 눈을 감는다. */
+    @Test
+    void tRig11EarsTailEyes() {
+        PetRig rig = PetRig.of(PetKind.CAT, 3);
+        assertTrue(PetMoves.look(rig, Pose.SIT, 4.3, true).moves().get("ear_r").rot() > 6);
+        assertTrue(PetMoves.look(PetRig.of(PetKind.DOG, 1), Pose.SIT, 4.3, true).moves().get("ear_r").rot() < -6);
+        for (double t : new double[] {0.3, 1.1}) {
+            assertEquals(PetMoves.look(rig, Pose.SIT, t - 0.25, true).moves().get("tail_1").rot(),
+                    PetMoves.look(rig, Pose.SIT, t, true).moves().get("tail_2").rot(), 1e-9);
+        }
+        assertEquals("closed", PetMoves.look(rig, Pose.SIT, 3.9, true).variants().get("eye_l"));
+        PetRigPaint.Look rest = PetMoves.look(rig, Pose.SIT, 0, true);
+        assertEquals(List.of(0.0, 0.0, "smile"), List.of(rest.moves().get("ear_r").rot(),
+                rest.moves().get("ear_l").rot(), rest.variants().get("eye_r")));
     }
 }
