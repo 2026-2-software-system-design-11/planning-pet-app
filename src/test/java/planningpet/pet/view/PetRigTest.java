@@ -55,8 +55,9 @@ class PetRigTest {
     }
 
     /**
-     * T-RIG-16: 파츠마다 칠한(알파가 0이 아닌) 화소 수가 기준표 `rig-paint.txt`(지금 넣은 그림의 값, 한 벌 한 줄)의 80% 아래로 줄지
-     * 않고 파츠 목록이 같다. 그림을 바꿔 넣을 때 파츠 일부가 지워지는 일(#748 QA D1)을 잡는다.
+     * T-RIG-16: 파츠마다 칠한(알파 128 이상) 화소 수가 기준표 `rig-paint.txt`(지금 넣은 그림의 값, 한 벌 한 줄)의 80% 아래로 줄지
+     * 않고 파츠 목록이 같다. 실패하면 벌, 파츠, 지금 값, 기준 값, 비율을 보인다. 그림을 바꿔 넣을 때 파츠 일부가 지워지는 일
+     * (#748 QA D1)을 잡는다.
      */
     @Test
     void tRig16PaintKept() throws IOException {
@@ -70,12 +71,13 @@ class PetRigTest {
                         .collect(Collectors.toMap(e -> e[0], e -> Integer.parseInt(e[1])));
                 assertEquals(want.keySet(), rig.byId.keySet(), rig.name);
                 rig.parts.forEach(p -> assertTrue(painted(p.art()) >= want.get(p.id()) * 0.8,
-                        rig.name + " " + p.id() + " " + painted(p.art()) + " / " + want.get(p.id())));
+                        String.format("%s %s 지금 %d / 기준 %d = %.3f", rig.name, p.id(), painted(p.art()), want.get(p.id()),
+                                painted(p.art()) / (double) want.get(p.id()))));
             }
         }
     }
 
     private static long painted(BufferedImage im) {
-        return Arrays.stream(im.getRGB(0, 0, im.getWidth(), im.getHeight(), null, 0, im.getWidth())).filter(c -> c >>> 24 != 0).count();
+        return Arrays.stream(im.getRGB(0, 0, im.getWidth(), im.getHeight(), null, 0, im.getWidth())).filter(c -> c >>> 24 >= 128).count();
     }
 }
