@@ -110,10 +110,10 @@ public final class Theme {
     /** 사이드바 항목 호버 바탕. */
     public static final Color NAV_HOVER = new Color(0xF2, 0xEE, 0xE6, 255);
 
-    public static final int CARD_RADIUS = 18;
-    public static final int BUTTON_RADIUS = 22;
-    public static final int IMAGE_RADIUS = 16;
-    public static final int BUBBLE_RADIUS = 16;
+    public static final int CARD_RADIUS = 14;
+    public static final int BUTTON_RADIUS = 10;
+    public static final int IMAGE_RADIUS = 14;
+    public static final int BUBBLE_RADIUS = 12;
     /** 카드 사이 간격(디자인 시스템 4절). */
     public static final int GAP = 12;
     private static final Font REGULAR = load("Regular");
