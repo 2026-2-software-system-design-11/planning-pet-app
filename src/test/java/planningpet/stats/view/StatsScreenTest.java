@@ -46,7 +46,7 @@ import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.WearId;
-import planningpet.pet.view.PetArt;
+import planningpet.pet.view.PetRigArt;
 import planningpet.schedule.model.Category;
 import planningpet.schedule.model.Task;
 import planningpet.stats.model.Period;
@@ -417,7 +417,7 @@ class StatsScreenTest {
     void E_SHEAD_1_peekingCat() {
         BufferedImage face = new BufferedImage(128, 112, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = face.createGraphics();
-        PetArt.drawFace(g, PetKind.CAT, Set.of(WearId.BASIC_NECKLACE), 64, 60, 112);
+        PetRigArt.drawFace(g, PetKind.CAT, 1, Set.of(WearId.BASIC_NECKLACE), 64, 60, 112);
         g.dispose();
         assertArrayEquals(Snap.pixels(face), Snap.pixels(StatsArt.PEEK_CAT));
         assertEquals(2, head().headControls().getComponentCount());
