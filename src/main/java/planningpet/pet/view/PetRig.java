@@ -22,9 +22,15 @@ final class PetRig {
     record Part(String id, BufferedImage art, double x, double y, double w, double h, double px, double py, int z, String parent,
             boolean shown, String group, String variant, boolean neck) { }
 
+    /** 파츠 하나의 움직임: 회전 중심을 기준으로 rot도 돌리고 sx, sy배 늘인 뒤 dx, dy 옮긴다. */
+    record Move(double rot, double sx, double sy, double dx, double dy) {
+        static final Move NONE = new Move(0, 1, 1, 0, 0);
+    }
+
     private static final Map<String, PetRig> CACHE = new HashMap<>();
     /** z 차례(같으면 파일 차례)의 파츠. */
     final List<Part> parts = new ArrayList<>();
+    final Map<String, Part> byId = new HashMap<>();
     final String name;
 
     private PetRig(String name, Map<String, Object> json) {
@@ -38,6 +44,7 @@ final class PetRig {
                     "neck".equals(p.get("replaceableSlot"))));
         }
         parts.sort(Comparator.comparingInt(Part::z));
+        parts.forEach(p -> byId.put(p.id(), p));
     }
 
     /** 종류와 모습 단계의 한 벌. 단계 1 이하는 레벨 1~3, 2는 4~6, 3 이상은 7~10의 그림이다. */
