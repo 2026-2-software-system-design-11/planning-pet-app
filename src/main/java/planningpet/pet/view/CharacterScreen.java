@@ -631,7 +631,7 @@ final class CharacterScreen extends JPanel {
         wears.removeAll();
         for (WearId w : WearId.values()) {
             if (Wardrobe.slotOf(w) == slot) {
-                wears.add(new WearCard(w, lv.getLevel(), w == draft.get(slot), () -> tryOn(w)));
+                wears.add(new WearCard(w, p.getKind(), lv.getLevel(), w == draft.get(slot), () -> tryOn(w)));
             }
         }
         for (int i = wears.getComponentCount(); i < 4; i++) {
