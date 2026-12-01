@@ -2,9 +2,16 @@ package planningpet.pet.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import planningpet.pet.model.PetKind;
 
@@ -45,5 +52,30 @@ class PetRigTest {
         assertEquals(Set.of("hat", "neck", "back", "held_l", "held_r", "bubble"), rig.anchors.keySet());
         assertEquals(new PetRig.Anchor("head_base", 261, 230, 94, 72, -10.7, 55), rig.anchors.get("hat"));
         assertEquals(List.of("body_core", "body_core"), List.of(rig.anchors.get("neck").parent(), rig.anchors.get("back").parent()));
+    }
+
+    /**
+     * T-RIG-16: 파츠마다 칠한(알파가 0이 아닌) 화소 수가 기준표 `rig-paint.txt`(지금 넣은 그림의 값, 한 벌 한 줄)의 80% 아래로 줄지
+     * 않고 파츠 목록이 같다. 그림을 바꿔 넣을 때 파츠 일부가 지워지는 일(#748 QA D1)을 잡는다.
+     */
+    @Test
+    void tRig16PaintKept() throws IOException {
+        List<String> table = new String(PetRigTest.class.getResourceAsStream("rig-paint.txt").readAllBytes(),
+                StandardCharsets.UTF_8).lines().toList();
+        for (PetKind kind : PetKind.values()) {
+            for (int stage = 1; stage <= 3; stage++) {
+                PetRig rig = PetRig.of(kind, stage);
+                Map<String, Integer> want = Arrays.stream(table.stream().filter(l -> l.startsWith(rig.name + " ")).findFirst()
+                        .orElseThrow().split(" ")).skip(1).map(e -> e.split("="))
+                        .collect(Collectors.toMap(e -> e[0], e -> Integer.parseInt(e[1])));
+                assertEquals(want.keySet(), rig.byId.keySet(), rig.name);
+                rig.parts.forEach(p -> assertTrue(painted(p.art()) >= want.get(p.id()) * 0.8,
+                        rig.name + " " + p.id() + " " + painted(p.art()) + " / " + want.get(p.id())));
+            }
+        }
+    }
+
+    private static long painted(BufferedImage im) {
+        return Arrays.stream(im.getRGB(0, 0, im.getWidth(), im.getHeight(), null, 0, im.getWidth())).filter(c -> c >>> 24 != 0).count();
     }
 }
