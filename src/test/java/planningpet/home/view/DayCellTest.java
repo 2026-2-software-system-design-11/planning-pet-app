@@ -239,7 +239,9 @@ class DayCellTest {
             Input.mouse(c, MouseEvent.MOUSE_PRESSED);
             Input.mouse(card, MouseEvent.MOUSE_PRESSED);
             clock.at(80);
-            assertEquals(Theme.MINT_SOFT, Press.of(c).mix(Theme.DAY_TODAY, Theme.MINT_SOFT));
+            // 칸이 눌린 색을 실제로 쓰고(왼쪽 가운데 (6, 20)) 0.9로 줄어 왼쪽 끝 (3, 20)이 비는지 그림의 숫자로 본다.
+            BufferedImage down = paint(c, 40, 40);
+            assertEquals(List.of(Theme.MINT_SOFT.getRGB(), true), List.of(down.getRGB(6, 20), down.getRGB(3, 20) >>> 24 < 255));
             assertEquals(1, Press.of(card).value(), 1e-9);
             Input.mouse(c, MouseEvent.MOUSE_RELEASED);
             Input.mouse(card, MouseEvent.MOUSE_EXITED);
@@ -247,6 +249,8 @@ class DayCellTest {
             clock.at(240);
             assertEquals(List.of(0.0, 0.0), List.of(Press.of(c).value(), Press.of(card).value()));
             assertEquals(List.of(d(18)), picks);
+            BufferedImage up = paint(c, 40, 40);
+            assertEquals(List.of(Theme.DAY_TODAY.getRGB(), 255), List.of(up.getRGB(6, 20), up.getRGB(3, 20) >>> 24));
         }
     }
 }

@@ -150,9 +150,21 @@ class ShopCardTest {
             PressClock.hold(card);
             clock.at(80);
             assertEquals(0.973, Press.of(card).scale(ShopCard.W, ShopCard.H), 1e-3);
+            int down = leftEdge(Snap.paint(card, ShopCard.W, ShopCard.H));
             assertFalse(card.isSelected());
             card.getModel().setPressed(false);
             assertTrue(card.isSelected());
+            clock.at(240);
+            assertTrue(down > leftEdge(Snap.paint(card, ShopCard.W, ShopCard.H)), "눌린 카드의 왼쪽 끝이 안쪽으로 들어온다");
         }
+    }
+
+    /** 가운데 줄에서 처음으로 꽉 찬(알파 255) 화소의 x. 카드가 실제로 줄어 그려지는지 숫자로 본다. */
+    private static int leftEdge(BufferedImage im) {
+        int x = 0;
+        while (im.getRGB(x, im.getHeight() / 2) >>> 24 < 255) {
+            x++;
+        }
+        return x;
     }
 }
