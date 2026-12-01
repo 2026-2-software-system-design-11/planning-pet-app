@@ -198,8 +198,14 @@ class ScheduleParserTest {
 
     @Test
     void T_PARSE_26_monthAndWeekWordsInsideWords() {
-        for (String text : List.of("이달의 일기", "요번에 할 일", "요번 달력 정리")) {
+        for (String text : List.of("이달의 일기", "요번에 할 일", "요번 달력 정리", "이번 달력 정리", "이번 주도권 회의",
+                "이번 주안점 정리", "이번 주내 정리")) {
             assertEquals(new Parsed(text, null, null, null, null, null), ScheduleParser.parse(text, NOW, DayOfWeek.MONDAY), text);
         }
+    }
+
+    @Test
+    void T_PARSE_27_nonDateWordBesideDateWord() {
+        check("이번 주의 회의 내일 3시", "2026-11-15 15:00 30 이번 주의 회의", "이번 달력 정리 내일 3시", "2026-11-15 15:00 30 이번 달력 정리");
     }
 }

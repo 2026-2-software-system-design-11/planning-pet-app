@@ -29,11 +29,6 @@ public final class ScheduleParser {
     private static final Pattern LENGTH = Pattern.compile(
             "(?<![\\S])(?<!시\\s)(?:\\d{1,3}(?:\\.\\d{1,3})?\\s*시간(?:\\s*(?:반|\\d{1,3}\\s*분))?+|\\d{1,4}\\s*분|반\\s*시간)(?:\\s*동안)?"
                     + "(?![\\S])(?!\\s*(?:뒤|후|전|있다가)(?![\\S]))");
-    // D-123: ko-chrono-java가 모르는 "요번 주"와, "이"를 2로 읽는 기간 말 앞의 "이달"(06 33번). "요번 달력"은 바꾸지 않는다.
-    private static final Pattern YOBEON = Pattern.compile(
-            "(?<![가-힣])요번(?=\\s?[주달](?:[^가-힣]|$|말|안|내|중|까지|이내|동안|에|엔|은|는|도|부터|의))");
-    private static final Pattern THIS_MONTH = Pattern.compile(
-            "(?<![가-힣])이(\\s?)달(?=\\s*(?:안에|안으로|내로|이내|중에|중으로|중|말까지|말에|말|까지)(?![가-힣]))");
     // 숫자로 쓴 날짜와 시각 말("3월", "3시")의 끝.
     private static final Pattern DIGIT_END = Pattern.compile("\\d\\S?$");
     // 날짜 말 바로 뒤에 붙은 조사는 함께 뺀다(ko-chrono-java parseEvent와 같은 목록).
@@ -55,9 +50,6 @@ public final class ScheduleParser {
             int to = length.end();
             seen = length.find() ? text : text.substring(0, at) + " ".repeat(to - at) + text.substring(to);
         }
-        // D-123: 같은 글자 수로 바꿔 읽어 자리와 제목에서 빠지는 말은 쓴 글 그대로다.
-        seen = YOBEON.matcher(seen).replaceAll("이번");
-        seen = THIS_MONTH.matcher(seen).replaceAll(m -> m.group(1).isEmpty() ? "금월" : "금월 ");
         List<ParseResult> found = new ArrayList<>();
         int skipped = 0;
         for (ParseResult r : KoChrono.parseAll(seen, options)) {

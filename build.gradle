@@ -19,9 +19,9 @@ repositories {
 dependencies {
     // 저장(D-111). 드라이버는 실행 JAR에 넣는다.
     implementation 'org.xerial:sqlite-jdbc:3.54.1.0'
-    // 빠른 추가 글 읽기(D-117, D-118). ko-chrono-java 커밋 5522975에서 ./gradlew jar로 만든 파일이다.
-    // sha256 8e3ade1b8c713bcbd46feddeb39bb347cf29805ae82aab84979fe26cb714c7f0, 라이선스는 libs/ko-chrono-java-LICENSE(MIT)
-    implementation files('libs/ko-chrono-java-5522975.jar')
+    // 빠른 추가 글 읽기(D-117, D-118). ko-chrono-java 커밋 5aefa50에서 ./gradlew jar로 만든 파일이다.
+    // sha256 9a98d9232bed43bb72f2b820645daa141529713d22576d71bd835e0bbc63c628, 라이선스는 libs/ko-chrono-java-LICENSE(MIT)
+    implementation files('libs/ko-chrono-java-5aefa50.jar')
     testImplementation platform('org.junit:junit-bom:6.1.3')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
