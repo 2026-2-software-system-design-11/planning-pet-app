@@ -1,0 +1,46 @@
+package planningpet.pet.view;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.awt.Color;
+import java.awt.geom.Point2D;
+import java.awt.image.BufferedImage;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+import planningpet.pet.model.PetKind;
+import planningpet.pet.model.WearId;
+
+/** 06 34번 장신구를 리그 자리에 붙이기. */
+class PetRigWearTest {
+    /** 캔버스 그대로(512) 그려 색이 c인 픽셀의 {수, 가운데 x, 가운데 y}. */
+    static double[] find(PetRig rig, PetRigPaint.Look look, Color c) {
+        BufferedImage im = new BufferedImage(512, 512, BufferedImage.TYPE_INT_ARGB);
+        PetRigPaint.paint(im.createGraphics(), rig, look, rig.centerX, rig.groundY, 512);
+        double[] out = new double[3];
+        for (int i = 0; i < 512 * 512; i++) {
+            if (im.getRGB(i % 512, i / 512) == c.getRGB()) {
+                out[0]++;
+                out[1] += i % 512;
+                out[2] += i / 512;
+            }
+        }
+        return new double[] {out[0], out[1] / out[0], out[2] / out[0]};
+    }
+
+    /** T-RIG-20: 머리를 10도 기울여도 밀짚모자 색의 가운데가 hat 자리를 머리 변환으로 옮긴 곳에서 24 안이다. */
+    @Test
+    void tRig20HatOnAnchor() {
+        PetRig rig = PetRig.of(PetKind.CAT, 1);
+        Map<String, PetRig.Move> tilt = Map.of("head_base", new PetRig.Move(10, 1, 1, 0, 0));
+        PetRigPaint.Look look = PetRigWear.dress(new PetRigPaint.Look(tilt, Map.of(), true, List.of()), rig, PetKind.CAT,
+                Set.of(WearId.STRAW_HAT, WearId.BASIC_NECKLACE));
+        double[] straw = find(rig, look, PetPaintBase.STRAW);
+        PetRig.Anchor hat = rig.anchors.get("hat");
+        Point2D want = PetRigPaint.transforms(rig, tilt).get("head_base").transform(new Point2D.Double(hat.x(), hat.y()), null);
+        assertTrue(straw[0] > 500);
+        assertEquals(0, want.distance(straw[1], straw[2]), 24);
+    }
+}
