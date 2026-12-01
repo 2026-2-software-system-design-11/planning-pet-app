@@ -48,19 +48,19 @@ public final class Theme {
     public static final Color TRACK = new Color(0xE6E0D5);
     public static final Color DAY = new Color(0xF3EFE7);
     public static final Color DAY_SELECTED = new Color(0xDCECE3);
-    public static final Color SUNDAY = new Color(0xE55C64);
-    public static final Color SATURDAY = new Color(0x4C82DA);
-    public static final Color TASK_TEXT = new Color(0x28977F);
-    public static final Color COIN = new Color(0xFCD828);
-    public static final Color COIN_RIM = new Color(0xEDA11F);
-    public static final Color HEART = new Color(0xF7646E);
-    public static final Color SPARK = new Color(0xF8C630);
+    public static final Color SUNDAY = new Color(0xC24135);
+    public static final Color SATURDAY = new Color(0x3D6B99);
+    public static final Color TASK_TEXT = new Color(0x267351);
+    public static final Color COIN = new Color(0xD99B26);
+    public static final Color COIN_RIM = new Color(0xB67B14);
+    public static final Color HEART = new Color(0xD95F59);
+    public static final Color SPARK = new Color(0xD99B26);
     /** 놓인 아이템의 테두리와 체크 배지. */
-    public static final Color CHECK = new Color(0x1DB898);
-    /** 홈 달력의 오늘(2026-11-24 홈 예시의 연민트 둥근 네모). */
-    public static final Color DAY_TODAY = new Color(0xC2F0E0);
-    /** 끝낸 할 일 줄의 바탕(홈 예시의 민트빛 줄). */
-    public static final Color ROW_DONE = new Color(0xE3, 0xF7, 0xF1, 150);
+    public static final Color CHECK = new Color(0x2D6A4F);
+    /** 홈 달력의 오늘. */
+    public static final Color DAY_TODAY = new Color(0xEFF6F1);
+    /** 끝낸 할 일 줄의 바탕. */
+    public static final Color ROW_DONE = new Color(0xF3, 0xEF, 0xE7, 220);
     /** 홈 펫 카드 장면의 하늘(위에서 아래로)과 풀밭(가까운 곳, 먼 곳, 풀잎). */
     public static final Color SKY_TOP = new Color(0xC9E9FC);
     public static final Color SKY_BOTTOM = new Color(0xEAF6FD);
