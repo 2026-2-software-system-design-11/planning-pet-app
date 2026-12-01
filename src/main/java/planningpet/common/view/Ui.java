@@ -257,4 +257,3 @@ public final class Ui {
         s.setValue(Date.from(d.atStartOfDay(ZoneId.systemDefault()).toInstant()));
     }
 }
-
