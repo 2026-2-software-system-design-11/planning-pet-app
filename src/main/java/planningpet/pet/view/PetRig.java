@@ -1,0 +1,73 @@
+package planningpet.pet.view;
+
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import javax.imageio.ImageIO;
+import planningpet.pet.model.PetKind;
+
+/**
+ * 펫 그림 리그 한 벌(D-124, design-system.md 6절 "펫 그림"): 종류와 모습 단계(D-20)마다 parts.json과 잘라 둔 파츠 그림이다. 좌표는
+ * 한 변 512 캔버스이고 그림은 그 2배다. 한 벌은 처음 부를 때 한 번 읽어 앱이 끝날 때까지 둔다.
+ */
+final class PetRig {
+    /** 파츠 하나. 자리와 회전 중심은 캔버스 좌표다. group이 있으면 같은 group에서 variant 하나만 보인다. neck은 기본 목걸이 그림이다. */
+    record Part(String id, BufferedImage art, double x, double y, double w, double h, double px, double py, int z, String parent,
+            boolean shown, String group, String variant, boolean neck) { }
+
+    private static final Map<String, PetRig> CACHE = new HashMap<>();
+    /** z 차례(같으면 파일 차례)의 파츠. */
+    final List<Part> parts = new ArrayList<>();
+    final String name;
+
+    private PetRig(String name, Map<String, Object> json) {
+        this.name = name;
+        for (Object o : (List<?>) json.get("parts")) {
+            Map<String, Object> p = map(o);
+            List<?> pivot = (List<?>) p.get("pivot");
+            parts.add(new Part((String) p.get("id"), read(name + "/" + p.get("file"), ImageIO::read), num(p, "x"), num(p, "y"),
+                    num(p, "w"), num(p, "h"), (Double) pivot.get(0), (Double) pivot.get(1), (int) num(p, "z"), (String) p.get("parent"),
+                    Boolean.TRUE.equals(p.get("defaultVisible")), (String) p.get("group"), (String) p.get("variant"),
+                    "neck".equals(p.get("replaceableSlot"))));
+        }
+        parts.sort(Comparator.comparingInt(Part::z));
+    }
+
+    /** 종류와 모습 단계의 한 벌. 단계 1 이하는 레벨 1~3, 2는 4~6, 3 이상은 7~10의 그림이다. */
+    static PetRig of(PetKind kind, int stage) {
+        String name = (kind == PetKind.CAT ? "cat" : "dog") + (stage <= 1 ? "_lv1_3" : stage == 2 ? "_lv4_6" : "_lv7_10");
+        synchronized (CACHE) {
+            return CACHE.computeIfAbsent(name, n -> new PetRig(n,
+                    map(RigJson.parse(read(n + "/parts.json", in -> new String(in.readAllBytes(), StandardCharsets.UTF_8))))));
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> map(Object o) {
+        return (Map<String, Object>) o;
+    }
+
+    static double num(Map<String, Object> m, String key) {
+        return m.get(key) instanceof Double d ? d : 0;
+    }
+
+    /** 리그 폴더의 파일 하나. 그림 파일이 없거나 읽지 못하면 앱 묶음이 깨진 것이라 IllegalStateException이다. */
+    private static <T> T read(String file, Reader<T> reader) {
+        try (InputStream in = PetRig.class.getResourceAsStream("/planningpet/images/pets/" + file)) {
+            return reader.read(Objects.requireNonNull(in));
+        } catch (IOException | NullPointerException e) {
+            throw new IllegalStateException("펫 그림을 읽지 못함: " + file, e);
+        }
+    }
+
+    private interface Reader<T> {
+        T read(InputStream in) throws IOException;
+    }
+}
