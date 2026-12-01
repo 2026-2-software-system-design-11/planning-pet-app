@@ -72,6 +72,9 @@ public final class Press implements Motion.Anim {
         if (!p.watched) {
             p.watched = true;
             b.addChangeListener(e -> p.set(b.getModel().isPressed() && b.getModel().isArmed() && b.isEnabled()));
+            // 단추 모델은 액션을 먼저 부르고 눌림 끝을 나중에 알린다. 액션이 모달 창을 열면 그동안 눌린 채 남으므로 액션 전에 놓는다.
+            // 모델의 듣는이는 나중에 단 것이 먼저 불려 단추의 액션 듣는이보다 앞선다(QA D1).
+            b.getModel().addActionListener(e -> p.set(false));
         }
         return p;
     }

@@ -134,4 +134,19 @@ class RoundCheckTest {
             assertEquals(0, Press.of(b).value(), 1e-9);
         }
     }
+
+    /** "목록 누르기"의 doClick(0)이 연 시각 고치기 창(액션 안에서 시간이 흐름) 동안 알약이 눌린 채 남지 않는다(QA D1). */
+    @Test
+    void timePillClickedByCodeIsNotPressedWhileItsDialogIsOpen() {
+        try (PressClock clock = new PressClock()) {
+            TimePill pill = new TimePill("10:00~11:00", false, false, "");
+            double[] seen = {-1};
+            pill.addActionListener(e -> {
+                clock.at(300);
+                seen[0] = Press.of(pill).value();
+            });
+            pill.doClick(0);
+            assertEquals(0, seen[0], 1e-9);
+        }
+    }
 }

@@ -185,4 +185,20 @@ class PressTest {
         at(460);
         assertEquals(0, q.value(), 1e-9);
     }
+
+    /** 마우스로 20ms에 놓은 단추가 액션 안에서 모달 창을 열어도 80ms부터 돌아와 300ms에 0이다(QA c3). */
+    @Test
+    void buttonThatOpensAModalComesBackDuringIt() {
+        JButton b = new JButton("일정 추가");
+        Press.watch(b);
+        double[] seen = {-1};
+        b.addActionListener(e -> {
+            at(300);
+            seen[0] = Press.of(b).value();
+        });
+        PressClock.hold(b);
+        at(20);
+        b.getModel().setPressed(false);
+        assertEquals(0, seen[0], 1e-9);
+    }
 }
