@@ -75,6 +75,12 @@ public final class Press implements Motion.Anim {
             // 단추 모델은 액션을 먼저 부르고 눌림 끝을 나중에 알린다. 액션이 모달 창을 열면 그동안 눌린 채 남으므로 액션 전에 놓는다.
             // 모델의 듣는이는 나중에 단 것이 먼저 불려 단추의 액션 듣는이보다 앞선다(QA D1).
             b.getModel().addActionListener(e -> p.set(false));
+            // 비활성 부품은 반응하지 않는다. 액션이 단추를 끄면(출석) 흐린 단추가 작은 채 돌아오지 않게 그 순간 쉼 모습이다(QA D4).
+            b.addPropertyChangeListener("enabled", e -> {
+                if (!b.isEnabled()) {
+                    p.cut();
+                }
+            });
         }
         return p;
     }

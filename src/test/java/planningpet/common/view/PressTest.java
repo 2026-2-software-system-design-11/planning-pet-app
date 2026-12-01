@@ -201,4 +201,34 @@ class PressTest {
         b.getModel().setPressed(false);
         assertEquals(0, seen[0], 1e-9);
     }
+
+    /** PR-4를 모델로: 누른 채 밖으로 끌고 나가면(armed 끔) 돌아가고 다시 들어오면 그린 값에서 다시 눌린다. */
+    @Test
+    void draggingOutAndBackInThroughTheModel() {
+        JButton b = new JButton("자동 배치");
+        Press q = Press.watch(b);
+        PressClock.hold(b);
+        at(120);
+        b.getModel().setArmed(false);
+        at(160);
+        double back = 1 - Motion.standard(0.25);
+        assertEquals(back, q.value(), 1e-9);
+        b.getModel().setArmed(true);
+        at(200);
+        assertEquals(back + (1 - back) * Motion.standard(0.5), q.value(), 1e-9);
+    }
+
+    /** 액션이 단추를 끄면(출석) 흐린 단추는 그 순간 쉼 모습이다. 비활성 부품은 반응하지 않는다(QA D4). */
+    @Test
+    void buttonTurnedOffByItsActionStopsAtOnce() {
+        JButton b = new JButton("출석");
+        Press q = Press.watch(b);
+        b.addActionListener(e -> b.setEnabled(false));
+        PressClock.hold(b);
+        at(40);
+        b.getModel().setPressed(false);
+        assertEquals(0, q.value(), 1e-9);
+        at(100);
+        assertEquals(0, q.value(), 1e-9);
+    }
 }
