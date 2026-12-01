@@ -56,12 +56,7 @@ final class PetRig {
         this.name = name;
         groundY = num(map(json.get("canvas")), "groundY", 0);
         for (Object o : (List<?>) json.get("parts")) {
-            Map<String, Object> p = map(o);
-            List<?> pivot = (List<?>) p.get("pivot");
-            parts.add(new Part((String) p.get("id"), read(name + "/" + p.get("file"), ImageIO::read), num(p, "x"), num(p, "y"),
-                    num(p, "w"), num(p, "h"), (Double) pivot.get(0), (Double) pivot.get(1), (int) num(p, "z"), (String) p.get("parent"),
-                    Boolean.TRUE.equals(p.get("defaultVisible")), (String) p.get("group"), (String) p.get("variant"),
-                    "neck".equals(p.get("replaceableSlot"))));
+            parts.add(part((String) map(o).get("id"), "pets/" + name + "/" + map(o).get("file"), map(o)));
         }
         parts.sort(Comparator.comparingInt(Part::z));
         parts.forEach(p -> byId.put(p.id(), p));
@@ -78,12 +73,20 @@ final class PetRig {
                 num(map(v), "y"), num(map(v), "width"), num(map(v), "height"), num(map(v), "rotationDeg"), (int) num(map(v), "z"))));
     }
 
+    /** parts.json의 파츠나 wear.json의 그림 층 p 하나. file은 images 안 경로다. */
+    static Part part(String id, String file, Map<String, Object> p) {
+        List<?> pivot = (List<?>) p.get("pivot");
+        return new Part(id, read(file, ImageIO::read), num(p, "x"), num(p, "y"), num(p, "w"), num(p, "h"), (Double) pivot.get(0),
+                (Double) pivot.get(1), (int) num(p, "z"), (String) p.get("parent"), Boolean.TRUE.equals(p.get("defaultVisible")),
+                (String) p.get("group"), (String) p.get("variant"), "neck".equals(p.get("replaceableSlot")));
+    }
+
     /** 종류와 모습 단계의 한 벌. 단계 1 이하는 레벨 1~3, 2는 4~6, 3 이상은 7~10의 그림이다. */
     static PetRig of(PetKind kind, int stage) {
         String name = (kind == PetKind.CAT ? "cat" : "dog") + (stage <= 1 ? "_lv1_3" : stage == 2 ? "_lv4_6" : "_lv7_10");
         synchronized (CACHE) {
             return CACHE.computeIfAbsent(name, n -> new PetRig(n,
-                    map(RigJson.parse(read(n + "/parts.json", in -> new String(in.readAllBytes(), StandardCharsets.UTF_8))))));
+                    map(RigJson.parse(read("pets/" + n + "/parts.json", in -> new String(in.readAllBytes(), StandardCharsets.UTF_8))))));
         }
     }
 
@@ -124,16 +127,16 @@ final class PetRig {
         return m.get(key) instanceof Double d ? d : absent;
     }
 
-    /** 리그 폴더의 파일 하나. 그림 파일이 없거나 읽지 못하면 앱 묶음이 깨진 것이라 IllegalStateException이다. */
-    private static <T> T read(String file, Reader<T> reader) {
-        try (InputStream in = PetRig.class.getResourceAsStream("/planningpet/images/pets/" + file)) {
+    /** images 안의 리그나 장신구 파일 하나. 없거나 읽지 못하면 앱 묶음이 깨진 것이라 IllegalStateException이다. */
+    static <T> T read(String file, Reader<T> reader) {
+        try (InputStream in = PetRig.class.getResourceAsStream("/planningpet/images/" + file)) {
             return reader.read(Objects.requireNonNull(in));
         } catch (IOException | NullPointerException e) {
             throw new IllegalStateException("펫 그림을 읽지 못함: " + file, e);
         }
     }
 
-    private interface Reader<T> {
+    interface Reader<T> {
         T read(InputStream in) throws IOException;
     }
 }

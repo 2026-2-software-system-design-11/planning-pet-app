@@ -348,13 +348,13 @@ class ScheduleScreenTest {
         assertFalse(petHas(bowl));
         data.activePet().setPose(Pose.EAT);
         assertTrue(petHas(bowl));
-        // #715: 저장된 장신구도 그린다. 밀짚모자 색 0xF4D58A(PetPaintBase.STRAW)가 머리에 생긴다.
-        int straw = 0xFFF4D58A;
-        assertFalse(petHas(straw));
-        data.activePet().setWear(Map.of(Slot.HAT, WearId.STRAW_HAT));
-        assertTrue(petHas(straw));
+        // #715: 저장된 장신구도 그린다. 모자를 씌우면 펫 칸이 바뀌고 벗기면 돌아온다.
         data.activePet().setWear(Map.of());
-        assertFalse(petHas(straw), "벗기면 모자가 없다");
+        int[] bare = Snap.pixels(Snap.paint(screen.pet, 80, 60));
+        data.activePet().setWear(Map.of(Slot.HAT, WearId.STRAW_HAT));
+        assertFalse(Arrays.equals(bare, Snap.pixels(Snap.paint(screen.pet, 80, 60))));
+        data.activePet().setWear(Map.of());
+        assertArrayEquals(bare, Snap.pixels(Snap.paint(screen.pet, 80, 60)), "벗기면 모자가 없다");
     }
 
     /** #721 BR-1, BR-2: 오른쪽 아래 펫이 앱의 Motion 시계 t로 숨쉬고, 보일 때만 그 칸을 다시 그린다. */
