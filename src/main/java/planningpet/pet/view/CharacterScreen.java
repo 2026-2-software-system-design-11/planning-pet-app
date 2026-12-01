@@ -17,9 +17,7 @@ import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.Arrays;
 import java.util.EnumMap;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.ToIntBiFunction;
 import java.util.stream.Collectors;
 import javax.swing.BorderFactory;
@@ -377,7 +375,7 @@ final class CharacterScreen extends JPanel {
         name.setToolTipText(shown.equals(fullName) ? null : fullName);
     }
 
-    /** 성장 단계: 같은 앉은 그림의 세 크기를 화살표로 잇고 지금 단계에 연민트 바탕을 깐다(D-50). 저장된 장신구로 그린다. */
+    /** 성장 단계: 같은 앉은 그림의 세 크기를 화살표로 잇고 지금 단계에 연민트 바탕을 깐다(D-50). 큰 펫처럼 입혀 보는 장신구(draft)로 그린다(D-120). */
     private JComponent growth() {
         JComponent v = new JComponent() {
             @Override
@@ -395,7 +393,7 @@ final class CharacterScreen extends JPanel {
                         g.setColor(Theme.MINT_PALE);
                         g.fillRoundRect(cx - cell / 2 + 12, 0, cell - 24, getHeight(), 16, 16);
                     }
-                    drawStage(g, p.getKind(), Pose.SIT, p.getWear(), i, cx, getHeight() - 6, size);
+                    drawStage(g, p.getKind(), Pose.SIT, draft, i, cx, getHeight() - 6, size);
                     if (i < 3) {
                         Icons.draw(g, Icons.Kind.RIGHT, cell * i - 9, getHeight() / 2 - 9, 18, Theme.MINT_DEEP);
                     }
@@ -471,8 +469,7 @@ final class CharacterScreen extends JPanel {
     /** 단계를 정해 자세 pose로 그린다(D-50). 상자는 size에 단계 비율을 곱한 것이고 움직이지 않는다(t=0). */
     static void drawStage(Graphics2D g, PetKind kind, Pose pose, Map<Slot, WearId> wear, int stage, int x, int ground,
             int size) {
-        Set<WearId> worn = new HashSet<>(wear.values());
-        PetArt.drawAt(g, kind, pose, worn, 0, 99, x, ground, size * PetArt.stageScale(stage));
+        PetArt.drawAt(g, kind, pose, wear.values(), 0, 99, x, ground, size * PetArt.stageScale(stage));
     }
 
     /** 큰 펫 그림의 실제 높이(바닥에서 머리 끝까지). 하트와 강조선 자리를 잰다. */
@@ -531,7 +528,7 @@ final class CharacterScreen extends JPanel {
         }
     }
 
-    /** 자세 칸 하나. 그림 아래에 이름을 늘 적고 고른 자세는 민트 테두리다(D-84). 누르면 바로 바뀐다(D-50). */
+    /** 자세 칸 하나. 그림 아래에 이름을 늘 적고 고른 자세는 민트 테두리다(D-84). 누르면 바로 바뀐다(D-50). 큰 펫처럼 입혀 보는 장신구로 그린다(D-120). */
     private JComponent poseCard(PetState p, Pose pose) {
         JToggleButton b = new JToggleButton(pose.label(), pose == p.getPose()) {
             @Override
@@ -552,7 +549,7 @@ final class CharacterScreen extends JPanel {
                 FontMetrics fm = g.getFontMetrics();
                 int label = fm.getHeight() + 8;
                 int size = Math.min(w - 8, h - label - 6);
-                drawStage(g, p.getKind(), pose, p.getWear(), 3, 2 + w / 2, h - label, size);
+                drawStage(g, p.getKind(), pose, draft, 3, 2 + w / 2, h - label, size);
                 g.setColor(isSelected() ? Theme.ICON : Theme.INK);
                 g.drawString(getText(), 2 + (w - fm.stringWidth(getText())) / 2, h - 4 - fm.getDescent());
                 g.dispose();
@@ -583,7 +580,7 @@ final class CharacterScreen extends JPanel {
             }
             // D-81: 지은 이름과 레벨, 종류는 이름 옆에 작게.
             Pill tab = new Pill(q.getName(), null, 16).small(kind.label())
-                    .picture(PetArt.face(kind, new HashSet<>(q.getWear().values())))
+                    .picture(PetArt.face(kind, q.getWear().values()))
                     .second("Lv. " + Level.of(q.getExp()).getLevel());
             tab.setPreferredSize(new Dimension(Math.max(200, tab.getPreferredSize().width), 58));
             tab.setSelected(q == p);

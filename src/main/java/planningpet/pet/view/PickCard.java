@@ -9,8 +9,7 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.RoundRectangle2D;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.Collection;
 import javax.swing.JRadioButton;
 import javax.swing.Timer;
 import planningpet.common.view.Card;
@@ -32,7 +31,7 @@ public final class PickCard extends JRadioButton {
     private static final int RADIUS = 30;
     private final PetKind kind;
     /** 새 펫이 입은 장신구(기본 목걸이, D-51). 펫 이름은 그리지 않는다. */
-    private final Set<WearId> wear;
+    private final Collection<WearId> wear;
     /** 이름 아래 설명 두 줄(D-113, 줄은 \n으로 나눈다). */
     private final String about;
     /** 만든 때와 고른 때(고른 적이 없으면 0). System.nanoTime 값이고 테스트가 tick(long)에 넘길 시각을 여기서 센다. */
@@ -48,7 +47,7 @@ public final class PickCard extends JRadioButton {
         super(text, selected);
         this.about = about;
         this.kind = kind;
-        this.wear = new HashSet<>(new PetState(kind, "").getWear().values());
+        this.wear = new PetState(kind, "").getWear().values();
         setOpaque(false);
         setContentAreaFilled(false);
         setBorderPainted(false);

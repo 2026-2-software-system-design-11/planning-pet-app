@@ -12,7 +12,6 @@ import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import planningpet.common.view.Card;
 import planningpet.common.view.Icons;
@@ -111,7 +110,7 @@ final class PetCardArt {
         g.setColor(withAlpha(Theme.INK, 22));
         g.fill(new Ellipse2D.Double(cx - size * 0.28, ground - size / 24.0, size * 0.56, size / 12.0));
         double box = size * PetArt.cardScale(Level.of(p.getExp()).getStage());
-        PetArt.drawAt(g, p.getKind(), p.getPose(), new HashSet<>(p.getWear().values()), t, 99, cx, ground, box);
+        PetArt.drawAt(g, p.getKind(), p.getPose(), p.getWear().values(), t, 99, cx, ground, box);
     }
 
     static Color mix(Color a, Color b, double k) {
