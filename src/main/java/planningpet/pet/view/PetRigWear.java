@@ -6,14 +6,17 @@ import java.awt.geom.AffineTransform;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import planningpet.common.view.Images;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.WearId;
 
@@ -29,6 +32,9 @@ final class PetRigWear {
             WearId.CAPE);
     /** 몸 그림마다 만들어 둔 조끼. */
     private static final Map<PetRig.Part, BufferedImage> VESTS = Collections.synchronizedMap(new IdentityHashMap<>());
+    /** 벌과 장신구마다 그림 층. 처음 그릴 때 읽어 앱이 끝날 때까지 둔다. */
+    private static final Map<String, List<PetRig.Part>> PIECES = new HashMap<>();
+    private static Map<String, Object> json;
 
     private PetRigWear() {
     }
@@ -78,6 +84,29 @@ final class PetRigWear {
             layers.add(new PetRigPaint.Layer(28, "body_core", g -> vest(g, rig.byId.get("body_core"), n, rig.groundY)));
         }
         return new PetRigPaint.Look(look.moves(), look.variants(), basic, layers);
+    }
+
+    /** 벌 rig에 입힌 장신구 w의 그림 층(wear.json의 layers 차례). 기본 목걸이는 그림에 그려진 목걸이라 층이 없다. */
+    static List<PetRig.Part> pieces(PetRig rig, WearId w) {
+        synchronized (PIECES) {
+            return PIECES.computeIfAbsent(rig.name + " " + w, k -> {
+                List<PetRig.Part> out = new ArrayList<>();
+                for (Object o : (List<?>) item(rig, w).get("layers")) {
+                    out.add(PetRig.part(w + " " + PetRig.map(o).get("file"), "wear/" + PetRig.map(o).get("file"), PetRig.map(o)));
+                }
+                return out;
+            });
+        }
+    }
+
+    /** wear.json에서 벌 rig에 입힐 장신구 w(열쇠는 `Images.wearName`). 처음 부를 때 한 번 읽는다. */
+    static Map<String, Object> item(PetRig rig, WearId w) {
+        synchronized (PIECES) {
+            json = json != null ? json
+                    : PetRig.map(RigJson.parse(PetRig.read("wear/wear.json", in -> new String(in.readAllBytes(), StandardCharsets.UTF_8))));
+        }
+        Map<String, Object> items = PetRig.map(json.get("items"));
+        return PetRig.map(PetRig.map(PetRig.map(items.get(Images.wearName(w))).get("pets")).get(rig.name));
     }
 
     /**

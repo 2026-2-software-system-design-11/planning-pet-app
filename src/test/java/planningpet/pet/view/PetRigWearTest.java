@@ -10,12 +10,16 @@ import java.awt.image.BufferedImage;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.WearId;
 
 /** 06 34번 장신구를 리그 자리에 붙이기. */
 class PetRigWearTest {
+    private static final List<PetRig> RIGS = List.of(PetRig.of(PetKind.CAT, 1), PetRig.of(PetKind.CAT, 2), PetRig.of(PetKind.CAT, 3),
+            PetRig.of(PetKind.DOG, 1), PetRig.of(PetKind.DOG, 2), PetRig.of(PetKind.DOG, 3));
+
     /** 캔버스 그대로(512) 그려 색이 c인 픽셀의 {수, 가운데 x, 가운데 y}. */
     static double[] find(PetRig rig, PetRigPaint.Look look, Color c) {
         BufferedImage im = new BufferedImage(512, 512, BufferedImage.TYPE_INT_ARGB);
@@ -98,5 +102,24 @@ class PetRigWearTest {
             }
         }
         assertTrue(vest > 2000 && outside == 0, vest + " " + outside);
+    }
+
+    /**
+     * T-RIG-21, T-RIG-22의 wear.json: 다른 목걸이마다 숨기라는 파츠는 벌마다 그림의 neck 파츠와 같고, 기본 목걸이는 그림 층이 없다. 층의
+     * 부모는 머리나 몸이고 망토 뒤판은 몸보다 먼저 그린다.
+     */
+    @Test
+    void tRig21WearJson() {
+        for (PetRig rig : RIGS) {
+            assertEquals(List.of(), PetRigWear.pieces(rig, WearId.BASIC_NECKLACE));
+            Set<String> neck = rig.parts.stream().filter(PetRig.Part::neck).map(PetRig.Part::id).collect(Collectors.toSet());
+            for (WearId w : List.of(WearId.RIBBON_NECKLACE, WearId.STAR_NECKLACE, WearId.CROWN_NECKLACE)) {
+                assertEquals(neck, Set.copyOf((List<?>) PetRigWear.item(rig, w).get("hideParts")), rig.name + " " + w);
+            }
+            for (WearId w : WearId.values()) {
+                assertTrue(PetRigWear.pieces(rig, w).stream().allMatch(p -> Set.of("head_base", "body_core").contains(p.parent())));
+            }
+            assertTrue(PetRigWear.pieces(rig, WearId.CAPE).get(0).z() < rig.byId.get("body_core").z());
+        }
     }
 }

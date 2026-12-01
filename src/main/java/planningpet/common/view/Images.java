@@ -63,8 +63,13 @@ public final class Images {
 
     /** 장신구 그림(캐릭터 창 장신구 카드). 투명한 가장자리는 잘라 두고 같은 그림을 돌려준다. null이면 null이다. */
     public static BufferedImage wear(WearId wear) {
-        String file = WEAR_FILES.get(wear);
+        String file = wearName(wear);
         return file == null ? null : trimmed("wear/" + file + ".png");
+    }
+
+    /** 장신구의 그림 이름(예: collar-ribbon). 카드 그림 파일과 펫에 입히는 그림(`wear/wear.json`의 열쇠)이 쓴다. null이면 null이다. */
+    public static String wearName(WearId wear) {
+        return WEAR_FILES.get(wear);
     }
 
     private static BufferedImage trimmed(String file) {
