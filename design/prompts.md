@@ -4,4 +4,4 @@
 
 | 그림 | 크기 | 만든 길 | 비고 |
 |---|---|---|---|
-| `src/package/macos/PlanningPet.icns`, `src/package/windows/PlanningPet.ico` | `.icns` 16~512의 1배와 2배, `.ico` 16, 24, 32, 48, 64, 256 | 코드로 그림. macOS의 저장소 맨 위 폴더에서 `sh design/tools/app-icon.sh`(`AppIcon.java`가 창 없이 그리고 `iconutil`이 `.icns`로 묶는다) | 설치 아이콘(D-115, #705). 민트 판 위에 `PetArt.drawLogo`의 고양이 얼굴. 판과 여백의 까닭은 [릴리스](../docs/porting/release.md) R-a 2절. 생성 문장 없음 |
+| `design/app-icon/app-icon-1024.png`(원본), `src/package/macos/PlanningPet.icns`, `src/package/windows/PlanningPet.ico` | 원본 1024, `.icns` 16~512의 1배와 2배, `.ico` 16, 24, 32, 48, 64, 256 | 원본은 펫 리그(#740)와 같은 neon(agy)으로 그린 그림이다. 생성 문장은 대화로 맡겨 파일이 없고, 고칠 점은 #755 본문에 있다. 크기별 파일은 macOS의 저장소 맨 위 폴더에서 `sh design/tools/app-icon.sh`로 만든다(`app-icon.py`가 Pillow의 Lanczos로 줄이고 `iconutil`이 `.icns`로 묶는다) | 설치 아이콘(D-115, D-126, #705, #755). 수채화 질감의 초록 둥근 네모 판 위의 수채화풍 고양이 얼굴. 판과 여백은 [릴리스](../docs/porting/release.md) R-a 2절. #705에서 `PetIcon`의 코드 그림(민트 판 위의 `PetArt.drawLogo`)을 파일로 묶던 `design/tools/AppIcon.java`는 #755에서 지웠다 |
