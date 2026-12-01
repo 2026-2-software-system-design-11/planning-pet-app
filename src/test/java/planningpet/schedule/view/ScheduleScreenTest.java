@@ -570,7 +570,8 @@ class ScheduleScreenTest {
         Motion m = new Motion(() -> clock[0], reduced);
         screen.motion(m);
         screen.later = Runnable::run;
-        screen.seen = () -> seen[0];
+        screen.showing = () -> seen[0];
+        screen.active = () -> true;
         screen.openAutoPlace = start -> {
             heard.add("만듦");
             screen.think(() -> heard.add("창"));
@@ -638,7 +639,7 @@ class ScheduleScreenTest {
         assertEquals(Collections.nCopies(3, List.of(0.0, 0.0, List.of("만듦"), 0)), got);
     }
 
-    /** #718 TH-2, TH-5의 단추: 고민 동안 자동 배치 단추가 다 눌린 채(p 1)이고, 창을 띄우거나 주를 옮겨 멈추면 160ms 동안 돌아온다. */
+    /** #718 TH-2, TH-5의 단추: 고민 동안 자동 배치 단추가 다 눌린 채(p 1)이고, 창을 띄우거나 안 보임, 데이터 변경, 주 옮김으로 멈추면 160ms 동안 돌아온다. */
     @Test
     void thButtonHeld() {
         try (PressClock pc = new PressClock()) {
@@ -647,25 +648,42 @@ class ScheduleScreenTest {
             screen.motion(pc.motion);
             List<Runnable> later = new ArrayList<>(); // 앱의 invokeLater처럼 틱이 끝난 뒤 부른다.
             screen.later = later::add;
-            screen.seen = () -> true;
+            screen.showing = () -> seen[0];
+            screen.active = () -> true;
             screen.openAutoPlace = start -> screen.think(() -> heard.add("창"));
+            List<Runnable> stops = List.of(() -> { }, () -> seen[0] = false, () -> data.changed(), () -> screen.next.doClick());
             List<Object> got = new ArrayList<>();
-            for (int t : new int[] {0, 1000}) { // 0ms부터는 480ms 뒤 창, 1000ms부터는 1200ms에 다음 주로
+            for (int k = 0; k < stops.size(); k++) { // 처음은 480ms 뒤 창, 나머지는 200ms에 멈춤
+                int t = 1000 * k;
+                seen[0] = true;
                 PressClock.hold(screen.autoPlace);
                 pc.at(t + 80);
                 screen.autoPlace.getModel().setPressed(false); // 놓으면 액션이 불려 고민이 시작된다.
                 pc.at(t + 200);
                 got.add(q.value());
-                if (t > 0) {
-                    screen.next.doClick();
-                }
-                pc.at(t == 0 ? 560 : 1200);
+                stops.get(k).run();
+                pc.at(t + (k == 0 ? 560 : 216));
                 later.forEach(Runnable::run);
                 later.clear();
-                pc.at(t == 0 ? 720 : 1360);
+                pc.at(t + (k == 0 ? 720 : 376));
                 got.add(q.value());
             }
-            assertEquals(List.of(List.of(1.0, 0.0, 1.0, 0.0), List.of("창")), List.of(got, heard));
+            assertEquals(List.of(List.of(1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0), List.of("창")), List.of(got, heard));
         }
+    }
+
+    /** #718 TH-8(#718 QA S-1): 고민 중에 앱 창이 활성 창이 아니게 되면(앱이 띄운 일정 추가 같은 다른 창, 다른 앱) 멈추고 창을 띄우지 않는다. */
+    @Test
+    void th8StopWhenWindowInactive() {
+        Motion m = thinker(false);
+        boolean[] active = {true};
+        screen.active = () -> active[0];
+        screen.autoPlace.doClick();
+        at(m, 200);
+        active[0] = false;
+        at(m, 216);
+        double tilt = screen.pet.tilt();
+        at(m, 1000);
+        assertEquals(List.of(0.0, List.of("만듦"), 0), List.of(tilt, heard, m.delay()));
     }
 }

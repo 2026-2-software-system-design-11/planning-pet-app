@@ -918,7 +918,8 @@ class MainStartTest {
         long[] now = {0};
         Motion m = new Motion(() -> now[0], false);
         schedule.motion(m);
-        schedule.seen = () -> true;
+        schedule.showing = () -> true;
+        schedule.active = () -> true;
         schedule.later = Runnable::run;
         button(schedule, "자동 배치").doClick();
         boolean waiting = autoPlace == null;

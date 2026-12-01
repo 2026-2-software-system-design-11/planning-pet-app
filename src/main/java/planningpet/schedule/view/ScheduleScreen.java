@@ -12,6 +12,7 @@ import java.awt.GridLayout;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.Window;
 import java.awt.geom.Ellipse2D;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -110,8 +111,10 @@ public final class ScheduleScreen extends JPanel {
     private Think think;
     /** 고민 끝에 창 띄우기를 넘기는 곳. 고민은 Motion 틱 안에서 끝나 앱은 모달 창을 다음 이벤트 차례에 연다. 창 없는 테스트는 바로 부른다. */
     public Consumer<Runnable> later = SwingUtilities::invokeLater;
-    /** 일정관리가 보이는지(고른 메뉴, 창에 붙어 보임, 창 최소화 아님). 창 없는 테스트가 바꿔 끼운다. */
-    public BooleanSupplier seen = this::seenNow;
+    /** 이 화면이 창에 붙어 보이고 창이 최소화되지 않았는지. 창 없는 테스트가 바꿔 끼운다. */
+    public BooleanSupplier showing = this::showingNow;
+    /** 앱 창이 활성 창인지. 앱의 다른 창이나 다른 앱이 앞에 오면 거짓이다(#718 QA S-1). 창 없는 테스트가 바꿔 끼운다. */
+    public BooleanSupplier active = () -> SwingUtilities.getWindowAncestor(this) instanceof Window w && w.isActive();
 
     /**
      * app은 말풍선이 읽는 펫 말, clock은 처음 보이는 자리와 자동 배치의 지금이다. 데이터 변경 알림에 refresh를 거는 일은 화면을 넣는
@@ -191,7 +194,7 @@ public final class ScheduleScreen extends JPanel {
      * 줄이기, Motion 없음, 일정관리가 안 보임(창 없는 테스트, 코드의 doClick)이면 고민 없이 바로 띄운다.
      */
     public void think(Runnable show) {
-        if (motion == null || motion.reduced() || !seen.getAsBoolean()) {
+        if (motion == null || motion.reduced() || !seen()) {
             show.run();
             return;
         }
@@ -209,9 +212,13 @@ public final class ScheduleScreen extends JPanel {
         }
     }
 
-    private boolean seenNow() {
-        return shown.getAsBoolean() && isShowing()
-                && !(SwingUtilities.getWindowAncestor(this) instanceof Frame f && (f.getExtendedState() & Frame.ICONIFIED) != 0);
+    /** 고민을 이어 가도 되는지: 일정관리를 고른 채 보이고 앱 창이 활성 창이다(D-122 C1, #718 QA S-1). */
+    private boolean seen() {
+        return shown.getAsBoolean() && showing.getAsBoolean() && active.getAsBoolean();
+    }
+
+    private boolean showingNow() {
+        return isShowing() && !(SwingUtilities.getWindowAncestor(this) instanceof Frame f && (f.getExtendedState() & Frame.ICONIFIED) != 0);
     }
 
     /** 고민 하나. 일정관리가 안 보이면 멈추고, THINK가 지나면 쉼 모습으로 돌아가며 창을 띄운다. 멈춘 고민은 다음 틱에 빠진다. */
@@ -229,7 +236,7 @@ public final class ScheduleScreen extends JPanel {
             if (think != this) {
                 return false;
             }
-            if (!seen.getAsBoolean()) {
+            if (!seen()) {
                 end(() -> { });
                 return false;
             }
