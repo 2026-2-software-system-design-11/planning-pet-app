@@ -31,7 +31,7 @@ public final class PetRigArt {
             double x, double ground, double size) {
         PetRig rig = PetRig.of(kind, stage);
         double pop = since < 0.35 ? 0.9 + 0.1 * PetPaintBase.easeOutBack(since / 0.35) : 1.0;
-        PetRigPaint.paint(g, rig, PetRigWear.dress(PetMoves.look(rig, pose, t, true), rig, kind, wear), x, ground, size * pop);
+        PetRigPaint.paint(g, rig, PetRigWear.dress(PetMoves.look(rig, pose, t, true), rig, wear), x, ground, size * pop);
     }
 
     /**

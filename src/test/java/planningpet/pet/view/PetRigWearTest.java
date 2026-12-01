@@ -40,34 +40,13 @@ class PetRigWearTest {
     void tRig21OtherNecklaceOnly() {
         PetRig rig = PetRig.of(PetKind.DOG, 3);
         PetRigPaint.Look base = new PetRigPaint.Look(Map.of(), Map.of(), true, List.of());
-        PetRigPaint.Look ribbon = PetRigWear.dress(base, rig, PetKind.DOG, Set.of(WearId.RIBBON_NECKLACE));
+        PetRigPaint.Look ribbon = PetRigWear.dress(base, rig, Set.of(WearId.RIBBON_NECKLACE));
         assertEquals(List.of("body_core"), ribbon.layers().stream().map(PetRigPaint.Layer::parent).toList());
-        for (PetRigPaint.Look look : List.of(ribbon, PetRigWear.dress(base, rig, PetKind.DOG, null))) {
+        for (PetRigPaint.Look look : List.of(ribbon, PetRigWear.dress(base, rig, null))) {
             assertFalse(look.collar());
             assertTrue(PetRigPaint.shown(rig, look).stream().noneMatch(p -> p.neck()));
         }
-        assertEquals(0, PetRigWear.dress(base, rig, PetKind.DOG, null).layers().size());
-    }
-
-    /** 옛 조끼 칠하기: 조끼 색은 몸 그림의 칠한 곳 안에만 있다. */
-    @Test
-    void tRig22CapeAndVest() {
-        PetRig rig = PetRig.of(PetKind.CAT, 2);
-        PetRig.Part body = rig.byId.get("body_core");
-        BufferedImage im = new BufferedImage(512, 512, BufferedImage.TYPE_INT_ARGB);
-        PetRigWear.vest(im.createGraphics(), body, rig.anchors.get("neck"), rig.groundY);
-        int vest = 0;
-        int outside = 0;
-        for (int i = 0; i < 512 * 512; i++) {
-            if (im.getRGB(i % 512, i / 512) == PetPaintBase.MINT.getRGB()) {
-                vest++;
-                int ax = (int) ((i % 512 + 0.5 - body.x()) * 2);
-                int ay = (int) ((i / 512 + 0.5 - body.y()) * 2);
-                outside += ax < 0 || ay < 0 || ax >= body.art().getWidth() || ay >= body.art().getHeight()
-                        || (body.art().getRGB(ax, ay) >>> 24) == 0 ? 1 : 0;
-            }
-        }
-        assertTrue(vest > 2000 && outside == 0, vest + " " + outside);
+        assertEquals(0, PetRigWear.dress(base, rig, null).layers().size());
     }
 
     /**
