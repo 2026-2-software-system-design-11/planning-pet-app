@@ -276,7 +276,11 @@ public final class Main {
         schedule.onDelete = home.onDelete;
         schedule.onTime = openTime;
         schedule.openAdd = day -> shell.task(new TaskDialog(data, clock, tasks, null, day));
-        schedule.openAutoPlace = start -> shell.autoPlace(AutoPlaceDialog.of(data, start, LocalDateTime.now(clock), tasks, schedule::showPlaced));
+        // 결과 창의 안은 누른 때 계산하고 띄우기만 펫의 고민 뒤로 늦춘다(D-122, docs/porting/auto-place-dialog.md #718).
+        schedule.openAutoPlace = start -> {
+            AutoPlaceDialog plan = AutoPlaceDialog.of(data, start, LocalDateTime.now(clock), tasks, schedule::showPlaced);
+            schedule.think(() -> shell.autoPlace(plan));
+        };
         // 목록 줄을 시간표에 놓으면 controller가 놓고, 글 상자의 "되돌리기"가 되돌린다. 겹침과 범위는 일정 입력 창과 같은 물음 창이다
         // (docs/porting/drag.md C2b, 프로토타입 TaskRows의 control.drop).
         schedule.onPlace = (t, day, minute) -> tasks.placeAt(t, day, minute, o -> TaskDialog.askOverlap(schedule, o),

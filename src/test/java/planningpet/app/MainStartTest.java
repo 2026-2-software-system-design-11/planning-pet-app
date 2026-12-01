@@ -23,6 +23,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Clock;
 import java.time.DayOfWeek;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -897,6 +898,35 @@ class MainStartTest {
         assertEquals(List.of("11월 23일 09:00", "결과 창", "결과 창", "저장", "09:00", "09:00", 480),
                 List.of(next.split("부터")[0], calls.get(6), calls.get(7), calls.get(8), a.getStartTime().toString(), b.getStartTime().toString(),
                         schedule.topMinute()));
+    }
+
+    /**
+     * #718 TH-3(D-122 C1): 14:55:00.8에 "자동 배치"를 누르고 펫의 고민 480ms 뒤(시계 0.5초 뒤 14:55:01.3) 창이 뜬다. 머리 글은 누른 때의
+     * 14:55이다. 띄운 때로 셌다면 초가 있어 15:00이다(AutoPlacer.earliest).
+     */
+    @Test
+    void th3PlanAtPress() {
+        Instant[] wall = {LocalDateTime.of(2026, 11, 18, 14, 55, 0, 800_000_000).atZone(ZONE).toInstant()};
+        Clock moving = new Clock() {
+            public ZoneId getZone() { return ZONE; }
+            public Clock withZone(ZoneId zone) { return this; }
+            public Instant instant() { return wall[0]; }
+        };
+        Main.start(store(LoadResult.loaded(Apps.data("2026-11-18T14:55:00.800", task("A", d(18)).task())), false), folder, moving, shell, false);
+        menu().get(1).doClick();
+        ScheduleScreen schedule = parts(root, ScheduleScreen.class).get(0);
+        long[] now = {0};
+        Motion m = new Motion(() -> now[0], false);
+        schedule.motion(m);
+        schedule.seen = () -> true;
+        schedule.later = Runnable::run;
+        button(schedule, "자동 배치").doClick();
+        boolean waiting = autoPlace == null;
+        wall[0] = wall[0].plusMillis(500);
+        now[0] = 480_000_000L;
+        m.tick();
+        String head = parts(autoPlace.content(), JLabel.class).get(0).getText();
+        assertEquals(List.of(true, "11월 18일 14:55"), List.of(waiting, head.split("부터")[0]));
     }
 
     /** 앱 창의 일정관리가 놓기와 되돌리기를 controller로 부른다(docs/porting/drag.md C2b E-MAIN-34). 물음은 TaskControllerTest가 본다. */
