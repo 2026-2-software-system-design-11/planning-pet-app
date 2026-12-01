@@ -4,7 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static planningpet.schedule.model.Tasks.d;
 
 import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -174,5 +176,30 @@ class ScheduleParserTest {
     @Test
     void T_PARSE_24_lengthBeforeAgoIsRelativeTime() {
         check("1시간 반 뒤 전화", "2026-11-14 16:55 30 전화", "1시간 30분 뒤 전화", "2026-11-14 16:55 30 전화");
+    }
+
+    @Test
+    void T_PARSE_25_colloquialWeekAndMonth() {
+        for (String text : List.of("요번주안에 당근 지원", "요번 주 안에 자소서", "요번 주까지 자소서", "요번달 안에 자소서", "이달 안에 보고서",
+                "이달 내로 보고서", "이달 말까지 보고서", "이달까지 보고서", "이 달 안에 보고서")) {
+            TaskDraft t = draft(text, NOW, DayOfWeek.MONDAY);
+            String title = text.contains("당근") ? "당근 지원" : text.substring(text.lastIndexOf(' ') + 1);
+            LocalDate due = text.contains("주") ? d(11, 15) : d(11, 30);
+            assertEquals(List.of(d(11, 14), due, title), Arrays.asList(t.date(), t.dueDate(), t.title()), text);
+        }
+        assertEquals("11월 14일(토)부터 11월 15일(일)까지 기간 할 일로 넣어요",
+                ScheduleParser.parse("요번주안에 당근 지원", NOW, DayOfWeek.MONDAY).preview(d(11, 20), 30, NOW, DayOfWeek.MONDAY));
+        assertEquals("11월 14일(토)부터 11월 30일(월)까지 기간 할 일로 넣어요",
+                ScheduleParser.parse("이달 안에 보고서", NOW, DayOfWeek.MONDAY).preview(d(11, 20), 30, NOW, DayOfWeek.MONDAY));
+        LocalDateTime tuesday = LocalDateTime.of(2026, 12, 1, 14, 0);
+        assertEquals(List.of(d(12, 6), d(12, 5)), Arrays.asList(draft("요번주안에 당근 지원", tuesday, DayOfWeek.MONDAY).dueDate(),
+                draft("요번주안에 당근 지원", tuesday, DayOfWeek.SUNDAY).dueDate()));
+    }
+
+    @Test
+    void T_PARSE_26_monthAndWeekWordsInsideWords() {
+        for (String text : List.of("이달의 일기", "요번에 할 일", "요번 달력 정리")) {
+            assertEquals(new Parsed(text, null, null, null, null, null), ScheduleParser.parse(text, NOW, DayOfWeek.MONDAY), text);
+        }
     }
 }
