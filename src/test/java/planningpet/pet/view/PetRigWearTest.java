@@ -74,4 +74,29 @@ class PetRigWearTest {
         }
         assertEquals(0, PetRigWear.dress(base, rig, PetKind.DOG, null).layers().size());
     }
+
+    /** T-RIG-22: 망토 뒤판은 몸(z 24)보다 먼저 숨쉬지 않게 그리고, 조끼 색은 몸 그림의 칠한 곳 안에만 있다. */
+    @Test
+    void tRig22CapeAndVest() {
+        PetRig rig = PetRig.of(PetKind.CAT, 2);
+        PetRigPaint.Look look = PetRigWear.dress(new PetRigPaint.Look(Map.of(), Map.of(), true, List.of()), rig, PetKind.CAT,
+                Set.of(WearId.CAPE, WearId.VEST));
+        PetRigPaint.Layer cape = look.layers().stream().filter(l -> l.parent() == null).findFirst().orElseThrow();
+        assertTrue(cape.z() < rig.byId.get("body_core").z());
+        PetRig.Part body = rig.byId.get("body_core");
+        BufferedImage im = new BufferedImage(512, 512, BufferedImage.TYPE_INT_ARGB);
+        PetRigWear.vest(im.createGraphics(), body, rig.anchors.get("neck"), rig.groundY);
+        int vest = 0;
+        int outside = 0;
+        for (int i = 0; i < 512 * 512; i++) {
+            if (im.getRGB(i % 512, i / 512) == PetPaintBase.MINT.getRGB()) {
+                vest++;
+                int ax = (int) ((i % 512 + 0.5 - body.x()) * 2);
+                int ay = (int) ((i / 512 + 0.5 - body.y()) * 2);
+                outside += ax < 0 || ay < 0 || ax >= body.art().getWidth() || ay >= body.art().getHeight()
+                        || (body.art().getRGB(ax, ay) >>> 24) == 0 ? 1 : 0;
+            }
+        }
+        assertTrue(vest > 2000 && outside == 0, vest + " " + outside);
+    }
 }
