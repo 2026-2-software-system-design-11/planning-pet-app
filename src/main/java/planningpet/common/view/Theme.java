@@ -61,35 +61,31 @@ public final class Theme {
     public static final Color DAY_TODAY = new Color(0xEFF6F1);
     /** 끝낸 할 일 줄의 바탕. */
     public static final Color ROW_DONE = new Color(0xF3, 0xEF, 0xE7, 220);
-    /** 홈 펫 카드 장면의 하늘(위에서 아래로)과 풀밭(가까운 곳, 먼 곳, 풀잎). */
-    public static final Color SKY_TOP = new Color(0xC9E9FC);
-    public static final Color SKY_BOTTOM = new Color(0xEAF6FD);
-    public static final Color GRASS = new Color(0xDCEDA2);
-    public static final Color GRASS_FAR = new Color(0xCCEBC8);
-    public static final Color GRASS_DEEP = new Color(0xA9D38A);
-    /** 흰 바탕이 아닌 곳(하늘 위)의 진행 막대 바탕과 진행 칸의 빈 칸. */
-    public static final Color TRACK_DEEP = new Color(0xB4D0E2);
-    /** 반려동물 고르기 창(2026-11-23 고르기 예시). 리본 띠(위에서 아래로)와 뒤로 접힌 꼬리. 흰 글과 띠 가운데가 3:1을 넘게 예시(#55B8AA)보다 진하다. */
-    public static final Color RIBBON_TOP = new Color(0x3DA898);
-    public static final Color RIBBON_DEEP = new Color(0x2C9282);
-    public static final Color RIBBON_TAIL = new Color(0x7FCDBF);
-    /** 고르기 카드 바탕(위에서 아래로)과 안쪽 테두리, 카드 안 언덕. 고양이는 차가운 하늘빛, 강아지는 따뜻한 크림이다. */
-    public static final Color COOL_TOP = new Color(0xEAF8FD);
-    public static final Color COOL_BOTTOM = new Color(0xDDF3FB);
-    public static final Color COOL_LINE = new Color(0xBFE6EA);
-    public static final Color COOL_HILL = new Color(0xC9EDCE);
-    public static final Color WARM_TOP = new Color(0xFEF9F0);
-    public static final Color WARM_BOTTOM = new Color(0xFCF2E2);
-    public static final Color WARM_LINE = new Color(0xF4DDBC);
-    public static final Color WARM_HILL = new Color(0xE5EDBA);
-    /** 강아지 카드의 발자국(예시 #885832, 크림 바탕과 5.5:1). */
-    public static final Color WARM_ICON = new Color(0x885832);
-    /** 하늘의 발자국 장식과 먼 산. */
-    public static final Color SKY_PAW = new Color(0x9ECEED);
-    public static final Color MOUNTAIN = new Color(0xCDEAF6);
-    /** 데이지 꽃잎과 가운데. */
-    public static final Color DAISY = new Color(0xFEFCF4);
-    public static final Color DAISY_HEART = new Color(0xFDD65E);
+    /** 홈 펫 아바타 프레임의 따뜻한 스튜디오 배경. */
+    public static final Color SKY_TOP = new Color(0xF5EFE4);
+    public static final Color SKY_BOTTOM = new Color(0xFCF9F2);
+    public static final Color GRASS = new Color(0xE2ECE0);
+    public static final Color GRASS_FAR = new Color(0xEEF4EC);
+    public static final Color GRASS_DEEP = new Color(0xA9CBB2);
+    /** 진행 막대 바탕. */
+    public static final Color TRACK_DEEP = new Color(0xD5CEC2);
+    /** 반려동물 고르기 창 리본과 카드 톤. */
+    public static final Color RIBBON_TOP = new Color(0x3B8266);
+    public static final Color RIBBON_DEEP = new Color(0x2D6A4F);
+    public static final Color RIBBON_TAIL = new Color(0x95C9B0);
+    public static final Color COOL_TOP = new Color(0xF7F4EE);
+    public static final Color COOL_BOTTOM = new Color(0xEFEBE2);
+    public static final Color COOL_LINE = new Color(0xD5CEC2);
+    public static final Color COOL_HILL = new Color(0xDCECE3);
+    public static final Color WARM_TOP = new Color(0xFFF9EE);
+    public static final Color WARM_BOTTOM = new Color(0xF8EEDB);
+    public static final Color WARM_LINE = new Color(0xE6D5B8);
+    public static final Color WARM_HILL = new Color(0xE2E9C6);
+    public static final Color WARM_ICON = new Color(0x8B5A2B);
+    public static final Color SKY_PAW = new Color(0xD5CEC2);
+    public static final Color MOUNTAIN = new Color(0xE6E0D5);
+    public static final Color DAISY = new Color(0xFFFDF9);
+    public static final Color DAISY_HEART = new Color(0xE8B64C);
     /** 주 행동 버튼/선택 알약 위 글자와 아이콘 색. */
     public static final Color ON_PRIMARY = new Color(0xFFFDF9);
     /** 보조 버튼 하단 그라데이션과 비활성 바탕. */

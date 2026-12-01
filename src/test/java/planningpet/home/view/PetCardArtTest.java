@@ -119,16 +119,23 @@ class PetCardArtTest {
         assertNull(n.getRenderingHint(RenderingHints.KEY_INTERPOLATION));
     }
 
+    private static Color expectedMix(Color a, Color b, double k) {
+        return new Color((int) (a.getRed() * (1 - k) + b.getRed() * k), (int) (a.getGreen() * (1 - k) + b.getGreen() * k),
+                (int) (a.getBlue() * (1 - k) + b.getBlue() * k));
+    }
+
     @Test
     void eMix1() {
         Color a = Theme.GRASS;
         Color b = Theme.GRASS_FAR;
         assertEquals(a, PetCardArt.mix(a, b, 0));
         assertEquals(b, PetCardArt.mix(a, b, 1));
-        assertEquals(new Color(0xD6ECAF), PetCardArt.mix(a, b, 0.35));
-        assertEquals(new Color(212, 236, 181), PetCardArt.mix(a, b, 0.5));
-        assertEquals(new Color(228, 238, 143), PetCardArt.mix(a, b, -0.5));
-        assertEquals(new Color(188, 233, 238), PetCardArt.mix(a, b, 2));
+        assertEquals(expectedMix(a, b, 0.35), PetCardArt.mix(a, b, 0.35));
+        assertEquals(expectedMix(a, b, 0.5), PetCardArt.mix(a, b, 0.5));
+        Color m1 = new Color(100, 120, 140);
+        Color m2 = new Color(140, 160, 180);
+        assertEquals(new Color(80, 100, 120), PetCardArt.mix(m1, m2, -0.5));
+        assertEquals(new Color(180, 200, 220), PetCardArt.mix(m1, m2, 2));
         assertEquals(new Color(127, 127, 127), PetCardArt.mix(Color.BLACK, Color.WHITE, 0.5));
         assertEquals(new Color(254, 254, 254), PetCardArt.mix(Color.BLACK, Color.WHITE, 0.999));
         assertEquals(255, PetCardArt.mix(new Color(10, 20, 30, 40), new Color(10, 20, 30, 90), 0.5).getAlpha());
@@ -138,7 +145,8 @@ class PetCardArtTest {
     @Test
     void eAlpha1() {
         for (int a : new int[] {0, 120, 200, 255}) {
-            assertEquals(new Color(0xCC, 0xEB, 0xC8, a), PetCardArt.withAlpha(Theme.GRASS_FAR, a));
+            assertEquals(new Color(Theme.GRASS_FAR.getRed(), Theme.GRASS_FAR.getGreen(), Theme.GRASS_FAR.getBlue(), a),
+                    PetCardArt.withAlpha(Theme.GRASS_FAR, a));
         }
         assertEquals(new Color(1, 2, 3, 200), PetCardArt.withAlpha(new Color(1, 2, 3, 9), 200));
         assertThrows(IllegalArgumentException.class, () -> PetCardArt.withAlpha(Theme.GRASS_FAR, 256));

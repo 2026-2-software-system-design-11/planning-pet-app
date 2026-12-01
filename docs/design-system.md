@@ -45,15 +45,15 @@
 | `SPARK` | `#D99B26` | 펫 강조선 |
 | `CHECK` | `#2D6A4F` | 체크 배지 |
 | `ROW_DONE` | `#F3EFE7`, 알파 220 | 끝낸 할 일 줄의 차분한 바탕 |
-| `SKY_TOP`, `SKY_BOTTOM` | `#C9E9FC`, `#EAF6FD` | 홈 펫 카드 장면의 하늘(위에서 땅 선까지) |
-| `GRASS`, `GRASS_FAR`, `GRASS_DEEP` | `#DCEDA2`, `#CCEBC8`, `#A9D38A` | 홈 펫 카드의 가까운 풀밭, 먼 언덕, 풀잎 |
-| `TRACK_DEEP` | `#B4D0E2` | 흰 바탕이 아닌 곳(하늘 위)의 막대 바탕, 칸 막대의 빈 칸 |
-| `RIBBON_TOP`, `RIBBON_DEEP`, `RIBBON_TAIL` | `#3DA898`, `#2C9282`, `#7FCDBF` | 고르기 창 리본의 띠(위에서 아래로)와 뒤로 접힌 꼬리. 흰 글과 띠 가운데가 3.2:1이 되게 예시(`#55B8AA`, 2.38:1)보다 진하다 |
-| `COOL_TOP`, `COOL_BOTTOM`, `COOL_LINE`, `COOL_HILL` | `#EAF8FD`, `#DDF3FB`, `#BFE6EA`, `#C9EDCE` | 고르기 창 고양이 카드의 바탕, 고르지 않았을 때 안쪽 테두리, 카드 안 언덕 |
-| `WARM_TOP`, `WARM_BOTTOM`, `WARM_LINE`, `WARM_HILL` | `#FEF9F0`, `#FCF2E2`, `#F4DDBC`, `#E5EDBA` | 고르기 창 강아지 카드의 같은 자리 |
-| `WARM_ICON` | `#885832` | 강아지 카드의 발자국(크림 바탕과 5.5:1). 아이콘을 `ICON` 하나로 두는 규칙의 예외는 이것뿐이다 |
-| `SKY_PAW`, `MOUNTAIN` | `#9ECEED`, `#CDEAF6` | 고르기 창 하늘의 발자국 장식, 먼 산 |
-| `DAISY`, `DAISY_HEART` | `#FEFCF4`, `#FDD65E` | 데이지 꽃잎과 가운데(고르기 창 바닥과 카드 안) |
+| `SKY_TOP`, `SKY_BOTTOM` | `#F5EFE4`, `#FCF9F2` | 홈 펫 아바타 타일 스튜디오 배경 |
+| `GRASS`, `GRASS_FAR`, `GRASS_DEEP` | `#E2ECE0`, `#EEF4EC`, `#A9CBB2` | 홈 펫 아바타 타일 바닥 곡선 |
+| `TRACK_DEEP` | `#D5CEC2` | 보조 진행 막대 바탕 |
+| `RIBBON_TOP`, `RIBBON_DEEP`, `RIBBON_TAIL` | `#3B8266`, `#2D6A4F`, `#95C9B0` | 고르기 창 리본 |
+| `COOL_TOP`, `COOL_BOTTOM`, `COOL_LINE`, `COOL_HILL` | `#F7F4EE`, `#EFEBE2`, `#D5CEC2`, `#DCECE3` | 고르기 창 고양이 카드 |
+| `WARM_TOP`, `WARM_BOTTOM`, `WARM_LINE`, `WARM_HILL` | `#FFF9EE`, `#F8EEDB`, `#E6D5B8`, `#E2E9C6` | 고르기 창 강아지 카드 |
+| `WARM_ICON` | `#8B5A2B` | 강아지 카드 발자국 |
+| `SKY_PAW`, `MOUNTAIN` | `#D5CEC2`, `#E6E0D5` | 고르기 창 보조 장식 |
+| `DAISY`, `DAISY_HEART` | `#FFFDF9`, `#E8B64C` | 고르기 창 꽃 장식 |
 | `ON_PRIMARY` | `#FFFDF9` | 주 행동 버튼·선택 알약 위 글자와 아이콘 |
 | `BTN_BOTTOM` | `#F7F4EE` | 보조 버튼 하단 채움 |
 | `BTN_DISABLED` | `#EFECE4` | 비활성 버튼·입력칸 바탕 |
@@ -65,10 +65,6 @@
 | `FOCUS_RING` | `#3B8266`, 알파 115 | 키보드 초점 고리 |
 | `DANGER` | `#C24135` | 마감 점, 마감 임박·지난 날 표시 |
 | `NAV_HOVER` | `#F2EEE6`, 알파 255 | 사이드바 메뉴 호버 바탕 |
-
-예시에서 뽑은 대조 값(예시 1672x941): 창 가장자리 `#B4E8EC`, 본문 판 `#E0F4FC`, 사이드바 `#E8F8F8`, 고른 메뉴 `#B8F4E4`, 아이콘 `#0B6360` 안팎, 글자 `#121A2E` 안팎, 진행 막대 `#3CCCAC`와 바탕 `#D8E8F0`, 민트 버튼 `#2FC7A6` 안팎, 체크 배지 `#18B898`, 동전 `#FCD828`.
-
-그림에서 뽑은 참고 색: 방 벽 `#FCD2B4`, 바닥 `#F8BA7E`, 하늘 `#C1E7FC`에서 `#EBF6FD`, 풀밭 `#CCEBC8`.
 
 ## 3. 글꼴
 
