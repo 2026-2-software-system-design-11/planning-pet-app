@@ -53,6 +53,11 @@ public final class PetRigArt {
         return sit / heightRatio(kind, stage, Pose.SIT);
     }
 
+    /** 고르기 카드와 데려오기 창의 1단계 앉은 높이(상자의 배): 고양이 0.88, 강아지 0.77로 리그 전 그림과 같은 자리다. */
+    public static double pickHeight(PetKind kind) {
+        return kind == PetKind.CAT ? 0.88 : 0.77;
+    }
+
     /** 홈 펫 카드의 단계별 상자 배율: 앉은 높이가 리그 전 카드와 같은 상자의 고양이 0.83, 0.85, 0.88배, 강아지 0.72, 0.75, 0.77배다. */
     public static double cardScale(PetKind kind, int stage) {
         return sitScale(kind, stage, (kind == PetKind.CAT ? 0.88 : 0.77) * (stage <= 1 ? 0.94 : stage == 2 ? 0.97 : 1.0));
