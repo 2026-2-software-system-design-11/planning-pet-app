@@ -10,10 +10,19 @@ import java.util.Map;
  * 움직임을 더한 것이라 머리를 기울이면 귀와 얼굴이 함께 기운다.
  */
 final class PetRigPaint {
-    /** 한 장면. moves에 없는 파츠는 움직이지 않는다. */
-    record Look(Map<String, PetRig.Move> moves) { }
+    /**
+     * 한 장면. moves에 없는 파츠는 움직이지 않는다. variants에 없는 갈래(group)는 처음 보임을 따른다. collar가 거짓이면 그려진 기본
+     * 목걸이(neck 자리 파츠)를 숨긴다(D-124).
+     */
+    record Look(Map<String, PetRig.Move> moves, Map<String, String> variants, boolean collar) { }
 
     private PetRigPaint() {
+    }
+
+    /** 표정 face의 갈래와 움직임으로 만든 장면. */
+    static Look look(PetRig rig, String face, boolean collar) {
+        PetRig.Face f = rig.faces.get(face);
+        return new Look(f.moves(), f.variants(), collar);
     }
 
     /** 파츠마다 캔버스 좌표의 변환. */
@@ -37,8 +46,9 @@ final class PetRigPaint {
         return t;
     }
 
-    /** 이 장면에서 보이는 파츠(z 차례). */
+    /** 이 장면에서 보이는 파츠(z 차례). 갈래는 고른 variant 하나만, 기본 목걸이 그림은 collar일 때만 보인다. */
     static List<PetRig.Part> shown(PetRig rig, Look look) {
-        return rig.parts.stream().filter(PetRig.Part::shown).toList();
+        return rig.parts.stream().filter(p -> p.group() != null && look.variants().containsKey(p.group())
+                ? p.variant().equals(look.variants().get(p.group())) : p.shown() && (look.collar() || !p.neck())).toList();
     }
 }

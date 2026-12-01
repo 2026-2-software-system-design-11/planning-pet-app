@@ -1,6 +1,7 @@
 package planningpet.pet.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Point2D;
@@ -20,7 +21,7 @@ class PetRigPaintTest {
         assertEquals(List.of("shadow", "tail_1", "tail_2", "tail_3", "body_core", "chest_fluff", "paw_l", "paw_r", "collar", "ear_l",
                 "ear_r", "head_base", "blush_l", "blush_r", "whisker_l_bot", "whisker_l_top", "whisker_r_bot", "whisker_r_top", "brow_l",
                 "brow_r", "eye_l_smile", "eye_r_smile", "mouth_happy_open", "nose"),
-                ids(PetRig.of(PetKind.CAT, 1), new PetRigPaint.Look(Map.of())));
+                ids(PetRig.of(PetKind.CAT, 1), new PetRigPaint.Look(Map.of(), Map.of(), true)));
     }
 
     @Test
@@ -34,6 +35,36 @@ class PetRigPaintTest {
             Point2D want = id.startsWith("body") || id.startsWith("paw") ? new Point2D.Double(p.px(), p.py())
                     : turn.transform(new Point2D.Double(p.px(), p.py()), null);
             assertEquals(0, want.distance(t.get(id).transform(new Point2D.Double(p.px(), p.py()), null)), 1e-9, id);
+        }
+    }
+
+    @Test
+    void tRig5OneVariantPerGroup() {
+        for (PetKind kind : PetKind.values()) {
+            for (int stage = 1; stage <= 3; stage++) {
+                PetRig rig = PetRig.of(kind, stage);
+                List<String> happy = ids(rig, PetRigPaint.look(rig, "happy_default", true));
+                List<String> sleep = ids(rig, PetRigPaint.look(rig, "sleep", true));
+                for (String g : List.of("eye_l_", "eye_r_", "mouth_")) {
+                    assertEquals(1, happy.stream().filter(id -> id.startsWith(g)).count(), rig.name + g);
+                    assertEquals(1, sleep.stream().filter(id -> id.startsWith(g)).count(), rig.name + g);
+                }
+                assertTrue(happy.containsAll(List.of("eye_l_smile", "eye_r_smile", "mouth_happy_open")), rig.name);
+                assertTrue(sleep.containsAll(List.of("eye_l_closed", "eye_r_closed", "mouth_smile_closed")), rig.name);
+                assertEquals(kind == PetKind.CAT ? -6 : 5, rig.faces.get("sleep").moves().get("head_base").rot());
+            }
+        }
+    }
+
+    @Test
+    void tRig6DrawnCollarIsBasicNecklace() {
+        PetRig cat = PetRig.of(PetKind.CAT, 3);
+        PetRig dog = PetRig.of(PetKind.DOG, 2);
+        assertTrue(ids(cat, PetRigPaint.look(cat, "happy_default", true)).containsAll(List.of("collar", "collar_charm")));
+        assertTrue(ids(dog, PetRigPaint.look(dog, "happy_default", true)).containsAll(List.of("collar", "scarf_tail")));
+        for (PetRig rig : List.of(cat, dog)) {
+            assertTrue(ids(rig, PetRigPaint.look(rig, "happy_default", false)).stream().noneMatch(id -> id.startsWith("collar")
+                    || id.equals("scarf_tail")), rig.name);
         }
     }
 }

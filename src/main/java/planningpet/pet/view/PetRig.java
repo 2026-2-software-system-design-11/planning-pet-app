@@ -27,10 +27,14 @@ final class PetRig {
         static final Move NONE = new Move(0, 1, 1, 0, 0);
     }
 
+    /** 표정(emotions) 하나: 갈래마다 보일 variant와 파츠 움직임. */
+    record Face(Map<String, String> variants, Map<String, Move> moves) { }
+
     private static final Map<String, PetRig> CACHE = new HashMap<>();
     /** z 차례(같으면 파일 차례)의 파츠. */
     final List<Part> parts = new ArrayList<>();
     final Map<String, Part> byId = new HashMap<>();
+    final Map<String, Face> faces = new HashMap<>();
     final String name;
 
     private PetRig(String name, Map<String, Object> json) {
@@ -45,6 +49,14 @@ final class PetRig {
         }
         parts.sort(Comparator.comparingInt(Part::z));
         parts.forEach(p -> byId.put(p.id(), p));
+        map(json.get("emotions")).forEach((k, v) -> {
+            Map<String, String> variants = new HashMap<>();
+            map(map(v).get("variants")).forEach((group, variant) -> variants.put(group, (String) variant));
+            Map<String, Move> moves = new HashMap<>();
+            map(map(v).get("pose")).forEach((id, o) -> moves.put(id, new Move(num(map(o), "rot", 0), num(map(o), "sx", 1),
+                    num(map(o), "sy", 1), num(map(o), "dx", 0), num(map(o), "dy", 0))));
+            faces.put(k, new Face(variants, moves));
+        });
     }
 
     /** 종류와 모습 단계의 한 벌. 단계 1 이하는 레벨 1~3, 2는 4~6, 3 이상은 7~10의 그림이다. */
@@ -62,7 +74,11 @@ final class PetRig {
     }
 
     static double num(Map<String, Object> m, String key) {
-        return m.get(key) instanceof Double d ? d : 0;
+        return num(m, key, 0);
+    }
+
+    static double num(Map<String, Object> m, String key, double absent) {
+        return m.get(key) instanceof Double d ? d : absent;
     }
 
     /** 리그 폴더의 파일 하나. 그림 파일이 없거나 읽지 못하면 앱 묶음이 깨진 것이라 IllegalStateException이다. */
