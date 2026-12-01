@@ -554,4 +554,49 @@ class ScheduleScreenTest {
         double[] want = {0, 0, 0, 0, 6 * 0.607, 0, 0, 0, 6 * Motion.standard(90 / 140.0), 0.607, 0, 0, 6, 1, 0.878, 0, 6, 1, 1, 1};
         assertArrayEquals(want, got.stream().mapToDouble(Double::doubleValue).toArray(), 4e-3);
     }
+
+    private final long[] clock = {0}; // #718 고민의 가짜 시계(나노초)
+
+    /** 놓을 할 일이 있는 화면을 가짜 시계 Motion에 건다. 누르면 "만듦"(누른 때 창 만들기), 고민 뒤 "창"(띄우기)을 적는다. */
+    private Motion thinker(boolean reduced) {
+        heard.clear();
+        clock[0] = 0;
+        open(task("과제", d(19)).task());
+        Motion m = new Motion(() -> clock[0], reduced);
+        screen.motion(m);
+        screen.later = Runnable::run;
+        screen.openAutoPlace = start -> {
+            heard.add("만듦");
+            screen.think(() -> heard.add("창"));
+        };
+        return m;
+    }
+
+    private void at(Motion m, int ms) {
+        clock[0] = ms * 1_000_000L;
+        m.tick();
+    }
+
+    /** #718 TH-1, TH-2: 누르면 창을 바로 만들고, 140ms에 6도, 479ms에 점 셋이 다 보이고 창은 아직, 480ms에 창 한 번 뒤 쉼 모습이다. */
+    @Test
+    void th1th2ThinkThenOpen() {
+        Motion m = thinker(false);
+        screen.autoPlace.doClick();
+        List<String> pressed = List.copyOf(heard);
+        at(m, 140);
+        double tilt = screen.pet.tilt();
+        at(m, 479);
+        List<Object> dots = List.of(screen.pet.dot(0), screen.pet.dot(1), screen.pet.dot(2), heard.size());
+        at(m, 480);
+        assertEquals(List.of(List.of("만듦"), 6.0, List.of(1.0, 1.0, 1.0, 1), List.of("만듦", "창"), 0.0, 0.0, 0),
+                List.of(pressed, tilt, dots, heard, screen.pet.tilt(), screen.pet.dot(2), m.delay()));
+    }
+
+    /** #718 TH-6: 움직임 줄이기이면 고민 없이 누른 때 창이 뜬다. */
+    @Test
+    void th6ReducedOpensAtOnce() {
+        thinker(true);
+        screen.autoPlace.doClick();
+        assertEquals(List.of(List.of("만듦", "창"), 0.0, 0.0), List.of(heard, screen.pet.tilt(), screen.pet.dot(0)));
+    }
 }

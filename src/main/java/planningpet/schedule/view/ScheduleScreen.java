@@ -26,6 +26,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.common.model.Rules;
@@ -102,6 +103,11 @@ public final class ScheduleScreen extends JPanel {
     public Runnable redraw = this::refresh;
     /** 앱 창이 이 화면을 고른 채인지(settings.md S10c와 같은 꼴). Main이 넣는다. */
     public BooleanSupplier shown = () -> true;
+    private Motion motion; // 앱의 움직임 시계. 숨쉬기와 자동 배치 전 고민이 쓴다.
+    /** 지금 하는 자동 배치 전 고민(design-system.md 11절, D-122). null이면 고민 중이 아니다. */
+    private Think think;
+    /** 고민 끝에 창 띄우기를 넘기는 곳. 고민은 Motion 틱 안에서 끝나 앱은 모달 창을 다음 이벤트 차례에 연다. 창 없는 테스트는 바로 부른다. */
+    public Consumer<Runnable> later = SwingUtilities::invokeLater;
 
     /**
      * app은 말풍선이 읽는 펫 말, clock은 처음 보이는 자리와 자동 배치의 지금이다. 데이터 변경 알림에 refresh를 거는 일은 화면을 넣는
@@ -166,7 +172,56 @@ public final class ScheduleScreen extends JPanel {
 
     /** 오른쪽 아래 펫이 앱의 Motion 시계로 숨쉰다(design-system.md 11절). */
     public void motion(Motion m) {
+        motion = m;
         pet.breath.use(m);
+    }
+
+    /**
+     * 자동 배치 결과 창을 펫의 고민(design-system.md 11절, D-122) 뒤에 띄운다. 창은 부르는 쪽이 누른 때 만들어 show에 담는다. 움직임
+     * 줄이기이거나 Motion이 없으면 고민 없이 바로 띄운다.
+     */
+    public void think(Runnable show) {
+        if (motion == null || motion.reduced()) {
+            show.run();
+            return;
+        }
+        think = new Think(show);
+        motion.play(think);
+    }
+
+    /** 고민을 끝낸다. 펫은 쉼 모습으로 돌아간다. */
+    private void stopThink() {
+        if (think != null) {
+            think = null;
+            pet.thinkMs = -1;
+            pet.repaint();
+        }
+    }
+
+    /** 고민 하나. THINK가 지나면 쉼 모습으로 돌아가며 창을 띄운다. 멈춘 고민은 다음 틱에 빠진다. */
+    private final class Think implements Motion.Anim {
+        private final Runnable show;
+        private final long from = motion.now();
+
+        Think(Runnable show) {
+            this.show = show;
+        }
+
+        @Override
+        public boolean step(long now) {
+            if (think != this) {
+                return false;
+            }
+            double ms = (now - from) / 1e6;
+            if (ms < Motion.THINK) {
+                pet.thinkMs = ms;
+                pet.repaint();
+                return true;
+            }
+            stopThink();
+            later.accept(show);
+            return false;
+        }
     }
 
     /** 보이는 주의 첫날. */
