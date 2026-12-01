@@ -1,10 +1,13 @@
 package planningpet.pet.view;
 
 import java.awt.Graphics2D;
+import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.IntStream;
 import planningpet.pet.model.PetKind;
@@ -53,5 +56,47 @@ public final class PetRigArt {
     /** 홈 펫 카드의 단계별 상자 배율: 앉은 높이가 리그 전 카드와 같은 상자의 고양이 0.83, 0.85, 0.88배, 강아지 0.72, 0.75, 0.77배다. */
     public static double cardScale(PetKind kind, int stage) {
         return sitScale(kind, stage, (kind == PetKind.CAT ? 0.88 : 0.77) * (stage <= 1 ? 0.94 : stage == 2 ? 0.97 : 1.0));
+    }
+
+    /**
+     * 펫 탭과 펫 칩의 얼굴 그림: 96x96 투명 그림에 앉은 펫(t=0)을 머리 위 끝부터 neck 자리 아래 끝까지 잘라 가운데에 맞춘다. 입은
+     * 목걸이도 보인다(D-120).
+     */
+    public static BufferedImage face(PetKind kind, int stage, Collection<WearId> wear) {
+        BufferedImage im = new BufferedImage(96, 96, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = im.createGraphics();
+        paintCrop(g, kind, stage, wear, true, new Rectangle2D.Double(4, 4, 88, 88));
+        g.dispose();
+        return im;
+    }
+
+    /** 머리 상자(머리와 귀)만 잘라 (cx, cy)를 가운데로 폭 size에 그린다. 통계 머리의 내다보는 고양이가 쓴다. */
+    public static void drawFace(Graphics2D g, PetKind kind, int stage, Collection<WearId> wear, double cx, double cy, double size) {
+        paintCrop(g, kind, stage, wear, false, new Rectangle2D.Double(cx - size / 2, cy - size / 2, size, size));
+    }
+
+    private static void paintCrop(Graphics2D g0, PetKind kind, int stage, Collection<WearId> wear, boolean neck, Rectangle2D into) {
+        PetRig rig = PetRig.of(kind, stage);
+        Rectangle2D crop = new Rectangle2D.Double();
+        crop.setRect(box(rig.byId.get("head_base")));
+        for (String id : Set.of("ear_l", "ear_r")) {
+            crop.add(box(rig.byId.get(id)));
+        }
+        PetRig.Anchor n = rig.anchors.get("neck");
+        if (neck) {
+            crop.add(new Point2D.Double(n.x(), n.y() + n.h() / 2));
+        }
+        double k = Math.min(into.getWidth() / crop.getWidth(), into.getHeight() / crop.getHeight());
+        Graphics2D g = (Graphics2D) g0.create();
+        g.clip(into);
+        double size = 512 * k;
+        double x = into.getCenterX() + (rig.footX - crop.getCenterX()) * k;
+        double ground = into.getCenterY() + (rig.groundY - crop.getCenterY()) * k;
+        drawAt(g, kind, stage, Pose.SIT, wear, 0, 99, x, ground, size);
+        g.dispose();
+    }
+
+    private static Rectangle2D box(PetRig.Part p) {
+        return new Rectangle2D.Double(p.x(), p.y(), p.w(), p.h());
     }
 }

@@ -3,9 +3,13 @@ package planningpet.pet.view;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.image.BufferedImage;
+import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.Pose;
+import planningpet.pet.model.WearId;
 
 /** 06 34번 펫 그림 입구. */
 class PetRigArtTest {
@@ -34,5 +38,24 @@ class PetRigArtTest {
                 assertEquals(want[kind.ordinal()][stage - 1], h, 1e-9, kind + " " + stage);
             }
         }
+    }
+
+    /** 빨강이 짙은(반다나) 픽셀 수. */
+    private static int red(BufferedImage im) {
+        int n = 0;
+        for (int i = 0; i < im.getWidth() * im.getHeight(); i++) {
+            int c = im.getRGB(i % im.getWidth(), i / im.getWidth());
+            n += (c >>> 24) > 200 && (c >> 16 & 255) > 190 && (c >> 8 & 255) < 130 && (c & 255) < 120 ? 1 : 0;
+        }
+        return n;
+    }
+
+    /** T-RIG-33: 얼굴은 96x96이고 목 둘레까지 보여 기본 목걸이의 반다나가 보이며, 안 입으면 없다(D-120, D-124). */
+    @Test
+    void tRig33Face() {
+        BufferedImage dressed = PetRigArt.face(PetKind.DOG, 3, Set.of(WearId.BASIC_NECKLACE));
+        assertEquals(List.of(96, 96), List.of(dressed.getWidth(), dressed.getHeight()));
+        int bare = red(PetRigArt.face(PetKind.DOG, 3, null));
+        assertTrue(red(dressed) > bare + 50, "반다나 " + red(dressed) + " 안 입음 " + bare);
     }
 }
