@@ -7,7 +7,7 @@ PR 하나의 크기 한도(1절) 때문에 둘로 나눠 옮긴다. 이 기록(�
 07 안에서 정한 것과 그 까닭:
 
 - **`AppWindow`는 `JFrame`을 물려받지 않는다.** 검사는 `java.awt.headless=true`로 돌고(D-108), 그때 `JFrame`을 만들면 `HeadlessException`이다. 그래서 `AppWindow`는 창 내용(창 바탕 `Backdrop`과 그 안)을 만들어 갖고, 창은 `frame(내용)`이 만든다. 프로토타입도 창 내용(`App`)과 창(`Main`)을 나눴다. 창 제목, 발자국 아이콘, 최소 크기 1000x680은 `frame`이 단다(05 창 구조, D-47, [build.md](build.md)가 이 단위로 넘긴 제목 줄 아이콘).
-- **(#714) 창 아이콘은 `common.view`의 `AppIcon` 한 곳에서 정한다.** 창을 만드는 곳이 app, pet, schedule, shop, settings의 view에 흩어져 있고, 이 가운데 app 밖의 view는 `app.view`를 쓰지 않아 `common.view`에 둔다. 창마다 아이콘을 단다. Windows는 주인 창의 아이콘을 물려받지만, 크기를 못 바꾸는 대화 창(`JOptionPane`)은 물려받은 아이콘을 제목 줄에 보이지 않고, 주인 없이 뜬 창은 Java 기본 아이콘이다(JDK 21 `AwtDialog::GetEffectiveIcon`). 큰 크기와 Dock, macOS 알림의 펫 얼굴(D-115, D-121)은 `PetArt`로 그리므로 `pet.view`의 `PetIcon`에 두고, `Main`이 그리는 함수를 `AppIcon.install`에 넘긴다(`common.view`가 `pet.view`를 쓰지 않게). Windows는 목록에서 제목 줄에 작은 크기(배율 100%에서 16), 작업 표시줄과 Alt+Tab에 큰 크기(32)를 고른다(JDK 21 `WWindowPeer.updateIconImages`, 같은 크기가 있으면 그것을 쓰는 `SunToolkit.getScaledIconImage`).
+- **(#714) 창 아이콘은 `common.view`의 `AppIcon` 한 곳에서 정한다.** 창을 만드는 곳이 app, pet, schedule, shop, settings의 view에 흩어져 있고, 이 가운데 app 밖의 view는 `app.view`를 쓰지 않아 `common.view`에 둔다. 창마다 아이콘을 단다. Windows는 주인 창의 아이콘을 물려받지만, 크기를 못 바꾸는 대화 창(`JOptionPane`)은 물려받은 아이콘을 제목 줄에 보이지 않고, 주인 없이 뜬 창은 Java 기본 아이콘이다(JDK 21 `AwtDialog::GetEffectiveIcon`). 큰 크기와 Dock, macOS 알림의 펫 얼굴(D-115, D-121)은 `PetArt`로 그리므로 `pet.view`의 `PetIcon`에 두고, `Main`이 그리는 함수를 `AppIcon.install`에 넘긴다(`common.view`가 `pet.view`를 쓰지 않게). #755부터 이 자리의 그림은 수채화풍 그림 파일(`images/ui/app-icon-{32,48,64,512}.png`, D-126)이고 `AppIcon`이 읽는다. 넘긴 함수(`PetIcon::draw`)는 그림 파일이 없을 때만 그린다. Windows는 목록에서 제목 줄에 작은 크기(배율 100%에서 16), 작업 표시줄과 Alt+Tab에 큰 크기(32)를 고른다(JDK 21 `WWindowPeer.updateIconImages`, 같은 크기가 있으면 그것을 쓰는 `SunToolkit.getScaledIconImage`).
 - **`Main`은 이 단위가 끝나도 단위 0의 빈 창을 띄운다.** `Main` 잇기(읽기, 못 읽음 창, 첫 실행 갈래)는 S2다(porting.md 1절). 데이터를 읽지 않고 빈 `AppData`로 창 틀을 띄우면 첫 저장이 실제 데이터 파일을 덮을 수 있다. 빈 창도 `frame`으로 만들어 제목 줄 아이콘은 지금부터 보인다. S2(#434)가 읽은 데이터로 창 틀을 띄운다([main.md](main.md)).
 - **로고 고양이 얼굴은 높이 64의 빈 자리만 둔다.** 얼굴을 그리는 `PetArt`는 S2a(#407, [pet-art.md](pet-art.md))가 옮긴다. 자리를 먼저 두어 S2a에서 메뉴 자리가 바뀌지 않고, 프로토타입 기준 그림(얼굴만 빈 자리로 바꿔 그림)과 픽셀로 맞출 수 있다. #407이 얼굴을 그리고 창 틀 기준 그림을 얼굴이 든 프로토타입 그림으로 바꿨다.
 - **`Theme.install`과 `Theme.clear`는 `Main`이 건다(S2, #434의 [main.md](main.md)).** 프로토타입은 `Main`이 부품을 만들기 전에 `install`을, 화면을 다 넣은 뒤 `clear`를 창 바탕에 걸고 다시 그릴 때마다 또 건다. 화면을 넣는 곳이 `Main`이라 순서가 같도록 `Main`에 둔다. 이 단위의 검사는 프로토타입 `Main.create`처럼 `install` 뒤에 만들고 `clear`를 건 뒤 그린다.
@@ -48,13 +48,15 @@ PR 하나의 크기 한도(1절) 때문에 둘로 나눠 옮긴다. 이 기록(�
 | E-WIN-17 | (#404) 두 줄 나누기 | "", "가", "가 나", "띄어쓰기없는부제", " 앞", "뒤 ", "가 나 다 라" | 띄어쓰기가 없으면 그대로. 가운데에 가장 가까운 띄어쓰기에서 나눈다. " 앞"은 빈 첫 줄, "뒤 "는 빈 둘째 줄, "가 나 다 라"는 "가 나"와 "다 라" | 같음 |
 | E-WIN-18 | (#714) 창 아이콘 크기 | 운영체제가 고를 크기 목록, 큰 크기에 넘긴 그림 | 64 한 장 | 프로토타입과 일부러 다름(#714, D-121): 16, 20, 24, 32, 40, 48, 64의 일곱 장이고 저마다 그 크기의 정사각형이다. 16, 20, 24는 발자국 `image(크기)`, 32 이상은 `images(face)`에 넘긴 그림이다. 넘기기 전 목록(`images()`)은 모두 발자국이다 |
 | E-WIN-19 | (#714) 아이콘을 다는 창 | `src/main/java`에서 창을 만드는 문장(`new JFrame`, `new JDialog`, `new Window`, `new JWindow`, `new Frame`, `new Dialog`, `new JFileChooser`, `new FileDialog`, `new TrayIcon`, `createDialog`, `show...Dialog`, `extends JDialog`, `extends JFrame`) | 메인 창만 아이콘을 단다 | 프로토타입과 일부러 다름(#714): 그런 문장은 모두 `AppIcon`을 거친다 |
+| E-WIN-20 | (#755) 펫 얼굴 그림 파일 | `face(FILE, 크기, 그리면 실패하는 함수)`에 32, 40, 48, 64, 512 | 없음(프로토타입은 64 발자국 한 장) | 프로토타입과 일부러 다름(#755, D-126): 저마다 그 크기의 정사각형이고 가운데는 불투명, 왼쪽 위 끝은 투명이다. 32, 48, 64, 512는 `images/ui/app-icon-{크기}.png` 그대로, 40은 48을 줄인다. 넘긴 함수는 부르지 않는다 |
+| E-WIN-21 | (#755) 그림 파일이 없음 | 없는 이름 `ui/missing-`, 크기 40 | 없음 | 프로토타입과 일부러 다름(#755): 예외 없이 넘긴 함수가 크기 40으로 한 번 그린 그림이다(`Main`은 #705의 `PetIcon::draw`를 넘긴다) |
 
 ## 3. 코드로만 확인한 것
 
 창이 떠야 하거나 운영체제에 그림을 달아야 해서 검사하지 않고 코드를 읽어 확인한 줄이다(#714).
 
 - `Main.main`: `Theme.install` 뒤, 창을 만드는 `start` 전에 `AppIcon.install(PetIcon::draw)`를 부른다.
-- `AppIcon.install`: 목록의 큰 크기를 넘긴 펫 얼굴로 바꾸기(D-121), 주인 없이 뜨는 창의 주인(Swing 공유 프레임, `JOptionPane.getRootFrame()`)에 목록 달기, `UIManager`의 `OptionPane.informationIcon`을 64px 펫 얼굴로 바꾸기(macOS 알림 그림, [트레이](tray.md)), `Taskbar`가 아이콘을 받으면 512px 펫 얼굴을 Dock에 달기(D-115, D-108). headless면 `HeadlessException`이라 검사가 부르지 않는다.
+- `AppIcon.install`: 목록의 큰 크기를 펫 얼굴로 바꾸기(D-121, 그림 파일이 있으면 그 그림, 없으면 넘긴 함수가 그린 그림, #755), 주인 없이 뜨는 창의 주인(Swing 공유 프레임, `JOptionPane.getRootFrame()`)에 목록 달기, `UIManager`의 `OptionPane.informationIcon`을 64px 펫 얼굴로 바꾸기(macOS 알림 그림, [트레이](tray.md)), `Taskbar`가 아이콘을 받으면 512px 펫 얼굴을 Dock에 달기(D-115, D-108). headless면 `HeadlessException`이라 검사가 부르지 않는다.
 
 ## 사이드바 움직임(#719)
 

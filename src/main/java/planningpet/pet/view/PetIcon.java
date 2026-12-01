@@ -12,9 +12,9 @@ import java.util.Arrays;
 import planningpet.common.view.Theme;
 
 /**
- * 설치 아이콘과 앱을 연 동안의 macOS Dock 아이콘(D-115): 민트 판 위에 사이드바 로고와 같은 고양이 얼굴(drawLogo)을 그린다.
- * design/tools/AppIcon.java가 이 그림을 .icns와 .ico로 묶는다. 48 이상은 macOS 격자(1024 칸에 824 판, 둘레 100, 판 아래 그림자),
- * 32 이하는 판을 넓히고 그림자를 빼고 얼굴을 키운다(docs/porting/release.md R-a 2절).
+ * #705의 설치 아이콘이자 앱을 연 동안의 아이콘(D-115): 민트 판 위에 사이드바 로고와 같은 고양이 얼굴(drawLogo)을 그린다. #755부터
+ * 설치 아이콘과 앱을 연 동안의 아이콘은 수채화풍 그림 파일이고(D-126), 이 그림은 앱이 그 파일을 읽지 못할 때만 그린다(AppIcon.face).
+ * 48 이상은 macOS 격자(1024 칸에 824 판, 둘레 100, 판 아래 그림자), 32 이하는 판을 넓히고 그림자를 빼고 얼굴을 키운다.
  */
 public final class PetIcon {
     private PetIcon() {
