@@ -1,6 +1,7 @@
 package planningpet.pet.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Color;
@@ -55,5 +56,22 @@ class PetRigWearTest {
         double[] rim = find(rig, look, PetPaintBase.DOG_INK);
         assertEquals(62, look.layers().get(0).z());
         assertEquals(0, Point2D.distance((el.px() + er.px()) / 2, (el.py() + er.py()) / 2, rim[1], rim[2]), 6);
+    }
+
+    /** T-RIG-21: 리본 목걸이를 입으면 neck 자리에 그 색이 보이고 그림의 반다나는 숨는다. 안 입으면 아무 목걸이도 없다. */
+    @Test
+    void tRig21OtherNecklaceOnly() {
+        PetRig rig = PetRig.of(PetKind.DOG, 3);
+        PetRigPaint.Look base = new PetRigPaint.Look(Map.of(), Map.of(), true, List.of());
+        PetRigPaint.Look ribbon = PetRigWear.dress(base, rig, PetKind.DOG, Set.of(WearId.RIBBON_NECKLACE));
+        double[] pink = find(rig, ribbon, PetPaintBase.PINK);
+        PetRig.Anchor neck = rig.anchors.get("neck");
+        assertTrue(pink[0] > 200);
+        assertEquals(0, Point2D.distance(neck.x(), neck.y(), pink[1], pink[2]), 30);
+        for (PetRigPaint.Look look : List.of(ribbon, PetRigWear.dress(base, rig, PetKind.DOG, null))) {
+            assertFalse(look.collar());
+            assertTrue(PetRigPaint.shown(rig, look).stream().noneMatch(p -> p.neck()));
+        }
+        assertEquals(0, PetRigWear.dress(base, rig, PetKind.DOG, null).layers().size());
     }
 }
