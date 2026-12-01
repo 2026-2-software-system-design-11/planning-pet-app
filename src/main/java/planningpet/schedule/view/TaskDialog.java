@@ -22,6 +22,7 @@ import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import planningpet.app.model.AppData;
 import planningpet.common.model.Words;
+import planningpet.common.view.AppIcon;
 import planningpet.common.view.Ui;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DeleteScope;
@@ -133,7 +134,7 @@ public final class TaskDialog {
      * 글이 늘고 줄면 크기를 다시 맞춘다. 닫기 단추는 기본대로 숨기기만 한다(계획 4절 Q5). headless 검사는 창을 만들 수 없어 into와 단추를 본다.
      */
     public JDialog dialog(JComponent root) {
-        JDialog d = new JDialog(SwingUtilities.getWindowAncestor(root), title(editing), Dialog.ModalityType.APPLICATION_MODAL);
+        JDialog d = AppIcon.on(new JDialog(SwingUtilities.getWindowAncestor(root), title(editing), Dialog.ModalityType.APPLICATION_MODAL));
         into(d.getRootPane());
         parent = root;
         form.relayout = d::pack;
@@ -260,7 +261,7 @@ public final class TaskDialog {
 
     /** 프로토타입 JOptionPane.showOptionDialog와 같은 차례로 창을 만들고 띄우고 닫는다. 단추 글은 로캘을 따르지 않는다. */
     private static int choose(Component parent, String title, JOptionPane pane) {
-        JDialog dialog = pane.createDialog(parent, title);
+        JDialog dialog = AppIcon.dialog(pane, parent, title);
         pane.selectInitialValue();
         dialog.setVisible(true);
         dialog.dispose();

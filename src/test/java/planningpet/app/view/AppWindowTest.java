@@ -32,6 +32,7 @@ import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.DataStore;
 import planningpet.app.model.LoadResult;
+import planningpet.common.view.AppIcon;
 import planningpet.common.view.Card;
 import planningpet.common.view.Icons;
 import planningpet.common.view.RoundButtonUI;
@@ -367,7 +368,7 @@ class AppWindowTest {
 
     @Test
     void eWin11WindowIcon() throws IOException {
-        Snap.assertLooksLikePrototype("frame-icon", AppWindow.icon());
+        Snap.assertLooksLikePrototype("frame-icon", AppIcon.image(64));
     }
 
     /** 창 닫기 버튼의 close가 부른 일(docs/porting/tray.md E-CLOSE-4~6). */

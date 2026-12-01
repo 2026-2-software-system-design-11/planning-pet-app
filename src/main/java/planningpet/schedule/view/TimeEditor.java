@@ -26,6 +26,7 @@ import javax.swing.KeyStroke;
 import javax.swing.SpinnerListModel;
 import javax.swing.SwingUtilities;
 import planningpet.common.model.AppDay;
+import planningpet.common.view.AppIcon;
 import planningpet.common.view.Card;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
@@ -248,7 +249,7 @@ public final class TimeEditor {
      * 맞추고 누른 단추 anchor 아래에 둔다(spot). headless 검사는 창을 만들 수 없어 into와 spot을 본다.
      */
     public JDialog dialog(JComponent root, Component anchor) {
-        JDialog d = new JDialog(SwingUtilities.getWindowAncestor(root), Dialog.ModalityType.APPLICATION_MODAL);
+        JDialog d = AppIcon.on(new JDialog(SwingUtilities.getWindowAncestor(root), Dialog.ModalityType.APPLICATION_MODAL));
         d.setUndecorated(true);
         try {
             d.setBackground(new Color(0, 0, 0, 0));

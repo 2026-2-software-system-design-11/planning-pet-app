@@ -6,7 +6,7 @@
 
 07 안에서 정한 것과 그 까닭:
 
-- **갈래는 `Main.start(store, folder, clock, shell, autostart)`이 한다(`autostart`는 S11c #537).** `main`은 데이터 폴더를 정하고(`dataFolder`) `Theme.install`을 부른 뒤 Swing 스레드에서 `start`에 `SqliteDataStore`, 컴퓨터 시계, 실제 창을 띄우는 `shell`을 넘긴다(07 실행 모드). 검사는 `start`에 `@TempDir` 폴더의 저장소나 바꿔 끼운 저장소, 고정 시계, 창을 띄우지 않고 부른 차례를 적는 `shell`을 넘긴다.
+- **갈래는 `Main.start(store, folder, clock, shell, autostart)`이 한다(`autostart`는 S11c #537).** `main`은 데이터 폴더를 정하고(`dataFolder`) `Theme.install`과 `AppIcon.install`(#714, [frame.md](frame.md) 3절)을 부른 뒤 Swing 스레드에서 `start`에 `SqliteDataStore`, 컴퓨터 시계, 실제 창을 띄우는 `shell`을 넘긴다(07 실행 모드). 검사는 `start`에 `@TempDir` 폴더의 저장소나 바꿔 끼운 저장소, 고정 시계, 창을 띄우지 않고 부른 차례를 적는 `shell`을 넘긴다.
 - **창을 띄우고 앱을 끝내는 일은 `Main` 안의 작은 interface `Shell` 뒤에 둔다.** 못 읽음 창, 고르기 창, 메인 창을 띄우기, 30초 타이머 켜기, 저장 실패 창, 끝내기다. 검사는 headless라 창을 만들 수 없고(D-108), `System.exit`를 부르면 검사가 끝나 버린다. 실제 구현은 `UnreadableDialog.show`, `PickDialog.dialog`, `AppWindow.frame`, `Tray.start`, `AppWindow.saveFailed`, `System.exit`를 부르기만 한다. 07은 `Main`의 정적 메서드만 그렸고 `Shell`은 `Main` 안에서만 쓰여 클래스를 더하지 않는다.
 - **메인 창을 여는 차례는 프로토타입과 같다.** `AppWindow`와 `DayWatcher`를 만들고, `Theme.clear`를 데이터 변경 알림마다 다시 걸고 한 번 부른 뒤(프로토타입 `create`, [frame.md](frame.md)), 창을 띄우고, 15번 `onWindowShown`을 부르고, 30초 타이머를 켠다(프로토타입 `main`). 메인 창에 넣을 화면(홈, 일정관리 같은 것)은 S3부터 더한다.
 - **S11b(#524)부터 메인 창을 여는 차례에 트레이 달기가 더해진다.** 2절 "부른 차례"의 메인 창 앞에 트레이가 붙는다. S11c(#537)가 그 앞에 Cmd+Q를, 메인 창 뒤에 앞으로를 더한다([tray.md](tray.md)).

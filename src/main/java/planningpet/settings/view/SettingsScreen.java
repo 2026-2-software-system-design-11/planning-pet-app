@@ -26,6 +26,7 @@ import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import planningpet.app.model.AppData;
+import planningpet.common.view.AppIcon;
 import planningpet.common.view.Card;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
@@ -56,8 +57,8 @@ public final class SettingsScreen extends JPanel {
     public Runnable clearSamples = () -> { };
     public BooleanSupplier shown = () -> true;
     Opener opener = folder -> Desktop.getDesktop().open(folder.toFile());
-    BiConsumer<String, Object> alert = (title, message) -> new JOptionPane(message, JOptionPane.ERROR_MESSAGE,
-            JOptionPane.DEFAULT_OPTION, null, new Object[] {"확인"}, "확인").createDialog(this, title).setVisible(true);
+    BiConsumer<String, Object> alert = (title, message) -> AppIcon.dialog(new JOptionPane(message, JOptionPane.ERROR_MESSAGE,
+            JOptionPane.DEFAULT_OPTION, null, new Object[] {"확인"}, "확인"), this, title).setVisible(true);
 
     interface Opener {
         void open(Path folder) throws IOException;

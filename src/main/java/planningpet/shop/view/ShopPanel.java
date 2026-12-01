@@ -27,6 +27,7 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import planningpet.app.model.AppData;
 import planningpet.common.model.Words;
+import planningpet.common.view.AppIcon;
 import planningpet.common.view.Card;
 import planningpet.common.view.CircleButton;
 import planningpet.common.view.Icons;
@@ -122,7 +123,7 @@ public final class ShopPanel extends Card {
     private ItemId selected;
     /** 제목과 내용으로 물음 창을 띄우고 고른 단추의 번호를 돌려준다(창을 닫으면 -1). 검사가 바꿔 끼운다. */
     ToIntBiFunction<String, JOptionPane> ask = (title, pane) -> {
-        JDialog dialog = pane.createDialog(this, title);
+        JDialog dialog = AppIcon.dialog(pane, this, title);
         pane.selectInitialValue();
         dialog.setVisible(true);
         dialog.dispose();

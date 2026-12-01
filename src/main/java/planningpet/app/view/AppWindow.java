@@ -36,6 +36,7 @@ import javax.swing.SwingConstants;
 import planningpet.app.controller.AppController;
 import planningpet.app.controller.CloseAction;
 import planningpet.app.model.AppData;
+import planningpet.common.view.AppIcon;
 import planningpet.common.view.Backdrop;
 import planningpet.common.view.Card;
 import planningpet.common.view.Icons;
@@ -408,8 +409,7 @@ public final class AppWindow {
 
     /** 창(05 창 구조, D-47). 닫기 버튼은 closing을 부른다(06 25번). 창을 띄우는 일은 Main이 한다. */
     public static JFrame frame(JComponent content, Runnable closing) {
-        JFrame f = new JFrame(TITLE);
-        f.setIconImage(icon());
+        JFrame f = AppIcon.on(new JFrame(TITLE));
         f.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
         f.addWindowListener(new WindowAdapter() {
             @Override
@@ -426,20 +426,11 @@ public final class AppWindow {
 
     /** 저장 실패 창(05 그 밖의 창과 알림). */
     public static void saveFailed(String text) {
-        savePane(text).createDialog(null, SAVE_FAILED).setVisible(true);
+        AppIcon.dialog(savePane(text), null, SAVE_FAILED).setVisible(true);
     }
 
     /** 저장 실패 창 내용. */
     static JOptionPane savePane(String text) {
         return new JOptionPane(text, JOptionPane.ERROR_MESSAGE, JOptionPane.DEFAULT_OPTION, null, new Object[] {"확인"}, "확인");
-    }
-
-    /** 창 제목 줄의 발자국 아이콘(D-47). */
-    static BufferedImage icon() {
-        BufferedImage im = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = im.createGraphics();
-        Icons.draw(g, Icons.Kind.PAW, 0, 0, 64, Theme.ICON);
-        g.dispose();
-        return im;
     }
 }

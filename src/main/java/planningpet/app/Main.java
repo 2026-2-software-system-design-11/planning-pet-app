@@ -26,12 +26,14 @@ import planningpet.app.store.SqliteDataStore;
 import planningpet.app.view.AppWindow;
 import planningpet.app.view.Tray;
 import planningpet.app.view.UnreadableDialog;
+import planningpet.common.view.AppIcon;
 import planningpet.common.view.Theme;
 import planningpet.home.controller.HomeController;
 import planningpet.home.view.MainScreen;
 import planningpet.pet.controller.PetController;
 import planningpet.pet.view.AdoptDialog;
 import planningpet.pet.view.CharacterDialog;
+import planningpet.pet.view.PetIcon;
 import planningpet.pet.view.PetScreen;
 import planningpet.pet.view.PickDialog;
 import planningpet.reward.controller.RewardController;
@@ -73,6 +75,7 @@ public final class Main {
         }
         boolean autostart = List.of(args).contains("--autostart"); // 07 실행 모드: 컴퓨터 켤 때 실행
         Theme.install(); // 부품을 만들기 전에 건다(프로토타입 Main).
+        AppIcon.install(PetIcon::draw); // 창 아이콘의 큰 크기, Dock, macOS 알림 그림은 펫 얼굴(D-115, D-121)
         Clock clock = Clock.systemDefaultZone();
         SwingUtilities.invokeLater(() -> start(new SqliteDataStore(folder, clock), folder, clock, swing, autostart));
     }

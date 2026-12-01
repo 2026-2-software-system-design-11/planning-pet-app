@@ -25,6 +25,7 @@ import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
+import planningpet.common.view.AppIcon;
 import planningpet.common.view.Icons;
 import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.RoundField;
@@ -105,7 +106,7 @@ public final class AdoptDialog {
      */
     public void show(Component owner, JOptionPane pane) {
         Ui.focusWhenShown(name);
-        JDialog d = pane.createDialog(owner, head.getText());
+        JDialog d = AppIcon.dialog(pane, owner, head.getText());
         d.getRootPane().setDefaultButton(ok);
         d.setVisible(true);
         d.dispose();
