@@ -25,7 +25,7 @@ class PetRigPaintTest {
         assertEquals(List.of("shadow", "tail_1", "tail_2", "tail_3", "body_core", "chest_fluff", "paw_l", "paw_r", "collar", "ear_l",
                 "ear_r", "head_base", "blush_l", "blush_r", "whisker_l_bot", "whisker_l_top", "whisker_r_bot", "whisker_r_top", "brow_l",
                 "brow_r", "eye_l_smile", "eye_r_smile", "mouth_happy_open", "nose"),
-                ids(PetRig.of(PetKind.CAT, 1), new PetRigPaint.Look(Map.of(), Map.of(), true)));
+                ids(PetRig.of(PetKind.CAT, 1), new PetRigPaint.Look(Map.of(), Map.of(), true, List.of())));
     }
 
     @Test
@@ -92,5 +92,21 @@ class PetRigPaintTest {
                 assertEquals(300, bottom, 2, rig.name);
             }
         }
+    }
+
+    /** 끼워 그리는 것은 z가 작은 파츠 뒤, 큰 파츠 앞에 부모 파츠의 변환으로 그린다(z 49는 귀 위, 머리 아래). */
+    @Test
+    void tRig3LayersBetweenParts() {
+        PetRig rig = PetRig.of(PetKind.CAT, 1);
+        PetRig.Part head = rig.byId.get("head_base");
+        BufferedImage im = new BufferedImage(512, 512, BufferedImage.TYPE_INT_ARGB);
+        PetRigPaint.paint(im.createGraphics(), rig, new PetRigPaint.Look(Map.of("head_base", new PetRig.Move(10, 1, 1, 0, 0)), Map.of(),
+                true, List.of(new PetRigPaint.Layer(49, "head_base", g -> {
+                    g.setColor(Color.GREEN);
+                    g.fill(new Rectangle(0, 0, 512, (int) head.py()));
+                }))), rig.centerX, rig.groundY, 512);
+        assertEquals(Color.GREEN.getRGB(), im.getRGB(10, (int) head.py() - 60), "머리를 따라 10도 돈 아래 변 위");
+        assertEquals(0, im.getRGB(10, (int) head.py() - 5), "돈 아래 변 아래");
+        assertTrue(im.getRGB(260, 320) != Color.GREEN.getRGB(), "머리(z 50)가 덮음");
     }
 }
