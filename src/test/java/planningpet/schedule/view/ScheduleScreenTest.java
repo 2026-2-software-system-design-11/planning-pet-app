@@ -1,5 +1,6 @@
 package planningpet.schedule.view;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -532,5 +533,25 @@ class ScheduleScreenTest {
         on[0] = false;
         data.changed();
         assertFalse(note.isVisible() || note.timer.isRunning());
+    }
+
+    /**
+     * #718 고민하는 펫의 모습(design-system.md 11절): 기울기는 140ms 동안 6도로(90ms에는 아직 가는 중), 점 i는 60 + 100i ms부터 120ms 동안 커진다(곡선
+     * STANDARD 0.25에 0.607, 0.5에 0.878). 고민 중이 아니면 기울기와 점이 없다. 점이 보이는 때도 그려진다.
+     */
+    @Test
+    void thPetSpotPose() {
+        open();
+        List<Double> got = new ArrayList<>();
+        for (double ms : new double[] {-1, 35, 90, 220, 380}) {
+            screen.pet.thinkMs = ms;
+            got.add(screen.pet.tilt());
+            got.add(screen.pet.dot(0));
+            got.add(screen.pet.dot(1));
+            got.add(screen.pet.dot(2));
+            Snap.paint(screen.pet, 120, 60);
+        }
+        double[] want = {0, 0, 0, 0, 6 * 0.607, 0, 0, 0, 6 * Motion.standard(90 / 140.0), 0.607, 0, 0, 6, 1, 0.878, 0, 6, 1, 1, 1};
+        assertArrayEquals(want, got.stream().mapToDouble(Double::doubleValue).toArray(), 4e-3);
     }
 }

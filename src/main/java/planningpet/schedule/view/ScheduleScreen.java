@@ -1,5 +1,6 @@
 package planningpet.schedule.view;
 
+import java.awt.AlphaComposite;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -10,6 +11,7 @@ import java.awt.GridLayout;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.geom.Ellipse2D;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -312,6 +314,8 @@ public final class ScheduleScreen extends JPanel {
         private final AppData data;
         /** 숨쉬기(design-system.md 11절). 칸이 80x60으로 작아 칸 전체를 다시 그린다. */
         final Breath breath = new Breath(this, () -> new Rectangle(0, 0, getWidth(), getHeight()));
+        /** 자동 배치 전 고민을 시작한 지 몇 ms인지. 고민 중이 아니면 음수다. */
+        double thinkMs = -1;
 
         PetSpot(AppData data) {
             this.data = data;
@@ -324,9 +328,36 @@ public final class ScheduleScreen extends JPanel {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             PetState p = data.activePet();
             double box = (Math.min(getWidth(), getHeight()) - 8) * PetArt.stageScale(Level.of(p.getExp()).getStage());
-            PetArt.drawAt(g, p.getKind(), p.getPose(), p.getWear().values(), breath.t(), 99, getWidth() / 2,
-                    getHeight() - 4, box);
+            int cx = getWidth() / 2;
+            int ground = getHeight() - 4;
+            Graphics2D body = (Graphics2D) g.create();
+            if (tilt() != 0) {
+                body.rotate(Math.toRadians(tilt()), cx, ground); // 발 가운데를 기준으로 점 쪽(오른쪽)으로 기운다.
+            }
+            PetArt.drawAt(body, p.getKind(), p.getPose(), p.getWear().values(), breath.t(), 99, cx, ground, box);
+            body.dispose();
+            // 생각 점 셋: 머리 끝 top의 오른쪽 위에 칸 좌표로(기울기와 상관없이) 커지며 2 떠오른다.
+            double top = ground - box * PetArt.heightRatio(p.getKind(), p.getPose());
+            g.setColor(Theme.ICON);
+            for (int i = 0; i < 3; i++) {
+                double q = dot(i);
+                double r = Motion.thinkDotR(i) * q;
+                if (q > 0) {
+                    g.setComposite(AlphaComposite.SrcOver.derive((float) q));
+                    g.fill(new Ellipse2D.Double(cx + 0.5 * box + 6 * i - r, top + 0.16 * box - 5 * i - 2 * q - r, 2 * r, 2 * r));
+                }
+            }
             g.dispose();
+        }
+
+        /** 고민할 때 발 가운데를 기준으로 오른쪽으로 기운 각도(도). 140ms 동안 0에서 6으로 간다. */
+        double tilt() {
+            return thinkMs < 0 ? 0 : Motion.THINK_TILT_DEG * Motion.standard(thinkMs / Motion.THINK_TILT);
+        }
+
+        /** 생각 점 i(0, 1, 2)의 진행값. 60 + 100i ms부터 120ms 동안 0에서 1로 간다. */
+        double dot(int i) {
+            return thinkMs < 0 ? 0 : Motion.standard((thinkMs - Motion.THINK_DOT_START - Motion.THINK_DOT_GAP * i) / Motion.THINK_DOT_GROW);
         }
     }
 }
