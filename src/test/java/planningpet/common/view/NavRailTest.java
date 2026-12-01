@@ -65,6 +65,51 @@ class NavRailTest {
         assertEquals(0, m.delay());
     }
 
+    @Test
+    void nav3BoldAt90() {
+        rail.select(b.get(3));
+        at(89);
+        assertEquals(List.of(false, false), List.of(bold(0), bold(3)));
+        at(90);
+        assertEquals(List.of(false, true), List.of(bold(0), bold(3)));
+    }
+
+    @Test
+    void nav4LiftAndDrop() {
+        rail.select(b.get(3));
+        assertEquals(List.of(2.0, 0.0), List.of(lift(0), lift(3)));
+        at(160);
+        assertEquals(List.of(0.0, 2 * Motion.standard(70.0 / 150)), List.of(lift(0), lift(3)));
+        at(240);
+        assertEquals(List.of(0.0, 2.0), List.of(lift(0), lift(3)));
+    }
+
+    @Test
+    void nav5NewChoiceStartsFromDrawn() {
+        rail.select(b.get(3));
+        at(120);
+        double y120 = rail.pillY();
+        double lift120 = lift(3);
+        rail.select(b.get(1));
+        assertEquals(List.of(y120, false), List.of(rail.pillY(), bold(3)));
+        at(200);
+        assertEquals(lift120 * (1 - Motion.standard(80.0 / 160)), lift(3), 1e-9);
+        at(360);
+        assertEquals(y(1), rail.pillY(), 1e-9);
+        assertEquals(List.of(0.0, 2.0, true), List.of(lift(3), lift(1), bold(1)));
+    }
+
+    @Test
+    void nav8ReducedOrHiddenShowsEndAtOnce() {
+        m.setReduced(true);
+        rail.select(b.get(3));
+        assertEquals(List.of(y(3), true, 2.0, false, 0.0, 0), List.of(rail.pillY(), bold(3), lift(3), bold(0), lift(0), m.delay()));
+        m.setReduced(false);
+        rail.shown = () -> false;
+        rail.select(b.get(1));
+        assertEquals(List.of(y(1), true, 2.0, 0.0, 0), List.of(rail.pillY(), bold(1), lift(1), lift(3), m.delay()));
+    }
+
     /** NAV-10의 판 쪽: 판 안의 단추는 바탕을 그리지 않고 판이 고른 알약과 마우스 올림 알약을 그린다. 판 밖 NAV 단추는 RoundButtonUITest. */
     @Test
     void nav10RailPaintsPills() {
