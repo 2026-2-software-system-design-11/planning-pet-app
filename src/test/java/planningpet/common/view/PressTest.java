@@ -117,4 +117,34 @@ class PressTest {
         assertEquals(0, Press.of(code).value(), 1e-9);
         assertEquals(1, acted[0]);
     }
+
+    @Test
+    void reducedShowsPressedColorAtOnceWithoutShrinking() {
+        Press.use(new Motion(() -> now[0], true), c -> true);
+        p.set(true);
+        assertEquals(1, p.value(), 1e-9);
+        assertEquals(1, p.scale(75, 34), 1e-9);
+        assertEquals(Theme.MINT_SOFT, p.mix(Theme.BTN_BOTTOM, Theme.MINT_SOFT));
+        now[0] = 10_000_000L;
+        p.set(false);
+        assertEquals(0, p.value(), 1e-9);
+        Press.use(m, c -> false);
+        p.set(true);
+        assertEquals(1, p.value(), 1e-9);
+        assertEquals(0, m.delay());
+    }
+
+    @Test
+    void circleButtonAndPillListenToTheirModel() {
+        CircleButton circle = new CircleButton(Icons.Kind.PENCIL, 28, "고치기", true);
+        Pill pill = new Pill("상태", null, 13);
+        for (javax.swing.AbstractButton b : new javax.swing.AbstractButton[] {circle, pill}) {
+            b.getModel().setArmed(true);
+            b.getModel().setPressed(true);
+        }
+        at(80);
+        assertEquals(1, Press.of(circle).value(), 1e-9);
+        assertEquals(0.92, Press.of(circle).scale(28, 28), 1e-9);
+        assertEquals(1, Press.of(pill).value(), 1e-9);
+    }
 }

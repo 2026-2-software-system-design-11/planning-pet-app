@@ -1,5 +1,6 @@
 package planningpet.common.view;
 
+import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Graphics;
@@ -25,6 +26,7 @@ public final class CircleButton extends JButton {
         setToolTipText(tip);
         getAccessibleContext().setAccessibleName(tip);
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        Press.watch(this);
     }
 
     @Override
@@ -36,15 +38,18 @@ public final class CircleButton extends JButton {
         int y = (getHeight() - d) / 2 - 1;
         int arc = Math.min(d, 10);
         boolean over = getModel().isRollover() && isEnabled();
-        boolean down = getModel().isPressed() && getModel().isArmed();
+        Press press = Press.of(this);
+        press.apply(g);
         if (!plain) {
             Card.shadow(g, x, y, d, d, arc);
-            g.setColor(down ? Theme.MINT_SOFT : over ? Theme.MINT_PALE : Theme.CARD_TOP);
+            g.setColor(press.mix(over ? Theme.MINT_PALE : Theme.CARD_TOP, Theme.MINT_SOFT));
             g.fillRoundRect(x, y, d, d, arc, arc);
-            g.setColor(over || down ? Theme.MINT_LINE : Theme.CARD_EDGE);
+            g.setColor(press.mix(over ? Theme.MINT_LINE : Theme.CARD_EDGE, Theme.MINT_LINE));
             g.drawRoundRect(x, y, d, d, arc, arc);
-        } else if (over || down) {
-            g.setColor(down ? Theme.MINT_SOFT : Theme.MINT_PALE);
+        } else if (over || press.value() > 0) {
+            // 올림 없이 눌리면(키보드) 원이 p만큼 짙어지며 나타난다.
+            Color clear = new Color(Theme.MINT_SOFT.getRGB() & 0xFFFFFF, true);
+            g.setColor(press.mix(over ? Theme.MINT_PALE : clear, Theme.MINT_SOFT));
             g.fillRoundRect(x, y, d, d, arc, arc);
         }
         if (isFocusOwner() && isEnabled()) {
