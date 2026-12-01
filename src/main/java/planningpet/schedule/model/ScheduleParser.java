@@ -98,6 +98,12 @@ public final class ScheduleParser {
             start = clockOnly(said, now);
         } else if (r.hasTime()) {
             start = clock(said, r, now);
+            LocalDate today = now.toLocalDate();
+            // D-119 Q8: 파서가 제 시각(7시는 07:00)이 지나 내일로 넘긴 반복도, 읽은 시각이 오늘 아직 오지 않았으면 오늘부터다.
+            if (repeat != null && !said.contains("부터") && date.equals(today.plusDays(1)) && repeat.has(today)
+                    && today.atStartOfDay().plusMinutes(start).isAfter(now)) {
+                date = today;
+            }
             if (start >= Task.DAY) {
                 date = date.plusDays(1);
                 start -= Task.DAY;
@@ -130,13 +136,16 @@ public final class ScheduleParser {
         return p.title().isBlank() ? new Parsed(text, p.date(), p.start(), p.minutes(), p.dueDate(), p.repeat()) : p;
     }
 
-    /** 시각 칸(32번)이 그 말 전체를 날을 옮기지 않고 읽으면 앱 하루의 분, 아니면 null. 정오는 12:00, 자정은 00:00(다음 날)이다. */
+    /**
+     * 시각 칸(32번)이 그 말 전체를 읽으면 고른 날 00:00부터 잰 분, 아니면 null. 정오는 12:00, 자정은 00:00(다음 날)이고 "밤 4시"는 다음
+     * 달력 날의 04:00이다(D-98).
+     */
     private static Integer clockOnly(String said, LocalDateTime now) {
         if (said.strip().equals("정오") || said.strip().equals("자정")) {
             return said.strip().equals("정오") ? 12 * 60 : Task.DAY;
         }
         Typed.Read read = Typed.start(said.strip(), now.toLocalDate(), null);
-        return read.rejected() || read.days() != 0 ? null : read.value();
+        return read.rejected() ? null : read.value() + read.days() * Task.DAY;
     }
 
     /** 날짜 말 뒤의 시각. 시각 칸이 읽는 가장 긴 뒤쪽 낱말들이 있으면 그 시각(D-119 Q3), 없으면 파서의 시각을 5분으로 맞춘다(Q12). */

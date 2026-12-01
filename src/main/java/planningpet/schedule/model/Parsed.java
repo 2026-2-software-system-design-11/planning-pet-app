@@ -9,14 +9,20 @@ import planningpet.common.model.Words;
 
 /**
  * scheduleParser(06 33번)가 읽은 일정 값(D-16의 칸). 읽지 못한 칸은 null이다. date가 null이면 고른 날에 넣고(D-119 Q1), start는 앱
- * 하루의 분(D-77)이며, dueDate가 있으면 date부터 그날까지의 기간 할 일이다.
+ * 하루의 분(D-77, 28:00 이후면 다음 달력 날의 시각)이며, dueDate가 있으면 date부터 그날까지의 기간 할 일이다.
  */
 public record Parsed(String title, LocalDate date, Integer start, Integer minutes, LocalDate dueDate, Repeat repeat) {
     /** 빠른 추가의 초안. 날짜가 없으면 selected, 걸리는 시간이 없으면 칩의 분이다. 종류는 할 일, 유형은 기타다(D-54). */
     public TaskDraft draft(LocalDate selected, int chipMinutes, LocalDate today) {
         LocalDate day = date != null ? date : selected;
-        LocalTime time = start == null ? null : LocalTime.of(start % Task.DAY / 60, start % 60);
-        boolean next = start != null && start >= Task.DAY;
+        Integer at = start;
+        if (at != null && at >= Task.DAY_END) {
+            // D-98: "밤 4시"는 다음 달력 날의 04:00이다.
+            day = day.plusDays(1);
+            at -= Task.DAY;
+        }
+        LocalTime time = at == null ? null : LocalTime.of(at % Task.DAY / 60, at % 60);
+        boolean next = at != null && at >= Task.DAY;
         LocalDate end = repeat == null ? null : DefaultDates.repeatEndFor(Kind.TASK, day);
         return new TaskDraft(Kind.TASK, title, Category.OTHER, day, dueDate, time, minutes != null ? minutes : chipMinutes,
                 "", repeat, end, next, null, today, false);
@@ -30,7 +36,8 @@ public record Parsed(String title, LocalDate date, Integer start, Integer minute
             return null;
         }
         TaskDraft d = draft(selected, chipMinutes, AppDay.of(now));
-        String said = (start == null ? "" : " " + Task.hhmm(start) + (start >= Task.DAY ? "(다음 날)" : ""))
+        Integer s = d.startMinute();
+        String said = (s == null ? "" : " " + Task.hhmm(s) + (s >= Task.DAY ? "(다음 날)" : ""))
                 + (minutes == null ? "" : ", " + minutes + "분");
         String to = said.isEmpty() ? "" : said.endsWith(")") ? "로" : Words.josa(said, "으로", "로");
         String text;
@@ -43,7 +50,7 @@ public record Parsed(String title, LocalDate date, Integer start, Integer minute
             text = day(d.date()) + said + (said.isEmpty() ? "에" : to) + " 넣어요";
         }
         LocalDate last = dueDate != null ? dueDate : d.date();
-        LocalDateTime at = start == null || dueDate != null ? last.plusDays(1).atTime(4, 0) : last.atStartOfDay().plusMinutes(start);
+        LocalDateTime at = s == null || dueDate != null ? last.plusDays(1).atTime(4, 0) : last.atStartOfDay().plusMinutes(s);
         return at.isBefore(now) ? text + ". 지금보다 전이에요" : text;
     }
 

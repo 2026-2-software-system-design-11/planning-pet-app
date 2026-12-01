@@ -151,4 +151,16 @@ class ScheduleParserTest {
     void T_PARSE_18_tildeAndPastMidnightRanges() {
         check("3시~5시 회의", "2026-11-20 15:00 120 회의", "밤 11시부터 1시까지 공부", "2026-11-20 23:00 120 공부");
     }
+
+    @Test
+    void T_PARSE_20_nightFourIsNextDay() {
+        check("밤 4시 과제", "2026-11-21 04:00 30 과제");
+        assertEquals("11월 21일(토) 04:00으로 넣어요",
+                ScheduleParser.parse("밤 4시 과제", NOW, DayOfWeek.MONDAY).preview(d(11, 20), 30, NOW, DayOfWeek.MONDAY));
+    }
+
+    @Test
+    void T_PARSE_21_repeatStartsAtNextComingTime() {
+        check("매일 7시 운동", "2026-11-14 19:00 30 운동", "다음 주 월요일부터 매일 7시 운동", "2026-11-16 19:00 30 운동");
+    }
 }
