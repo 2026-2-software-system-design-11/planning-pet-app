@@ -21,10 +21,8 @@ import planningpet.pet.model.PetKind;
 import planningpet.pet.model.WearId;
 
 /**
- * 장신구 이슈(#741) 전까지 지금 장신구 그림(`PetPaintWear`)을 리그의 장신구 자리(anchors)에 붙인다(D-124, design-system.md 6절
- * "펫 그림"). 머리 장신구의 크기는 두 눈 사이를 옛 머리의 80으로 본 배율이다. 모자와 핀은 hat 자리, 안경은 두 눈 가운데(눈 위 z 62)에 두고 머리를 따른다.
- * 목걸이, 스카프, 망토 고리는 neck 자리에 그 폭(옛 목 반폭 58)으로 두고 몸을 따른다. 망토 뒤판은 neck 자리에서 몸 뒤(back
- * 자리의 z)로 퍼지고 숨쉬지 않는다. 조끼는 몸 그림의 칠한 곳 안에만 칠한다.
+ * 장신구 그림(D-125, design-system.md 6절 "장신구 그림")을 리그에 붙인다. 그림과 자리는 `wear/wear.json`이다. 장신구마다 펫 벌마다
+ * 그림 층(파일, 부모 파츠, 캔버스 자리, z)이 있고, 층은 부모 파츠(머리나 몸)의 변환을 따라 고개를 기울이거나 숨쉬면 함께 움직인다.
  */
 final class PetRigWear {
     private static final Set<WearId> TOP = Set.of(WearId.FLOWER_PIN, WearId.RIBBON_PIN, WearId.STRAW_HAT, WearId.BERET, WearId.CROWN);
@@ -45,43 +43,10 @@ final class PetRigWear {
         boolean basic = on.contains(WearId.BASIC_NECKLACE) && on.stream().noneMatch(w -> w != WearId.BASIC_NECKLACE
                 && w.name().endsWith("_NECKLACE"));
         List<PetRigPaint.Layer> layers = new ArrayList<>(look.layers());
-        PetRig.Part el = rig.byId.get("eye_l_smile");
-        PetRig.Part er = rig.byId.get("eye_r_smile");
-        double k = Math.hypot(er.px() - el.px(), er.py() - el.py()) / 80;
-        if (on.contains(WearId.GLASSES)) {
-            layers.add(new PetRigPaint.Layer(62, "head_base", g -> {
-                g.translate((el.px() + er.px()) / 2, (el.py() + er.py()) / 2);
-                g.rotate(Math.atan2(er.py() - el.py(), er.px() - el.px()));
-                g.scale(k, k);
-                g.translate(0, 3);
-                painter(g, kind, Set.of(WearId.GLASSES)).headWear();
-            }));
-        }
-        Set<WearId> top = on.stream().filter(TOP::contains).collect(Collectors.toSet());
-        PetRig.Anchor hat = rig.anchors.get("hat");
-        if (!top.isEmpty()) {
-            layers.add(new PetRigPaint.Layer(hat.z(), hat.parent(), g -> {
-                put(g, hat, k);
-                g.translate(0, 62);
-                painter(g, kind, top).headWear();
-            }));
-        }
-        Set<WearId> neck = on.stream().filter(NECK::contains).collect(Collectors.toSet());
-        PetRig.Anchor n = rig.anchors.get("neck");
-        if (!neck.isEmpty()) {
-            layers.add(new PetRigPaint.Layer(n.z(), n.parent(), g -> {
-                put(g, n, n.w() / 116);
-                painter(g, kind, neck).neckWear(0, 0, 58);
-            }));
-        }
-        if (on.contains(WearId.CAPE)) {
-            layers.add(new PetRigPaint.Layer(rig.anchors.get("back").z(), null, g -> {
-                put(g, n, n.w() / 116);
-                painter(g, kind, Set.of(WearId.CAPE)).capeBehind(0, 0, 58);
-            }));
-        }
-        if (on.contains(WearId.VEST)) {
-            layers.add(new PetRigPaint.Layer(28, "body_core", g -> vest(g, rig.byId.get("body_core"), n, rig.groundY)));
+        for (WearId w : on) {
+            for (PetRig.Part p : pieces(rig, w)) {
+                layers.add(new PetRigPaint.Layer(p.z(), p.parent(), g -> PetRigPaint.draw(g, rig, p)));
+            }
         }
         return new PetRigPaint.Look(look.moves(), look.variants(), basic, layers);
     }
