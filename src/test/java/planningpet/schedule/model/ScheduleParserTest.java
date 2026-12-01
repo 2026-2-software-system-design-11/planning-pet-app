@@ -1,0 +1,121 @@
+package planningpet.schedule.model;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static planningpet.schedule.model.Tasks.d;
+
+import java.time.DayOfWeek;
+import java.time.LocalDateTime;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/** 06 33번 검사 줄. 지금 11-14(토) 15:23, 고른 날 11-20, 칩 30분, 한 주 시작 월요일. */
+class ScheduleParserTest {
+    private static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 14, 15, 23);
+
+    private static TaskDraft draft(String text, LocalDateTime now, DayOfWeek weekStart) {
+        return ScheduleParser.parse(text, now, weekStart).draft(d(11, 20), 30, d(11, 14));
+    }
+
+    /** 글마다 초안의 날짜, 시각("+"는 다음 날), 걸리는 시간, 제목을 한 줄로 견준다. */
+    private static void check(String... textThenLine) {
+        for (int i = 0; i < textThenLine.length; i += 2) {
+            TaskDraft t = draft(textThenLine[i], NOW, DayOfWeek.MONDAY);
+            String line = t.date() + " " + t.startTime() + (t.nextDay() ? "+" : "") + " " + t.durationMinutes() + " " + t.title();
+            assertEquals(textThenLine[i + 1], line, textThenLine[i]);
+        }
+    }
+
+    @Test
+    void T_PARSE_1_dateAndTime() {
+        check("내일 오후 3시 팀 회의", "2026-11-15 15:00 30 팀 회의", "회의 내일 3시 준비", "2026-11-15 15:00 30 회의 준비");
+    }
+
+    @Test
+    void T_PARSE_2_noDateWords() {
+        check("팀 회의", "2026-11-20 null 30 팀 회의", "토익 900점", "2026-11-20 null 30 토익 900점",
+                "1주차 과제", "2026-11-20 null 30 1주차 과제");
+    }
+
+    @Test
+    void T_PARSE_4_todayAndCalendarDay() {
+        check("내일 과제", "2026-11-15 null 30 과제");
+        LocalDateTime night = LocalDateTime.of(2026, 11, 15, 1, 0); // 앱 날 11-14
+        assertEquals(List.of(d(11, 15), d(11, 16)), List.of(draft("오늘 과제", night, DayOfWeek.MONDAY).date(),
+                draft("내일 과제", night, DayOfWeek.MONDAY).date()));
+    }
+
+    @Test
+    void T_PARSE_9_twoDatesAndEmptyTitle() {
+        check("내일 10시 아니면 모레 2시", "2026-11-20 null 30 내일 10시 아니면 모레 2시", "내일 3시", "2026-11-15 15:00 30 내일 3시");
+    }
+
+    @Test
+    void T_PARSE_3_timeOnlyGoesToPickedDay() {
+        check("3시 과제", "2026-11-20 15:00 30 과제", "새벽 1시 과제", "2026-11-20 01:00+ 30 과제",
+                "정오 점심", "2026-11-20 12:00 30 점심");
+    }
+
+    @Test
+    void T_PARSE_5_meridiemLikeTimeField() {
+        check("7시 운동", "2026-11-20 19:00 30 운동", "8시 운동", "2026-11-20 20:00 30 운동",
+                "9시 운동", "2026-11-20 09:00 30 운동", "내일 7시 운동", "2026-11-15 19:00 30 운동",
+                "내일 새벽 1시 운동", "2026-11-15 01:00 30 운동");
+    }
+
+    @Test
+    void T_PARSE_6_pastAndYearlessDates() {
+        check("어제 3시 보고서", "2026-11-13 15:00 30 보고서", "3월 3일 개강", "2027-03-03 null 30 개강",
+                "10일 은행", "2026-12-10 null 30 은행");
+    }
+
+    @Test
+    void T_PARSE_11_roundsToFive() {
+        check("3시 7분 회의", "2026-11-20 15:05 30 회의", "2시간 뒤 전화", "2026-11-14 17:25 30 전화");
+    }
+
+    @Test
+    void T_PARSE_14_weekStart() {
+        assertEquals(d(11, 16), draft("다음 주 과제", NOW, DayOfWeek.MONDAY).date());
+        assertEquals(d(11, 15), draft("다음 주 과제", NOW, DayOfWeek.SUNDAY).date());
+    }
+
+    @Test
+    void T_PARSE_7_periodsAndTimeRanges() {
+        TaskDraft friday = draft("금요일까지 자소서", NOW, DayOfWeek.MONDAY);
+        assertEquals(List.of(d(11, 14), d(11, 20), "자소서"), List.of(friday.date(), friday.dueDate(), friday.title()));
+        TaskDraft trip = draft("10일부터 12일까지 여행", NOW, DayOfWeek.MONDAY);
+        assertEquals(List.of(d(12, 10), d(12, 12), "여행"), List.of(trip.date(), trip.dueDate(), trip.title()));
+        check("3시부터 5시까지 회의", "2026-11-20 15:00 120 회의", "내일 오후 3시부터 5시까지 회의", "2026-11-15 15:00 120 회의");
+    }
+
+    @Test
+    void T_PARSE_8_repeats() {
+        TaskDraft english = draft("매주 월수금 7시 영어", NOW, DayOfWeek.MONDAY);
+        assertEquals(List.of(Repeat.weekly(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY), d(11, 16), d(12, 14)),
+                List.of(english.repeat(), english.date(), english.repeatEnd()));
+        TaskDraft daily = draft("매일 운동", NOW, DayOfWeek.MONDAY);
+        assertEquals(List.of(Repeat.DAILY, d(12, 12)), List.of(daily.repeat(), daily.repeatEnd()));
+        check("매주 월수금 7시 영어", "2026-11-16 19:00 30 영어", "매일 운동", "2026-11-14 null 30 운동",
+                "격주 월요일 운동", "2026-11-20 null 30 격주 월요일 운동");
+    }
+
+    @Test
+    void T_PARSE_13_checksStayInDraft() {
+        assertEquals(List.of(new FieldError("마감", "마감일이 오늘보다 전이에요")),
+                draft("어제까지 보고서", NOW, DayOfWeek.MONDAY).validate());
+        assertEquals(List.of(new FieldError("시작 시각", TaskDraft.END_PROBLEM)),
+                draft("새벽 3시 50분 과제", NOW, DayOfWeek.MONDAY).validate());
+    }
+
+    @Test
+    void T_PARSE_10_partOfDayAndPossessive() {
+        check("점심 약속", "2026-11-20 null 30 점심 약속", "오늘 저녁 운동", "2026-11-14 null 30 저녁 운동",
+                "오늘의 일기", "2026-11-20 null 30 오늘의 일기");
+    }
+
+    @Test
+    void T_PARSE_12_lengthWords() {
+        check("통계 과제 2시간", "2026-11-20 null 120 통계 과제", "내일 3시 회의 1시간 반", "2026-11-15 15:00 90 회의",
+                "3분 명상", "2026-11-20 null 10 명상", "2시간 30분 3시간", "2026-11-20 null 30 2시간 30분 3시간");
+    }
+}

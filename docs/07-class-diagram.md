@@ -1,6 +1,6 @@
 # 07. 클래스 다이어그램
 
-본 구현(`src/`)의 클래스 설계다. [06 함수 명세](06-functions.md)의 1~32번 함수는 그 함수가 붙은 클래스의 메서드로, 06 "데이터" 절의 값은 그 값을 가진 클래스의 필드로 그렸다. 패키지는 도메인별로 나누고 도메인 안을 `model`, `view`, `controller`, `store` 층으로 나눈다(D-46, D-109). 표기는 수업 슬라이드 "0. Diagrams"를 따른다.
+본 구현(`src/`)의 클래스 설계다. [06 함수 명세](06-functions.md)의 1~33번 함수는 그 함수가 붙은 클래스의 메서드로, 06 "데이터" 절의 값은 그 값을 가진 클래스의 필드로 그렸다. 패키지는 도메인별로 나누고 도메인 안을 `model`, `view`, `controller`, `store` 층으로 나눈다(D-46, D-109). 표기는 수업 슬라이드 "0. Diagrams"를 따른다.
 
 ## 읽는 법
 
@@ -92,7 +92,7 @@ D-109의 방향(view에서 controller와 model, controller에서 model, store에
 
 ## 바깥 서비스 자리
 
-UC-12 URL에서 일정 가져오기(다음 단계, D-26)가 들어오면 일정 도메인 model 층에 interface(주소를 받아 `TaskDraft` 목록을 돌려준다)를 두고, 웹에서 읽는 구현은 `schedule.store`에 둔다. 지금은 클래스를 만들지 않는다.
+글을 일정 값으로 읽는 `ScheduleParser`(33번)는 일정 model 층에 있고, 바깥 서비스 없이 저장소 `libs/`의 ko-chrono-java(D-117)를 부른다. 화면과 저장을 모르므로 model에 둔다(D-109). 홈 빠른 추가가 부르고(D-118), 읽은 값 `Parsed`가 초안 `TaskDraft`를 만든다. UC-12 URL에서 일정 가져오기(다음 단계, D-26)가 들어오면 일정 model 층에 interface(주소를 받아 글을 돌려준다)를 두고, 웹에서 읽는 구현은 `schedule.store`에 두며, 가져온 글은 `ScheduleParser`로 읽는다. 지금은 그 interface를 만들지 않는다.
 
 ## 다시 그리기
 

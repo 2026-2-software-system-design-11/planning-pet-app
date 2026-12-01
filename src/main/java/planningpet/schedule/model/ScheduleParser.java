@@ -1,0 +1,164 @@
+package planningpet.schedule.model;
+
+import java.time.DayOfWeek;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import kochrono.Frequency;
+import kochrono.KoChrono;
+import kochrono.ParseOptions;
+import kochrono.ParseResult;
+import kochrono.Recurrence;
+import kochrono.WeekStart;
+
+/**
+ * 글에서 일정 값을 읽는 scheduleParser(06 33번, D-118, D-119). 날짜와 시각 말은 규칙 파서 ko-chrono-java(D-117)가 찾고 시각은
+ * 시각 칸 규칙(32번)으로 읽는다. 화면과 저장을 모르는 순수 함수다.
+ */
+public final class ScheduleParser {
+    // D-119 Q11: 때 말만으로는 시각을 읽지 않는다. ko-chrono-java가 관례로 시각을 주는 말이다.
+    private static final Pattern WORD_TIME = Pattern.compile("(?:^|\\s)(?:아침|점심|저녁|밤|낮|퇴근)$");
+    // D-119 Q17: 32번 minutes가 읽는 걸리는 시간 말.
+    private static final Pattern LENGTH = Pattern.compile(
+            "(?<![\\S])(?:\\d{1,3}(?:\\.\\d{1,3})?\\s*시간(?:\\s*(?:반|\\d{1,3}\\s*분))?|\\d{1,4}\\s*분|반\\s*시간)(?![\\S])");
+    // 날짜 말 바로 뒤에 붙은 조사는 함께 뺀다(ko-chrono-java parseEvent와 같은 목록).
+    private static final Pattern PARTICLE = Pattern.compile("^(?:에는|에도|에|엔|은|는|도|까지는|까지|부터|쯤|께|경)(?=[\\s,.!?]|$)");
+
+    private ScheduleParser() {
+    }
+
+    /** 글을 읽는다. now는 지금 달력 시각, weekStart는 설정의 한 주 시작(D-91)이다. 읽은 것이 없으면 글 그대로의 제목만 있다. */
+    public static Parsed parse(String text, LocalDateTime now, DayOfWeek weekStart) {
+        Parsed none = new Parsed(text, null, null, null, null, null);
+        ParseOptions options = ParseOptions.defaults().withReferenceDate(now.atZone(ZoneOffset.UTC))
+                .withWeekStart(weekStart == DayOfWeek.SUNDAY ? WeekStart.SUNDAY : WeekStart.MONDAY);
+        List<ParseResult> found = new ArrayList<>();
+        for (ParseResult r : KoChrono.parseAll(text, options)) {
+            // D-119 Q16: "오늘의 일기"의 "오늘"은 날짜로 읽지 않는다.
+            if (text.startsWith("의", r.index() + r.text().length())) {
+                continue;
+            }
+            Matcher w = WORD_TIME.matcher(r.text());
+            if (r.hasTime() && w.find()) {
+                String rest = r.text().substring(0, w.start()).strip();
+                if (rest.isEmpty()) {
+                    continue;
+                }
+                r = new ParseResult(r.date(), r.end(), rest, r.index(), false, r.recurrence(), r.ambiguity(), r.tense());
+            }
+            found.add(r);
+        }
+        if (found.isEmpty()) {
+            return lengthOnly(text);
+        }
+        if (found.size() != 1) {
+            return none; // D-119 Q9
+        }
+        ParseResult r = found.get(0);
+        String said = r.text();
+        int from = said.indexOf("부터");
+        LocalDate date = r.date().toLocalDate();
+        Integer start = null;
+        Integer minutes = null;
+        LocalDate due = null;
+        Repeat repeat = r.recurrence() == null ? null : repeat(r.recurrence());
+        if (r.recurrence() != null && repeat == null) {
+            return none;
+        }
+        if (r.end() != null && r.hasTime() && from > 0 && r.end().toLocalDate().equals(date)) {
+            // D-119 Q7: 같은 날의 시각 구간은 시작과 걸리는 시간이다. 두 끝이 시각뿐이면 고른 날이다(Q1).
+            String head = said.substring(0, from);
+            String tail = said.substring(from + 2).replaceFirst("까지$", "");
+            boolean bare = clockOnly(head, now) != null && clockOnly(tail, now) != null;
+            date = bare ? null : date;
+            start = bare ? clockOnly(head, now) : clock(head, r, now);
+            minutes = five(Duration.between(r.date(), r.end()).toMinutes());
+        } else if (r.end() != null) {
+            due = r.end().toLocalDate(); // D-119 Q7: 날짜 구간과 "까지"는 기간 할 일이다. 첫날이 없으면 파서가 오늘을 준다.
+        } else if (r.hasTime() && repeat == null && clockOnly(said, now) != null) {
+            date = null; // D-119 Q1: 시각만 있으면 고른 날이다.
+            start = clockOnly(said, now);
+        } else if (r.hasTime()) {
+            start = clock(said, r, now);
+            if (start >= Task.DAY) {
+                date = date.plusDays(1);
+                start -= Task.DAY;
+            }
+        }
+        Parsed p = new Parsed(cut(text, r.index(), r.index() + said.length()), date, start, minutes, due, repeat);
+        return minutes == null ? withLength(p, text) : withTitle(p, text);
+    }
+
+    private static Parsed lengthOnly(String text) {
+        return withLength(new Parsed(text, null, null, null, null, null), text);
+    }
+
+    /** D-119 Q17: 제목에 걸리는 시간 말이 하나 있으면 32번 minutes로 읽고 뺀다. 둘 이상이면 읽지 않는다. */
+    private static Parsed withLength(Parsed p, String text) {
+        Matcher m = LENGTH.matcher(p.title());
+        if (m.find()) {
+            int at = m.start();
+            String token = m.group();
+            if (!m.find()) {
+                p = new Parsed(cut(p.title(), at, at + token.length()), p.date(), p.start(), Typed.minutes(token).value(),
+                        p.dueDate(), p.repeat());
+            }
+        }
+        return withTitle(p, text);
+    }
+
+    /** D-119 Q10: 읽은 말을 빼고 제목이 비면 쓴 글 전체가 제목이다. */
+    private static Parsed withTitle(Parsed p, String text) {
+        return p.title().isBlank() ? new Parsed(text, p.date(), p.start(), p.minutes(), p.dueDate(), p.repeat()) : p;
+    }
+
+    /** 시각 칸(32번)이 그 말 전체를 날을 옮기지 않고 읽으면 앱 하루의 분, 아니면 null. 정오는 12:00, 자정은 00:00(다음 날)이다. */
+    private static Integer clockOnly(String said, LocalDateTime now) {
+        if (said.strip().equals("정오") || said.strip().equals("자정")) {
+            return said.strip().equals("정오") ? 12 * 60 : Task.DAY;
+        }
+        Typed.Read read = Typed.start(said.strip(), now.toLocalDate(), null);
+        return read.rejected() || read.days() != 0 ? null : read.value();
+    }
+
+    /** 날짜 말 뒤의 시각. 시각 칸이 읽는 가장 긴 뒤쪽 낱말들이 있으면 그 시각(D-119 Q3), 없으면 파서의 시각을 5분으로 맞춘다(Q12). */
+    private static int clock(String said, ParseResult r, LocalDateTime now) {
+        String[] words = said.strip().split("\\s+");
+        for (int i = 1; i < words.length; i++) {
+            Integer m = clockOnly(String.join(" ", List.of(words).subList(i, words.length)), now);
+            if (m != null) {
+                return m % Task.DAY;
+            }
+        }
+        return five(r.date().getHour() * 60 + r.date().getMinute());
+    }
+
+    private static int five(long minutes) {
+        return (int) Math.round(minutes / 5.0) * 5;
+    }
+
+    /** D-119 Q8: 매일과 매주 고른 요일만 반복으로 읽는다. 격주, 매달, 끝이나 횟수가 있는 반복은 null. */
+    private static Repeat repeat(Recurrence r) {
+        if (r.interval() != 1 || r.until() != null || r.count() != null || r.byWeekdayNth() != null) {
+            return null;
+        }
+        if (r.freq() == Frequency.DAILY) {
+            return Repeat.DAILY;
+        }
+        boolean weekly = r.freq() == Frequency.WEEKLY && !r.byWeekday().isEmpty();
+        return weekly ? new Repeat(false, new HashSet<>(r.byWeekday())) : null;
+    }
+
+    /** 글에서 [from, to)와 바로 뒤의 조사를 빼고 빈칸을 하나로 줄인다. */
+    private static String cut(String text, int from, int to) {
+        Matcher p = PARTICLE.matcher(text.substring(to));
+        String rest = text.substring(0, from) + " " + text.substring(to + (p.find() ? p.end() : 0));
+        return rest.replaceAll("\\s+", " ").replaceAll("^[\\s,]+|[\\s,]+$", "");
+    }
+}
