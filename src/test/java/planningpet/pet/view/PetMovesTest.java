@@ -58,6 +58,10 @@ class PetMovesTest {
             assertEquals(PetMoves.look(rig, Pose.SIT, t - 0.25, true).moves().get("tail_1").rot(),
                     PetMoves.look(rig, Pose.SIT, t, true).moves().get("tail_2").rot(), 1e-9);
         }
+        PetRig dog = PetRig.of(PetKind.DOG, 2);
+        double tail = PetMoves.look(dog, Pose.SIT, 0, true).moves().get("tail_1").rot();
+        assertEquals(List.of(2.0, -2.0), List.of(PetMoves.look(dog, Pose.SIT, 0.15, true).moves().get("tail_1").rot() - tail,
+                PetMoves.look(dog, Pose.SIT, 0.45, true).moves().get("tail_1").rot() - tail));
         assertEquals("closed", PetMoves.look(rig, Pose.SIT, 3.9, true).variants().get("eye_l"));
         PetRigPaint.Look rest = PetMoves.look(rig, Pose.SIT, 0, true);
         assertEquals(List.of(0.0, 0.0, "smile"), List.of(rest.moves().get("ear_r").rot(),
@@ -106,15 +110,27 @@ class PetMovesTest {
         assertEquals(35, a.layers().get(0).z());
     }
 
-    /** T-RIG-15: 노래의 오른 앞발은 바깥으로 0도에서 2도 돌고 0에서 1.5 오르며(흔적이 보이지 않는 안쪽), 머리 오른쪽 위에 음표가 있다. */
+    /**
+     * T-RIG-15: 노래의 오른 앞발은 바깥으로 0도에서 8도 돌고 0에서 5 오르며, 앞발 바깥 아래 끝은 t=0.4에 상자 300에서 4픽셀 넘게 오르고,
+     * 머리 오른쪽 위에 음표가 있다.
+     */
     @Test
     void tRig15Sing() {
-        PetRig rig = PetRig.of(PetKind.DOG, 2);
-        for (double t = 0; t <= 0.8; t += 0.05) {
-            PetRig.Move paw = PetMoves.look(rig, Pose.SING, t, true).moves().get("paw_r");
-            assertTrue(paw.rot() <= 0 && paw.rot() >= -2 && paw.dy() <= 0 && paw.dy() >= -1.5, t + " " + paw);
+        for (PetKind kind : PetKind.values()) {
+            for (int stage = 1; stage <= 3; stage++) {
+                PetRig one = PetRig.of(kind, stage);
+                for (double t = 0; t <= 0.8; t += 0.05) {
+                    PetRig.Move paw = PetMoves.look(one, Pose.SING, t, true).moves().get("paw_r");
+                    assertTrue(paw.rot() <= 0 && paw.rot() >= -8 && paw.dy() <= 0 && paw.dy() >= -5, t + " " + paw);
+                }
+                PetRig.Part p = one.byId.get("paw_r");
+                double lift = map(at(one, Pose.SING, 0).get("paw_r"), p.x() + p.w(), p.y() + p.h()).getY()
+                        - map(at(one, Pose.SING, 0.4).get("paw_r"), p.x() + p.w(), p.y() + p.h()).getY();
+                assertTrue(lift * 300 / 512 > 4, one.name + " " + lift);
+            }
         }
-        assertEquals(List.of(-2.0, -1.5), List.of(PetMoves.look(rig, Pose.SING, 0.4, true).moves().get("paw_r").rot(),
+        PetRig rig = PetRig.of(PetKind.DOG, 2);
+        assertEquals(List.of(-8.0, -5.0), List.of(PetMoves.look(rig, Pose.SING, 0.4, true).moves().get("paw_r").rot(),
                 PetMoves.look(rig, Pose.SING, 0.4, true).moves().get("paw_r").dy()));
         assertEquals("head_base", PetMoves.look(rig, Pose.SING, 0, true).layers().get(0).parent());
     }
