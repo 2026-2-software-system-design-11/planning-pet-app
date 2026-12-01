@@ -23,7 +23,7 @@ import kochrono.WeekStart;
  */
 public final class ScheduleParser {
     // D-119 Q11: 때 말만으로는 시각을 읽지 않는다. ko-chrono-java가 관례로 시각을 주는 말이다.
-    private static final Pattern WORD_TIME = Pattern.compile("(?:^|\\s)(?:아침|점심|저녁|밤|낮|퇴근)$");
+    private static final Pattern WORD_TIME = Pattern.compile("(?:^|\\s)(?:오전|오후|아침|점심|저녁|밤|낮|퇴근)$");
     // D-119 Q17: 32번 minutes가 읽는 걸리는 시간 말.
     private static final Pattern LENGTH = Pattern.compile(
             "(?<![\\S])(?:\\d{1,3}(?:\\.\\d{1,3})?\\s*시간(?:\\s*(?:반|\\d{1,3}\\s*분))?|\\d{1,4}\\s*분|반\\s*시간)(?![\\S])");
@@ -40,8 +40,10 @@ public final class ScheduleParser {
                 .withWeekStart(weekStart == DayOfWeek.SUNDAY ? WeekStart.SUNDAY : WeekStart.MONDAY);
         List<ParseResult> found = new ArrayList<>();
         for (ParseResult r : KoChrono.parseAll(text, options)) {
-            // D-119 Q16: "오늘의 일기"의 "오늘"은 날짜로 읽지 않는다.
-            if (text.startsWith("의", r.index() + r.text().length())) {
+            // D-119 Q16: 날짜 말 바로 뒤에 조사가 아닌 글자가 붙으면("오늘의 일기", "3월호") 낱말의 일부라 읽지 않는다.
+            int end = r.index() + r.text().length();
+            if (end < text.length() && text.charAt(end) >= '가' && text.charAt(end) <= '힣'
+                    && !PARTICLE.matcher(text.substring(end)).find()) {
                 continue;
             }
             Matcher w = WORD_TIME.matcher(r.text());

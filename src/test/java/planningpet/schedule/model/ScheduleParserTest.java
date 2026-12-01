@@ -118,4 +118,26 @@ class ScheduleParserTest {
         check("통계 과제 2시간", "2026-11-20 null 120 통계 과제", "내일 3시 회의 1시간 반", "2026-11-15 15:00 90 회의",
                 "3분 명상", "2026-11-20 null 10 명상", "2시간 30분 3시간", "2026-11-20 null 30 2시간 30분 3시간");
     }
+
+    @Test
+    void T_PARSE_16_morningAfternoonAlone() {
+        check("오후 수업", "2026-11-20 null 30 오후 수업", "오전 공부", "2026-11-20 null 30 오전 공부",
+                "내일 오후 운동", "2026-11-15 null 30 오후 운동");
+    }
+
+    @Test
+    void T_PARSE_17_dateWordInsideWord() {
+        check("3월호 반납", "2026-11-20 null 30 3월호 반납", "오늘도 운동", "2026-11-14 null 30 운동",
+                "3시에 회의", "2026-11-20 15:00 30 회의");
+    }
+
+    @Test
+    void T_PARSE_22_commonTitlesStayAsTyped() {
+        for (String title : List.of("팀 회의", "1:1 면담", "2학기 계획", "3장 복습", "OS 과제 3", "알고리즘 5주차", "1차 면접 준비",
+                "PT 3회", "영단어 50개", "책 30쪽 읽기", "D-3 과제", "2024 회고", "생일 선물 사기", "3일 연속 운동", "100일 기념 선물",
+                "점심 약속", "저녁에 장보기", "아침 운동", "새벽 운동", "밤 산책", "퇴근 후 운동", "중간고사 공부", "1교시 수업",
+                "오늘의 일기", "오후 수업", "오전 공부", "3월호 반납")) {
+            assertEquals(new Parsed(title, null, null, null, null, null), ScheduleParser.parse(title, NOW, DayOfWeek.MONDAY), title);
+        }
+    }
 }
