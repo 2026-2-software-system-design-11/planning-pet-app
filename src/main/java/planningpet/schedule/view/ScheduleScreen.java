@@ -44,7 +44,7 @@ import planningpet.pet.model.Bubble;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.PetTalk;
 import planningpet.pet.model.Situation;
-import planningpet.pet.view.PetArt;
+import planningpet.pet.view.PetRigArt;
 import planningpet.reward.controller.RewardController;
 import planningpet.reward.model.Level;
 import planningpet.schedule.model.AutoPlacer;
@@ -421,17 +421,18 @@ public final class ScheduleScreen extends JPanel {
             Graphics2D g = (Graphics2D) graphics.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             PetState p = data.activePet();
-            double box = (Math.min(getWidth(), getHeight()) - 8) * PetArt.stageScale(Level.of(p.getExp()).getStage());
+            int stage = Level.of(p.getExp()).getStage();
+            double box = Math.min(getWidth(), getHeight()) - 8;
             int cx = getWidth() / 2;
             int ground = getHeight() - 4;
             Graphics2D body = (Graphics2D) g.create();
             if (tilt() != 0) {
                 body.rotate(Math.toRadians(tilt()), cx, ground); // 발 가운데를 기준으로 점 쪽(오른쪽)으로 기운다.
             }
-            PetArt.drawAt(body, p.getKind(), p.getPose(), p.getWear().values(), breath.t(), 99, cx, ground, box);
+            PetRigArt.drawAt(body, p.getKind(), stage, p.getPose(), p.getWear().values(), breath.t(), 99, cx, ground, box);
             body.dispose();
             // 생각 점 셋: 머리 끝 top의 오른쪽 위에 칸 좌표로(기울기와 상관없이) 커지며 2 떠오른다.
-            double top = ground - box * PetArt.heightRatio(p.getKind(), p.getPose());
+            double top = ground - box * PetRigArt.heightRatio(p.getKind(), stage, p.getPose());
             g.setColor(Theme.ICON);
             for (int i = 0; i < 3; i++) {
                 double q = dot(i);

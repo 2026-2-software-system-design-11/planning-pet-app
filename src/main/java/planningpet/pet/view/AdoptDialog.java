@@ -261,7 +261,7 @@ public final class AdoptDialog {
 
     /**
      * 큰 펫 자리: 데려올 펫이 앉기 자세와 기본 목걸이로 앉아 있고(05: 데려온 펫은 앉기 자세, 기본 목걸이) 왼쪽 위에 강조선, 발밑에 옅은 그림자다.
-     * 창이 뜰 때 한 번 튀고 보이는 동안 숨쉰다(고르기 창 카드와 같은 PetArt 시간 값, E-ADOPT-7).
+     * 창이 뜰 때 한 번 튀고 보이는 동안 숨쉰다(고르기 창 카드와 같은 PetRigArt 시간 값, E-ADOPT-7).
      */
     static final class Stage extends JComponent {
         private final PetKind kind;
@@ -283,7 +283,7 @@ public final class AdoptDialog {
             this.wear = new PetState(kind, "").getWear().values();
             setAlignmentX(0.5f);
             // 높이는 더 큰 고양이 앉기 그림(0.88)에 맞춰 강아지 창과 고양이 창의 크기가 같다. 위 18은 강조선, 아래 6은 그림자 자리다.
-            setPreferredSize(new Dimension(W - 44, (int) Math.ceil(PET_BOX * PetArt.heightRatio(PetKind.CAT, Pose.SIT)) + 24));
+            setPreferredSize(new Dimension(W - 44, (int) Math.ceil(PET_BOX * PetRigArt.pickHeight(PetKind.CAT)) + 24));
             setMaximumSize(getPreferredSize());
         }
 
@@ -326,8 +326,8 @@ public final class AdoptDialog {
             double ground = getHeight() - 6;
             g.setColor(PickScene.alpha(Theme.CARD_SHADOW, 40));
             g.fill(new Ellipse2D.Double(cx - PET_BOX * 0.36, ground - 7, PET_BOX * 0.72, 12));
-            PetArt.drawAt(g, kind, Pose.SIT, wear, t, since, cx, ground, PET_BOX);
-            double petTop = ground - PET_BOX * PetArt.heightRatio(kind, Pose.SIT);
+            PetRigArt.drawAt(g, kind, 1, Pose.SIT, wear, t, since, cx, ground, PET_BOX * PetRigArt.sitScale(kind, 1, PetRigArt.pickHeight(kind)));
+            double petTop = ground - PET_BOX * PetRigArt.pickHeight(kind);
             Icons.draw(g, Icons.Kind.SPARK, (int) (cx - PET_BOX * 0.72), (int) (petTop - 8), 40, Theme.SPARK);
             g.dispose();
         }

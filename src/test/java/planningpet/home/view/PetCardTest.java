@@ -149,7 +149,7 @@ class PetCardTest {
         return Arrays.stream(Snap.pixels(Snap.paint(card(d, new Bubble()), 360, 240))).anyMatch(p -> p == 0xFF6C8EE0);
     }
 
-    /** 저장된 자세로 그리고 그 자세의 높이 비율이 아바타 타일에 맞는다(character.md S8b E-PCARD-6). 자기는 누운 그림에 Zzz다(S8c). */
+    /** 저장된 자세로 그리고 그 자세의 높이 비율이 아바타 타일에 맞는다(character.md S8b E-PCARD-6). 자기는 앉은 채 Zzz다(D-124). */
     @Test
     void ePcard6SavedPose() {
         AppData d = data(PetKind.CAT, 0);
@@ -157,7 +157,7 @@ class PetCardTest {
         assertFalse(bowl(d));
         assertFalse(zzz(d));
         d.activePet().setPose(Pose.SLEEP);
-        assertEquals(0.4571, PetCardArt.petFill(d.activePet(), tile), 0.00005);
+        assertEquals(0.8, PetCardArt.petFill(d.activePet(), tile), 0.00005);
         assertTrue(zzz(d));
         d.activePet().setPose(Pose.EAT);
         assertEquals(0.7429, PetCardArt.petFill(d.activePet(), tile), 0.00005);

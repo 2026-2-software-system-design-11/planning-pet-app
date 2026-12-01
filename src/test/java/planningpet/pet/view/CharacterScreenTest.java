@@ -231,10 +231,10 @@ class CharacterScreenTest {
         assertEquals(List.of(222, 270), List.of(CharacterScreen.petSize(400, 300), CharacterScreen.ground(300)));
         assertEquals(List.of(186, 360), List.of(CharacterScreen.petSize(300, 400), CharacterScreen.ground(400)));
         PetState cat = data.activePet();
-        assertEquals(140, CharacterScreen.drawnHeight(cat, 222));
+        assertEquals(126, CharacterScreen.drawnHeight(cat, 222));
         cat.setExp(990);
         cat.setPose(Pose.SLEEP);
-        assertEquals(113, CharacterScreen.drawnHeight(cat, 222));
+        assertEquals(180, CharacterScreen.drawnHeight(cat, 222));
         // 방 그림, 러그, 펫, 털실 공, 하트를 그려도 멈추지 않고 무대 가운데가 칠해진다(그림 비교는 하지 않는다).
         assertTrue(Snap.paint(screen().stage, 400, 300).getRGB(200, 150) >>> 24 > 0);
     }

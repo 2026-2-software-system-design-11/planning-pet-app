@@ -331,20 +331,19 @@ class ScheduleScreenTest {
         return (int) IntStream.range(0, 60).filter(y -> IntStream.range(0, 80).anyMatch(x -> img.getRGB(x, y) >>> 24 > 0)).count();
     }
 
-    /** 말풍선 아래 펫 칸은 고른 펫(고양이, 강아지)을 저장된 자세, 장신구, 모습 단계 크기로 그린다(D-50). 1단계는 3단계의 0.72배다. */
+    /** 말풍선 아래 펫 칸은 고른 펫(고양이, 강아지)을 저장된 자세, 장신구, 단계 그림으로 그린다(D-124). 1단계 그림은 3단계의 약 0.71배 높이다. */
     @Test
     void eSch13PetSpot() {
         open();
         assertEquals(new Dimension(80, 60), screen.pet.getPreferredSize());
         assertEquals(screen.pet, ((JComponent) screen.bubble.getParent()).getComponent(1));
-        int dogFur = 0xFFFEF1CF;
-        assertFalse(petHas(dogFur));
+        int[] cat = Snap.pixels(Snap.paint(screen.pet, 80, 60));
         int small = petHeight();
         data.activePet().setExp(990);
         assertEquals(small / 0.72, petHeight(), 2);
         data.addPet(new PetState(PetKind.DOG, "바둑이"));
         data.setActiveKind(PetKind.DOG);
-        assertTrue(petHas(dogFur));
+        assertFalse(Arrays.equals(cat, Snap.pixels(Snap.paint(screen.pet, 80, 60))), "강아지로 바뀜");
         int bowl = 0xFF9ED9C0;
         assertFalse(petHas(bowl));
         data.activePet().setPose(Pose.EAT);

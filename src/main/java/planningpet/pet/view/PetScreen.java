@@ -429,7 +429,7 @@ public final class PetScreen extends JPanel {
     private Pill petPill(PetState q, ButtonGroup group) {
         PetKind kind = q.getKind();
         Pill pill = new Pill(q.getName(), null, 13).small(kind.label())
-                .picture(PetArt.face(kind, q.getWear().values()))
+                .picture(PetRigArt.face(kind, Level.of(q.getExp()).getStage(), q.getWear().values()))
                 .second("Lv. " + Level.of(q.getExp()).getLevel());
         pill.setSelected(q == data.activePet());
         pill.addActionListener(e -> pets.select(kind));

@@ -58,7 +58,7 @@ CalendarPanel ..> planningpet.app.controller.AppController
 HomeController ..> planningpet.pet.model.PetTalk
 CalendarPanel ..> planningpet.schedule.model.CalendarCell
 PetCard ..> planningpet.reward.model.DailyProgress
-PetCard ..> planningpet.pet.view.PetArt
+PetCard ..> planningpet.pet.view.PetRigArt
 HomeController --> "1" planningpet.app.controller.AppController
 SettingsScreen ..> SettingsController
 SettingsScreen ..> Autostart
