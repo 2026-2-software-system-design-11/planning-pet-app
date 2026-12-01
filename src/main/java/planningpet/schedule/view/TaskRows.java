@@ -3,6 +3,7 @@ package planningpet.schedule.view;
 import java.awt.AWTEvent;
 import java.awt.AlphaComposite;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Cursor;
@@ -51,6 +52,7 @@ import planningpet.app.model.AppData;
 import planningpet.common.view.CircleButton;
 import planningpet.common.view.Icons;
 import planningpet.common.view.RoundButtonUI;
+import planningpet.common.view.Press;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.reward.controller.RewardController;
@@ -422,8 +424,11 @@ public final class TaskRows extends JPanel implements Scrollable {
             protected void paintComponent(Graphics graphics) {
                 Graphics2D g = (Graphics2D) graphics.create();
                 g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                if (t.isDone() || over[0]) {
-                    g.setColor(over[0] ? Theme.DAY : Theme.ROW_DONE);
+                // 줄을 누르는 동안 배율 없이 바탕만 MINT_PALE로 간다(design-system.md 11절).
+                Press press = Press.of(this);
+                if (t.isDone() || over[0] || press.value() > 0) {
+                    Color clear = new Color(Theme.MINT_PALE.getRGB() & 0xFFFFFF, true);
+                    g.setColor(press.mix(over[0] ? Theme.DAY : t.isDone() ? Theme.ROW_DONE : clear, Theme.MINT_PALE));
                     g.fillRoundRect(0, 1, getWidth(), getHeight() - 3, 12, 12);
                 }
                 g.setColor(Theme.CARD_EDGE);
@@ -542,6 +547,8 @@ public final class TaskRows extends JPanel implements Scrollable {
         };
         label.addMouseListener(mouse);
         row.addMouseListener(mouse);
+        // 줄 바탕과 제목을 누르면 줄이 눌린다. 체크, 시각 알약, 연필, 휴지통은 그 부품만 눌린다.
+        Press.watchMouse(row, label);
         // D-99: 끝낸 줄과 마감이 지난 기간 할 일(#272)은 끌리지 않는다.
         if (withDate && !t.isDone() && !t.pastDue(today) && dropOn != null) {
             draggable(t, row, label);
@@ -612,6 +619,7 @@ public final class TaskRows extends JPanel implements Scrollable {
                 }
                 if (!on) {
                     on = true;
+                    Press.of(parts[0]).cut(); // 끌기 모습(D-99)이 줄의 눌림을 이어받는다
                     lifted = t;
                     TaskRows.this.repaint();
                     Toolkit.getDefaultToolkit().addAWTEventListener(esc, AWTEvent.KEY_EVENT_MASK);

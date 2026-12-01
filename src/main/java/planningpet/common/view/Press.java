@@ -102,6 +102,15 @@ public final class Press implements Motion.Anim {
         return p;
     }
 
+    /** 눌림을 그 자리에서 0으로 끝낸다(목록 줄을 끌기 시작할 때, motion-spec.md 5.3절). */
+    public void cut() {
+        input = false;
+        down = false;
+        go(0, 0, motion.now(), 0);
+        p = 0;
+        c.repaint();
+    }
+
     /** 모델(또는 마우스)의 눌림이 시작되거나 끝났다. */
     public void set(boolean on) {
         input = on;
