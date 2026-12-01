@@ -28,6 +28,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -58,6 +59,7 @@ import planningpet.app.store.SqliteDataStore;
 import planningpet.app.view.Tray;
 import planningpet.common.view.Card;
 import planningpet.common.view.Input;
+import planningpet.common.view.Motion;
 import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.RoundField;
 import planningpet.common.view.Snap;
@@ -949,5 +951,17 @@ class MainStartTest {
         assertFalse(first.reduced());
         pick.examples.doClick();
         assertSame(first, Press.motion());
+    }
+
+    /** #721: 홈 펫 카드, 나의 방의 방과 초상, 일정관리 펫, 캐릭터 창 큰 펫이 Main이 넘긴 앱의 Motion(window.motion()) 하나에 걸린다. */
+    @Test
+    void eMain25PetsShareAppMotion() {
+        Main.start(store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, false);
+        parts(root, MainScreen.class).get(0).openCharacter.run();
+        List<Object> clocks = new ArrayList<>();
+        for (Component c : List.of(root, character.content())) {
+            parts(c, JComponent.class).stream().map(p -> p.getClientProperty(Motion.class)).filter(m -> m != null).forEach(clocks::add);
+        }
+        assertEquals(List.of(5, 1), List.of(clocks.size(), new HashSet<>(clocks).size()));
     }
 }
