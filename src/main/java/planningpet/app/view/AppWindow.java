@@ -68,7 +68,7 @@ public final class AppWindow {
             "나의 방", Icons.Kind.ROOM, "통계", Icons.Kind.CHART, "설정", Icons.Kind.GEAR);
     private final AppData data;
     private final AppController app;
-    private final NavRail nav = new NavRail();
+    private final NavRail nav;
     private final Card navWrap = new Card(new BorderLayout(), Theme.CARD_RADIUS + 2).filled(Theme.SIDE);
     private final Backdrop root = new Backdrop(new BorderLayout(Theme.GAP, 0), navWrap);
     private final Card main = new Card(new BorderLayout(0, 10), Theme.CARD_RADIUS + 2).filled(Theme.PANEL);
@@ -104,6 +104,7 @@ public final class AppWindow {
         this.data = data;
         this.app = app;
         this.motion = motion;
+        nav = new NavRail(motion);
         RewardController reward = new RewardController(data, app);
         navWrap.setBorder(BorderFactory.createEmptyBorder(16, 10, 12, 10));
         navWrap.add(logo(), BorderLayout.NORTH);

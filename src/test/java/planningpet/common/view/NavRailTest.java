@@ -10,7 +10,9 @@ import org.junit.jupiter.api.Test;
 
 /** 사이드바 메뉴 판. 번호 NAV는 docs/porting/frame.md "사이드바 움직임(#719)". 창 없이 판을 156x216으로 배치한다. */
 class NavRailTest {
-    private final NavRail rail = new NavRail();
+    private final long[] now = {0};
+    private final Motion m = new Motion(() -> now[0], false);
+    private final NavRail rail = new NavRail(m);
     private final List<JToggleButton> b = new ArrayList<>();
 
     NavRailTest() {
@@ -23,6 +25,7 @@ class NavRailTest {
             b.add(t);
         }
         Snap.layOut(rail, 156, 216);
+        rail.shown = () -> true;
         rail.select(b.get(0));
     }
 
@@ -38,7 +41,28 @@ class NavRailTest {
     void nav9FirstChoiceIsBoldAndLifted() {
         assertEquals(List.of(true, false, false, false, false), List.of(bold(0), bold(1), bold(2), bold(3), bold(4)));
         assertEquals(List.of(2.0, 0.0, 0.0, 0.0, 0.0), List.of(lift(0), lift(1), lift(2), lift(3), lift(4)));
-        assertEquals(List.of(0.0, 44.0), List.of(rail.pillY(), (double) b.get(1).getY()));
+        assertEquals(List.of(0.0, 44.0, 0), List.of(rail.pillY(), (double) b.get(1).getY(), m.delay()));
+    }
+
+    private void at(int ms) {
+        now[0] = ms * 1_000_000L;
+        m.tick();
+    }
+
+    private double y(int i) {
+        return b.get(i).getY();
+    }
+
+    @Test
+    void nav2PillSlides() {
+        rail.select(b.get(3));
+        int[] ms = {0, 40, 90, 120, 240};
+        double[] curve = {0, 0.406, 0.778, 0.878, 1};
+        for (int i = 0; i < ms.length; i++) {
+            at(ms[i]);
+            assertEquals(y(0) + (y(3) - y(0)) * curve[i], rail.pillY(), 0.1, ms[i] + "ms");
+        }
+        assertEquals(0, m.delay());
     }
 
     /** NAV-10의 판 쪽: 판 안의 단추는 바탕을 그리지 않고 판이 고른 알약과 마우스 올림 알약을 그린다. 판 밖 NAV 단추는 RoundButtonUITest. */

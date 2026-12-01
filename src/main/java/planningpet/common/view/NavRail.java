@@ -7,6 +7,7 @@ import java.awt.Graphics2D;
 import java.awt.GridLayout;
 import java.awt.RenderingHints;
 import java.awt.geom.RoundRectangle2D;
+import java.util.function.BooleanSupplier;
 import javax.swing.AbstractButton;
 import javax.swing.JPanel;
 
@@ -18,15 +19,23 @@ import javax.swing.JPanel;
 public final class NavRail extends JPanel {
     /** 단추의 아이콘과 글이 위로 뜬 거리(Double). RoundButtonUI가 그리기 전에 옮긴다. */
     public static final String LIFT = "planningpet.nav.lift";
+    /** 판이 보이는지. 안 보이면 움직이지 않고 끝 모습으로 둔다. 창 없는 검사가 바꿔 끼운다. */
+    public BooleanSupplier shown = this::isShowing;
+    private final Motion motion;
     private AbstractButton target;
+    /** 표시가 출발한 y와 미끄러짐의 곡선 진행값(1이면 target 자리). select마다 gen이 늘어 앞선 움직임을 멈춘다. */
+    private double from;
+    private double progress = 1;
+    private int gen;
 
-    public NavRail() {
+    public NavRail(Motion motion) {
         super(new GridLayout(0, 1, 0, 4));
+        this.motion = motion;
     }
 
     /** 표시의 지금 y(판 좌표). */
     public double pillY() {
-        return target == null ? 0 : target.getY();
+        return target == null ? 0 : from + (target.getY() - from) * progress;
     }
 
     /** 단추가 뜬 거리. */
@@ -34,19 +43,59 @@ public final class NavRail extends JPanel {
         return b.getClientProperty(LIFT) instanceof Double d ? d : 0;
     }
 
-    /** b를 고른다. 이미 고른 메뉴면 아무것도 하지 않는다. b는 Bold에 2px 뜨고 나머지는 Medium에 제자리다. */
+    /**
+     * b를 고른다. 이미 고른 메뉴면 아무것도 하지 않는다. 처음 고르거나 판이 안 보이면 끝 모습으로 바로 둔다. 아니면 표시가 지금 그려진
+     * 자리에서 NAV_SLIDE 동안 b로 미끄러지고, b는 NAV_SETTLE_AT에 Bold가 되어 NAV_LIFT 동안 뜨며, 떠난 메뉴는 바로 Medium이 되어 내려앉는다.
+     */
     public void select(AbstractButton b) {
         if (b == target) {
             return;
         }
+        AbstractButton old = target;
+        from = pillY();
         target = b;
-        for (Component c : getComponents()) {
-            if (c instanceof AbstractButton m) {
-                bold(m, m == b);
-                setLift(m, m == b ? Motion.NAV_LIFT_PX : 0);
+        int my = ++gen;
+        if (old == null || !shown.getAsBoolean()) {
+            progress = 1;
+            for (Component c : getComponents()) {
+                if (c instanceof AbstractButton m) {
+                    bold(m, m == b);
+                    setLift(m, m == b ? Motion.NAV_LIFT_PX : 0);
+                }
             }
+            repaint();
+            return;
         }
-        repaint();
+        bold(old, false);
+        drop(old);
+        double start = lift(b);
+        long t0 = motion.now();
+        motion.play(now -> {
+            if (gen != my) {
+                return false;
+            }
+            double ms = (now - t0) / 1e6;
+            progress = Motion.standard(ms / Motion.NAV_SLIDE);
+            if (ms >= Motion.NAV_SETTLE_AT) {
+                bold(b, true);
+            }
+            setLift(b, start + (Motion.NAV_LIFT_PX - start) * Motion.standard((ms - Motion.NAV_SETTLE_AT) / Motion.NAV_LIFT));
+            return ms < Motion.NAV_SLIDE;
+        });
+    }
+
+    /** 떠난 메뉴 b가 지금 뜬 거리에서 NAV_DROP 동안 내려앉는다. 다시 골라지면 멈춘다. */
+    private void drop(AbstractButton b) {
+        double start = lift(b);
+        long t0 = motion.now();
+        motion.play(now -> {
+            if (b == target) {
+                return false;
+            }
+            double p = Motion.standard((now - t0) / 1e6 / Motion.NAV_DROP);
+            setLift(b, start * (1 - p));
+            return p < 1;
+        });
     }
 
     private static void bold(AbstractButton b, boolean on) {
