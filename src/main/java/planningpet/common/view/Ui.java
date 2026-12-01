@@ -159,10 +159,10 @@ public final class Ui {
                 lines.add(line);
             }
             line = word;
-            while (fm.stringWidth(line) > room && line.length() > 1) {
-                int cut = line.length() - 1;
-                while (cut > 1 && fm.stringWidth(line.substring(0, cut)) > room) {
-                    cut--;
+            while (fm.stringWidth(line) > room && line.codePointCount(0, line.length()) > 1) {
+                int cut = line.offsetByCodePoints(line.length(), -1);
+                while (cut > 0 && fm.stringWidth(line.substring(0, cut)) > room) {
+                    cut = line.offsetByCodePoints(cut, -1);
                 }
                 lines.add(line.substring(0, cut));
                 line = line.substring(cut);
@@ -257,3 +257,4 @@ public final class Ui {
         s.setValue(Date.from(d.atStartOfDay(ZoneId.systemDefault()).toInstant()));
     }
 }
+
