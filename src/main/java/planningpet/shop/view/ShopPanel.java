@@ -161,8 +161,8 @@ public final class ShopPanel extends Card {
             b.setHorizontalAlignment(SwingConstants.LEFT);
             b.setIconTextGap(8);
             b.setBorder(BorderFactory.createEmptyBorder(9, 14, 11, 12));
-            b.addChangeListener(e -> b.setIcon(Icons.icon(k, 20, b.isSelected() ? Color.WHITE : Theme.ICON)));
-            b.setIcon(Icons.icon(k, 20, b.isSelected() ? Color.WHITE : Theme.ICON));
+            b.addChangeListener(e -> b.setIcon(Icons.icon(k, 20, b.isSelected() ? Theme.ON_PRIMARY : Theme.ICON)));
+            b.setIcon(Icons.icon(k, 20, b.isSelected() ? Theme.ON_PRIMARY : Theme.ICON));
             b.addActionListener(e -> {
                 first = 0;
                 refresh();
@@ -488,7 +488,7 @@ public final class ShopPanel extends Card {
         previewPrice.setIcon(item == null || owned ? null : Icons.icon(Icons.Kind.COIN, 16, Theme.COIN));
         int lackBy = item == null || owned ? 0 : item.price() - data.getPoints();
         action.setText(!owned ? "구매하기" : data.getPlacedItems().contains(selected) ? "방에서 치우기" : "방에 놓기");
-        action.setIcon(Icons.icon(owned ? Icons.Kind.ROOM : Icons.Kind.CART, 16, Color.WHITE));
+        action.setIcon(Icons.icon(owned ? Icons.Kind.ROOM : Icons.Kind.CART, 16, Theme.ON_PRIMARY));
         action.setEnabled(item != null && lackBy <= 0);
         cancel.setEnabled(item != null);
         lack.setText(lackBy > 0 ? lackBy + "P 모자라요" : " ");

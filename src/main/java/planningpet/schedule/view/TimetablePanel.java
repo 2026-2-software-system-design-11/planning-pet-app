@@ -48,7 +48,7 @@ public final class TimetablePanel extends JComponent {
     /** 그리는 시간 수(D-77): 0시부터 다음 날 4시까지. */
     public static final int HOURS = Task.DAY_END / 60;
     /** 자정 아래 "다음 날" 칸의 바탕(D-77). */
-    private static final Color NIGHT = new Color(0x1B, 0x22, 0x38, 14);
+    private static final Color NIGHT = Theme.NIGHT_TINT;
     /** 놓인 블록을 진하게 그리는 시간(D-89). */
     public static final int FLASH_MILLIS = 2000;
     /** 끄는 동안 굴리는 보이는 칸 위, 아래 끝 띠의 폭(px). */

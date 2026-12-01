@@ -122,7 +122,7 @@ class TimetablePanelTest {
     @Test
     void eTbl1Night() {
         BufferedImage img = show();
-        Color night = new Color(0x1B, 0x22, 0x38, 14);
+        Color night = Theme.NIGHT_TINT;
         assertEquals(List.of(over(Theme.CARD_TOP, night), over(Theme.DAY, night), Theme.CARD_TOP.getRGB()),
                 List.of(img.getRGB(102, 1110), img.getRGB(302, 1110), img.getRGB(48, 1110)));
     }

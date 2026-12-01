@@ -84,14 +84,15 @@ final class TimePill extends JButton {
             fill = Theme.CARD_TOP;
             line = Theme.CARD_EDGE;
         }
+        int arc = compact ? h : 10;
         g.setColor(fill);
-        g.fillRoundRect(0, 0, w, h, h, h);
+        g.fillRoundRect(0, 0, w, h, arc, arc);
         g.setColor(line);
         g.setStroke(new BasicStroke(1f));
-        g.drawRoundRect(0, 0, w, h, h, h);
+        g.drawRoundRect(0, 0, w, h, arc, arc);
         if (isFocusOwner()) {
-            g.setColor(new Color(0x1F, 0xB9, 0x9C, 110));
-            g.drawRoundRect(2, 2, w - 4, h - 4, h - 4, h - 4);
+            g.setColor(Theme.FOCUS_RING);
+            g.drawRoundRect(2, 2, w - 4, h - 4, Math.max(4, arc - 4), Math.max(4, arc - 4));
         }
         FontMetrics fm = g.getFontMetrics(getFont());
         int icon = 14;

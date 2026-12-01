@@ -17,8 +17,8 @@ import javax.swing.JToggleButton;
 public final class Switch extends JToggleButton {
     static final int TRACK_W = 36;
     static final int TRACK_H = 20;
-    /** 초점 고리. 프로토타입이 Theme 밖에 적은 색(MINT_DEEP에 알파 110)이다. */
-    static final Color FOCUS = new Color(0x1F, 0xB9, 0x9C, 110);
+    /** 초점 고리. Theme.FOCUS_RING을 따른다. */
+    static final Color FOCUS = Theme.FOCUS_RING;
     private final Icons.Kind kind;
 
     public Switch(String text, Icons.Kind kind, boolean on) {
@@ -50,7 +50,7 @@ public final class Switch extends JToggleButton {
         boolean over = getModel().isRollover() && isEnabled();
         if (over) {
             g.setColor(Theme.MINT_PALE);
-            g.fillRoundRect(0, 2, w - 1, h - 5, h - 5, h - 5);
+            g.fillRoundRect(0, 2, w - 1, h - 5, 12, 12);
         }
         Color ink = isEnabled() ? Theme.INK : Theme.INK_DIM;
         Icons.draw(g, kind, 14, (h - 20) / 2, 20, isEnabled() ? Theme.ICON : Theme.INK_DIM);
