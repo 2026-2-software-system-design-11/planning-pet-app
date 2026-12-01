@@ -20,6 +20,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -556,15 +557,18 @@ class ScheduleScreenTest {
     }
 
     private final long[] clock = {0}; // #718 고민의 가짜 시계(나노초)
+    private final boolean[] seen = {true}; // 일정관리가 보이는지
 
     /** 놓을 할 일이 있는 화면을 가짜 시계 Motion에 건다. 누르면 "만듦"(누른 때 창 만들기), 고민 뒤 "창"(띄우기)을 적는다. */
     private Motion thinker(boolean reduced) {
         heard.clear();
         clock[0] = 0;
+        seen[0] = true;
         open(task("과제", d(19)).task());
         Motion m = new Motion(() -> clock[0], reduced);
         screen.motion(m);
         screen.later = Runnable::run;
+        screen.seen = () -> seen[0];
         screen.openAutoPlace = start -> {
             heard.add("만듦");
             screen.think(() -> heard.add("창"));
@@ -598,5 +602,37 @@ class ScheduleScreenTest {
         thinker(true);
         screen.autoPlace.doClick();
         assertEquals(List.of(List.of("만듦", "창"), 0.0, 0.0), List.of(heard, screen.pet.tilt(), screen.pet.dot(0)));
+    }
+
+    /** #718 TH-4(D-122): 고민 중에 다시 누르면 무시한다. 창은 처음 누른 때부터 480ms에 한 번이다. */
+    @Test
+    void th4PressAgainIgnored() {
+        Motion m = thinker(false);
+        screen.autoPlace.doClick();
+        at(m, 200);
+        screen.autoPlace.doClick();
+        at(m, 479);
+        List<String> before = List.copyOf(heard);
+        at(m, 480);
+        at(m, 1000);
+        assertEquals(List.of(List.of("만듦"), List.of("만듦", "창")), List.of(before, heard));
+    }
+
+    /** #718 TH-5(D-122 C1): 고민 중에 일정관리가 안 보이거나, 다음 주로 옮기거나, 데이터가 바뀌면 그때 멈추고 창을 띄우지 않는다. */
+    @Test
+    void th5StopOnChange() {
+        List<Runnable> changes = List.of(() -> seen[0] = false, () -> screen.next.doClick(), () -> data.changed());
+        List<Object> got = new ArrayList<>();
+        for (Runnable change : changes) {
+            Motion m = thinker(false);
+            screen.autoPlace.doClick();
+            at(m, 200);
+            change.run();
+            at(m, 216);
+            double tilt = screen.pet.tilt();
+            at(m, 1000);
+            got.add(List.of(tilt, screen.pet.dot(0), List.copyOf(heard), m.delay()));
+        }
+        assertEquals(Collections.nCopies(3, List.of(0.0, 0.0, List.of("만듦"), 0)), got);
     }
 }

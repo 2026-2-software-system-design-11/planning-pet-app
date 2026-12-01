@@ -5,6 +5,7 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.Frame;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridLayout;
@@ -108,6 +109,8 @@ public final class ScheduleScreen extends JPanel {
     private Think think;
     /** 고민 끝에 창 띄우기를 넘기는 곳. 고민은 Motion 틱 안에서 끝나 앱은 모달 창을 다음 이벤트 차례에 연다. 창 없는 테스트는 바로 부른다. */
     public Consumer<Runnable> later = SwingUtilities::invokeLater;
+    /** 일정관리가 보이는지(고른 메뉴, 창에 붙어 보임, 창 최소화 아님). 창 없는 테스트가 바꿔 끼운다. */
+    public BooleanSupplier seen = this::seenNow;
 
     /**
      * app은 말풍선이 읽는 펫 말, clock은 처음 보이는 자리와 자동 배치의 지금이다. 데이터 변경 알림에 refresh를 거는 일은 화면을 넣는
@@ -129,7 +132,13 @@ public final class ScheduleScreen extends JPanel {
         prev.addActionListener(e -> move(start.minusWeeks(1)));
         next.addActionListener(e -> move(start.plusWeeks(1)));
         today.addActionListener(e -> move(thisWeekStart()));
-        autoPlace.addActionListener(e -> openAutoPlace.accept(start));
+        // D-122: 고민 중에 다시 누르면 무시하고, 데이터가 바뀌면 멈춘다.
+        autoPlace.addActionListener(e -> {
+            if (think == null) {
+                openAutoPlace.accept(start);
+            }
+        });
+        data.onChange(this::stopThink);
         add.putClientProperty(RoundButtonUI.PRIMARY, Boolean.TRUE);
         add.setIcon(Icons.icon(Icons.Kind.PLUS, 14, Theme.ON_PRIMARY));
         add.setIconTextGap(6);
@@ -178,10 +187,10 @@ public final class ScheduleScreen extends JPanel {
 
     /**
      * 자동 배치 결과 창을 펫의 고민(design-system.md 11절, D-122) 뒤에 띄운다. 창은 부르는 쪽이 누른 때 만들어 show에 담는다. 움직임
-     * 줄이기이거나 Motion이 없으면 고민 없이 바로 띄운다.
+     * 줄이기, Motion 없음, 일정관리가 안 보임(창 없는 테스트, 코드의 doClick)이면 고민 없이 바로 띄운다.
      */
     public void think(Runnable show) {
-        if (motion == null || motion.reduced()) {
+        if (motion == null || motion.reduced() || !seen.getAsBoolean()) {
             show.run();
             return;
         }
@@ -189,7 +198,7 @@ public final class ScheduleScreen extends JPanel {
         motion.play(think);
     }
 
-    /** 고민을 끝낸다. 펫은 쉼 모습으로 돌아간다. */
+    /** 고민을 끝낸다. 창을 띄우기 전이면 띄우지 않는다(D-122 C1). 펫은 쉼 모습으로 돌아간다. */
     private void stopThink() {
         if (think != null) {
             think = null;
@@ -198,7 +207,12 @@ public final class ScheduleScreen extends JPanel {
         }
     }
 
-    /** 고민 하나. THINK가 지나면 쉼 모습으로 돌아가며 창을 띄운다. 멈춘 고민은 다음 틱에 빠진다. */
+    private boolean seenNow() {
+        return shown.getAsBoolean() && isShowing()
+                && !(SwingUtilities.getWindowAncestor(this) instanceof Frame f && (f.getExtendedState() & Frame.ICONIFIED) != 0);
+    }
+
+    /** 고민 하나. 일정관리가 안 보이면 멈추고, THINK가 지나면 쉼 모습으로 돌아가며 창을 띄운다. 멈춘 고민은 다음 틱에 빠진다. */
     private final class Think implements Motion.Anim {
         private final Runnable show;
         private final long from = motion.now();
@@ -210,6 +224,10 @@ public final class ScheduleScreen extends JPanel {
         @Override
         public boolean step(long now) {
             if (think != this) {
+                return false;
+            }
+            if (!seen.getAsBoolean()) {
+                stopThink();
                 return false;
             }
             double ms = (now - from) / 1e6;
@@ -286,6 +304,7 @@ public final class ScheduleScreen extends JPanel {
 
     /** 보이는 주를 newStart로 옮기고 다시 그린다. 다음 refresh가 처음 보이는 자리로 내린다(D-89). */
     public void move(LocalDate newStart) {
+        stopThink(); // D-122: 고민 중에 보이는 주가 바뀌면 멈춘다.
         start = newStart;
         showHint = true;
         table.note.close();
