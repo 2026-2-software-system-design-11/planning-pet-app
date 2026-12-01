@@ -505,4 +505,3 @@ class UiTest {
         assertEquals(0, img.getRGB(100, 20));
     }
 }
-
