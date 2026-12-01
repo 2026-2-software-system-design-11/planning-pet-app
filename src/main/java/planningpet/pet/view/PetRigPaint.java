@@ -79,14 +79,21 @@ final class PetRigPaint {
             }
             Graphics2D pg = (Graphics2D) g.create();
             pg.transform(world.get(p.id()));
-            BufferedImage art = rig.art(p, Math.sqrt(Math.abs(pg.getTransform().getDeterminant())));
-            pg.translate(p.x(), p.y());
-            pg.scale(p.w() / art.getWidth(), p.h() / art.getHeight());
-            pg.drawImage(art, 0, 0, null);
+            draw(pg, rig, p);
             pg.dispose();
         }
         layers.subList(next, layers.size()).forEach(l -> layer(g, l, world));
         g.dispose();
+    }
+
+    /** 그림 p를 캔버스 좌표의 자리에 그린다. g의 변환으로 캔버스 한 칸이 차지하는 화면 픽셀에 맞는 사본을 쓴다(6절 "메모리"). */
+    static void draw(Graphics2D g, PetRig rig, PetRig.Part p) {
+        AffineTransform at = g.getTransform();
+        BufferedImage art = rig.art(p, Math.sqrt(Math.abs(at.getDeterminant())));
+        g.translate(p.x(), p.y());
+        g.scale(p.w() / art.getWidth(), p.h() / art.getHeight());
+        g.drawImage(art, 0, 0, null);
+        g.setTransform(at);
     }
 
     private static void layer(Graphics2D g, Layer l, Map<String, AffineTransform> world) {
