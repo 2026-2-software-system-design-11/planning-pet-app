@@ -24,9 +24,10 @@ import kochrono.WeekStart;
 public final class ScheduleParser {
     // D-119 Q11: 때 말만으로는 시각을 읽지 않는다. ko-chrono-java가 관례로 시각을 주는 말이다.
     private static final Pattern WORD_TIME = Pattern.compile("(?:^|\\s)(?:오전|오후|아침|점심|저녁|밤|낮|퇴근)$");
-    // D-119 Q17: 32번 minutes가 읽는 걸리는 시간 말.
+    // D-119 Q17: 32번 minutes가 읽는 걸리는 시간 말. "3시 7분"의 "7분"은 시각이라 뺀다.
     private static final Pattern LENGTH = Pattern.compile(
-            "(?<![\\S])(?:\\d{1,3}(?:\\.\\d{1,3})?\\s*시간(?:\\s*(?:반|\\d{1,3}\\s*분))?|\\d{1,4}\\s*분|반\\s*시간)(?![\\S])");
+            "(?<![\\S])(?<!시\\s)(?:\\d{1,3}(?:\\.\\d{1,3})?\\s*시간(?:\\s*(?:반|\\d{1,3}\\s*분))?|\\d{1,4}\\s*분|반\\s*시간)(?:\\s*동안)?"
+                    + "(?![\\S])(?!\\s*(?:뒤|후|전)(?![\\S]))");
     // 날짜 말 바로 뒤에 붙은 조사는 함께 뺀다(ko-chrono-java parseEvent와 같은 목록).
     private static final Pattern PARTICLE = Pattern.compile("^(?:에는|에도|에|엔|은|는|도|까지는|까지|부터|쯤|께|경)(?=[\\s,.!?]|$)");
 
@@ -38,8 +39,16 @@ public final class ScheduleParser {
         Parsed none = new Parsed(text, null, null, null, null, null);
         ParseOptions options = ParseOptions.defaults().withReferenceDate(now.atZone(ZoneOffset.UTC))
                 .withWeekStart(weekStart == DayOfWeek.SUNDAY ? WeekStart.SUNDAY : WeekStart.MONDAY);
+        // D-119 Q17: 걸리는 시간 말("1.5시간")을 날짜로 읽지 않게 먼저 빈칸으로 가린다. 자리는 그대로라 index가 맞다.
+        Matcher length = LENGTH.matcher(text);
+        String seen = text;
+        if (length.find()) {
+            int at = length.start();
+            int to = length.end();
+            seen = length.find() ? text : text.substring(0, at) + " ".repeat(to - at) + text.substring(to);
+        }
         List<ParseResult> found = new ArrayList<>();
-        for (ParseResult r : KoChrono.parseAll(text, options)) {
+        for (ParseResult r : KoChrono.parseAll(seen, options)) {
             // D-119 Q16: 날짜 말 바로 뒤에 조사가 아닌 글자가 붙으면("오늘의 일기", "3월호") 낱말의 일부라 읽지 않는다.
             int end = r.index() + r.text().length();
             if (end < text.length() && text.charAt(end) >= '가' && text.charAt(end) <= '힣'
@@ -101,14 +110,14 @@ public final class ScheduleParser {
         return withLength(new Parsed(text, null, null, null, null, null), text);
     }
 
-    /** D-119 Q17: 제목에 걸리는 시간 말이 하나 있으면 32번 minutes로 읽고 뺀다. 둘 이상이면 읽지 않는다. */
+    /** D-119 Q17: 제목에 걸리는 시간 말이 하나 있으면 32번 minutes로 읽고 뒤의 "동안"과 함께 뺀다. 둘 이상이면 읽지 않는다. */
     private static Parsed withLength(Parsed p, String text) {
         Matcher m = LENGTH.matcher(p.title());
         if (m.find()) {
             int at = m.start();
             String token = m.group();
             if (!m.find()) {
-                p = new Parsed(cut(p.title(), at, at + token.length()), p.date(), p.start(), Typed.minutes(token).value(),
+                p = new Parsed(cut(p.title(), at, at + token.length()), p.date(), p.start(), Typed.minutes(token.replaceFirst("\\s*동안$", "")).value(),
                         p.dueDate(), p.repeat());
             }
         }

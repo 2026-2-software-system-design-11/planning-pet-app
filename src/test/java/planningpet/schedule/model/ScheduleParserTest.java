@@ -140,4 +140,10 @@ class ScheduleParserTest {
             assertEquals(new Parsed(title, null, null, null, null, null), ScheduleParser.parse(title, NOW, DayOfWeek.MONDAY), title);
         }
     }
+
+    @Test
+    void T_PARSE_19_decimalHoursAndDuring() {
+        check("통계 과제 1.5시간", "2026-11-20 null 90 통계 과제", "2시간 동안 회의", "2026-11-20 null 120 회의",
+                "2시간 뒤 전화", "2026-11-14 17:25 30 전화");
+    }
 }
