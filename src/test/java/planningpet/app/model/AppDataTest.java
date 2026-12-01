@@ -48,6 +48,7 @@ class AppDataTest {
         assertFalse(data.isTrayNoticeShown());
         assertFalse(data.isCalendarFixed());
         assertFalse(data.isListClickTime());
+        assertFalse(data.isReduceMotion());
         assertEquals(DayOfWeek.MONDAY, data.getWeekStart());
     }
 

@@ -38,6 +38,7 @@ public final class AppData {
     private boolean trayNoticeShown;
     private boolean calendarFixed;
     private boolean listClickTime;
+    private boolean reduceMotion;
     private final Set<String> sampleIds = new LinkedHashSet<>();
     private final Map<String, SampleLook> sampleLooks = new LinkedHashMap<>();
     private DayOfWeek weekStart = DayOfWeek.MONDAY;
@@ -83,6 +84,7 @@ public final class AppData {
     public boolean isTrayNoticeShown() { return trayNoticeShown; }
     public boolean isCalendarFixed() { return calendarFixed; }
     public boolean isListClickTime() { return listClickTime; }
+    public boolean isReduceMotion() { return reduceMotion; }
     public Set<String> getSampleIds() { return Collections.unmodifiableSet(sampleIds); }
     public Map<String, SampleLook> getSampleLooks() { return Collections.unmodifiableMap(sampleLooks); }
     public DayOfWeek getWeekStart() { return weekStart; }
@@ -103,6 +105,7 @@ public final class AppData {
     public void setTrayNoticeShown(boolean shown) { trayNoticeShown = shown; }
     public void setCalendarFixed(boolean on) { calendarFixed = on; }
     public void setListClickTime(boolean on) { listClickTime = on; }
+    public void setReduceMotion(boolean on) { reduceMotion = on; }
     public void setSamples(Set<String> ids, Map<String, SampleLook> looks) {
         replace(sampleIds, ids);
         sampleLooks.clear();
@@ -169,6 +172,7 @@ public final class AppData {
         trayNoticeShown = from.trayNoticeShown;
         calendarFixed = from.calendarFixed;
         listClickTime = from.listClickTime;
+        reduceMotion = from.reduceMotion;
         setSamples(from.sampleIds, from.sampleLooks);
         weekStart = from.weekStart;
     }

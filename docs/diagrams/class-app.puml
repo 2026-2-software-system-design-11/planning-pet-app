@@ -68,6 +68,7 @@ package planningpet.app.model {
     - trayNoticeShown : boolean
     - calendarFixed : boolean
     - listClickTime : boolean
+    - reduceMotion : boolean
     - sampleIds : Set<String>
     - sampleLooks : Map<String, SampleLook>
     - weekStart : DayOfWeek

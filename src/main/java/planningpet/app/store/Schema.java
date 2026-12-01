@@ -14,8 +14,12 @@ public final class Schema {
         void apply(Connection db) throws SQLException;
     }
 
-    /** 옮기는 단계들. STEPS.get(n - 1)이 형식 n 파일을 n + 1로 옮긴다. 형식이 1뿐이라 비었다. */
-    static final List<Step> STEPS = List.of();
+    /** 옮기는 단계들. STEPS.get(n - 1)이 형식 n 파일을 n + 1로 옮긴다. 1에서 2는 app 표에 reduce_motion(처음 값 0, D-122)을 더한다. */
+    static final List<Step> STEPS = List.of(db -> {
+        try (Statement s = db.createStatement()) {
+            s.execute("ALTER TABLE app ADD COLUMN reduce_motion DEFAULT 0");
+        }
+    });
 
     /** 파일의 PRAGMA user_version에 적는 형식 번호. 1부터 세고 옮기는 단계마다 하나 늘어난다. */
     public static final int VERSION = 1 + STEPS.size();
@@ -41,7 +45,7 @@ public final class Schema {
     static final List<Table> TABLES = List.of(
             new Table("app", 0, List.of("points", "reward_count_day", "reward_count", "attendance_day",
                     "last_open_day", "streak", "active_kind", "tray_notice_shown", "calendar_fixed", "list_click_time",
-                    "week_start", "next_seq")),
+                    "week_start", "next_seq", "reduce_motion")),
             new Table("task", 1, List.of("id", "seq", "kind", "title", "date", "start_time", "duration_minutes", "memo",
                     "next_day", "category", "series_id", "repeat", "due_date", "start_day", "done", "done_day",
                     "reward_points", "reward_exp", "reward_day", "reward_pet", "deleted")),

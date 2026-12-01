@@ -37,7 +37,7 @@ public final class SqliteDataStore implements DataStore {
         this(folder, clock, Schema.STEPS);
     }
 
-    /** 옮기는 단계를 바꿔 끼운다. 형식이 1뿐인 동안 검사가 형식 2를 흉내 내 옮기기를 검사한다(T-STORE-7). */
+    /** 옮기는 단계를 바꿔 끼운다. 검사가 옮기다 실패하는 단계를 넣는다(E-STORE-11). */
     SqliteDataStore(Path folder, Clock clock, List<Schema.Step> steps) {
         this.folder = folder;
         this.clock = clock;
