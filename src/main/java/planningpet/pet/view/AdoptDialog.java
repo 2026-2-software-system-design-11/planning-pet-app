@@ -64,6 +64,11 @@ public final class AdoptDialog {
     final Stage stage;
 
     public AdoptDialog(PetKind kind) {
+        this(kind, false);
+    }
+
+    /** still이면 움직임 줄이기(D-122)라 펫이 튀지도 숨쉬지도 않는다. */
+    public AdoptDialog(PetKind kind, boolean still) {
         this.kind = kind;
         panel.setLayout(new BorderLayout());
         head = new Head(kind.label() + " 데려오기");
@@ -73,7 +78,7 @@ public final class AdoptDialog {
         body.setOpaque(false);
         body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
         body.setBorder(BorderFactory.createEmptyBorder(6, 22, 22, 22));
-        stage = new Stage(kind);
+        stage = new Stage(kind, still);
         body.add(stage);
         body.add(Box.createVerticalStrut(6));
         ask = new JLabel(kind.label() + "를 데려올까요?", SwingConstants.CENTER);
@@ -269,9 +274,12 @@ public final class AdoptDialog {
         double since = 99;
         /** 화면에 붙어 있는 동안 40밀리초마다 펫을 움직이는 시계. 처음 붙일 때 만든다. */
         Timer clock;
+        /** 움직임 줄이기(D-122)이면 시계를 만들지 않아 처음 그림(시각 0, 튀지 않음)에 머문다. */
+        final boolean still;
 
-        Stage(PetKind kind) {
+        Stage(PetKind kind, boolean still) {
             this.kind = kind;
+            this.still = still;
             this.wear = new PetState(kind, "").getWear().values();
             setAlignmentX(0.5f);
             // 높이는 더 큰 고양이 앉기 그림(0.88)에 맞춰 강아지 창과 고양이 창의 크기가 같다. 위 18은 강조선, 아래 6은 그림자 자리다.
@@ -282,6 +290,9 @@ public final class AdoptDialog {
         @Override
         public void addNotify() {
             super.addNotify();
+            if (still) {
+                return;
+            }
             if (clock == null) {
                 clock = new Timer(40, e -> {
                     if (isShowing()) {

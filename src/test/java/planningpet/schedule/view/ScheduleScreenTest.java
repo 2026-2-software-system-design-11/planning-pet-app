@@ -11,6 +11,7 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Insets;
+import java.awt.Rectangle;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
@@ -39,6 +40,8 @@ import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
 import planningpet.common.view.Card;
+import planningpet.common.view.Input;
+import planningpet.common.view.Motion;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.reward.controller.RewardController;
@@ -349,6 +352,29 @@ class ScheduleScreenTest {
         assertTrue(petHas(straw));
         data.activePet().setWear(Map.of());
         assertFalse(petHas(straw), "벗기면 모자가 없다");
+    }
+
+    /** #721 BR-1, BR-2: 오른쪽 아래 펫이 앱의 Motion 시계 t로 숨쉬고, 보일 때만 그 칸을 다시 그린다. */
+    @Test
+    void br1PetSpotBreathes() {
+        open();
+        long[] now = {0};
+        Motion m = new Motion(() -> now[0], false);
+        assertEquals(0.0, screen.pet.breath.t());
+        screen.motion(m);
+        boolean[] shown = {true};
+        screen.pet.breath.use(m, () -> shown[0]);
+        try (Input.Dirty d = Input.dirty()) {
+            now[0] = 1_300_000_000L;
+            m.tick();
+            assertEquals(1.3, screen.pet.breath.t(), 1e-9);
+            assertEquals(List.of(new Rectangle(screen.pet.getSize())), d.where());
+            shown[0] = false;
+            m.seen();
+            now[0] = 2_000_000_000L;
+            m.tick();
+            assertEquals(List.of(0, 1), List.of(m.delay(), d.where().size()));
+        }
     }
 
     /** 06 19번 T-TT-9의 화면 몫: 자동 배치가 09:00에 놓은 A, B를 보이면 맨 위 08:00과 진하게, 2초 뒤 보통이다. 놓인 일이 없으면 그대로다. */

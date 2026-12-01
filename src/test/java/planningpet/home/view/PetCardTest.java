@@ -2,8 +2,6 @@ package planningpet.home.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Color;
@@ -22,9 +20,10 @@ import java.util.Arrays;
 import java.util.List;
 import javax.swing.JComponent;
 import javax.swing.RepaintManager;
-import javax.swing.Timer;
 import org.junit.jupiter.api.Test;
 import planningpet.app.model.AppData;
+import planningpet.common.view.Input;
+import planningpet.common.view.Motion;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.pet.model.Bubble;
@@ -95,28 +94,31 @@ class PetCardTest {
         }
     }
 
-    /** 창 없이 그리면 시각 0이다(E-PCARD-1). 시계는 처음 붙일 때 만든 40밀리초 시계이고 떼면 멈춘다. */
+    /**
+     * 창 없이 그리면 시각 0이다(E-PCARD-1). 앱의 Motion 시계를 받으면 그 시각으로 그리고, 보이는 동안만 아바타 칸을 다시 그린다
+     * (#721 BR-1, BR-2, 공용 시계로 옮김).
+     */
     @Test
     void ePcard4Clock() throws IOException {
         PetCard c = card(data(PetKind.CAT, 0), new Bubble());
-        assertNull(c.clock);
-        c.addNotify();
-        try {
-            Timer clock = c.clock;
-            assertTrue(clock.isRunning() && clock.isRepeats());
-            assertEquals(40, clock.getDelay());
-            for (double t : new double[] {1.3, 1e6}) {
-                c.tick(c.start + (long) (t * 1e9));
-                assertEquals(t, c.t);
-                assertCovered("time-" + t, c, 360, 240);
-            }
-            c.removeNotify();
-            assertFalse(clock.isRunning());
-            c.addNotify();
-            assertSame(clock, c.clock);
-            assertTrue(clock.isRunning());
-        } finally {
-            c.removeNotify();
+        long[] now = {0};
+        Motion m = new Motion(() -> now[0], false);
+        assertEquals(0.0, c.breath.t());
+        c.motion(m);
+        boolean[] shown = {true};
+        c.breath.use(m, () -> shown[0]);
+        for (double t : new double[] {1.3, 1e6}) {
+            now[0] = (long) (t * 1e9);
+            assertEquals(t, c.breath.t());
+            assertCovered("time-" + t, c, 360, 240);
+        }
+        try (Input.Dirty d = Input.dirty()) {
+            m.tick();
+            Rectangle tile = PetCardArt.avatarRect(new Rectangle(1, 1, 358, 236));
+            assertEquals(List.of(new Rectangle(tile.x, tile.y, tile.width + 2, tile.height + 2)), d.where());
+            shown[0] = false;
+            m.seen();
+            assertEquals(0, m.delay());
         }
     }
 

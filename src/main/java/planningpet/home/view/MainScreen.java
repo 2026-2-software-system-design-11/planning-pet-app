@@ -25,6 +25,7 @@ import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.common.view.Card;
 import planningpet.common.view.Icons;
+import planningpet.common.view.Motion;
 import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.RoundField;
 import planningpet.common.view.Theme;
@@ -144,6 +145,11 @@ public final class MainScreen extends JPanel {
         add(pet);
         add(calendarCard);
         add(list);
+    }
+
+    /** 펫 카드가 앱의 Motion 시계로 숨쉰다(design-system.md 11절). */
+    public void motion(Motion m) {
+        pet.motion(m);
     }
 
     /** Cmd/Ctrl+K 단축키: 빠른 추가 칸으로 바로 포커스. */

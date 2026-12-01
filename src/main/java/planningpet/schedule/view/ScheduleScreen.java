@@ -8,6 +8,7 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridLayout;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -26,8 +27,10 @@ import javax.swing.SwingConstants;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.common.model.Rules;
+import planningpet.common.view.Breath;
 import planningpet.common.view.Card;
 import planningpet.common.view.Icons;
+import planningpet.common.view.Motion;
 import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
@@ -157,6 +160,11 @@ public final class ScheduleScreen extends JPanel {
         petCorner.add(pet, BorderLayout.CENTER);
         side.add(petCorner, BorderLayout.SOUTH);
         add(side, BorderLayout.EAST);
+    }
+
+    /** 오른쪽 아래 펫이 앱의 Motion 시계로 숨쉰다(design-system.md 11절). */
+    public void motion(Motion m) {
+        pet.breath.use(m);
     }
 
     /** 보이는 주의 첫날. */
@@ -302,6 +310,8 @@ public final class ScheduleScreen extends JPanel {
     /** 말풍선 아래 펫(프로토타입 PetView): 고른 펫을 저장된 자세와 장신구, 모습 단계 크기(D-50)로 80x60 칸 가운데에 앉힌다. */
     static final class PetSpot extends JComponent {
         private final AppData data;
+        /** 숨쉬기(design-system.md 11절). 칸이 80x60으로 작아 칸 전체를 다시 그린다. */
+        final Breath breath = new Breath(this, () -> new Rectangle(0, 0, getWidth(), getHeight()));
 
         PetSpot(AppData data) {
             this.data = data;
@@ -314,7 +324,7 @@ public final class ScheduleScreen extends JPanel {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             PetState p = data.activePet();
             double box = (Math.min(getWidth(), getHeight()) - 8) * PetArt.stageScale(Level.of(p.getExp()).getStage());
-            PetArt.drawAt(g, p.getKind(), p.getPose(), p.getWear().values(), 0, 99, getWidth() / 2,
+            PetArt.drawAt(g, p.getKind(), p.getPose(), p.getWear().values(), breath.t(), 99, getWidth() / 2,
                     getHeight() - 4, box);
             g.dispose();
         }

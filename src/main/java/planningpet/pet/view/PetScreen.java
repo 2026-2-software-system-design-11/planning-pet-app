@@ -26,10 +26,12 @@ import javax.swing.JPanel;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.common.view.Bar;
+import planningpet.common.view.Breath;
 import planningpet.common.view.Card;
 import planningpet.common.view.CircleButton;
 import planningpet.common.view.Icons;
 import planningpet.common.view.Images;
+import planningpet.common.view.Motion;
 import planningpet.common.view.Pill;
 import planningpet.common.view.StatCard;
 import planningpet.common.view.Theme;
@@ -85,6 +87,11 @@ public final class PetScreen extends JPanel {
     /** 흰 카드(모서리 14) 안 초상 104와 발자국, 이름, 작은 종류, 레벨, 경험치 글과 막대(05 나의 방, 06 10번). */
     final Card whoCard = new Card(new BorderLayout(), 14);
     final JComponent portrait = portrait();
+    /** 앱의 움직임 시계. 넘기지 않았으면 null이다. */
+    private Motion motion;
+    /** 초상의 숨쉬기(design-system.md 11절). 다시 그리는 곳은 펫 둘레다. */
+    final Breath portraitBreath = new Breath(portrait, () -> Breath.around(portrait.getWidth() / 2.0, portrait.getHeight() - 4,
+            Math.min(portrait.getWidth(), portrait.getHeight() - 4)));
     final JLabel name = new JLabel();
     /** 줄이기 전 이름. */
     private String fullName = "";
@@ -156,7 +163,14 @@ public final class PetScreen extends JPanel {
         refresh();
     }
 
-    /** 고른 펫의 초상: 저장된 자세, 장신구, 단계로 그린다(프로토타입 Pet.drawAt, 시각 0). */
+    /** 방의 펫과 초상이 앱의 Motion 시계로 숨쉰다(design-system.md 11절). 데려오기 창은 움직임 줄이기를 따른다. */
+    public void motion(Motion m) {
+        motion = m;
+        room.motion(m);
+        portraitBreath.use(m);
+    }
+
+    /** 고른 펫의 초상: 저장된 자세, 장신구, 단계로 숨쉬며 그린다(프로토타입 Pet.drawAt은 시각 0). */
     private JComponent portrait() {
         JComponent v = new JComponent() {
             @Override
@@ -167,7 +181,7 @@ public final class PetScreen extends JPanel {
                 PetState p = data.activePet();
                 int size = Math.min(getWidth(), getHeight() - 4);
                 CharacterScreen.drawStage(g, p.getKind(), p.getPose(), p.getWear(), Level.of(p.getExp()).getStage(),
-                        getWidth() / 2, getHeight() - 4, size);
+                        getWidth() / 2, getHeight() - 4, size, portraitBreath.t());
                 g.dispose();
             }
         };
@@ -354,7 +368,7 @@ public final class PetScreen extends JPanel {
         if (kind == null) {
             return;
         }
-        AdoptDialog d = new AdoptDialog(kind);
+        AdoptDialog d = new AdoptDialog(kind, motion != null && motion.reduced());
         JOptionPane pane;
         do {
             pane = d.pane();
