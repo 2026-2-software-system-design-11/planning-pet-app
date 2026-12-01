@@ -73,7 +73,7 @@ public final class ScheduleParser {
         }
         ParseResult r = found.get(0);
         String said = r.text();
-        int from = said.indexOf("부터");
+        int from = said.indexOf("부터") > 0 ? said.indexOf("부터") : said.indexOf('~');
         LocalDate date = r.date().toLocalDate();
         Integer start = null;
         Integer minutes = null;
@@ -82,10 +82,11 @@ public final class ScheduleParser {
         if (r.recurrence() != null && repeat == null) {
             return none;
         }
-        if (r.end() != null && r.hasTime() && from > 0 && r.end().toLocalDate().equals(date)) {
-            // D-119 Q7: 같은 날의 시각 구간은 시작과 걸리는 시간이다. 두 끝이 시각뿐이면 고른 날이다(Q1).
+        // D-119 Q7: 앱 하루(다음 날 04:00까지, D-77) 안의 시각 구간은 시작과 걸리는 시간이다. 두 끝이 시각뿐이면 고른 날이다(Q1).
+        if (r.end() != null && r.hasTime() && from > 0 && r.end().isAfter(r.date())
+                && !r.end().toLocalDateTime().isAfter(date.plusDays(1).atTime(4, 0))) {
             String head = said.substring(0, from);
-            String tail = said.substring(from + 2).replaceFirst("까지$", "");
+            String tail = said.substring(from + (said.charAt(from) == '~' ? 1 : 2)).replaceFirst("까지$", "");
             boolean bare = clockOnly(head, now) != null && clockOnly(tail, now) != null;
             date = bare ? null : date;
             start = bare ? clockOnly(head, now) : clock(head, r, now);
