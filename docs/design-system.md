@@ -26,17 +26,17 @@
 | `MINT_SOFT` | `#DCECE3` | 눌림 상태, 할 일 블록 바탕, 선택 하이라이트 |
 | `MINT_PALE` | `#EFF6F1` | 호버 바탕, 펫 레벨 배지, 시각 정하기 버튼 |
 | `MINT_LINE` | `#B7D5C4` | 호버 테두리, 할 일 블록 테두리 |
-| `SIDE` | 흰색, 알파 175 | 사이드바(바탕이 비친다) |
-| `PANEL` | 흰색, 알파 165 | 본문 판 |
-| `BG_TOP`, `BG_BOTTOM` | `#CDEEF5`, `#B9E8EC` | 창 바탕 그라데이션 |
-| `BG` | `#F0F9FA` | 대화상자 안 패널 바탕 |
-| `CARD_TOP`, `CARD_BOTTOM` | `#FFFFFF`, `#FAFDFE` | 카드 바탕(세로 그라데이션) |
-| `CARD_EDGE` | `#E2F0F4` | 카드와 흰 버튼의 가장자리(거의 보이지 않는 선) |
-| `CARD_LINE` | `#C2E5F0` | 고정 일정 블록 테두리, 목록의 "고정" 표시 |
+| `SIDE` | `#FFFDF8`, 알파 255 | 사이드바 바탕 |
+| `PANEL` | `#F7F4EE`, 알파 255 | 본문 워크스페이스 판 |
+| `BG_TOP`, `BG_BOTTOM` | `#EFECE4`, `#E8E3D9` | 창 외곽 바탕 그라데이션 |
+| `BG` | `#F7F4EE` | 대화상자 안 패널 바탕 |
+| `CARD_TOP`, `CARD_BOTTOM` | `#FFFDF9`, `#FCF9F2` | 카드 바탕(따뜻한 아이보리 종이) |
+| `CARD_EDGE` | `#E6E0D5` | 카드·버튼·구분선의 1px 경계선 |
+| `CARD_LINE` | `#D5CEC2` | 입력칸·고정 일정 블록 테두리 |
 | `CARD_SHADOW` | `#6FA9B8`, 알파 26 | 카드, 버튼, 말풍선의 그림자(세 겹으로 쌓아 아래로 퍼진다) |
-| `TRACK` | `#D7E9EF` | 진행 막대 바탕, 고정 일정 블록 |
-| `DAY` | `#F2F9FD` | 달력 날짜 칸 |
-| `DAY_SELECTED` | `#8FE0CA` | 일정관리 시간표 머리의 오늘 |
+| `TRACK` | `#E6E0D5` | 진행 막대 바탕, 고정 일정 블록 |
+| `DAY` | `#F3EFE7` | 달력 호버, 시간표 오늘 열 바탕, 끝낸 블록 |
+| `DAY_SELECTED` | `#DCECE3` | 일정관리 시간표 머리의 오늘 |
 | `DAY_TODAY` | `#C2F0E0` | 홈 달력의 오늘(둥근 네모 채움) |
 | `SUNDAY`, `SATURDAY` | `#E55C64`, `#4C82DA` | 일요일, 토요일 글자. `SUNDAY`는 오류 글자에도 쓴다 |
 | `TASK_TEXT` | `#28977F` | 달력 칸 안의 일의 수(끝내지 않은 일이 있는 날, D-86). 모두 끝낸 날은 `INK_DIM` |

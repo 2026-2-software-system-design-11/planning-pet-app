@@ -31,23 +31,23 @@ public final class Theme {
     /** 고른 메뉴의 알약 바탕. */
     public static final Color NAV_PILL = new Color(0xE9F2EC);
     public static final Color MINT_LINE = new Color(0xB7D5C4);
-    /** 사이드바 카드. 바탕이 비치는 흰색. */
-    public static final Color SIDE = new Color(255, 255, 255, 175);
-    /** 본문 판. 사이드바 옆의 큰 밝은 판이고 화면의 카드가 이 위에 놓인다. */
-    public static final Color PANEL = new Color(255, 255, 255, 165);
-    public static final Color BG = new Color(0xF0F9FA);
+    /** 사이드바 카드. 따뜻한 아이보리 페이퍼. */
+    public static final Color SIDE = new Color(0xFF, 0xFD, 0xF8, 255);
+    /** 본문 판. 눈이 편안한 웜 린넨 바탕. */
+    public static final Color PANEL = new Color(0xF7, 0xF4, 0xEE, 255);
+    public static final Color BG = new Color(0xF7F4EE);
     /** 창 바탕 그라데이션의 위와 아래. */
-    public static final Color BG_TOP = new Color(0xCDEEF5);
-    public static final Color BG_BOTTOM = new Color(0xB9E8EC);
-    public static final Color CARD_TOP = Color.WHITE;
-    public static final Color CARD_BOTTOM = new Color(0xFAFDFE);
-    public static final Color CARD_LINE = new Color(0xC2E5F0);
-    /** 카드 가장자리. 거의 보이지 않는 선이다. */
-    public static final Color CARD_EDGE = new Color(0xE2F0F4);
+    public static final Color BG_TOP = new Color(0xEFECE4);
+    public static final Color BG_BOTTOM = new Color(0xE8E3D9);
+    public static final Color CARD_TOP = new Color(0xFFFDF9);
+    public static final Color CARD_BOTTOM = new Color(0xFCF9F2);
+    public static final Color CARD_LINE = new Color(0xD5CEC2);
+    /** 카드 가장자리. 1px 따뜻한 종이 경계선. */
+    public static final Color CARD_EDGE = new Color(0xE6E0D5);
     public static final Color CARD_SHADOW = new Color(0x6F, 0xA9, 0xB8, 26);
-    public static final Color TRACK = new Color(0xD7E9EF);
-    public static final Color DAY = new Color(0xF2F9FD);
-    public static final Color DAY_SELECTED = new Color(0x8FE0CA);
+    public static final Color TRACK = new Color(0xE6E0D5);
+    public static final Color DAY = new Color(0xF3EFE7);
+    public static final Color DAY_SELECTED = new Color(0xDCECE3);
     public static final Color SUNDAY = new Color(0xE55C64);
     public static final Color SATURDAY = new Color(0x4C82DA);
     public static final Color TASK_TEXT = new Color(0x28977F);
