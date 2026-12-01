@@ -211,12 +211,16 @@ public final class Main {
                 // 07 seq-uc01: 첫 실행은 빈 AppData이고 고르기 창과 메인 창이 controller 하나를 같이 쓴다(docs/porting/main.md).
                 AppData data = new AppData(clock);
                 AppController app = new AppController(data, store, shell::saveFailed);
+                // 고르기 창도 앱의 Motion(처음 값 꺼짐)으로 누름이 움직이고 메인 창이 이어 쓴다(motion-spec.md 9.2절, #720).
+                Motion motion = Motion.swing(false);
+                Press.use(motion);
                 PickDialog pick = new PickDialog();
                 // 고르기 창을 마친 사람에게는 메인 창을 띄운다(docs/porting/tray.md).
-                pick.onStart(new PetController(data, app), data, () -> open(data, app, folder, clock, shell, false));
+                pick.onStart(new PetController(data, app), data, () -> open(data, app, folder, clock, shell, false, motion));
                 shell.pick(pick, () -> shell.exit(0)); // 프로토타입 Main처럼 0으로 끝낸다. 저장한 것이 없다.
             }
-            case LOADED -> open(result.data(), new AppController(result.data(), store, shell::saveFailed), folder, clock, shell, autostart);
+            case LOADED -> open(result.data(), new AppController(result.data(), store, shell::saveFailed), folder, clock, shell, autostart,
+                    Motion.swing(result.data().isReduceMotion()));
         }
     }
 
@@ -224,8 +228,8 @@ public final class Main {
      * 메인 창과 30초 타이머. 차례는 프로토타입 create와 main과 같다. 화면의 refresh는 Theme.clear보다 먼저 건다(home.md S3ac,
      * settings.md S10b). 설정은 이 컴퓨터의 운영체제 등록을 읽는다. 트레이를 먼저 달아야 창 닫기가 트레이 지원을 안다.
      */
-    private static void open(AppData data, AppController app, Path folder, Clock clock, Shell shell, boolean autostart) {
-        AppWindow window = new AppWindow(data, app, Motion.swing(data.isReduceMotion())); // 움직임 시계는 앱에 하나(D-122)
+    private static void open(AppData data, AppController app, Path folder, Clock clock, Shell shell, boolean autostart, Motion motion) {
+        AppWindow window = new AppWindow(data, app, motion); // 움직임 시계는 앱에 하나(D-122)
         Press.use(window.motion()); // 누름 반응(#720)도 같은 시계를 쓴다
         RewardController reward = new RewardController(data, app);
         MainScreen home = new MainScreen(data, app, new HomeController(data, app), reward);

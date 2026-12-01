@@ -3,6 +3,7 @@ package planningpet.app;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.schedule.model.Tasks.d;
@@ -61,6 +62,7 @@ import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.RoundField;
 import planningpet.common.view.Snap;
 import planningpet.common.view.StatCard;
+import planningpet.common.view.Motion;
 import planningpet.common.view.Press;
 import planningpet.common.view.Theme;
 import planningpet.home.view.MainScreen;
@@ -937,5 +939,15 @@ class MainStartTest {
         assertTrue(card.endsWith(", '과제' 넣었구나! 오늘 남은 일 1개야."), card);
         assertEquals(List.of("과제", d(16), 30, "", "저장"), List.of(made.getTitle(), made.getDate(), made.getDurationMinutes(),
                 quick.getText(), calls.get(calls.size() - 1)));
+    }
+
+    /** 첫 실행 고르기 창도 앱의 Motion(움직임 줄이기 꺼짐)으로 누름이 움직이고 메인 창이 그 Motion 하나를 이어 쓴다(motion-spec 9.2절, QA D2). */
+    @Test
+    void firstRunPickUsesTheAppMotion() {
+        run();
+        Motion first = Press.motion();
+        assertFalse(first.reduced());
+        pick.examples.doClick();
+        assertSame(first, Press.motion());
     }
 }
