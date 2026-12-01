@@ -26,6 +26,7 @@ import javax.swing.Timer;
 import planningpet.app.model.AppData;
 import planningpet.common.view.Bar;
 import planningpet.common.view.Card;
+import planningpet.common.view.Press;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.pet.model.Bubble;
@@ -61,6 +62,7 @@ public final class PetCard extends JComponent {
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         setToolTipText("");
         getAccessibleContext().setAccessibleName("펫 카드. 누르면 캐릭터 창이 열려요");
+        Press.watchMouse(this);
         addMouseListener(new MouseAdapter() {
             @Override
             public void mouseEntered(MouseEvent e) {
@@ -238,6 +240,16 @@ public final class PetCard extends JComponent {
 
     String bubbleText() {
         return bubble.getLine() == null ? "" : bubble.getLine();
+    }
+
+    /** 눌리는 동안 경험치 막대까지 카드 전체가 준다(design-system.md 11절). 장면은 계속 숨쉰다. */
+    @Override
+    public void paint(Graphics graphics) {
+        Graphics2D g = (Graphics2D) graphics.create();
+        Rectangle f = frame();
+        Press.of(this).apply(g, f.x, f.y, f.width, f.height);
+        super.paint(g);
+        g.dispose();
     }
 
     @Override

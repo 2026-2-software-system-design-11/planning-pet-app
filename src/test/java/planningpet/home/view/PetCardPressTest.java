@@ -210,6 +210,7 @@ class PetCardPressTest {
         } finally {
             RepaintManager.setCurrentManager(before);
         }
-        assertEquals(Collections.nCopies(6, "true 0,0,360,240"), asked);
+        // 누름과 뗌은 누름 반응(#720, design-system.md 11절)이 한 번씩 더 청한다. 같은 영역이라 한 번에 그려진다.
+        assertEquals(Collections.nCopies(8, "true 0,0,360,240"), asked);
     }
 }

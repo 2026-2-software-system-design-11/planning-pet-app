@@ -3,9 +3,12 @@ package planningpet.common.view;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Graphics2D;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.util.function.Predicate;
 import javax.swing.AbstractButton;
 import javax.swing.JComponent;
+import javax.swing.SwingUtilities;
 
 /**
  * 누를 수 있는 부품 하나의 눌림 진행값 p(0은 쉼, 1은 다 눌림, design-system.md 11절, D-122). 눌림이 시작되면 지금 값에서 1로 PRESS_IN,
@@ -69,6 +72,32 @@ public final class Press implements Motion.Anim {
         if (!p.watched) {
             p.watched = true;
             b.addChangeListener(e -> p.set(b.getModel().isPressed() && b.getModel().isArmed() && b.isEnabled()));
+        }
+        return p;
+    }
+
+    /** 손수 마우스를 받는 부품(달력 칸, 목록 줄, 홈 펫 카드). 왼쪽 단추를 누를 때 시작, 뗄 때나 밖으로 나갈 때 끝이다. more도 c로 듣는다. */
+    public static Press watchMouse(JComponent c, JComponent... more) {
+        Press p = of(c);
+        MouseAdapter m = new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                p.set(SwingUtilities.isLeftMouseButton(e) && c.isEnabled());
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                p.set(false);
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                p.set(false);
+            }
+        };
+        c.addMouseListener(m);
+        for (JComponent o : more) {
+            o.addMouseListener(m);
         }
         return p;
     }

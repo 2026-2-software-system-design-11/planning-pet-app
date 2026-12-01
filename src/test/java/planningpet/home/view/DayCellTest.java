@@ -17,8 +17,13 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.swing.SwingConstants;
 import org.junit.jupiter.api.Test;
+import planningpet.common.view.Input;
+import planningpet.common.view.Press;
+import planningpet.common.view.PressClock;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
+import planningpet.pet.model.Bubble;
+import planningpet.pet.model.PetKind;
 import planningpet.schedule.model.CellPreview;
 
 /**
@@ -223,5 +228,25 @@ class DayCellTest {
         assertEquals("E사 지원서 마감, F사 서류 마감", cell(20, DUE_TWO, false, false).getToolTipText());
         assertEquals("P 마감", cell(22, DUE_ONLY, false, false).getToolTipText());
         assertNull(cell(18, TWO, false, false).getToolTipText());
+    }
+
+    /** design-system.md 11절: 달력 칸과 홈 펫 카드는 왼쪽 단추를 누르는 동안 눌리고 떼면 돌아온다. 칸 바탕은 MINT_SOFT로 간다. 고르기는 지금처럼 누름 끝에. */
+    @Test
+    void cellAndPetCardPressWithTheMouse() {
+        try (PressClock clock = new PressClock()) {
+            DayCell c = cell(18, TWO, true, false);
+            PetCard card = new PetCard(PetCardTest.data(PetKind.CAT, 0), new Bubble(), () -> { });
+            Input.mouse(c, MouseEvent.MOUSE_PRESSED);
+            Input.mouse(card, MouseEvent.MOUSE_PRESSED);
+            clock.at(80);
+            assertEquals(Theme.MINT_SOFT, Press.of(c).mix(Theme.DAY_TODAY, Theme.MINT_SOFT));
+            assertEquals(1, Press.of(card).value(), 1e-9);
+            Input.mouse(c, MouseEvent.MOUSE_RELEASED);
+            Input.mouse(card, MouseEvent.MOUSE_EXITED);
+            Input.mouse(c, MouseEvent.MOUSE_CLICKED);
+            clock.at(240);
+            assertEquals(List.of(0.0, 0.0), List.of(Press.of(c).value(), Press.of(card).value()));
+            assertEquals(List.of(d(18)), picks);
+        }
     }
 }
