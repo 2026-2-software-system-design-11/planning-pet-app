@@ -257,7 +257,6 @@ class UiTest {
         String wrapped = wrap(text, 20, Color.BLACK);
         assertEquals(BLACK + "가<br>" + SMILE + "<br>나다" + END, wrapped);
         assertFalse(wrapped.contains("\uD83D<br>"));
-        assertFalse(wrapped.contains("\uDE00<br>"));
     }
 
     @Test
