@@ -46,7 +46,7 @@ final class PetMoves {
         add(moves, "ear_r", new PetRig.Move((cat ? 8 : -8) * flick(t), 1, 1, 0, 0));
         add(moves, "ear_l", new PetRig.Move((cat ? -8 : 8) * flick(t - 2.2), 1, 1, 0, 0));
         for (int i = 0; i < 3; i++) {
-            double a = (cat ? 6 : 9) * Math.sin(2 * Math.PI * t / (cat ? 2.0 : 0.6) - i * Math.PI / 4);
+            double a = (cat ? 6 : 3) * Math.sin(2 * Math.PI * t / (cat ? 2.0 : 0.6) - i * Math.PI / 4);
             add(moves, "tail_" + (i + 1), new PetRig.Move(a, 1, 1, 0, 0));
         }
         if (pose == Pose.STRETCH) {
@@ -63,7 +63,7 @@ final class PetMoves {
             layers.add(new PetRigPaint.Layer(35, null, g -> bowl(g, bowlBox(rig))));
         } else if (pose == Pose.SING) {
             double lift = swing(t, 0.8);
-            add(moves, "paw_r", new PetRig.Move(-(4 + 8 * lift), 1, 1, 0, -(4 + 2 * lift)));
+            add(moves, "paw_r", new PetRig.Move(-2 * lift, 1, 1, 0, -1.5 * lift));
             variants.put("mouth", mod(t, 0.5) < 0.25 ? "happy_open" : "talk_o");
             layers.add(new PetRigPaint.Layer(100, "head_base", g -> notes(g, rig.byId.get("head_base"), t)));
         }
