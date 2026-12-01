@@ -18,7 +18,7 @@ import planningpet.common.view.Icons;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.pet.model.PetState;
-import planningpet.pet.view.PetArt;
+import planningpet.pet.view.PetRigArt;
 import planningpet.reward.model.Level;
 
 /**
@@ -81,7 +81,8 @@ final class PetCardArt {
 
     /** 홈 카드 비율로 키운 상자에 그린 펫의 저장된 자세 높이. */
     static int drawnHeight(PetState p, int size) {
-        return (int) (size * PetArt.cardScale(Level.of(p.getExp()).getStage()) * PetArt.heightRatio(p.getKind(), p.getPose()));
+        int stage = Level.of(p.getExp()).getStage();
+        return (int) (size * PetRigArt.cardScale(p.getKind(), stage) * PetRigArt.heightRatio(p.getKind(), stage, p.getPose()));
     }
 
     /** 펫 그림 높이를 칸 높이로 나눈 값. */
@@ -109,8 +110,8 @@ final class PetCardArt {
         int size = petSize(f);
         g.setColor(withAlpha(Theme.INK, 22));
         g.fill(new Ellipse2D.Double(cx - size * 0.28, ground - size / 24.0, size * 0.56, size / 12.0));
-        double box = size * PetArt.cardScale(Level.of(p.getExp()).getStage());
-        PetArt.drawAt(g, p.getKind(), p.getPose(), p.getWear().values(), t, 99, cx, ground, box);
+        int stage = Level.of(p.getExp()).getStage();
+        PetRigArt.drawAt(g, p.getKind(), stage, p.getPose(), p.getWear().values(), t, 99, cx, ground, size * PetRigArt.cardScale(p.getKind(), stage));
     }
 
     static Color mix(Color a, Color b, double k) {
