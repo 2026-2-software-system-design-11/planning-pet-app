@@ -93,4 +93,28 @@ class PetMovesTest {
         assertEquals(1.6, look.moves().get("mouth_talk_o").sx(), 1e-9);
         assertEquals(List.of("closed", "talk_o"), List.of(look.variants().get("eye_l"), look.variants().get("mouth")));
     }
+
+    /** T-RIG-14: 밥 먹기는 머리가 18 내려가고 0.35초에는 22, 입이 오물거리며 밥그릇 아래 끝은 바닥보다 6 아래다. */
+    @Test
+    void tRig14Eat() {
+        PetRig rig = PetRig.of(PetKind.DOG, 3);
+        PetRigPaint.Look a = PetMoves.look(rig, Pose.EAT, 0, true);
+        PetRigPaint.Look b = PetMoves.look(rig, Pose.EAT, 0.35, true);
+        assertEquals(List.of(18.0, 22.0), List.of(a.moves().get("head_base").dy(), b.moves().get("head_base").dy()));
+        assertEquals(List.of("smile_closed", "talk_o"), List.of(a.variants().get("mouth"), b.variants().get("mouth")));
+        assertEquals(rig.groundY + 6, PetMoves.bowlBox(rig).getMaxY(), 1e-9);
+        assertEquals(35, a.layers().get(0).z());
+    }
+
+    /** T-RIG-15: 노래의 오른 앞발은 4도에서 12도 돌려 4에서 6 들고(흰 조각이 남지 않는 안쪽), 머리 오른쪽 위에 음표가 있다. */
+    @Test
+    void tRig15Sing() {
+        PetRig rig = PetRig.of(PetKind.DOG, 2);
+        for (double t = 0; t <= 0.8; t += 0.05) {
+            PetRig.Move paw = PetMoves.look(rig, Pose.SING, t, true).moves().get("paw_r");
+            assertTrue(paw.rot() <= -4 && paw.rot() >= -12 && paw.dy() <= -4 && paw.dy() >= -6, t + " " + paw);
+        }
+        assertEquals(-12, PetMoves.look(rig, Pose.SING, 0.4, true).moves().get("paw_r").rot(), 1e-9);
+        assertEquals("head_base", PetMoves.look(rig, Pose.SING, 0, true).layers().get(0).parent());
+    }
 }
