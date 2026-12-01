@@ -48,7 +48,7 @@ class PetMovesTest {
         assertEquals(-2.5, PetMoves.look(PetRig.of(PetKind.CAT, 3), Pose.SIT, 2.55, true).moves().get("head_base").rot(), 1e-9);
     }
 
-    /** T-RIG-11: 4.3초에 오른 귀가 바깥으로, 꼬리 마디는 8분의 1 주기 늦고, 3.9초에 눈을 감는다. */
+    /** T-RIG-11: 4.3초에 오른 귀가 바깥으로, 꼬리 마디는 8분의 1 주기 늦고(강아지 첫 마디만 3도와 -10도), 3.9초에 눈을 감는다. */
     @Test
     void tRig11EarsTailEyes() {
         PetRig rig = PetRig.of(PetKind.CAT, 3);
@@ -60,8 +60,10 @@ class PetMovesTest {
         }
         PetRig dog = PetRig.of(PetKind.DOG, 2);
         double tail = PetMoves.look(dog, Pose.SIT, 0, true).moves().get("tail_1").rot();
-        assertEquals(List.of(2.0, -2.0), List.of(PetMoves.look(dog, Pose.SIT, 0.15, true).moves().get("tail_1").rot() - tail,
+        assertEquals(List.of(3.0, -10.0), List.of(PetMoves.look(dog, Pose.SIT, 0.15, true).moves().get("tail_1").rot() - tail,
                 PetMoves.look(dog, Pose.SIT, 0.45, true).moves().get("tail_1").rot() - tail));
+        assertEquals(3, PetMoves.look(dog, Pose.SIT, 0.225, true).moves().get("tail_2").rot(), 1e-9);
+        assertEquals(-3, PetMoves.look(dog, Pose.SIT, 0.525, true).moves().get("tail_2").rot(), 1e-9);
         assertEquals("closed", PetMoves.look(rig, Pose.SIT, 3.9, true).variants().get("eye_l"));
         PetRigPaint.Look rest = PetMoves.look(rig, Pose.SIT, 0, true);
         assertEquals(List.of(0.0, 0.0, "smile"), List.of(rest.moves().get("ear_r").rot(),

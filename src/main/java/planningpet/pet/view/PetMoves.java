@@ -46,7 +46,9 @@ final class PetMoves {
         add(moves, "ear_r", new PetRig.Move((cat ? 8 : -8) * flick(t), 1, 1, 0, 0));
         add(moves, "ear_l", new PetRig.Move((cat ? -8 : 8) * flick(t - 2.2), 1, 1, 0, 0));
         for (int i = 0; i < 3; i++) {
-            double a = (cat ? 6 : 2) * Math.sin(2 * Math.PI * t / (cat ? 2.0 : 0.6) - i * Math.PI / 4);
+            double s = Math.sin(2 * Math.PI * t / (cat ? 2.0 : 0.6) - i * Math.PI / 4);
+            // 강아지 첫 마디는 내릴 때(시계 방향) 3도, 올릴 때 10도다. 더 내리면 몸 뒤에 숨은 꼬리 윤곽선이 나온다(11절).
+            double a = cat ? 6 * s : i == 0 && s < 0 ? 10 * s : 3 * s;
             add(moves, "tail_" + (i + 1), new PetRig.Move(a, 1, 1, 0, 0));
         }
         if (pose == Pose.STRETCH) {
