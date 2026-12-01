@@ -43,4 +43,17 @@ class PetRigWearTest {
         assertTrue(straw[0] > 500);
         assertEquals(0, want.distance(straw[1], straw[2]), 24);
     }
+
+    /** 안경은 두 눈 가운데에 눈보다 위(z 62)로 그린다. 안경테 색의 가운데가 두 눈 회전 중심의 가운데에서 6 안이다. */
+    @Test
+    void glassesOnEyes() {
+        PetRig rig = PetRig.of(PetKind.DOG, 2);
+        PetRigPaint.Look look = PetRigWear.dress(new PetRigPaint.Look(Map.of(), Map.of(), true, List.of()), rig, PetKind.DOG,
+                Set.of(WearId.GLASSES));
+        PetRig.Part el = rig.byId.get("eye_l_smile");
+        PetRig.Part er = rig.byId.get("eye_r_smile");
+        double[] rim = find(rig, look, PetPaintBase.DOG_INK);
+        assertEquals(62, look.layers().get(0).z());
+        assertEquals(0, Point2D.distance((el.px() + er.px()) / 2, (el.py() + er.py()) / 2, rim[1], rim[2]), 6);
+    }
 }
