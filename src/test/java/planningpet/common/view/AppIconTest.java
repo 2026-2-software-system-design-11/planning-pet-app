@@ -1,6 +1,7 @@
 package planningpet.common.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Image;
@@ -11,11 +12,12 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.IntFunction;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
-/** 창 아이콘(docs/porting/frame.md E-WIN-18, E-WIN-19, D-47, D-121). 창은 headless에서 만들 수 없어 목록과 소스를 본다. */
+/** 창 아이콘(docs/porting/frame.md E-WIN-18~E-WIN-21, D-47, D-121, D-126). 창은 headless에서 만들 수 없어 목록과 소스를 본다. */
 class AppIconTest {
     private static final List<Integer> SIZES = List.of(16, 20, 24, 32, 40, 48, 64);
     /** 창을 만드는 부름. 이 부름이 든 문장은 AppIcon을 거쳐야 한다. */
@@ -38,6 +40,30 @@ class AppIconTest {
                 list.stream().map(im -> drawn((BufferedImage) im)).toList()));
         assertTrue(AppIcon.images().stream().allMatch(im -> drawn((BufferedImage) im)), "펫 얼굴을 넘기기 전에는 모두 발자국");
         assertEquals(SIZES, AppIcon.images().stream().map(im -> im.getWidth(null)).toList());
+    }
+
+    @Test
+    void eWin20FaceIsImageFile() {
+        IntFunction<Image> unused = s -> {
+            throw new AssertionError("그림 파일이 있으면 그리지 않는다: " + s);
+        };
+        List<Integer> sizes = List.of(32, 40, 48, 64, 512);
+        List<BufferedImage> faces = sizes.stream().map(s -> (BufferedImage) AppIcon.face(AppIcon.FILE, s, unused)).toList();
+        assertEquals(List.of(sizes, sizes, List.of(255, 255, 255, 255, 255), List.of(0, 0, 0, 0, 0)), List.of(
+                faces.stream().map(BufferedImage::getWidth).toList(), faces.stream().map(BufferedImage::getHeight).toList(),
+                faces.stream().map(im -> im.getRGB(im.getWidth() / 2, im.getHeight() / 2) >>> 24).toList(),
+                faces.stream().map(im -> im.getRGB(0, 0) >>> 24).toList()));
+    }
+
+    @Test
+    void eWin21MissingFileDrawsPassedFace() {
+        List<Integer> asked = new ArrayList<>();
+        BufferedImage drawn = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
+        assertSame(drawn, AppIcon.face("ui/missing-", 40, s -> {
+            asked.add(s);
+            return drawn;
+        }));
+        assertEquals(List.of(40), asked);
     }
 
     @Test
