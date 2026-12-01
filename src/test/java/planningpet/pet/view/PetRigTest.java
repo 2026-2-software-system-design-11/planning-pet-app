@@ -24,4 +24,16 @@ class PetRigTest {
             }
         }
     }
+
+    /** T-RIG-7: 캔버스 한 칸이 0.3, 0.9, 1.5, 3 화면 픽셀이면 0.5, 1, 2(원본), 2(원본) 픽셀 사본이고 다시 만들지 않는다. */
+    @Test
+    void tRig7CopiesBySize() {
+        PetRig rig = PetRig.of(PetKind.CAT, 1);
+        PetRig.Part head = rig.parts.stream().filter(p -> p.id().equals("head_base")).findFirst().orElseThrow();
+        assertEquals((head.art().getWidth() + 3) / 4, rig.art(head, 0.3).getWidth());
+        assertEquals((head.art().getWidth() + 1) / 2, rig.art(head, 0.9).getWidth());
+        assertSame(head.art(), rig.art(head, 1.5));
+        assertSame(head.art(), rig.art(head, 3));
+        assertSame(rig.art(head, 0.3), rig.art(head, 0.4));
+    }
 }

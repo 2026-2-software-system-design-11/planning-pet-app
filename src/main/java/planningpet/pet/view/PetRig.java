@@ -1,5 +1,7 @@
 package planningpet.pet.view;
 
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
@@ -7,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -22,13 +25,30 @@ final class PetRig {
     record Part(String id, BufferedImage art, double x, double y, double w, double h, double px, double py, int z, String parent,
             boolean shown, String group, String variant, boolean neck) { }
 
+    /** 파츠 하나의 움직임: 회전 중심을 기준으로 rot도 돌리고 sx, sy배 늘인 뒤 dx, dy 옮긴다. */
+    record Move(double rot, double sx, double sy, double dx, double dy) {
+        static final Move NONE = new Move(0, 1, 1, 0, 0);
+    }
+
+    /** 표정(emotions) 하나: 갈래마다 보일 variant와 파츠 움직임. */
+    record Face(Map<String, String> variants, Map<String, Move> moves) { }
+
     private static final Map<String, PetRig> CACHE = new HashMap<>();
     /** z 차례(같으면 파일 차례)의 파츠. */
     final List<Part> parts = new ArrayList<>();
+    final Map<String, Part> byId = new HashMap<>();
+    final Map<String, Face> faces = new HashMap<>();
     final String name;
+    /** 바닥 y와 발 가운데 x. */
+    final double groundY;
+    final double centerX;
+    /** 파츠 그림의 크기별 사본(캔버스 한 칸에 2, 1, 0.5, 0.25픽셀). 0번은 원본이고 나머지는 처음 필요할 때 반씩 줄여 만든다. */
+    private final Map<Part, BufferedImage[]> copies = new IdentityHashMap<>();
 
     private PetRig(String name, Map<String, Object> json) {
         this.name = name;
+        groundY = num(map(json.get("canvas")), "groundY", 0);
+        centerX = num(map(json.get("canvas")), "centerX", 0);
         for (Object o : (List<?>) json.get("parts")) {
             Map<String, Object> p = map(o);
             List<?> pivot = (List<?>) p.get("pivot");
@@ -38,6 +58,15 @@ final class PetRig {
                     "neck".equals(p.get("replaceableSlot"))));
         }
         parts.sort(Comparator.comparingInt(Part::z));
+        parts.forEach(p -> byId.put(p.id(), p));
+        map(json.get("emotions")).forEach((k, v) -> {
+            Map<String, String> variants = new HashMap<>();
+            map(map(v).get("variants")).forEach((group, variant) -> variants.put(group, (String) variant));
+            Map<String, Move> moves = new HashMap<>();
+            map(map(v).get("pose")).forEach((id, o) -> moves.put(id, new Move(num(map(o), "rot", 0), num(map(o), "sx", 1),
+                    num(map(o), "sy", 1), num(map(o), "dx", 0), num(map(o), "dy", 0))));
+            faces.put(k, new Face(variants, moves));
+        });
     }
 
     /** 종류와 모습 단계의 한 벌. 단계 1 이하는 레벨 1~3, 2는 4~6, 3 이상은 7~10의 그림이다. */
@@ -49,13 +78,41 @@ final class PetRig {
         }
     }
 
+    /** 캔버스 한 칸이 화면 perUnit픽셀일 때 쓸 사본: perUnit보다 크거나 같은 가장 작은 사본(2를 넘으면 원본)이다. */
+    BufferedImage art(Part p, double perUnit) {
+        int level = 0;
+        while (level < 3 && 1 / Math.pow(2, level) >= perUnit) {
+            level++;
+        }
+        synchronized (copies) {
+            BufferedImage[] c = copies.computeIfAbsent(p, k -> new BufferedImage[] {k.art(), null, null, null});
+            for (int i = 1; i <= level; i++) {
+                c[i] = c[i] != null ? c[i] : half(c[i - 1]);
+            }
+            return c[level];
+        }
+    }
+
+    private static BufferedImage half(BufferedImage im) {
+        BufferedImage out = new BufferedImage((im.getWidth() + 1) / 2, (im.getHeight() + 1) / 2, BufferedImage.TYPE_INT_ARGB_PRE);
+        Graphics2D g = out.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.drawImage(im, 0, 0, out.getWidth(), out.getHeight(), null);
+        g.dispose();
+        return out;
+    }
+
     @SuppressWarnings("unchecked")
     static Map<String, Object> map(Object o) {
         return (Map<String, Object>) o;
     }
 
     static double num(Map<String, Object> m, String key) {
-        return m.get(key) instanceof Double d ? d : 0;
+        return num(m, key, 0);
+    }
+
+    static double num(Map<String, Object> m, String key, double absent) {
+        return m.get(key) instanceof Double d ? d : absent;
     }
 
     /** 리그 폴더의 파일 하나. 그림 파일이 없거나 읽지 못하면 앱 묶음이 깨진 것이라 IllegalStateException이다. */
