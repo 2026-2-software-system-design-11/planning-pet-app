@@ -28,6 +28,8 @@ public final class ScheduleParser {
     private static final Pattern LENGTH = Pattern.compile(
             "(?<![\\S])(?<!시\\s)(?:\\d{1,3}(?:\\.\\d{1,3})?\\s*시간(?:\\s*(?:반|\\d{1,3}\\s*분))?|\\d{1,4}\\s*분|반\\s*시간)(?:\\s*동안)?"
                     + "(?![\\S])(?!\\s*(?:뒤|후|전)(?![\\S]))");
+    // 숫자로 쓴 날짜와 시각 말("3월", "3시")의 끝.
+    private static final Pattern DIGIT_END = Pattern.compile("\\d\\S?$");
     // 날짜 말 바로 뒤에 붙은 조사는 함께 뺀다(ko-chrono-java parseEvent와 같은 목록).
     private static final Pattern PARTICLE = Pattern.compile("^(?:에는|에도|에|엔|은|는|도|까지는|까지|부터|쯤|께|경)(?=[\\s,.!?]|$)");
 
@@ -48,11 +50,15 @@ public final class ScheduleParser {
             seen = length.find() ? text : text.substring(0, at) + " ".repeat(to - at) + text.substring(to);
         }
         List<ParseResult> found = new ArrayList<>();
+        int skipped = 0;
         for (ParseResult r : KoChrono.parseAll(seen, options)) {
-            // D-119 Q16: 날짜 말 바로 뒤에 조사가 아닌 글자가 붙으면("오늘의 일기", "3월호") 낱말의 일부라 읽지 않는다.
+            // D-119 Q16: "오늘의 일기"의 "오늘"과, 숫자로 쓴 말 뒤에 조사가 아닌 글자가 붙은 "3월호"는 낱말의 일부라 읽지 않는다.
+            // 그래도 Q9의 날짜 표현 수에는 센다("3시랑 4시 사이 회의").
             int end = r.index() + r.text().length();
-            if (end < text.length() && text.charAt(end) >= '가' && text.charAt(end) <= '힣'
-                    && !PARTICLE.matcher(text.substring(end)).find()) {
+            boolean glued = end < text.length() && text.charAt(end) >= '가' && text.charAt(end) <= '힣'
+                    && !PARTICLE.matcher(text.substring(end)).find();
+            if (text.startsWith("의", end) || glued && DIGIT_END.matcher(r.text()).find()) {
+                skipped++;
                 continue;
             }
             Matcher w = WORD_TIME.matcher(r.text());
@@ -65,11 +71,11 @@ public final class ScheduleParser {
             }
             found.add(r);
         }
+        if (found.size() + skipped > 1) {
+            return none; // D-119 Q9
+        }
         if (found.isEmpty()) {
             return lengthOnly(text);
-        }
-        if (found.size() != 1) {
-            return none; // D-119 Q9
         }
         ParseResult r = found.get(0);
         String said = r.text();

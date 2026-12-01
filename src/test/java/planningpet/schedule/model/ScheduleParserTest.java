@@ -163,4 +163,11 @@ class ScheduleParserTest {
     void T_PARSE_21_repeatStartsAtNextComingTime() {
         check("매일 7시 운동", "2026-11-14 19:00 30 운동", "다음 주 월요일부터 매일 7시 운동", "2026-11-16 19:00 30 운동");
     }
+
+    @Test
+    void T_PARSE_23_twoDateWordsJoinedByWords() {
+        for (String text : List.of("월요일이나 화요일 회의", "오후 3시에서 5시까지 회의", "금요일과 토요일 회의", "3시랑 4시 사이 회의")) {
+            assertEquals(new Parsed(text, null, null, null, null, null), ScheduleParser.parse(text, NOW, DayOfWeek.MONDAY), text);
+        }
+    }
 }
