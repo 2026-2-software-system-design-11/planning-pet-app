@@ -1,5 +1,11 @@
 package planningpet.pet.view;
 
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.geom.Path2D;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,13 +19,23 @@ final class PetMoves {
     private PetMoves() {
     }
 
-    /** 자세 pose의 장면. collar가 거짓이면 그려진 기본 목걸이를 숨긴다. */
+    /**
+     * 자세 pose의 장면(S195 (나)): 모두 앉은 그림이다. 자기는 sleep 표정으로 느리게 숨쉬고 Z 셋이 오른다. 기지개는 몸을 위로 늘이고
+     * 눈을 감은 채 입을 크게 벌린다(하품). collar가 거짓이면 그려진 기본 목걸이를 숨긴다.
+     */
     static PetRigPaint.Look look(PetRig rig, Pose pose, double t, boolean collar) {
-        PetRig.Face face = rig.faces.get("happy_default");
+        PetRig.Face face = rig.faces.get(pose == Pose.SLEEP || pose == Pose.STRETCH ? "sleep" : "happy_default");
         Map<String, PetRig.Move> moves = new HashMap<>(face.moves());
         Map<String, String> variants = new HashMap<>(face.variants());
+        List<PetRigPaint.Layer> layers = new ArrayList<>();
+        if (pose == Pose.SLEEP) {
+            breathe(rig, moves, 1 + 0.035 * swing(t, 3.6));
+            layers.add(new PetRigPaint.Layer(100, "head_base", g -> zzz(g, rig.byId.get("head_base"), t)));
+            return new PetRigPaint.Look(moves, variants, collar, layers);
+        }
         boolean cat = rig.name.startsWith("cat");
-        breathe(rig, moves, 1 + 0.022 * swing(t, 2.6));
+        double stretch = swing(t, 3);
+        breathe(rig, moves, pose == Pose.STRETCH ? 1 + 0.06 * stretch : 1 + 0.022 * swing(t, 2.6));
         add(moves, "head_base", new PetRig.Move(2.5 * Math.sin(2 * Math.PI * t / 3.4), 1, 1, 0, 0));
         add(moves, "ear_r", new PetRig.Move((cat ? 8 : -8) * flick(t), 1, 1, 0, 0));
         add(moves, "ear_l", new PetRig.Move((cat ? -8 : 8) * flick(t - 2.2), 1, 1, 0, 0));
@@ -27,11 +43,38 @@ final class PetMoves {
             double a = (cat ? 6 : 9) * Math.sin(2 * Math.PI * t / (cat ? 2.0 : 0.6) - i * Math.PI / 4);
             add(moves, "tail_" + (i + 1), new PetRig.Move(a, 1, 1, 0, 0));
         }
-        if (mod(t, 4) >= 3.85) {
+        if (pose == Pose.STRETCH) {
+            add(moves, "head_base", new PetRig.Move(0, 1, 1, 0, -6 * stretch));
+            variants.put("mouth", "talk_o");
+            add(moves, "mouth_talk_o", new PetRig.Move(0, 1 + 0.6 * stretch, 1 + 0.6 * stretch, 0, 0));
+        } else if (mod(t, 4) >= 3.85) {
             variants.put("eye_l", "closed");
             variants.put("eye_r", "closed");
         }
-        return new PetRigPaint.Look(moves, variants, collar, List.of());
+        return new PetRigPaint.Look(moves, variants, collar, layers);
+    }
+
+    /**
+     * 자는 펫 머리 오른쪽 위의 Z 셋(머리 좌표). 2.6초 주기로 커지며 오른쪽 위로 오르고, 3분의 1 주기씩 어긋나 나타났다 사라진다. 크기는
+     * 머리 폭 220을 1로 본다.
+     */
+    static void zzz(Graphics2D g, PetRig.Part head, double t) {
+        double u = head.w() / 220;
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setStroke(new BasicStroke((float) (4.5 * u), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        for (int i = 0; i < 3; i++) {
+            double p = mod(t / 2.6 + i / 3.0, 1);
+            double s = (9 + 8 * p) * u;
+            double x = head.x() + head.w() * 0.9 + 46 * p * u;
+            double y = head.y() + head.h() * 0.15 - 70 * p * u;
+            Path2D z = new Path2D.Double();
+            z.moveTo(x - s, y - s);
+            z.lineTo(x + s, y - s);
+            z.lineTo(x - s, y + s);
+            z.lineTo(x + s, y + s);
+            g.setColor(new Color(0x6C, 0x8E, 0xE0, (int) (255 * Math.min(1, Math.min(p * 4, (1 - p) * 3)))));
+            g.draw(z);
+        }
     }
 
     /** 몸을 바닥 기준으로 세로 k배 부풀린다. 몸의 자식인 머리는 늘지 않고 따라 오른다. */

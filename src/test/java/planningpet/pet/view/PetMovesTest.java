@@ -3,8 +3,10 @@ package planningpet.pet.view;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.Rectangle;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Point2D;
+import java.awt.image.BufferedImage;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -36,6 +38,7 @@ class PetMovesTest {
     void tRig10Breath() {
         assertBreath(PetRig.of(PetKind.CAT, 1), Pose.SIT, 1.3, 1.022);
         assertBreath(PetRig.of(PetKind.DOG, 3), Pose.SIT, 1.3, 1.022);
+        assertBreath(PetRig.of(PetKind.CAT, 2), Pose.SLEEP, 1.8, 1.035);
     }
 
     /** T-RIG-11의 머리: 3.4초 주기로 -2.5도에서 2.5도 기운다. */
@@ -59,5 +62,35 @@ class PetMovesTest {
         PetRigPaint.Look rest = PetMoves.look(rig, Pose.SIT, 0, true);
         assertEquals(List.of(0.0, 0.0, "smile"), List.of(rest.moves().get("ear_r").rot(),
                 rest.moves().get("ear_l").rot(), rest.variants().get("eye_r")));
+    }
+
+    /** T-RIG-12: 자기는 sleep 표정에 깜빡임이 없고, 머리 오른쪽 위 캔버스 안에 Z 셋을 그린다. */
+    @Test
+    void tRig12Sleep() {
+        PetRig rig = PetRig.of(PetKind.DOG, 1);
+        PetRig.Part head = rig.byId.get("head_base");
+        for (double t : new double[] {0, 1.3, 3.9}) {
+            PetRigPaint.Look look = PetMoves.look(rig, Pose.SLEEP, t, true);
+            assertEquals(List.of("closed", "closed", "smile_closed", 5.0), List.of(look.variants().get("eye_l"),
+                    look.variants().get("eye_r"), look.variants().get("mouth"), look.moves().get("head_base").rot()));
+            assertEquals(1, look.layers().size());
+        }
+        BufferedImage im = new BufferedImage(512, 512, BufferedImage.TYPE_INT_ARGB);
+        PetMoves.zzz(im.createGraphics(), head, 1.3);
+        Rectangle drawn = new Rectangle(-1, -1);
+        for (int i = 0; i < 512 * 512; i++) {
+            drawn.add((im.getRGB(i % 512, i / 512) >>> 24) > 0 ? new Rectangle(i % 512, i / 512, 1, 1) : drawn);
+        }
+        assertTrue(drawn.x > head.x() + head.w() / 2 && drawn.y >= 0 && drawn.getMaxY() < head.y() + head.h() / 2, drawn.toString());
+    }
+
+    /** T-RIG-13: 기지개 1.5초에 몸이 위로 1.06배, 머리가 위로 6, 눈은 감고 입(talk_o)을 1.6배로 벌린다. */
+    @Test
+    void tRig13Stretch() {
+        PetRigPaint.Look look = PetMoves.look(PetRig.of(PetKind.CAT, 2), Pose.STRETCH, 1.5, true);
+        assertEquals(1.06, look.moves().get("body_core").sy(), 1e-9);
+        assertEquals(-6, look.moves().get("head_base").dy(), 1e-9);
+        assertEquals(1.6, look.moves().get("mouth_talk_o").sx(), 1e-9);
+        assertEquals(List.of("closed", "talk_o"), List.of(look.variants().get("eye_l"), look.variants().get("mouth")));
     }
 }
