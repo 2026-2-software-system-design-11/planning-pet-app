@@ -32,6 +32,12 @@ public final class RoundButtonUI extends BasicButtonUI {
     }
 
     @Override
+    protected void installListeners(AbstractButton b) {
+        super.installListeners(b);
+        Press.watch(b);
+    }
+
+    @Override
     public void installDefaults(AbstractButton b) {
         super.installDefaults(b);
         b.setOpaque(false);
@@ -52,11 +58,15 @@ public final class RoundButtonUI extends BasicButtonUI {
         Graphics2D g = (Graphics2D) graphics.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         boolean nav = Boolean.TRUE.equals(b.getClientProperty(NAV));
-        boolean pressed = b.getModel().isPressed() && b.getModel().isArmed();
+        Press press = Press.of(b);
         boolean over = b.getModel().isRollover() && b.isEnabled();
         int w = b.getWidth() - 2;
         int h = b.getHeight() - 3;
         int arc = Math.min(h, 2 * Theme.BUTTON_RADIUS);
+        if (!nav || !b.isSelected()) {
+            // 고른 메뉴의 표시는 눌려도 줄지 않고 그 위의 아이콘과 글만 준다(design-system.md 11절).
+            press.apply(g);
+        }
         if (nav && b.getParent() instanceof NavRail) {
             // 바탕은 NavRail이 그린다. 선택 표시가 메뉴 사이를 미끄러진다(D-122).
         } else if (nav) {
@@ -77,17 +87,17 @@ public final class RoundButtonUI extends BasicButtonUI {
             g.drawRoundRect(1, 1, w - 1, h - 1, arc, arc);
         } else if (filled(b)) {
             Card.shadow(g, 1, 1, w, h, arc);
-            Color top = pressed ? Theme.MINT_DEEP : over ? Theme.MINT_TOP.brighter() : Theme.MINT_TOP;
+            Color top = press.mix(over ? Theme.MINT_TOP.brighter() : Theme.MINT_TOP, Theme.MINT_DEEP);
             g.setPaint(new GradientPaint(0, 0, top, 0, h, Theme.MINT_DEEP));
             g.fillRoundRect(1, 1, w, h, arc, arc);
             g.setColor(new Color(255, 255, 255, 36));
             g.drawRoundRect(2, 2, w - 3, h - 3, arc, arc);
         } else {
             Card.shadow(g, 1, 1, w, h, arc);
-            Color bottom = pressed ? Theme.MINT_SOFT : over ? Theme.MINT_PALE : Theme.BTN_BOTTOM;
+            Color bottom = press.mix(over ? Theme.MINT_PALE : Theme.BTN_BOTTOM, Theme.MINT_SOFT);
             g.setPaint(new GradientPaint(0, 0, Theme.CARD_TOP, 0, h, bottom));
             g.fillRoundRect(1, 1, w, h, arc, arc);
-            g.setColor(over || pressed ? Theme.MINT_LINE : Theme.CARD_EDGE);
+            g.setColor(press.mix(over ? Theme.MINT_LINE : Theme.CARD_EDGE, Theme.MINT_LINE));
             g.drawRoundRect(1, 1, w - 1, h - 1, arc, arc);
         }
         if (b.isFocusOwner() && !b.isFocusPainted() && !nav && b.isEnabled()) {
@@ -98,6 +108,7 @@ public final class RoundButtonUI extends BasicButtonUI {
         Graphics2D t = (Graphics2D) graphics.create();
         t.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         t.translate(0, -NavRail.lift(b));
+        press.apply(t);
         super.paint(t, c);
         t.dispose();
     }

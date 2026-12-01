@@ -37,6 +37,7 @@ public class Pill extends JToggleButton {
         setFocusPainted(false);
         setRolloverEnabled(true);
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        Press.watch(this);
     }
 
     /** 글자 앞 그림(펫 얼굴). */
@@ -134,11 +135,13 @@ public class Pill extends JToggleButton {
         int h = getHeight() - 3;
         int r = second != null || picture != null ? 14 : Math.min(h, 2 * Theme.BUTTON_RADIUS);
         boolean on = isSelected();
+        Press press = Press.of(this);
+        press.apply(g);
         Card.shadow(g, 0, 0, w, h, r);
         if (on) {
-            g.setPaint(new GradientPaint(0, 0, Theme.MINT_TOP, 0, h, Theme.MINT_DEEP));
+            g.setPaint(new GradientPaint(0, 0, press.mix(Theme.MINT_TOP, Theme.MINT_DEEP), 0, h, Theme.MINT_DEEP));
         } else {
-            g.setColor(getModel().isRollover() ? Theme.MINT_PALE : Theme.CARD_TOP);
+            g.setColor(press.mix(getModel().isRollover() ? Theme.MINT_PALE : Theme.CARD_TOP, Theme.MINT_SOFT));
         }
         g.fillRoundRect(0, 0, w, h, r, r);
         g.setColor(on ? Theme.MINT_DEEP : Theme.CARD_EDGE);
