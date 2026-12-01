@@ -35,6 +35,7 @@ import planningpet.common.view.Breath;
 import planningpet.common.view.Card;
 import planningpet.common.view.Icons;
 import planningpet.common.view.Motion;
+import planningpet.common.view.Press;
 import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
@@ -204,6 +205,7 @@ public final class ScheduleScreen extends JPanel {
             think = null;
             pet.thinkMs = -1;
             pet.repaint();
+            Press.of(autoPlace).hold(false); // 단추가 160ms 동안 돌아온다.
         }
     }
 
@@ -219,6 +221,7 @@ public final class ScheduleScreen extends JPanel {
 
         Think(Runnable show) {
             this.show = show;
+            Press.of(autoPlace).hold(true); // 고민 동안 단추가 눌린 모습이다(D-122).
         }
 
         @Override
@@ -227,7 +230,7 @@ public final class ScheduleScreen extends JPanel {
                 return false;
             }
             if (!seen.getAsBoolean()) {
-                stopThink();
+                end(() -> { });
                 return false;
             }
             double ms = (now - from) / 1e6;
@@ -236,9 +239,19 @@ public final class ScheduleScreen extends JPanel {
                 pet.repaint();
                 return true;
             }
-            stopThink();
-            later.accept(show);
+            end(show);
             return false;
+        }
+
+        /** 고민을 끝낸다. 틱 안에서는 play와 모달 창을 부를 수 없어 단추 놓기와 then을 later로 넘긴다. */
+        private void end(Runnable then) {
+            think = null;
+            pet.thinkMs = -1;
+            pet.repaint();
+            later.accept(() -> {
+                Press.of(autoPlace).hold(false);
+                then.run();
+            });
         }
     }
 
