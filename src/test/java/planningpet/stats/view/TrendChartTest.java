@@ -112,7 +112,7 @@ class TrendChartTest {
     private static void month(Graphics2D g, int[] cx, String[] top, String[] bottom, int dimFrom) {
         for (int i = 0; i < cx.length; i++) {
             boolean dim = i >= dimFrom;
-            date(g, cx[i], top[i], dim ? Theme.INK_DIM : Theme.INK, bottom[i], dim ? Theme.INK_DIM : Theme.INK);
+            date(g, cx[i], top[i], dim ? Theme.INK_DIM : Theme.INK, bottom[i], dim ? fade(Theme.INK) : Theme.INK);
         }
     }
 

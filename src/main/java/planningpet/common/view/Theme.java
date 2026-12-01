@@ -12,25 +12,25 @@ import javax.swing.UIManager;
 import javax.swing.plaf.ColorUIResource;
 import javax.swing.plaf.FontUIResource;
 
-/** 디자인 시스템(docs/design-system.md)의 값. 이름은 문서의 이름과 같다. */
+/** 디자인 시스템(docs/design-system.md)의 값. 2030 바쁜 사용자를 위한 Warm Minimal Desk 테마. */
 public final class Theme {
-    /** 글자. 예시(2026-11-23 나의 방)의 진남색. 순흑을 쓰지 않는다. */
-    public static final Color INK = new Color(0x1B2238);
-    /** 보조 글자(부제, 안내, 라벨). */
-    public static final Color INK_SUB = new Color(0x4A5A72);
-    public static final Color INK_DIM = new Color(0x1B, 0x22, 0x38, 102);
-    /** 선 아이콘. 메뉴, 제목, 카드 제목의 아이콘이 모두 이 색이다. */
-    public static final Color ICON = new Color(0x0E6A64);
-    public static final Color MINT = new Color(0x3FCFAC);
+    /** 글자. 깊은 에스프레소 차콜 잉크. */
+    public static final Color INK = new Color(0x1F1C18);
+    /** 보조 글자(부제, 안내, 라벨). 따뜻한 토프. */
+    public static final Color INK_SUB = new Color(0x665E54);
+    public static final Color INK_DIM = new Color(0x1F, 0x1C, 0x18, 108);
+    /** 선 아이콘. 절제된 보태니컬 세이지 포레스트. */
+    public static final Color ICON = new Color(0x2D6A4F);
+    public static final Color MINT = new Color(0x3B8266);
     /** 주 행동 버튼과 고른 탭의 채움(위에서 아래로 MINT_TOP에서 MINT_DEEP). */
-    public static final Color MINT_TOP = new Color(0x52D9B8);
-    public static final Color MINT_DEEP = new Color(0x1FB99C);
-    public static final Color MINT_SELECTED = new Color(0x7BDECB);
-    public static final Color MINT_SOFT = new Color(0xC7F0E4);
-    public static final Color MINT_PALE = new Color(0xE3F7F1);
+    public static final Color MINT_TOP = new Color(0x3B8266);
+    public static final Color MINT_DEEP = new Color(0x2D6A4F);
+    public static final Color MINT_SELECTED = new Color(0x52B788);
+    public static final Color MINT_SOFT = new Color(0xDCECE3);
+    public static final Color MINT_PALE = new Color(0xEFF6F1);
     /** 고른 메뉴의 알약 바탕. */
-    public static final Color NAV_PILL = new Color(0xBDF1E2);
-    public static final Color MINT_LINE = new Color(0xAAD9DD);
+    public static final Color NAV_PILL = new Color(0xE9F2EC);
+    public static final Color MINT_LINE = new Color(0xB7D5C4);
     /** 사이드바 카드. 바탕이 비치는 흰색. */
     public static final Color SIDE = new Color(255, 255, 255, 175);
     /** 본문 판. 사이드바 옆의 큰 밝은 판이고 화면의 카드가 이 위에 놓인다. */
