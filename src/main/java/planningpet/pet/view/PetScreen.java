@@ -280,8 +280,8 @@ public final class PetScreen extends JPanel {
         return lower;
     }
 
-    /** 장신구 칸 하나: 입은 장신구 그림, 없으면 칸 아이콘. 누르면 캐릭터 창을 꾸미기 탭으로 연다(D-93). */
-    private JComponent slot(Slot slot, WearId worn) {
+    /** 펫 pet의 장신구 칸 하나: 입은 장신구 그림, 없으면 칸 아이콘. 누르면 캐릭터 창을 꾸미기 탭으로 연다(D-93). */
+    private JComponent slot(Slot slot, WearId worn, PetKind pet) {
         Icons.Kind kind = switch (slot) {
             case NECK -> Icons.Kind.COLLAR;
             case ACCESSORY -> Icons.Kind.BOW;
@@ -302,7 +302,7 @@ public final class PetScreen extends JPanel {
                 g.setColor(worn != null ? Theme.MINT : Theme.CARD_EDGE);
                 g.setStroke(new BasicStroke(worn != null ? 2f : 1f));
                 g.drawRoundRect(x, 1, s, s, 14, 14);
-                BufferedImage im = worn == null ? null : Images.wear(worn);
+                BufferedImage im = worn == null ? null : Images.wear(worn, pet);
                 int p = s * 3 / 5;
                 if (im != null) {
                     Images.fit(g, im, x + (s - p) / 2, 1 + (s - p) / 2, p, p);
@@ -413,7 +413,7 @@ public final class PetScreen extends JPanel {
         dressButton.setText(p.getName() + " 꾸미기");
         slots.removeAll();
         for (Slot slot : Slot.values()) {
-            slots.add(slot(slot, p.getWear().get(slot)));
+            slots.add(slot(slot, p.getWear().get(slot), p.getKind()));
         }
         slots.revalidate();
         // 06 27번의 값(D-49)과 오늘 끝낸 일. 이름은 HTML로 읽히지 않게 바꾼다.

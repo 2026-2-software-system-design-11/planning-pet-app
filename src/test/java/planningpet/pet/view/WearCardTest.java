@@ -21,8 +21,8 @@ class WearCardTest {
     @Test
     void eDress3LockedCard() {
         List<WearId> pressed = new ArrayList<>();
-        WearCard star = new WearCard(WearId.STAR_NECKLACE, 3, false, () -> pressed.add(WearId.STAR_NECKLACE));
-        WearCard crown = new WearCard(WearId.CROWN_NECKLACE, 3, false, () -> pressed.add(WearId.CROWN_NECKLACE));
+        WearCard star = new WearCard(WearId.STAR_NECKLACE, PetKind.CAT, 3, false, () -> pressed.add(WearId.STAR_NECKLACE));
+        WearCard crown = new WearCard(WearId.CROWN_NECKLACE, PetKind.CAT, 3, false, () -> pressed.add(WearId.CROWN_NECKLACE));
         assertEquals(List.of("Lv.5 해금", false, false, "레벨 5가 되면 열려요"),
                 List.of(star.getText(), star.open, star.isEnabled(), star.getToolTipText()));
         assertEquals(List.of("Lv.10 해금", false, false, "레벨 10이 되면 열려요"),
@@ -31,7 +31,7 @@ class WearCardTest {
         crown.doClick(0);
         assertEquals(List.of(), pressed);
         // 같은 레벨에서 열린 리본 목걸이(레벨 3)는 누를 수 있다.
-        new WearCard(WearId.RIBBON_NECKLACE, 3, false, () -> pressed.add(WearId.RIBBON_NECKLACE)).doClick(0);
+        new WearCard(WearId.RIBBON_NECKLACE, PetKind.CAT, 3, false, () -> pressed.add(WearId.RIBBON_NECKLACE)).doClick(0);
         assertEquals(List.of(WearId.RIBBON_NECKLACE), pressed);
     }
 
@@ -45,8 +45,8 @@ class WearCardTest {
     void eDress4CardFill() {
         Runnable none = () -> { };
         assertEquals(List.of(Theme.MINT_PALE.getRGB(), Theme.CARD_TOP.getRGB(), Theme.SURFACE_MUTED.getRGB()),
-                List.of(fill(new WearCard(WearId.BASIC_NECKLACE, 1, true, none)), fill(new WearCard(WearId.SCARF, 2, false, none)),
-                        fill(new WearCard(WearId.CAPE, 2, false, none))));
+                List.of(fill(new WearCard(WearId.BASIC_NECKLACE, PetKind.CAT, 1, true, none)), fill(new WearCard(WearId.SCARF, PetKind.CAT, 2, false, none)),
+                        fill(new WearCard(WearId.CAPE, PetKind.CAT, 2, false, none))));
     }
 
     /** design-system.md 11절: 장신구 카드와 동물 카드는 누르는 동안 카드 전체가 줄고(248x262 동물 카드는 약 0.985) 동작은 놓을 때 한 번이다. */
@@ -54,7 +54,7 @@ class WearCardTest {
     void cardsShrinkWhilePressed() {
         try (PressClock clock = new PressClock()) {
             List<WearId> pressed = new ArrayList<>();
-            WearCard ribbon = new WearCard(WearId.RIBBON_NECKLACE, 3, false, () -> pressed.add(WearId.RIBBON_NECKLACE));
+            WearCard ribbon = new WearCard(WearId.RIBBON_NECKLACE, PetKind.CAT, 3, false, () -> pressed.add(WearId.RIBBON_NECKLACE));
             PickCard pick = new PickCard("", PetKind.CAT, false, "");
             PressClock.hold(ribbon);
             PressClock.hold(pick);

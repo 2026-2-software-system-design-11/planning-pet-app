@@ -13,6 +13,7 @@ import planningpet.common.view.Icons;
 import planningpet.common.view.Images;
 import planningpet.common.view.Press;
 import planningpet.common.view.Theme;
+import planningpet.pet.model.PetKind;
 import planningpet.pet.model.Slot;
 import planningpet.pet.model.Wardrobe;
 import planningpet.pet.model.WearId;
@@ -23,14 +24,17 @@ import planningpet.pet.model.WearId;
  */
 final class WearCard extends JButton {
     final WearId wear;
+    /** 고른 펫의 종류. 기본 목걸이 그림이 따른다(D-125). */
+    final PetKind kind;
     /** 고른 펫의 레벨에서 열렸는지. */
     final boolean open;
     /** 입혀 보는 중인지. */
     final boolean on;
 
-    WearCard(WearId wear, int petLevel, boolean on, Runnable press) {
+    WearCard(WearId wear, PetKind kind, int petLevel, boolean on, Runnable press) {
         super(Wardrobe.opensAt(wear) <= petLevel ? wear.label() : "Lv." + Wardrobe.opensAt(wear) + " 해금");
         this.wear = wear;
+        this.kind = kind;
         this.open = Wardrobe.opensAt(wear) <= petLevel;
         this.on = on;
         setContentAreaFilled(false);
@@ -77,7 +81,7 @@ final class WearCard extends JButton {
         g.setStroke(new BasicStroke(on ? 2.2f : 1f));
         g.drawRoundRect(x, y, cw, ch, 14, 14);
         int pic = Math.min(cw - 20, ch - 34);
-        BufferedImage im = Images.wear(wear);
+        BufferedImage im = Images.wear(wear, kind);
         if (!open) {
             Icons.draw(g, Icons.Kind.LOCK, x + (cw - pic * 3 / 4) / 2, y + 8, pic * 3 / 4, Theme.INK_SUB);
         } else if (im != null) {
