@@ -472,7 +472,7 @@ final class CharacterScreen extends JPanel {
         return h * 9 / 10;
     }
 
-    /** 단계를 정해 자세 pose로 그린다(D-50). 상자는 size에 단계 비율을 곱한 것이고 움직이지 않는다(t=0, 자세 칸과 성장 단계). */
+    /** 단계를 정해 자세 pose로 그린다(D-50). 상자는 size이고 단계 그림이 그 안에서 자란다(D-124). 움직이지 않는다(t=0, 자세 칸과 성장 단계). */
     static void drawStage(Graphics2D g, PetKind kind, Pose pose, Map<Slot, WearId> wear, int stage, int x, int ground,
             int size) {
         drawStage(g, kind, pose, wear, stage, x, ground, size, 0);
@@ -481,13 +481,12 @@ final class CharacterScreen extends JPanel {
     /** 움직임 시각 t(초)로 숨쉬며 그린다(design-system.md 11절). */
     static void drawStage(Graphics2D g, PetKind kind, Pose pose, Map<Slot, WearId> wear, int stage, int x, int ground,
             int size, double t) {
-        PetArt.drawAt(g, kind, pose, wear.values(), t, 99, x, ground, size * PetArt.stageScale(stage));
+        PetRigArt.drawAt(g, kind, stage, pose, wear.values(), t, 99, x, ground, size);
     }
 
     /** 큰 펫 그림의 실제 높이(바닥에서 머리 끝까지). 하트와 강조선 자리를 잰다. */
     static int drawnHeight(PetState p, int size) {
-        double box = size * PetArt.stageScale(Level.of(p.getExp()).getStage());
-        return (int) (box * PetArt.heightRatio(p.getKind(), p.getPose()));
+        return (int) (size * PetRigArt.heightRatio(p.getKind(), Level.of(p.getExp()).getStage(), p.getPose()));
     }
 
     /** 방 그림 위 큰 펫. 입혀 보는 장신구(draft)로 그린다. 양옆 화살표는 펫을 바꾼다(D-80). 자세는 아래 자세 칸에서 고른다. */
@@ -594,7 +593,7 @@ final class CharacterScreen extends JPanel {
             }
             // D-81: 지은 이름과 레벨, 종류는 이름 옆에 작게.
             Pill tab = new Pill(q.getName(), null, 16).small(kind.label())
-                    .picture(PetArt.face(kind, q.getWear().values()))
+                    .picture(PetRigArt.face(kind, Level.of(q.getExp()).getStage(), q.getWear().values()))
                     .second("Lv. " + Level.of(q.getExp()).getLevel());
             tab.setPreferredSize(new Dimension(Math.max(200, tab.getPreferredSize().width), 58));
             tab.setSelected(q == p);

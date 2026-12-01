@@ -204,11 +204,11 @@ class RoomViewTest {
         assertEquals(186, room.spot(0, 1, room.frame()).width);
     }
 
-    /** 강아지(고르지 않음)를 저장된 자세, 장신구, 단계 크기로 그린다. 바뀐 픽셀은 강아지 자리 안이다. */
+    /** 강아지(고르지 않음)를 저장된 자세, 장신구, 단계 그림으로 그린다. 바뀐 픽셀은 강아지 자리 안이다(3단계 그림은 꼬리가 오른쪽으로 길다, D-124). */
     @Test
     void eRoom9SavedLook() {
         PetState dog = addDog();
-        Rectangle column = new Rectangle(460 - 63, 0, 127, 512);
+        Rectangle column = new Rectangle(460 - 66, 0, 140, 512);
         BufferedImage sit = paint(Set.of(), Set.of());
         dog.setPose(Pose.SLEEP);
         Rectangle got = changed(sit, paint(Set.of(), Set.of()));
@@ -318,13 +318,13 @@ class RoomViewTest {
         assertNull(room.line());
     }
 
-    /** 펫 상자는 발 아래부터 그린 높이, 폭은 상자의 5분의 4다(768x512의 고양이는 330, 340, 100x79). 빈 바닥은 펫이 없다. */
+    /** 펫 상자는 발 아래부터 그린 높이, 폭은 상자의 5분의 4다(768x512의 고양이는 330, 348, 100x71). 빈 바닥은 펫이 없다. */
     @Test
     void ePat1PetAt() {
         room.setSize(768, 512);
         assertEquals(List.of(PetKind.CAT, PetKind.CAT, PetKind.CAT), List.of(room.petAt(380, 400), room.petAt(429, 400),
-                room.petAt(380, 340)));
-        for (int[] p : new int[][] {{329, 400}, {430, 400}, {380, 339}, {380, 419}, {100, 450}}) {
+                room.petAt(380, 348)));
+        for (int[] p : new int[][] {{329, 400}, {430, 400}, {380, 347}, {380, 419}, {100, 450}}) {
             assertNull(room.petAt(p[0], p[1]), p[0] + ", " + p[1]);
         }
         room.setSize(400, 600);
