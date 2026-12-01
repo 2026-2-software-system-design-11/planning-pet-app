@@ -118,4 +118,61 @@ class ScheduleParserTest {
         check("통계 과제 2시간", "2026-11-20 null 120 통계 과제", "내일 3시 회의 1시간 반", "2026-11-15 15:00 90 회의",
                 "3분 명상", "2026-11-20 null 10 명상", "2시간 30분 3시간", "2026-11-20 null 30 2시간 30분 3시간");
     }
+
+    @Test
+    void T_PARSE_16_morningAfternoonAlone() {
+        check("오후 수업", "2026-11-20 null 30 오후 수업", "오전 공부", "2026-11-20 null 30 오전 공부",
+                "내일 오후 운동", "2026-11-15 null 30 오후 운동");
+    }
+
+    @Test
+    void T_PARSE_17_dateWordInsideWord() {
+        check("3월호 반납", "2026-11-20 null 30 3월호 반납", "오늘도 운동", "2026-11-14 null 30 운동",
+                "3시에 회의", "2026-11-20 15:00 30 회의");
+    }
+
+    @Test
+    void T_PARSE_22_commonTitlesStayAsTyped() {
+        for (String title : List.of("팀 회의", "1:1 면담", "2학기 계획", "3장 복습", "OS 과제 3", "알고리즘 5주차", "1차 면접 준비",
+                "PT 3회", "영단어 50개", "책 30쪽 읽기", "D-3 과제", "2024 회고", "생일 선물 사기", "3일 연속 운동", "100일 기념 선물",
+                "점심 약속", "저녁에 장보기", "아침 운동", "새벽 운동", "밤 산책", "퇴근 후 운동", "중간고사 공부", "1교시 수업",
+                "오늘의 일기", "오후 수업", "오전 공부", "3월호 반납")) {
+            assertEquals(new Parsed(title, null, null, null, null, null), ScheduleParser.parse(title, NOW, DayOfWeek.MONDAY), title);
+        }
+    }
+
+    @Test
+    void T_PARSE_19_decimalHoursAndDuring() {
+        check("통계 과제 1.5시간", "2026-11-20 null 90 통계 과제", "2시간 동안 회의", "2026-11-20 null 120 회의",
+                "2시간 뒤 전화", "2026-11-14 17:25 30 전화");
+    }
+
+    @Test
+    void T_PARSE_18_tildeAndPastMidnightRanges() {
+        check("3시~5시 회의", "2026-11-20 15:00 120 회의", "밤 11시부터 1시까지 공부", "2026-11-20 23:00 120 공부");
+    }
+
+    @Test
+    void T_PARSE_20_nightFourIsNextDay() {
+        check("밤 4시 과제", "2026-11-21 04:00 30 과제");
+        assertEquals("11월 21일(토) 04:00으로 넣어요",
+                ScheduleParser.parse("밤 4시 과제", NOW, DayOfWeek.MONDAY).preview(d(11, 20), 30, NOW, DayOfWeek.MONDAY));
+    }
+
+    @Test
+    void T_PARSE_21_repeatStartsAtNextComingTime() {
+        check("매일 7시 운동", "2026-11-14 19:00 30 운동", "다음 주 월요일부터 매일 7시 운동", "2026-11-16 19:00 30 운동");
+    }
+
+    @Test
+    void T_PARSE_23_twoDateWordsJoinedByWords() {
+        for (String text : List.of("월요일이나 화요일 회의", "오후 3시에서 5시까지 회의", "금요일과 토요일 회의", "3시랑 4시 사이 회의")) {
+            assertEquals(new Parsed(text, null, null, null, null, null), ScheduleParser.parse(text, NOW, DayOfWeek.MONDAY), text);
+        }
+    }
+
+    @Test
+    void T_PARSE_24_lengthBeforeAgoIsRelativeTime() {
+        check("1시간 반 뒤 전화", "2026-11-14 16:55 30 전화", "1시간 30분 뒤 전화", "2026-11-14 16:55 30 전화");
+    }
 }

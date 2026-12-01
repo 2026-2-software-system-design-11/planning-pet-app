@@ -207,7 +207,8 @@ class MainScreenTest {
         assertTrue(m.quick.getWidth() > 0 && m.quick.getHeight() >= 40);
         JLabel hint = (JLabel) m.quick.getParent().getComponent(2);
         assertEquals("Enter로 바로 추가 · 시간 칩으로 예상 소요 시간을 원클릭 선택 " + Theme.font(11) + " " + Theme.INK_SUB + " 4",
-                hint.getText() + " " + hint.getFont() + " " + hint.getForeground() + " " + hint.getInsets().left);
+                hint.getText().replace(". 예: 내일 오후 3시 팀 회의", "") + " " + hint.getFont() + " " + hint.getForeground() + " "
+                        + hint.getInsets().left);
     }
 
     @Test

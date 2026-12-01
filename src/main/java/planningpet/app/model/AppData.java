@@ -54,6 +54,11 @@ public final class AppData {
         this.book = new TaskBook(tasks, deletedRewarded, () -> nextSeq++, this::today);
     }
 
+    /** 지금 달력 시각. 빠른 추가 글 읽기(06 33번)의 기준이다. */
+    public LocalDateTime now() {
+        return LocalDateTime.now(clock);
+    }
+
     /** 앱의 오늘(06 1번, D-15). */
     public LocalDate today() {
         return AppDay.of(LocalDateTime.now(clock));
