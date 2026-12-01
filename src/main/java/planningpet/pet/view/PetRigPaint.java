@@ -1,6 +1,9 @@
 package planningpet.pet.view;
 
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.geom.AffineTransform;
+import java.awt.image.BufferedImage;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -50,5 +53,28 @@ final class PetRigPaint {
     static List<PetRig.Part> shown(PetRig rig, Look look) {
         return rig.parts.stream().filter(p -> p.group() != null && look.variants().containsKey(p.group())
                 ? p.variant().equals(look.variants().get(p.group())) : p.shown() && (look.collar() || !p.neck())).toList();
+    }
+
+    /**
+     * 캔버스의 발 가운데 (centerX, groundY)를 (x, ground)에 놓고 캔버스 512를 size로 그린다. 부르는 쪽의 그래픽 상태(변환, 잘라 내기,
+     * 색, 힌트)는 바꾸지 않는다.
+     */
+    static void paint(Graphics2D g0, PetRig rig, Look look, double x, double ground, double size) {
+        Graphics2D g = (Graphics2D) g0.create();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.translate(x, ground);
+        g.scale(size / 512, size / 512);
+        g.translate(-rig.centerX, -rig.groundY);
+        Map<String, AffineTransform> world = transforms(rig, look.moves());
+        for (PetRig.Part p : shown(rig, look)) {
+            Graphics2D pg = (Graphics2D) g.create();
+            pg.transform(world.get(p.id()));
+            BufferedImage art = rig.art(p, Math.sqrt(Math.abs(pg.getTransform().getDeterminant())));
+            pg.translate(p.x(), p.y());
+            pg.scale(p.w() / art.getWidth(), p.h() / art.getHeight());
+            pg.drawImage(art, 0, 0, null);
+            pg.dispose();
+        }
+        g.dispose();
     }
 }

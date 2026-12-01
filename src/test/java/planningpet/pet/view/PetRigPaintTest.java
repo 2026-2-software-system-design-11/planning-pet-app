@@ -3,7 +3,11 @@ package planningpet.pet.view;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.geom.AffineTransform;
+import java.awt.image.BufferedImage;
 import java.awt.geom.Point2D;
 import java.util.List;
 import java.util.Map;
@@ -65,6 +69,28 @@ class PetRigPaintTest {
         for (PetRig rig : List.of(cat, dog)) {
             assertTrue(ids(rig, PetRigPaint.look(rig, "happy_default", false)).stream().noneMatch(id -> id.startsWith("collar")
                     || id.equals("scarf_tail")), rig.name);
+        }
+    }
+
+    /** T-RIG-8: 상자 256, 발 (200, 300)에 그리면 반 넘게 칠한 아래 끝이 바닥에서 2 안이고 부르는 쪽 상태는 그대로다. */
+    @Test
+    void tRig8FeetOnGround() {
+        for (PetKind kind : PetKind.values()) {
+            for (int stage = 1; stage <= 3; stage++) {
+                BufferedImage im = new BufferedImage(400, 400, BufferedImage.TYPE_INT_ARGB);
+                Graphics2D g = im.createGraphics();
+                g.setColor(Color.RED);
+                g.clipRect(0, 0, 399, 399);
+                PetRig rig = PetRig.of(kind, stage);
+                PetRigPaint.paint(g, rig, PetRigPaint.look(rig, "happy_default", true), 200, 300, 256);
+                assertEquals(List.of(Color.RED, new AffineTransform(), new Rectangle(0, 0, 399, 399)),
+                        List.of(g.getColor(), g.getTransform(), g.getClipBounds()));
+                int bottom = 0;
+                for (int i = 0; i < 400 * 400; i++) {
+                    bottom = (im.getRGB(i % 400, i / 400) >>> 24) >= 128 ? i / 400 : bottom;
+                }
+                assertEquals(300, bottom, 2, rig.name);
+            }
         }
     }
 }

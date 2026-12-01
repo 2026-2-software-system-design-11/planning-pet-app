@@ -1,5 +1,7 @@
 package planningpet.pet.view;
 
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
@@ -7,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -36,9 +39,16 @@ final class PetRig {
     final Map<String, Part> byId = new HashMap<>();
     final Map<String, Face> faces = new HashMap<>();
     final String name;
+    /** 바닥 y와 발 가운데 x. */
+    final double groundY;
+    final double centerX;
+    /** 파츠 그림의 크기별 사본(캔버스 한 칸에 2, 1, 0.5, 0.25픽셀). 0번은 원본이고 나머지는 처음 필요할 때 반씩 줄여 만든다. */
+    private final Map<Part, BufferedImage[]> copies = new IdentityHashMap<>();
 
     private PetRig(String name, Map<String, Object> json) {
         this.name = name;
+        groundY = num(map(json.get("canvas")), "groundY", 0);
+        centerX = num(map(json.get("canvas")), "centerX", 0);
         for (Object o : (List<?>) json.get("parts")) {
             Map<String, Object> p = map(o);
             List<?> pivot = (List<?>) p.get("pivot");
@@ -66,6 +76,30 @@ final class PetRig {
             return CACHE.computeIfAbsent(name, n -> new PetRig(n,
                     map(RigJson.parse(read(n + "/parts.json", in -> new String(in.readAllBytes(), StandardCharsets.UTF_8))))));
         }
+    }
+
+    /** 캔버스 한 칸이 화면 perUnit픽셀일 때 쓸 사본: perUnit보다 크거나 같은 가장 작은 사본(2를 넘으면 원본)이다. */
+    BufferedImage art(Part p, double perUnit) {
+        int level = 0;
+        while (level < 3 && 1 / Math.pow(2, level) >= perUnit) {
+            level++;
+        }
+        synchronized (copies) {
+            BufferedImage[] c = copies.computeIfAbsent(p, k -> new BufferedImage[] {k.art(), null, null, null});
+            for (int i = 1; i <= level; i++) {
+                c[i] = c[i] != null ? c[i] : half(c[i - 1]);
+            }
+            return c[level];
+        }
+    }
+
+    private static BufferedImage half(BufferedImage im) {
+        BufferedImage out = new BufferedImage((im.getWidth() + 1) / 2, (im.getHeight() + 1) / 2, BufferedImage.TYPE_INT_ARGB_PRE);
+        Graphics2D g = out.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.drawImage(im, 0, 0, out.getWidth(), out.getHeight(), null);
+        g.dispose();
+        return out;
     }
 
     @SuppressWarnings("unchecked")
