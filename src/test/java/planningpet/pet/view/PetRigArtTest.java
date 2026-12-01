@@ -4,8 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.Pose;
@@ -57,5 +62,22 @@ class PetRigArtTest {
         assertEquals(List.of(96, 96), List.of(dressed.getWidth(), dressed.getHeight()));
         int bare = red(PetRigArt.face(PetKind.DOG, 3, null));
         assertTrue(red(dressed) > bare + 50, "반다나 " + red(dressed) + " 안 입음 " + bare);
+    }
+
+    /** T-RIG-30: 옛 도형 그림(PetArt)을 부르는 main 코드는 앱 로고와 아이콘(사이드바, 고르기 창 머리, PetIcon)뿐이다(D-124). */
+    @Test
+    void tRig30LegacyOnlyLogoAndIcon() throws IOException {
+        Path root = Path.of("src/main/java/planningpet");
+        List<String> callers;
+        try (Stream<Path> walk = Files.walk(root)) {
+            callers = walk.filter(p -> p.toString().endsWith(".java")).filter(p -> {
+                try {
+                    return Files.readAllLines(p).stream().anyMatch(l -> !l.trim().startsWith("*") && l.matches(".*(?<!Rig)PetArt\\.\\w+\\(.*"));
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            }).map(p -> p.getFileName().toString()).sorted().toList();
+        }
+        assertEquals(List.of("AppWindow.java", "PetIcon.java", "PickDialog.java"), callers);
     }
 }

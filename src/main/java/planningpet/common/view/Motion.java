@@ -29,7 +29,7 @@ public final class Motion {
     public static final int NAV_SLIDE = 240, NAV_SETTLE_AT = 90, NAV_LIFT = 150, NAV_DROP = 160;
     /** 자동 배치 고민: 결과 창까지, 펫이 기우는 길이, 첫 점이 나오는 때, 점 사이, 점 하나가 커지는 길이. */
     public static final int THINK = 480, THINK_TILT = 140, THINK_DOT_START = 60, THINK_DOT_GAP = 100, THINK_DOT_GROW = 120;
-    /** 고르기 창과 데려오기 창의 튀기(`PetArt.drawAt`의 since). */
+    /** 고르기 창과 데려오기 창의 튀기(`PetRigArt.drawAt`의 since). */
     public static final int POP = 350;
     /** 틱: 지나가는 움직임이 있을 때, 되풀이 움직임(숨쉬기)만 있을 때. */
     public static final int FRAME = 16, AMBIENT = 40;

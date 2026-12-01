@@ -7,7 +7,7 @@ import javax.swing.JComponent;
 
 /**
  * 펫을 그리는 부품 하나의 숨쉬기 시계(design-system.md 11절, D-122). 앱의 `Motion`에 부품과 펫 둘레(area, 부품 좌표)를 되풀이 움직임으로
- * 걸고, 그릴 때 `PetArt`에 넘길 움직임 시각 t를 준다. Motion을 받지 않았으면 t는 0이라 멈춘 그림이다. 보임, 최소화, 움직임 줄이기는 Motion이 맡는다.
+ * 걸고, 그릴 때 `PetRigArt`에 넘길 움직임 시각 t를 준다. Motion을 받지 않았으면 t는 0이라 멈춘 그림이다. 보임, 최소화, 움직임 줄이기는 Motion이 맡는다.
  */
 public final class Breath {
     private final JComponent c;

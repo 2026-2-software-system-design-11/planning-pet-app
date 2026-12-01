@@ -10,6 +10,7 @@ package planningpet.pet.view {
   class PickScene
   class AdoptDialog
   class PetArt
+  class PetRigArt
 }
 package planningpet.pet.controller {
   class PetController {
@@ -68,16 +69,19 @@ PickDialog *-- "1" planningpet.common.view.RoundField : name
 PickDialog ..> PickScene
 PickDialog ..> PetArt
 PickCard ..> PickScene
-PickCard ..> PetArt
+PickCard ..> PetRigArt
 PickCard --> "1" PetKind
 PetScreen ..> AdoptDialog
 AdoptDialog *-- "1" planningpet.common.view.RoundField : name
 AdoptDialog --> "1" PetKind
 AdoptDialog ..> PetController
-AdoptDialog ..> PetArt
-PetScreen ..> PetArt
-RoomView ..> PetArt
-CharacterDialog ..> PetArt
+AdoptDialog ..> PetRigArt
+PetScreen ..> PetRigArt
+RoomView ..> PetRigArt
+CharacterDialog ..> PetRigArt
+PetRigArt ..> PetKind
+PetRigArt ..> Pose
+PetRigArt ..> WearId
 PetArt ..> PetKind
 PetArt ..> Pose
 PetArt ..> WearId

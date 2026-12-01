@@ -14,7 +14,7 @@
 | 채운 마름모 | 합성(전체가 없어지면 부분도 없어진다) |
 | 점선과 빈 삼각형 | 실현(인터페이스를 구현한다) |
 
-- 값을 읽기만 하거나 값 하나만 바꾸는 메서드(`getTitle` 같은 것)는 그리지 않았다. view 클래스는 이름만 그렸다. 화면의 글과 동작은 05와 06에 있다. 모든 view가 쓰는 `common.view`(디자인 시스템의 색과 부품)는 둥근 입력칸 `RoundField`만 그렸고, 펫 그림은 `PetArt` 상자 하나로 그렸다.
+- 값을 읽기만 하거나 값 하나만 바꾸는 메서드(`getTitle` 같은 것)는 그리지 않았다. view 클래스는 이름만 그렸다. 화면의 글과 동작은 05와 06에 있다. 모든 view가 쓰는 `common.view`(디자인 시스템의 색과 부품)는 둥근 입력칸 `RoundField`만 그렸고, 펫 그림은 입구 `PetRigArt`(수채화 파츠 그림, D-124. 안의 나눔은 06 34번) 상자 하나로, 앱 로고와 아이콘의 옛 도형 얼굴은 `PetArt` 상자로 그렸다.
 - 함수가 돌려주는 값 묶음(`DayPlan`, `Rate` 같은 것)과 연관이 없는 값 목록은 상자 없이 타입으로만 적었다. 내용은 06의 그 함수 출력 절에 있다. 메서드를 가진 값 묶음 `TaskDraft`(2번 입력)와 `Overlap`(3번 겹침 묻기의 결과)은 상자로 그렸다.
 - 다른 도메인의 클래스는 `planningpet.app.model.AppData`처럼 패키지 이름을 붙인 상자로 그렸다.
 
@@ -47,7 +47,7 @@ D-109의 방향(view에서 controller와 model, controller에서 model, store에
 - **30초 타이머는 `app.view.Tray`에 둔다.** 타이머가 `DayWatcher.tick`(23번)과 `AppController.dueReminders`(17번)를 부르고, 받은 알림을 운영체제 알림으로 띄운다. 알림을 띄우는 일이 화면 쪽이라 controller가 view를 부르지 않게 하려는 것이다.
 - **데이터 파일을 못 읽음 창은 `app.view.UnreadableDialog`가 만든다.** `pane(reason, file)`이 05 "그 밖의 창과 알림"의 창 내용을 담은 `JOptionPane`을 돌려주고, `show(parent, reason, file)`가 그것을 제목 "데이터를 읽지 못했어요"인 창으로 띄운다. `Main`이 21번 `load`가 `UNREADABLE`이면 데이터 폴더의 `planningpet.db` 자리를 넘겨 `show`를 부르고 창이 닫히면 끝낸다(UC-01 2b). 원인 글과 다음에 할 일은 이 창만 쓰는 고정된 표라 창과 함께 view에 두고, 창 내용을 창 없이 만들어 검사한다. 버린 안: `LoadResult.Reason`에 화면 글을 두기. 저장 코드가 쓰지 않는 화면 글이 저장의 결과 값에 붙는다.
 - **06에 없는 메서드.** `Task.finish`와 `unfinish`는 `Rewards`가 끝냄과 보상을 적는 길이다(D-109, 필드를 열지 않는다). `AppController.onClose`와 `quit`는 25번, `SettingsController.setAutostart`와 `Autostart`는 25번의 컴퓨터 켤 때 실행이다. `TaskBook`의 `deletedRewarded`는 5번이 남기는 보상 기록이고 06 "데이터" 표에도 있다. `TaskBook`이 갖고 `delete`가 채우며 바꿀 수 없는 목록으로 읽힌다. 생성자는 이 값을 받지 않아 `TaskBook`은 늘 빈 기록으로 시작한다. 저장(M8)이 `task` 표의 `deleted` 열에서 읽은 일정을 넣을 길(생성자 인자나 메서드)은 아직 정하지 않았고 M8이 정한다([porting/task-edit.md](porting/task-edit.md)).
-- **고르기 창, 데려오기 창, 로고의 부품.** 반려동물 고르기 창 `PickDialog`는 동물 카드 `PickCard` 둘과 이름 칸 `RoundField`를 갖는다. `PickCard`는 05 입력 항목 1대로 `JRadioButton`이고 카드 모양으로 그린다. `RoundField`는 홈 빠른 추가와 같은 둥근 입력칸이고, 이름 칸에서는 칸 안 오른쪽에 친 글자 수를 "0 / 10"처럼 보인다(05 입력 항목 2, D-113). 하늘 언덕 바탕, 리본, 카드 안 덤불과 데이지는 `PickScene`이 그린다. 펫 데려오기 창은 기본 물음 창 대신 `AdoptDialog`가 `JOptionPane` 안을 채우고, 나의 방의 "+"가 열며, 데려오기를 누르면 `PetController.adopt`(30번)를 부른다. 사이드바(`AppWindow`)와 고르기 창 머리의 로고 고양이 얼굴은 펫을 그리는 `PetArt`가 그린다([디자인 시스템](design-system.md) 10절).
+- **고르기 창, 데려오기 창, 로고의 부품.** 반려동물 고르기 창 `PickDialog`는 동물 카드 `PickCard` 둘과 이름 칸 `RoundField`를 갖는다. `PickCard`는 05 입력 항목 1대로 `JRadioButton`이고 카드 모양으로 그린다. `RoundField`는 홈 빠른 추가와 같은 둥근 입력칸이고, 이름 칸에서는 칸 안 오른쪽에 친 글자 수를 "0 / 10"처럼 보인다(05 입력 항목 2, D-113). 하늘 언덕 바탕, 리본, 카드 안 덤불과 데이지는 `PickScene`이 그린다. 펫 데려오기 창은 기본 물음 창 대신 `AdoptDialog`가 `JOptionPane` 안을 채우고, 나의 방의 "+"가 열며, 데려오기를 누르면 `PetController.adopt`(30번)를 부른다. 사이드바(`AppWindow`)와 고르기 창 머리의 로고 고양이 얼굴은 옛 도형 얼굴 `PetArt`가 그린다(D-124, 아이콘과 같게 둠)([디자인 시스템](design-system.md) 10절).
 - **이름이 같은 `Slot` 둘.** `schedule.model.Slot`은 19번 시간표 칸, `pet.model.Slot`은 28번 장신구 칸이다. 06의 이름을 그대로 두었고 패키지가 달라 겹치지 않는다.
 - **프로토타입에서 옮긴 것.** 프로토타입은 옮길 동작의 비교 기준이고, 옮기는 방법은 본 구현으로 옮기기 문서(porting.md, D-107)를 따른다. `Store`의 public 필드는 `AppData`의 private 필드로, `TaskController`가 하던 제목 길이와 지난 날 판단은 `TaskDraft.validate`로 옮긴다(D-109). `Typed`(32번)와 `PetKind`는 Swing을 쓰지 않는 규칙과 값이라 view에서 model로 옮긴다. 18번의 까닭 고르기는 `AutoPlacer.reason`이다.
 
