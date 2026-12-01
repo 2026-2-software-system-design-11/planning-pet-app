@@ -22,11 +22,12 @@ import javax.swing.AbstractAction;
 import javax.swing.JComponent;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
-import javax.swing.Timer;
 import planningpet.app.model.AppData;
 import planningpet.common.view.Bar;
+import planningpet.common.view.Breath;
 import planningpet.common.view.Card;
 import planningpet.common.view.Press;
+import planningpet.common.view.Motion;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.pet.model.Bubble;
@@ -43,9 +44,11 @@ public final class PetCard extends JComponent {
     private final Bubble bubble;
     final Bar expBar = new Bar(0, 6).track(Theme.TRACK);
     final Bar doneBar = new Bar(0, 6).track(Theme.TRACK);
-    Timer clock;
-    long start;
-    double t;
+    /** 펫 숨쉬기(design-system.md 11절). 다시 그리는 곳은 아바타 칸이다. */
+    final Breath breath = new Breath(this, () -> {
+        Rectangle tile = PetCardArt.avatarRect(frame());
+        return new Rectangle(tile.x, tile.y, tile.width + 2, tile.height + 2);
+    });
 
     Rectangle bubbleBox;
     boolean bubbleCut;
@@ -158,32 +161,9 @@ public final class PetCard extends JComponent {
         return "캐릭터 창 열기";
     }
 
-    @Override
-    public void addNotify() {
-        super.addNotify();
-        if (clock == null) {
-            start = System.nanoTime();
-            clock = new Timer(40, e -> {
-                if (isShowing()) {
-                    tick(System.nanoTime());
-                    Rectangle tile = PetCardArt.avatarRect(frame());
-                    repaint(tile.x, tile.y, tile.width + 2, tile.height + 2);
-                }
-            });
-        }
-        clock.start();
-    }
-
-    @Override
-    public void removeNotify() {
-        if (clock != null) {
-            clock.stop();
-        }
-        super.removeNotify();
-    }
-
-    void tick(long now) {
-        t = (now - start) / 1e9;
+    /** 펫이 앱의 Motion 시계로 숨쉰다. 안 보이면(다른 메뉴, 창 숨김, 최소화) 시계에서 빠진다. */
+    public void motion(Motion m) {
+        breath.use(m);
     }
 
     private Rectangle frame() {
@@ -264,7 +244,7 @@ public final class PetCard extends JComponent {
         g.setPaint(new GradientPaint(0, f.y, Theme.CARD_TOP, 0, f.y + f.height, Theme.CARD_BOTTOM));
         g.fill(new RoundRectangle2D.Double(f.x, f.y, f.width, f.height, r, r));
         Rectangle tile = PetCardArt.avatarRect(f);
-        PetCardArt.avatar(g, data.activePet(), tile, t);
+        PetCardArt.avatar(g, data.activePet(), tile, breath.t());
         info(g, f);
         boolean[] cut = {false};
         int bubbleTop = f.y + 12 + 76;

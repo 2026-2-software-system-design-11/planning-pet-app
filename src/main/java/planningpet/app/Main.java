@@ -233,6 +233,8 @@ public final class Main {
         Press.use(window.motion()); // 누름 반응(#720)도 같은 시계를 쓴다
         RewardController reward = new RewardController(data, app);
         MainScreen home = new MainScreen(data, app, new HomeController(data, app), reward);
+        // 펫이 보이는 곳(홈 카드, 캐릭터 창, 일정관리, 나의 방)은 앱의 움직임 시계로 숨쉰다(design-system.md 11절, #721).
+        home.motion(window.motion());
         // 남은 예시(06 31번)는 데이터만 읽어 센다. "예시 지우기"는 아래에서 설정과 같은 clearSamples를 잇는다(docs/porting/examples.md).
         home.samples = () -> !Examples.samples(data).isEmpty();
         window.watch(home::refresh);
@@ -240,6 +242,7 @@ public final class Main {
         // 캐릭터 창(D-58)의 화면은 데이터 변경에 스스로 다시 그린다(docs/porting/character.md S8e). 홈 펫 카드는 상태 탭으로 열고
         // (D-59, D-80), 나의 방(S7)의 장신구 칸과 "{이름} 꾸미기"는 같은 여는 함수에 꾸미기 탭(true)을 넘긴다(D-83, D-93).
         CharacterDialog character = new CharacterDialog(data, new PetController(data, app));
+        character.motion(window.motion());
         Consumer<Boolean> openCharacter = dress -> shell.character(character, dress);
         home.openCharacter = () -> openCharacter.accept(false);
         // 일정 입력 창(docs/porting/task-dialog.md S4m). "일정 추가"는 06 14번 forAdd의 메인 날, 연필과 두 번 누르기와 메뉴 "수정"은 그
@@ -268,6 +271,7 @@ public final class Main {
         // 일정관리의 연필, 두 번 누르기, 메뉴, 휴지통, 시계 단추는 홈과 같은 함수다. "일정 추가"는 화면이 넘긴 날(06 14번)로 같은 입력 창을
         // 연다. "자동 배치"는 보이는 주의 결과 창을 열고 적용하면 놓인 블록을 보인다(docs/porting/auto-place-dialog.md).
         ScheduleScreen schedule = new ScheduleScreen(data, app, reward, clock);
+        schedule.motion(window.motion());
         schedule.onEdit = home.onEdit;
         schedule.onDelete = home.onDelete;
         schedule.onTime = openTime;
@@ -285,6 +289,7 @@ public final class Main {
         // 나의 방(docs/porting/room.md S7k). 장신구 칸과 "{이름} 꾸미기"는 캐릭터 창을 꾸미기 탭으로 열고, "+"는 데려오기 창을 앱 창 위에
         // 띄운다. 머리 오른쪽에는 공통 카드 대신 나의 방 카드 셋을 둔다(D-47, D-52).
         PetScreen room = new PetScreen(data, app, new PetController(data, app));
+        room.motion(window.motion());
         room.openCharacter = () -> openCharacter.accept(true);
         room.showAdopt = shell::adopt;
         window.watch(room::refresh);
