@@ -28,7 +28,7 @@ class PetMovesTest {
         Map<String, AffineTransform> a = at(rig, pose, t);
         PetRig.Part head = rig.byId.get("head_base");
         assertEquals(k, a.get("body_core").getScaleY(), 1e-9, rig.name + " " + pose);
-        assertEquals(0, map(a.get("body_core"), rig.centerX, rig.groundY).distance(rig.centerX, rig.groundY), 1e-9);
+        assertEquals(0, map(a.get("body_core"), rig.footX, rig.groundY).distance(rig.footX, rig.groundY), 1e-9);
         assertEquals(1, Math.abs(a.get("head_base").getDeterminant()), 1e-9);
         Point2D pivot = map(a.get("head_base"), head.px(), head.py());
         assertEquals(head.py() - (rig.groundY - head.py()) * (k - 1), pivot.getY(), 0.5, rig.name + " " + pose);
@@ -106,15 +106,16 @@ class PetMovesTest {
         assertEquals(35, a.layers().get(0).z());
     }
 
-    /** T-RIG-15: 노래의 오른 앞발은 4도에서 12도 돌려 4에서 6 들고(흰 조각이 남지 않는 안쪽), 머리 오른쪽 위에 음표가 있다. */
+    /** T-RIG-15: 노래의 오른 앞발은 바깥으로 0도에서 2도 돌고 0에서 1.5 오르며(흔적이 보이지 않는 안쪽), 머리 오른쪽 위에 음표가 있다. */
     @Test
     void tRig15Sing() {
         PetRig rig = PetRig.of(PetKind.DOG, 2);
         for (double t = 0; t <= 0.8; t += 0.05) {
             PetRig.Move paw = PetMoves.look(rig, Pose.SING, t, true).moves().get("paw_r");
-            assertTrue(paw.rot() <= -4 && paw.rot() >= -12 && paw.dy() <= -4 && paw.dy() >= -6, t + " " + paw);
+            assertTrue(paw.rot() <= 0 && paw.rot() >= -2 && paw.dy() <= 0 && paw.dy() >= -1.5, t + " " + paw);
         }
-        assertEquals(-12, PetMoves.look(rig, Pose.SING, 0.4, true).moves().get("paw_r").rot(), 1e-9);
+        assertEquals(List.of(-2.0, -1.5), List.of(PetMoves.look(rig, Pose.SING, 0.4, true).moves().get("paw_r").rot(),
+                PetMoves.look(rig, Pose.SING, 0.4, true).moves().get("paw_r").dy()));
         assertEquals("head_base", PetMoves.look(rig, Pose.SING, 0, true).layers().get(0).parent());
     }
 }

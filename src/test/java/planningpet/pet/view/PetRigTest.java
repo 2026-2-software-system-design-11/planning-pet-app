@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import planningpet.pet.model.PetKind;
 
@@ -35,5 +36,14 @@ class PetRigTest {
         assertSame(head.art(), rig.art(head, 1.5));
         assertSame(head.art(), rig.art(head, 3));
         assertSame(rig.art(head, 0.3), rig.art(head, 0.4));
+    }
+
+    /** 장신구 자리 여섯(hat, neck, back, held_l, held_r, bubble)을 읽는다. hat은 머리, neck과 back은 몸을 따른다. */
+    @Test
+    void anchors() {
+        PetRig rig = PetRig.of(PetKind.CAT, 1);
+        assertEquals(Set.of("hat", "neck", "back", "held_l", "held_r", "bubble"), rig.anchors.keySet());
+        assertEquals(new PetRig.Anchor("head_base", 261, 230, 94, 72, -10.7, 55), rig.anchors.get("hat"));
+        assertEquals(List.of("body_core", "body_core"), List.of(rig.anchors.get("neck").parent(), rig.anchors.get("back").parent()));
     }
 }

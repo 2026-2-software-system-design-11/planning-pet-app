@@ -33,22 +33,28 @@ final class PetRig {
     /** 표정(emotions) 하나: 갈래마다 보일 variant와 파츠 움직임. */
     record Face(Map<String, String> variants, Map<String, Move> moves) { }
 
+    /** 장신구 자리(anchors) 하나: 부모 파츠, 가운데 (x, y), 폭과 높이, 기울기(도), 그리는 차례 z. */
+    record Anchor(String parent, double x, double y, double w, double h, double rot, int z) { }
+
     private static final Map<String, PetRig> CACHE = new HashMap<>();
     /** z 차례(같으면 파일 차례)의 파츠. */
     final List<Part> parts = new ArrayList<>();
     final Map<String, Part> byId = new HashMap<>();
     final Map<String, Face> faces = new HashMap<>();
+    final Map<String, Anchor> anchors = new HashMap<>();
     final String name;
-    /** 바닥 y와 발 가운데 x. */
+    /**
+     * 바닥 y와 발 가운데 x. 발 가운데는 두 앞발(paw_l, paw_r) 자리의 가운데다. parts.json의 centerX는 앞발 가운데와 17~50 달라
+     * 쓰지 않는다(단계가 바뀌면 같은 자리의 발이 옆으로 옮겨 보인다).
+     */
     final double groundY;
-    final double centerX;
+    final double footX;
     /** 파츠 그림의 크기별 사본(캔버스 한 칸에 2, 1, 0.5, 0.25픽셀). 0번은 원본이고 나머지는 처음 필요할 때 반씩 줄여 만든다. */
     private final Map<Part, BufferedImage[]> copies = new IdentityHashMap<>();
 
     private PetRig(String name, Map<String, Object> json) {
         this.name = name;
         groundY = num(map(json.get("canvas")), "groundY", 0);
-        centerX = num(map(json.get("canvas")), "centerX", 0);
         for (Object o : (List<?>) json.get("parts")) {
             Map<String, Object> p = map(o);
             List<?> pivot = (List<?>) p.get("pivot");
@@ -59,6 +65,7 @@ final class PetRig {
         }
         parts.sort(Comparator.comparingInt(Part::z));
         parts.forEach(p -> byId.put(p.id(), p));
+        footX = (byId.get("paw_l").x() + byId.get("paw_l").w() / 2 + byId.get("paw_r").x() + byId.get("paw_r").w() / 2) / 2;
         map(json.get("emotions")).forEach((k, v) -> {
             Map<String, String> variants = new HashMap<>();
             map(map(v).get("variants")).forEach((group, variant) -> variants.put(group, (String) variant));
@@ -67,6 +74,8 @@ final class PetRig {
                     num(map(o), "sy", 1), num(map(o), "dx", 0), num(map(o), "dy", 0))));
             faces.put(k, new Face(variants, moves));
         });
+        map(json.get("anchors")).forEach((k, v) -> anchors.put(k, new Anchor((String) map(v).get("parent"), num(map(v), "x"),
+                num(map(v), "y"), num(map(v), "width"), num(map(v), "height"), num(map(v), "rotationDeg"), (int) num(map(v), "z"))));
     }
 
     /** 종류와 모습 단계의 한 벌. 단계 1 이하는 레벨 1~3, 2는 4~6, 3 이상은 7~10의 그림이다. */
