@@ -79,7 +79,8 @@ tasks.register('installer', Exec) {
             '--input', layout.buildDirectory.dir('installer-input').get().asFile,
             '--main-jar', 'planning-pet-app.jar', '--main-class', 'planningpet.app.Main',
             '--dest', out.get().asFile
-    // 설치 아이콘은 민트 판 위의 펫 얼굴(D-115). design/tools/app-icon.sh가 그려 둔 파일이다. 창과 트레이는 발자국(D-47)
+    // 설치 아이콘은 민트 판 위의 펫 얼굴(D-115). design/tools/app-icon.sh가 그려 둔 파일이다. 창 아이콘 목록의 작은 크기와 트레이는
+    // 발자국, 큰 크기는 펫 얼굴(D-47, D-121, common.view.AppIcon)
     if (isMac) {
         args '--icon', file('src/package/macos/PlanningPet.icns'), '--mac-package-identifier', 'com.planningpet.app'
     }

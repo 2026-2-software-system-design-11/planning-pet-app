@@ -20,7 +20,7 @@ import javax.swing.UIManager;
  * 소스를 본다). 운영체제는 목록에서 화면 배율에 맞는 크기를 골라 Windows 제목 줄에 작은 크기, 작업 표시줄과 Alt+Tab에 큰 크기를 쓴다.
  */
 public final class AppIcon {
-    /** 발자국을 그리는 작은 크기(Windows 제목 줄, 배율 100~150%). */
+    /** 발자국을 그리는 작은 크기(Windows 제목 줄, 배율 200% 미만). */
     static final int[] PAW = {16, 20, 24};
     /** 펫 얼굴을 그리는 큰 크기(Windows 작업 표시줄과 Alt+Tab, D-121). */
     static final int[] FACE = {32, 40, 48, 64};
