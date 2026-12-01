@@ -26,6 +26,8 @@ public final class Press implements Motion.Anim {
     /** 돌아오기 시작할 시각. 기다리는 놓임이 없으면 -1이다. */
     private long releaseAt = -1;
     private boolean down, playing, watched;
+    /** 모델(또는 마우스)의 눌림과 코드가 붙잡은 눌림. 둘 중 하나라도 참이면 눌림이다. */
+    private boolean input, held;
 
     private Press(JComponent c) {
         this.c = c;
@@ -71,8 +73,20 @@ public final class Press implements Motion.Anim {
         return p;
     }
 
-    /** 눌림이 시작되거나 끝났다. 시작과 끝 사이가 1ms보다 짧으면(코드의 doClick) 눌림을 보이지 않는다. */
+    /** 모델(또는 마우스)의 눌림이 시작되거나 끝났다. */
     public void set(boolean on) {
+        input = on;
+        change(input || held);
+    }
+
+    /** 코드가 눌린 모습을 붙잡는다(자동 배치의 고민 동안, D-122). 놓으면 모델도 놓여 있을 때 지금 값에서 돌아온다. */
+    public void hold(boolean on) {
+        held = on;
+        change(input || held);
+    }
+
+    /** 눌림이 시작되거나 끝났다. 시작과 끝 사이가 1ms보다 짧으면(코드의 doClick) 눌림을 보이지 않는다. */
+    private void change(boolean on) {
         if (on == down) {
             return;
         }

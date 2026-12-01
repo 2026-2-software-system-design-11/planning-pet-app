@@ -167,4 +167,22 @@ class PressTest {
         assertArrayEquals(new double[] {18, 16}, s.knob(), 1e-9);
         assertEquals(0, m.delay());
     }
+
+    /** #718: 자동 배치가 고민하는 동안 단추를 눌린 모습으로 붙잡는다. 모델이 놓여도 1이고 놓아 주면 RELEASE 동안 돌아온다. */
+    @Test
+    void heldPressStaysUntilLetGo() {
+        JButton b = new JButton("자동 배치");
+        Press q = Press.watch(b);
+        b.addActionListener(e -> q.hold(true));
+        PressClock.hold(b);
+        at(20);
+        b.getModel().setPressed(false);
+        at(300);
+        assertEquals(1, q.value(), 1e-9);
+        q.hold(false);
+        at(380);
+        assertEquals(1 - Motion.standard(0.5), q.value(), 1e-9);
+        at(460);
+        assertEquals(0, q.value(), 1e-9);
+    }
 }
