@@ -43,16 +43,18 @@ final class PetRig {
     final Map<String, Face> faces = new HashMap<>();
     final Map<String, Anchor> anchors = new HashMap<>();
     final String name;
-    /** 바닥 y와 발 가운데 x. */
+    /**
+     * 바닥 y와 발 가운데 x. 발 가운데는 두 앞발(paw_l, paw_r) 자리의 가운데다. parts.json의 centerX는 앞발 가운데와 17~50 달라
+     * 쓰지 않는다(단계가 바뀌면 같은 자리의 발이 옆으로 옮겨 보인다).
+     */
     final double groundY;
-    final double centerX;
+    final double footX;
     /** 파츠 그림의 크기별 사본(캔버스 한 칸에 2, 1, 0.5, 0.25픽셀). 0번은 원본이고 나머지는 처음 필요할 때 반씩 줄여 만든다. */
     private final Map<Part, BufferedImage[]> copies = new IdentityHashMap<>();
 
     private PetRig(String name, Map<String, Object> json) {
         this.name = name;
         groundY = num(map(json.get("canvas")), "groundY", 0);
-        centerX = num(map(json.get("canvas")), "centerX", 0);
         for (Object o : (List<?>) json.get("parts")) {
             Map<String, Object> p = map(o);
             List<?> pivot = (List<?>) p.get("pivot");
@@ -63,6 +65,7 @@ final class PetRig {
         }
         parts.sort(Comparator.comparingInt(Part::z));
         parts.forEach(p -> byId.put(p.id(), p));
+        footX = (byId.get("paw_l").x() + byId.get("paw_l").w() / 2 + byId.get("paw_r").x() + byId.get("paw_r").w() / 2) / 2;
         map(json.get("emotions")).forEach((k, v) -> {
             Map<String, String> variants = new HashMap<>();
             map(map(v).get("variants")).forEach((group, variant) -> variants.put(group, (String) variant));

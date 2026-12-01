@@ -61,7 +61,7 @@ final class PetRigPaint {
     }
 
     /**
-     * 캔버스의 발 가운데 (centerX, groundY)를 (x, ground)에 놓고 캔버스 512를 size로 그린다. 부르는 쪽의 그래픽 상태(변환, 잘라 내기,
+     * 캔버스의 발 가운데 (footX, groundY)를 (x, ground)에 놓고 캔버스 512를 size로 그린다. 부르는 쪽의 그래픽 상태(변환, 잘라 내기,
      * 색, 힌트)는 바꾸지 않는다.
      */
     static void paint(Graphics2D g0, PetRig rig, Look look, double x, double ground, double size) {
@@ -69,7 +69,7 @@ final class PetRigPaint {
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         g.translate(x, ground);
         g.scale(size / 512, size / 512);
-        g.translate(-rig.centerX, -rig.groundY);
+        g.translate(-rig.footX, -rig.groundY);
         Map<String, AffineTransform> world = transforms(rig, look.moves());
         List<Layer> layers = look.layers().stream().sorted(Comparator.comparingInt(Layer::z)).toList();
         int next = 0;

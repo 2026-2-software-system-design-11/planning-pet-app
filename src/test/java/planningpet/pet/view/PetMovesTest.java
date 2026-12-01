@@ -28,7 +28,7 @@ class PetMovesTest {
         Map<String, AffineTransform> a = at(rig, pose, t);
         PetRig.Part head = rig.byId.get("head_base");
         assertEquals(k, a.get("body_core").getScaleY(), 1e-9, rig.name + " " + pose);
-        assertEquals(0, map(a.get("body_core"), rig.centerX, rig.groundY).distance(rig.centerX, rig.groundY), 1e-9);
+        assertEquals(0, map(a.get("body_core"), rig.footX, rig.groundY).distance(rig.footX, rig.groundY), 1e-9);
         assertEquals(1, Math.abs(a.get("head_base").getDeterminant()), 1e-9);
         Point2D pivot = map(a.get("head_base"), head.px(), head.py());
         assertEquals(head.py() - (rig.groundY - head.py()) * (k - 1), pivot.getY(), 0.5, rig.name + " " + pose);

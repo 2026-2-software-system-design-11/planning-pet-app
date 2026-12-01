@@ -72,7 +72,7 @@ class PetRigPaintTest {
         }
     }
 
-    /** T-RIG-8: 상자 256, 발 (200, 300)에 그리면 반 넘게 칠한 아래 끝이 바닥에서 2 안이고 부르는 쪽 상태는 그대로다. */
+    /** T-RIG-8: 상자 256, 발 (200, 300)에 그리면 반 넘게 칠한 아래 끝이 바닥에서 2 안, 두 앞발 가운데가 x 200이고 부르는 쪽 상태는 그대로다. */
     @Test
     void tRig8FeetOnGround() {
         for (PetKind kind : PetKind.values()) {
@@ -90,6 +90,9 @@ class PetRigPaintTest {
                     bottom = (im.getRGB(i % 400, i / 400) >>> 24) >= 128 ? i / 400 : bottom;
                 }
                 assertEquals(300, bottom, 2, rig.name);
+                PetRig.Part l = rig.byId.get("paw_l");
+                PetRig.Part r = rig.byId.get("paw_r");
+                assertEquals(200, 200 + ((l.x() + l.w() / 2 + r.x() + r.w() / 2) / 2 - rig.footX) / 2, 1, rig.name);
             }
         }
     }
@@ -104,7 +107,7 @@ class PetRigPaintTest {
                 true, List.of(new PetRigPaint.Layer(49, "head_base", g -> {
                     g.setColor(Color.GREEN);
                     g.fill(new Rectangle(0, 0, 512, (int) head.py()));
-                }))), rig.centerX, rig.groundY, 512);
+                }))), rig.footX, rig.groundY, 512);
         assertEquals(Color.GREEN.getRGB(), im.getRGB(10, (int) head.py() - 60), "머리를 따라 10도 돈 아래 변 위");
         assertEquals(0, im.getRGB(10, (int) head.py() - 5), "돈 아래 변 아래");
         assertTrue(im.getRGB(260, 320) != Color.GREEN.getRGB(), "머리(z 50)가 덮음");

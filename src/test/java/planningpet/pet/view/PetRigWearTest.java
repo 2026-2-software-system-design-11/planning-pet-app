@@ -18,7 +18,7 @@ class PetRigWearTest {
     /** 캔버스 그대로(512) 그려 색이 c인 픽셀의 {수, 가운데 x, 가운데 y}. */
     static double[] find(PetRig rig, PetRigPaint.Look look, Color c) {
         BufferedImage im = new BufferedImage(512, 512, BufferedImage.TYPE_INT_ARGB);
-        PetRigPaint.paint(im.createGraphics(), rig, look, rig.centerX, rig.groundY, 512);
+        PetRigPaint.paint(im.createGraphics(), rig, look, rig.footX, rig.groundY, 512);
         double[] out = new double[3];
         for (int i = 0; i < 512 * 512; i++) {
             if (im.getRGB(i % 512, i / 512) == c.getRGB()) {
