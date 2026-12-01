@@ -17,8 +17,13 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.swing.SwingConstants;
 import org.junit.jupiter.api.Test;
+import planningpet.common.view.Input;
+import planningpet.common.view.Press;
+import planningpet.common.view.PressClock;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
+import planningpet.pet.model.Bubble;
+import planningpet.pet.model.PetKind;
 import planningpet.schedule.model.CellPreview;
 
 /**
@@ -223,5 +228,29 @@ class DayCellTest {
         assertEquals("E사 지원서 마감, F사 서류 마감", cell(20, DUE_TWO, false, false).getToolTipText());
         assertEquals("P 마감", cell(22, DUE_ONLY, false, false).getToolTipText());
         assertNull(cell(18, TWO, false, false).getToolTipText());
+    }
+
+    /** design-system.md 11절: 달력 칸과 홈 펫 카드는 왼쪽 단추를 누르는 동안 눌리고 떼면 돌아온다. 칸 바탕은 MINT_SOFT로 간다. 고르기는 지금처럼 누름 끝에. */
+    @Test
+    void cellAndPetCardPressWithTheMouse() {
+        try (PressClock clock = new PressClock()) {
+            DayCell c = cell(18, TWO, true, false);
+            PetCard card = new PetCard(PetCardTest.data(PetKind.CAT, 0), new Bubble(), () -> { });
+            Input.mouse(c, MouseEvent.MOUSE_PRESSED);
+            Input.mouse(card, MouseEvent.MOUSE_PRESSED);
+            clock.at(80);
+            // 칸이 눌린 색을 실제로 쓰고(왼쪽 가운데 (6, 20)) 0.9로 줄어 왼쪽 끝 (3, 20)이 비는지 그림의 숫자로 본다.
+            BufferedImage down = paint(c, 40, 40);
+            assertEquals(List.of(Theme.MINT_SOFT.getRGB(), true), List.of(down.getRGB(6, 20), down.getRGB(3, 20) >>> 24 < 255));
+            assertEquals(1, Press.of(card).value(), 1e-9);
+            Input.mouse(c, MouseEvent.MOUSE_RELEASED);
+            Input.mouse(card, MouseEvent.MOUSE_EXITED);
+            Input.mouse(c, MouseEvent.MOUSE_CLICKED);
+            clock.at(240);
+            assertEquals(List.of(0.0, 0.0), List.of(Press.of(c).value(), Press.of(card).value()));
+            assertEquals(List.of(d(18)), picks);
+            BufferedImage up = paint(c, 40, 40);
+            assertEquals(List.of(Theme.DAY_TODAY.getRGB(), 255), List.of(up.getRGB(6, 20), up.getRGB(3, 20) >>> 24));
+        }
     }
 }

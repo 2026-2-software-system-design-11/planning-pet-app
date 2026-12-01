@@ -32,6 +32,8 @@ import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
 import planningpet.common.view.Input;
+import planningpet.common.view.Press;
+import planningpet.common.view.PressClock;
 import planningpet.common.view.Snap;
 import planningpet.common.view.ThemeOn;
 import planningpet.reward.controller.RewardController;
@@ -301,6 +303,30 @@ class TaskRowDragTest {
             drag(title(0), at(18));
             move(title(0), MOUSE_RELEASED, at(18));
             assertEquals(List.of(false, 0, List.of()), List.of(screen.table.note.isVisible(), returning(), screen.table.dimmed()));
+        });
+    }
+
+    /** design-system.md 11절: 줄 바탕을 누르면 줄이, 줄 안 체크를 누르면 체크만 눌린다(PR-10). 끌기가 시작되면 줄의 눌림은 바로 0이다(PR-11). */
+    @Test
+    void rowPressGivesWayToPartsAndToDrag() throws Exception {
+        edt(() -> {
+            try (PressClock clock = new PressClock()) {
+                open("2026-11-17T10:00", task("과제", d(17)).task(), task("빨래", d(17)).task());
+                fake(null);
+                Component box = part(1, BorderLayout.WEST).getComponent(0);
+                Input.mouse(box, MOUSE_PRESSED);
+                Input.mouse(row(0), MOUSE_PRESSED);
+                clock.at(80);
+                assertEquals(List.of(1.0, 0.0, 1.0), List.of(Press.of(row(0)).value(), Press.of(row(1)).value(),
+                        Press.of((JComponent) box).value()));
+                Input.mouse(row(0), MOUSE_RELEASED);
+                Input.mouse(title(0), MOUSE_PRESSED, 10, 10);
+                clock.at(400);
+                assertEquals(1, Press.of(row(0)).value(), 1e-9);
+                Input.mouse(title(0), MOUSE_DRAGGED, 17, 10);
+                assertEquals(0, Press.of(row(0)).value(), 1e-9);
+                move(title(0), MOUSE_RELEASED, at(19));
+            }
         });
     }
 }

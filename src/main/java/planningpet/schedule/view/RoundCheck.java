@@ -13,6 +13,7 @@ import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
 import javax.swing.Icon;
 import javax.swing.JCheckBox;
+import planningpet.common.view.Press;
 import planningpet.common.view.Theme;
 
 /**
@@ -33,6 +34,7 @@ final class RoundCheck {
         box.setRolloverEnabled(true);
         box.setBorder(BorderFactory.createEmptyBorder(2, 2, 2, 2));
         box.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        Press.watch(box);
         return box;
     }
 
@@ -43,6 +45,8 @@ final class RoundCheck {
             Graphics2D g = (Graphics2D) graphics.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g.translate(x, y);
+            Press press = Press.of(b);
+            press.apply(g, 0, 0, SIZE, SIZE); // 20 네모 가운데로 준다(0.92), 초점 고리도 같이
             int s = SIZE - 1;
             boolean over = b.getModel().isRollover();
             if (b.isSelected()) {
@@ -56,7 +60,7 @@ final class RoundCheck {
                 p.lineTo(s * 0.74, s * 0.34);
                 g.draw(p);
             } else {
-                g.setColor(over ? Theme.MINT_PALE : Theme.CARD_TOP);
+                g.setColor(press.mix(over ? Theme.MINT_PALE : Theme.CARD_TOP, Theme.MINT_SOFT));
                 g.fillRoundRect(0, 0, s, s, 6, 6);
                 g.setColor(over ? Theme.MINT : Theme.CARD_LINE);
                 g.setStroke(new BasicStroke(1.5f));

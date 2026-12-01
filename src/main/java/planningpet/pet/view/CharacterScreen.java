@@ -41,6 +41,7 @@ import planningpet.common.view.Icons;
 import planningpet.common.view.Images;
 import planningpet.common.view.Pill;
 import planningpet.common.view.RoundButtonUI;
+import planningpet.common.view.Press;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.pet.controller.PetController;
@@ -535,6 +536,7 @@ final class CharacterScreen extends JPanel {
             @Override
             protected void paintComponent(Graphics graphics) {
                 Graphics2D g = (Graphics2D) graphics.create();
+                Press.of(this).apply(g); // 눌리는 동안 칸 전체가 준다(design-system.md 11절)
                 g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
                 int w = getWidth() - 5;
@@ -561,6 +563,7 @@ final class CharacterScreen extends JPanel {
         b.setFocusPainted(false);
         b.setToolTipText(pose.label());
         b.addActionListener(e -> pets.pose(p.getKind(), pose));
+        Press.watch(b);
         return b;
     }
 

@@ -14,6 +14,9 @@ import java.awt.KeyboardFocusManager;
 import java.io.IOException;
 import javax.swing.JCheckBox;
 import org.junit.jupiter.api.Test;
+import planningpet.common.view.Motion;
+import planningpet.common.view.Press;
+import planningpet.common.view.PressClock;
 import planningpet.common.view.Snap;
 
 /** 목록 줄의 둥근 체크. 번호는 docs/porting/task-rows.md S3r 2절. 기준 그림은 proto/rchk-*.png이고 글이 없다. */
@@ -48,11 +51,8 @@ class RoundCheckTest {
 
     @Test
     void eRchk3PressedAndDisabled() throws IOException {
+        // 누름은 #720부터 눌린 모습(design-system.md 11절)이라 checkAndTimePillShrinkWhilePressed가 본다.
         JCheckBox b = box(false);
-        b.getModel().setArmed(true);
-        b.getModel().setPressed(true);
-        looks("off", b, 24, 24);
-        b = box(false);
         b.setEnabled(false);
         looks("off", b, 24, 24);
         b = box(true);
@@ -115,5 +115,38 @@ class RoundCheckTest {
         b.doClick(0);
         assertFalse(b.isSelected());
         assertEquals(2, fired[0]);
+    }
+
+    /** design-system.md 11절: 체크는 20 네모가 0.92로, 시각 알약(약 110x28)은 그 크기로 줄고 눌린 색으로 간다. 체크는 놓을 때 그대로 바뀐다. */
+    @Test
+    void checkAndTimePillShrinkWhilePressed() {
+        try (PressClock clock = new PressClock()) {
+            JCheckBox b = box(false);
+            TimePill pill = new TimePill("10:00~11:00", false, false, "");
+            PressClock.hold(b);
+            PressClock.hold(pill);
+            clock.at(80);
+            assertEquals(0.92, Press.of(b).scale(RoundCheck.SIZE, RoundCheck.SIZE), 1e-9);
+            assertEquals(Motion.pressScale(110, 28), Press.of(pill).scale(110, 28), 1e-9);
+            b.getModel().setPressed(false);
+            assertTrue(b.isSelected());
+            clock.at(240);
+            assertEquals(0, Press.of(b).value(), 1e-9);
+        }
+    }
+
+    /** "목록 누르기"의 doClick(0)이 연 시각 고치기 창(액션 안에서 시간이 흐름) 동안 알약이 눌린 채 남지 않는다(QA D1). */
+    @Test
+    void timePillClickedByCodeIsNotPressedWhileItsDialogIsOpen() {
+        try (PressClock clock = new PressClock()) {
+            TimePill pill = new TimePill("10:00~11:00", false, false, "");
+            double[] seen = {-1};
+            pill.addActionListener(e -> {
+                clock.at(300);
+                seen[0] = Press.of(pill).value();
+            });
+            pill.doClick(0);
+            assertEquals(0, seen[0], 1e-9);
+        }
     }
 }

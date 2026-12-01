@@ -3,9 +3,12 @@ package planningpet.common.view;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Graphics2D;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.util.function.Predicate;
 import javax.swing.AbstractButton;
 import javax.swing.JComponent;
+import javax.swing.SwingUtilities;
 
 /**
  * 누를 수 있는 부품 하나의 눌림 진행값 p(0은 쉼, 1은 다 눌림, design-system.md 11절, D-122). 눌림이 시작되면 지금 값에서 1로 PRESS_IN,
@@ -26,6 +29,8 @@ public final class Press implements Motion.Anim {
     /** 돌아오기 시작할 시각. 기다리는 놓임이 없으면 -1이다. */
     private long releaseAt = -1;
     private boolean down, playing, watched;
+    /** 모델(또는 마우스)의 눌림과 코드가 붙잡은 눌림. 둘 중 하나라도 참이면 눌림이다. */
+    private boolean input, held;
 
     private Press(JComponent c) {
         this.c = c;
@@ -67,12 +72,68 @@ public final class Press implements Motion.Anim {
         if (!p.watched) {
             p.watched = true;
             b.addChangeListener(e -> p.set(b.getModel().isPressed() && b.getModel().isArmed() && b.isEnabled()));
+            // 단추 모델은 액션을 먼저 부르고 눌림 끝을 나중에 알린다. 액션이 모달 창을 열면 그동안 눌린 채 남으므로 액션 전에 놓는다.
+            // 모델의 듣는이는 나중에 단 것이 먼저 불려 단추의 액션 듣는이보다 앞선다(QA D1).
+            b.getModel().addActionListener(e -> p.set(false));
+            // 비활성 부품은 반응하지 않는다. 액션이 단추를 끄면(출석) 흐린 단추가 작은 채 돌아오지 않게 그 순간 쉼 모습이다(QA D4).
+            b.addPropertyChangeListener("enabled", e -> {
+                if (!b.isEnabled()) {
+                    p.cut();
+                }
+            });
         }
         return p;
     }
 
-    /** 눌림이 시작되거나 끝났다. 시작과 끝 사이가 1ms보다 짧으면(코드의 doClick) 눌림을 보이지 않는다. */
+    /** 손수 마우스를 받는 부품(달력 칸, 목록 줄, 홈 펫 카드). 왼쪽 단추를 누를 때 시작, 뗄 때나 밖으로 나갈 때 끝이다. more도 c로 듣는다. */
+    public static Press watchMouse(JComponent c, JComponent... more) {
+        Press p = of(c);
+        MouseAdapter m = new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                p.set(SwingUtilities.isLeftMouseButton(e) && c.isEnabled());
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                p.set(false);
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                p.set(false);
+            }
+        };
+        c.addMouseListener(m);
+        for (JComponent o : more) {
+            o.addMouseListener(m);
+        }
+        return p;
+    }
+
+    /** 눌림을 그 자리에서 0으로 끝낸다(목록 줄을 끌기 시작할 때, motion-spec.md 5.3절). */
+    public void cut() {
+        input = false;
+        down = false;
+        go(0, 0, motion.now(), 0);
+        p = 0;
+        c.repaint();
+    }
+
+    /** 모델(또는 마우스)의 눌림이 시작되거나 끝났다. */
     public void set(boolean on) {
+        input = on;
+        change(input || held);
+    }
+
+    /** 코드가 눌린 모습을 붙잡는다(자동 배치의 고민 동안, D-122). 놓으면 모델도 놓여 있을 때 지금 값에서 돌아온다. */
+    public void hold(boolean on) {
+        held = on;
+        change(input || held);
+    }
+
+    /** 눌림이 시작되거나 끝났다. 시작과 끝 사이가 1ms보다 짧으면(코드의 doClick) 눌림을 보이지 않는다. */
+    private void change(boolean on) {
         if (on == down) {
             return;
         }

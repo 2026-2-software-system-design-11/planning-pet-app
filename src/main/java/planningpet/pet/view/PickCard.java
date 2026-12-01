@@ -14,6 +14,7 @@ import javax.swing.JRadioButton;
 import javax.swing.Timer;
 import planningpet.common.view.Card;
 import planningpet.common.view.Icons;
+import planningpet.common.view.Press;
 import planningpet.common.view.Theme;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
@@ -55,6 +56,7 @@ public final class PickCard extends JRadioButton {
         setRolloverEnabled(true);
         setFont(Theme.heavy(22));
         getAccessibleContext().setAccessibleDescription(about.replace("\n", " "));
+        Press.watch(this);
         addItemListener(e -> {
             if (isSelected()) {
                 pickedAt = System.nanoTime();
@@ -109,6 +111,7 @@ public final class PickCard extends JRadioButton {
     @Override
     protected void paintComponent(Graphics graphics) {
         Graphics2D g = (Graphics2D) graphics.create();
+        Press.of(this).apply(g); // 눌리는 동안 카드 전체가 준다(design-system.md 11절)
         PickScene.hints(g);
         boolean on = isSelected();
         boolean over = getModel().isRollover() && isEnabled();

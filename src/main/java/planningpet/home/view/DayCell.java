@@ -1,6 +1,7 @@
 package planningpet.home.view;
 
 import java.awt.BasicStroke;
+import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
@@ -12,6 +13,7 @@ import java.time.LocalDate;
 import java.util.function.Consumer;
 import javax.swing.JLabel;
 import javax.swing.SwingConstants;
+import planningpet.common.view.Press;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.schedule.model.CellPreview;
@@ -45,6 +47,7 @@ final class DayCell extends JLabel {
         if (!preview.due().isEmpty()) {
             setToolTipText(String.join(", ", preview.due().stream().map(t -> t + " 마감").toList()));
         }
+        Press.watchMouse(this);
         addMouseListener(new MouseAdapter() {
             @Override
             public void mouseEntered(MouseEvent e) {
@@ -77,8 +80,11 @@ final class DayCell extends JLabel {
         int w = getWidth();
         int h = getHeight();
         int r = 10;
-        if (today || over) {
-            g.setColor(today ? Theme.DAY_TODAY : Theme.DAY);
+        Press press = Press.of(this);
+        press.apply(g); // 칸 바탕과 숫자, 글이 함께 준다(design-system.md 11절)
+        if (today || over || press.value() > 0) {
+            Color clear = new Color(Theme.MINT_SOFT.getRGB() & 0xFFFFFF, true);
+            g.setColor(press.mix(today ? Theme.DAY_TODAY : over ? Theme.DAY : clear, Theme.MINT_SOFT));
             g.fillRoundRect(2, 1, w - 4, h - 2, r, r);
         }
         if (picked) {
