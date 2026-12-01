@@ -11,6 +11,7 @@ import planningpet.common.model.Words;
 import planningpet.common.view.Card;
 import planningpet.common.view.Icons;
 import planningpet.common.view.Images;
+import planningpet.common.view.Press;
 import planningpet.common.view.Theme;
 import planningpet.pet.model.Slot;
 import planningpet.pet.model.Wardrobe;
@@ -40,6 +41,7 @@ final class WearCard extends JButton {
         setEnabled(open || on);
         setToolTipText(on ? "누르면 벗겨 봐요" : open ? "누르면 입혀 봐요" : lockedTip(Wardrobe.opensAt(wear)));
         addActionListener(e -> press.run());
+        Press.watch(this);
     }
 
     /** 잠긴 카드의 툴팁(05 캐릭터 창 7번). 조사는 레벨 숫자의 받침을 따른다. */
@@ -60,6 +62,7 @@ final class WearCard extends JButton {
     @Override
     protected void paintComponent(Graphics graphics) {
         Graphics2D g = (Graphics2D) graphics.create();
+        Press.of(this).apply(g); // 눌리는 동안 카드 전체가 준다(design-system.md 11절)
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);

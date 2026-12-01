@@ -6,9 +6,12 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import planningpet.common.view.Press;
+import planningpet.common.view.PressClock;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
+import planningpet.pet.model.PetKind;
 import planningpet.pet.model.WearId;
 
 /** 꾸미기 탭의 장신구 카드 하나. 번호는 docs/porting/character.md S8g 2절. */
@@ -44,5 +47,23 @@ class WearCardTest {
         assertEquals(List.of(Theme.MINT_PALE.getRGB(), Theme.CARD_TOP.getRGB(), Theme.SURFACE_MUTED.getRGB()),
                 List.of(fill(new WearCard(WearId.BASIC_NECKLACE, 1, true, none)), fill(new WearCard(WearId.SCARF, 2, false, none)),
                         fill(new WearCard(WearId.CAPE, 2, false, none))));
+    }
+
+    /** design-system.md 11절: 장신구 카드와 동물 카드는 누르는 동안 카드 전체가 줄고(248x262 동물 카드는 약 0.985) 동작은 놓을 때 한 번이다. */
+    @Test
+    void cardsShrinkWhilePressed() {
+        try (PressClock clock = new PressClock()) {
+            List<WearId> pressed = new ArrayList<>();
+            WearCard ribbon = new WearCard(WearId.RIBBON_NECKLACE, 3, false, () -> pressed.add(WearId.RIBBON_NECKLACE));
+            PickCard pick = new PickCard("", PetKind.CAT, false, "");
+            PressClock.hold(ribbon);
+            PressClock.hold(pick);
+            clock.at(80);
+            assertEquals(1, Press.of(ribbon).value(), 1e-9);
+            assertEquals(0.985, Press.of(pick).scale(PickCard.W, PickCard.H), 1e-3);
+            assertEquals(List.of(), pressed);
+            ribbon.getModel().setPressed(false);
+            assertEquals(List.of(WearId.RIBBON_NECKLACE), pressed);
+        }
     }
 }

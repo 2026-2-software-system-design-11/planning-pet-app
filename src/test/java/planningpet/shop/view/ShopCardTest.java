@@ -11,6 +11,8 @@ import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import org.junit.jupiter.api.Test;
+import planningpet.common.view.Press;
+import planningpet.common.view.PressClock;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.shop.model.Item;
@@ -138,5 +140,19 @@ class ShopCardTest {
         assertTrue(Integer.parseInt(edges[0]) < Integer.parseInt(edges[2]), "칠한 픽셀이 없다");
         int card = Snap.paint(new ShopCard(BOOKSHELF, false, false), 104, 150).getRGB(51, 54);
         assertTrue(card != Theme.CARD_TOP.getRGB(), "책장 그림 가운데 " + Integer.toHexString(card));
+    }
+
+    /** design-system.md 11절: 누르는 동안 104x150 카드 전체가 0.973으로 준다. 고른 모습은 놓은 뒤 바로다. */
+    @Test
+    void pressShrinksWholeCard() {
+        try (PressClock clock = new PressClock()) {
+            ShopCard card = new ShopCard(BOOKSHELF, false, false);
+            PressClock.hold(card);
+            clock.at(80);
+            assertEquals(0.973, Press.of(card).scale(ShopCard.W, ShopCard.H), 1e-3);
+            assertFalse(card.isSelected());
+            card.getModel().setPressed(false);
+            assertTrue(card.isSelected());
+        }
     }
 }
