@@ -44,7 +44,7 @@ public final class Theme {
     public static final Color CARD_LINE = new Color(0xD5CEC2);
     /** 카드 가장자리. 1px 따뜻한 종이 경계선. */
     public static final Color CARD_EDGE = new Color(0xE6E0D5);
-    public static final Color CARD_SHADOW = new Color(0x6F, 0xA9, 0xB8, 26);
+    public static final Color CARD_SHADOW = new Color(0x2D, 0x26, 0x1C, 12);
     public static final Color TRACK = new Color(0xE6E0D5);
     public static final Color DAY = new Color(0xF3EFE7);
     public static final Color DAY_SELECTED = new Color(0xDCECE3);
@@ -202,6 +202,12 @@ public final class Theme {
             UIManager.put(k + ".selectionBackground", new ColorUIResource(MINT_SOFT));
             UIManager.put(k + ".selectionForeground", new ColorUIResource(INK));
         }
+        UIManager.put("TextField.border", BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(CARD_LINE, 1),
+                BorderFactory.createEmptyBorder(5, 8, 5, 8)));
+        UIManager.put("TextArea.border", BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(CARD_LINE, 1),
+                BorderFactory.createEmptyBorder(6, 8, 6, 8)));
         UIManager.put("ToolTip.background", new ColorUIResource(CARD_TOP));
         UIManager.put("ToolTip.foreground", new ColorUIResource(INK));
         UIManager.put("ToolTip.border", BorderFactory.createCompoundBorder(

@@ -13,6 +13,7 @@ import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.IllegalComponentStateException;
 import java.awt.Rectangle;
+import java.awt.RenderingHints;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
@@ -133,7 +134,7 @@ class TimetablePanelTest {
                 TimetablePanel.hourText(9), TimetablePanel.hourText(23), TimetablePanel.hourText(24), TimetablePanel.hourText(27)));
         BufferedImage img = show();
         for (int h = 0; h < 28; h++) {
-            int line = h == 24 ? Theme.INK_SUB.getRGB() : Theme.CARD_LINE.getRGB();
+            int line = h == 24 ? Theme.INK_SUB.getRGB() : Theme.GRID_LINE.getRGB();
             assertEquals(List.of(line, line, Theme.CARD_TOP.getRGB()), List.of(img.getRGB(52, h * 44), img.getRGB(750, h * 44),
                     img.getRGB(51, h * 44)), "줄 " + h);
             assertTrue(ink(img, 6, h * 44 + 3, 52, h * 44 + 16, Theme.CARD_TOP), "글 " + h);
@@ -205,12 +206,12 @@ class TimetablePanelTest {
     @Test
     void eTbl7CheckBox() {
         BufferedImage img = show(at("A", "09:00", 60).task(), task("B", d(19)).at("09:00").done(d(18)).task());
-        assertEquals(List.of(new Rectangle(257, 400, 12, 12), new Rectangle(357, 400, 12, 12)),
+        assertEquals(List.of(new Rectangle(259, 400, 12, 12), new Rectangle(359, 400, 12, 12)),
                 List.copyOf(panel.boxAreas().keySet()));
-        assertFalse(ink(img, 259, 402, 268, 411, Theme.CARD_TOP));
-        assertTrue(ink(img, 359, 402, 368, 411, Theme.CARD_TOP));
+        assertFalse(ink(img, 261, 402, 270, 411, Theme.CARD_TOP));
+        assertTrue(ink(img, 361, 402, 370, 411, Theme.CARD_TOP));
         show(192, at("A", "09:00", 60).task(), at("B", "09:30", 60).task());
-        assertEquals(List.of(new Rectangle(97, 400, 4, 12), new Rectangle(107, 422, 4, 12)),
+        assertEquals(List.of(new Rectangle(99, 400, 2, 12), new Rectangle(109, 422, 2, 12)),
                 List.copyOf(panel.boxAreas().keySet()));
     }
 
@@ -225,7 +226,10 @@ class TimetablePanelTest {
     @Test
     void eTbl8Narrow() {
         Task t = at("운동", "18:00", 60).task();
-        int fit = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics().getFontMetrics().stringWidth("운동") + 24;
+        Graphics2D g = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        int fit = g.getFontMetrics(Theme.bold(12)).stringWidth("운동") + 26;
+        g.dispose();
         show(52 + 7 * fit, t);
         assertNull(panel.tip(t));
         show(52 + 7 * (fit - 1), t);
@@ -290,7 +294,7 @@ class TimetablePanelTest {
         Task s = at("S", "09:00", 10).task();
         Task b = at("B", "09:10", 30).task();
         show(s, b);
-        assertEquals(List.of(new Rectangle(257, 400, 12, 12), new Rectangle(257, 407, 12, 12)),
+        assertEquals(List.of(new Rectangle(259, 400, 12, 12), new Rectangle(259, 407, 12, 12)),
                 List.copyOf(panel.boxAreas().keySet()));
         press(MouseEvent.MOUSE_CLICKED, 260, 409, MouseEvent.BUTTON1, 1, false);
         assertEquals(List.of(false, true), List.of(s.isDone(), b.isDone()));

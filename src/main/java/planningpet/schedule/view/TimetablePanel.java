@@ -56,6 +56,8 @@ public final class TimetablePanel extends JComponent {
     private final AppData data;
     /** 보이는 주의 첫날(D-91). 일정관리 화면(S5c)이 주를 옮길 때 정한다. */
     LocalDate monday;
+    /** 현재 시각(앱 하루 기준 분, -1이면 표시 안 함). 바쁜 2030 사용자를 위한 현재 시각선. */
+    int nowMinute = -1;
     /** 마지막으로 그린 블록과 체크 칸의 자리. 누르기와 툴팁이 쓴다. */
     private final Map<Rectangle, Task> blocks = new LinkedHashMap<>();
     private final Map<Rectangle, Task> boxes = new LinkedHashMap<>();
@@ -345,11 +347,16 @@ public final class TimetablePanel extends JComponent {
         // D-77: 자정 아래 네 시간은 그날 밤에 이어진 "다음 날" 칸이다. 옅게 칠하고 시각을 00:00부터 다시 적는다.
         g.setColor(NIGHT);
         g.fillRect(GUTTER, 24 * HOUR, getWidth() - GUTTER, (HOURS - 24) * HOUR);
+        for (int i = 0; i <= 7; i++) {
+            g.setColor(Theme.GRID_LINE);
+            g.drawLine(GUTTER + i * day, 0, GUTTER + i * day, getHeight());
+        }
+        g.setFont(Theme.font(11));
         for (int h = 0; h < HOURS; h++) {
-            g.setColor(Theme.CARD_LINE);
+            g.setColor(Theme.GRID_LINE);
             g.drawLine(GUTTER, h * HOUR, getWidth(), h * HOUR);
             g.setColor(Theme.INK_DIM);
-            g.drawString(hourText(h), 6, h * HOUR + 14);
+            g.drawString(hourText(h), 8, h * HOUR + 13);
         }
         Graphics2D mid = (Graphics2D) g.create();
         mid.setColor(Theme.INK_SUB);
@@ -370,6 +377,16 @@ public final class TimetablePanel extends JComponent {
                 blocks.put(r, t);
                 block(g, r, t, slots.get(t));
             }
+        }
+        // 오늘 열에 현재 시각 표시선(Notion Calendar 스타일)
+        if (today >= 0 && today < 7 && nowMinute >= 0 && nowMinute <= HOURS * 60) {
+            int ny = nowMinute * HOUR / 60;
+            int tx = GUTTER + today * day;
+            g.setColor(Theme.DANGER);
+            g.setStroke(new BasicStroke(1.6f));
+            g.drawLine(tx, ny, tx + day, ny);
+            g.fillOval(tx - 3, ny - 3, 7, 7);
+            g.setStroke(new BasicStroke(1f));
         }
         paintDrag(g, day);
         g.dispose();
@@ -401,20 +418,23 @@ public final class TimetablePanel extends JComponent {
         g.drawString(text, r.x + 4, r.y + 13);
     }
 
-    /** 블록 하나: 바탕과 테두리(D-44, 진하게 보이는 중이면 D-89), 체크 칸(D-35), 제목과 끝낸 일의 취소선. 좁은 블록을 적는다(D-87). */
+    /** 블록 하나: Notion Calendar / Linear 스타일의 좌측 3px 액센트 바 + 둥근 모서리 블록. */
     private void block(Graphics2D g, Rectangle r, Task t, Slot s) {
         boolean plain = t.isDone() || t.getKind() == Kind.FIXED;
         boolean lit = flashing.contains(t);
         g.setColor(lit ? Theme.MINT_SELECTED : t.isDone() ? Theme.DAY : plain ? Theme.TRACK : Theme.MINT_SOFT);
-        g.fillRoundRect(r.x, r.y, r.width, r.height, 10, 10);
+        g.fillRoundRect(r.x, r.y, r.width, r.height, 8, 8);
+        // 좌측 3px 액센트 바
+        g.setColor(lit ? Theme.MINT_DEEP : t.isDone() ? Theme.INK_DIM : plain ? Theme.INK_SUB : Theme.MINT_DEEP);
+        g.fillRoundRect(r.x, r.y, Math.min(3, r.width), r.height, 3, 3);
         g.setColor(lit ? Theme.MINT_DEEP : plain ? Theme.CARD_LINE : Theme.MINT_LINE);
-        g.setStroke(new BasicStroke(lit ? 2.5f : 1f));
-        g.drawRoundRect(r.x, r.y, r.width - 1, r.height - 1, 10, 10);
+        g.setStroke(new BasicStroke(lit ? 2f : 1f));
+        g.drawRoundRect(r.x, r.y, r.width - 1, r.height - 1, 8, 8);
         g.setStroke(new BasicStroke(1f));
         Graphics2D text = (Graphics2D) g.create();
         text.clipRect(r.x, r.y, r.width, r.height);
         // D-35: 고정 일정 블록에도 체크 칸을 둔다. 좁은 블록에서는 블록 안으로 잘린다.
-        Rectangle box = new Rectangle(r.x + 4, r.y + 4, 12, 12).intersection(r);
+        Rectangle box = new Rectangle(r.x + 6, r.y + 4, 12, 12).intersection(r);
         boxes.put(box, t);
         text.setColor(Theme.CARD_TOP);
         text.fill(box);
@@ -424,8 +444,9 @@ public final class TimetablePanel extends JComponent {
             text.setColor(Theme.MINT);
             text.drawPolyline(new int[] {box.x + 2, box.x + 5, box.x + 10}, new int[] {box.y + 6, box.y + 9, box.y + 3}, 3);
         }
+        text.setFont(Theme.bold(12));
         text.setColor(t.isDone() ? Theme.INK_DIM : Theme.INK);
-        int tx = r.x + 20;
+        int tx = r.x + 22;
         if (s.columns() > 1 || text.getFontMetrics().stringWidth(t.getTitle()) > r.x + r.width - tx - 2) {
             narrow.add(t);
         }

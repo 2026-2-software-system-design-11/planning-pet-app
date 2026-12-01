@@ -8,6 +8,10 @@ import java.awt.FlowLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridLayout;
+import java.awt.RenderingHints;
+import java.awt.Toolkit;
+import java.awt.event.ActionEvent;
+import java.awt.event.KeyEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.awt.image.BufferedImage;
@@ -17,6 +21,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
@@ -26,6 +31,7 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JToggleButton;
+import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
 import planningpet.app.controller.AppController;
 import planningpet.app.controller.CloseAction;
@@ -40,8 +46,8 @@ import planningpet.pet.view.PetArt;
 import planningpet.reward.controller.RewardController;
 
 /**
- * 앱의 창(05 창 구조): 창 바탕 안에 왼쪽 사이드바, 오른쪽 본문 판(위 줄은 화면 머리와 오른쪽 카드, 가운데는 고른 화면).
- * 창 없이 만들 수 있고, 창은 frame이 만든다(docs/porting/frame.md).
+ * 앱의 창(05 창 구조): 2030 바쁜 사용자를 위한 클린 워크스페이스 틀.
+ * 왼쪽 슬림 사이드바(브랜드, 메뉴, 단축키 안내), 오른쪽 본문 판(컴팩트 헤더 + 화면)과 전역 단축키(Cmd/Ctrl+K, N, 1~5)를 제공한다.
  */
 public final class AppWindow {
     /** 05 창 구조의 창 제목. */
@@ -49,15 +55,20 @@ public final class AppWindow {
     /** 05 그 밖의 창과 알림의 저장 실패 창 제목. */
     static final String SAVE_FAILED = "저장하지 못했어요";
     private static final String COMMON = "공통";
+    /** 사이드바 폭. */
+    public static final int SIDEBAR_WIDTH = 176;
+    /** 기본 창 크기. */
+    public static final int DEFAULT_WIDTH = 1120;
+    public static final int DEFAULT_HEIGHT = 720;
     /** 메뉴와 화면 머리의 아이콘(디자인 시스템 9절). 표에 없는 이름은 발자국이다. */
     private static final Map<String, Icons.Kind> ICONS = Map.of("홈", Icons.Kind.HOME, "일정관리", Icons.Kind.CALENDAR,
             "나의 방", Icons.Kind.ROOM, "통계", Icons.Kind.CHART, "설정", Icons.Kind.GEAR);
     private final AppData data;
     private final AppController app;
-    private final JPanel nav = new JPanel(new GridLayout(0, 1, 0, 6));
-    private final Card navWrap = new Card(new BorderLayout(), 22).filled(Theme.SIDE);
+    private final JPanel nav = new JPanel(new GridLayout(0, 1, 0, 4));
+    private final Card navWrap = new Card(new BorderLayout(), Theme.CARD_RADIUS + 2).filled(Theme.SIDE);
     private final Backdrop root = new Backdrop(new BorderLayout(Theme.GAP, 0), navWrap);
-    private final Card main = new Card(new BorderLayout(0, 10), 24).filled(Theme.PANEL);
+    private final Card main = new Card(new BorderLayout(0, 10), Theme.CARD_RADIUS + 2).filled(Theme.PANEL);
     private final JPanel center = new JPanel(new CardLayout());
     /** 화면마다 다른 머리(아이콘, 제목, 부제). 화면과 함께 바뀐다. */
     private final JPanel heads = new JPanel(new CardLayout());
@@ -67,34 +78,90 @@ public final class AppWindow {
     final StatCard.Value points = new StatCard.Value();
     final JButton attend = new JButton();
     private final List<Runnable> views = new ArrayList<>();
+    private final List<String> screenNames = new ArrayList<>();
     private final ButtonGroup navGroup = new ButtonGroup();
     /** 화면 머리 오른쪽에 자기 카드를 둔 화면의 이름(D-47). */
     private final Set<String> ownRight = new HashSet<>();
-    /** 화면 이름마다 창 바탕의 덧그림(통계의 자는 고양이)과 메뉴로 그 화면을 고를 때 부를 일. */
+    /** 화면 이름마다 창 바탕의 덧그림과 메뉴로 그 화면을 고를 때 부를 일. */
     private final Map<String, BufferedImage> arts = new HashMap<>();
     private final Map<String, Runnable> onShow = new HashMap<>();
+    /** Cmd/Ctrl+K(빠른 추가 초점), Cmd/Ctrl+N(새 일정) 전역 단축키 연결. Main.open이 채운다. */
+    public Runnable onQuickFocus = () -> { };
+    public Runnable onNewTask = () -> { };
     private String current = "";
 
     public AppWindow(AppData data, AppController app) {
         this.data = data;
         this.app = app;
         RewardController reward = new RewardController(data, app);
-        navWrap.setBorder(BorderFactory.createEmptyBorder(18, 8, 12, 8));
+        navWrap.setBorder(BorderFactory.createEmptyBorder(16, 10, 12, 10));
         navWrap.add(logo(), BorderLayout.NORTH);
         JPanel navTop = new JPanel(new BorderLayout());
-        navTop.setBorder(BorderFactory.createEmptyBorder(18, 0, 0, 0));
+        navTop.setBorder(BorderFactory.createEmptyBorder(16, 0, 0, 0));
         navTop.add(nav, BorderLayout.NORTH);
         navWrap.add(navTop, BorderLayout.CENTER);
-        navWrap.setPreferredSize(new Dimension(140, 0));
+        navWrap.add(shortcutGuide(), BorderLayout.SOUTH);
+        navWrap.setPreferredSize(new Dimension(SIDEBAR_WIDTH, 0));
         root.add(navWrap, BorderLayout.WEST);
         root.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-        main.setBorder(BorderFactory.createEmptyBorder(10, 12, 14, 12));
+        main.setBorder(BorderFactory.createEmptyBorder(12, 16, 14, 16));
         main.add(topRow(), BorderLayout.NORTH);
         main.add(center, BorderLayout.CENTER);
         root.add(main, BorderLayout.CENTER);
-        root.setPreferredSize(new Dimension(1000, 680));
+        root.setPreferredSize(new Dimension(DEFAULT_WIDTH, DEFAULT_HEIGHT));
         attend.addActionListener(e -> reward.attend());
+        installShortcuts();
         watch(this::refresh);
+    }
+
+    /** 2030 바쁜 사용자를 위한 전역 키보드 단축키(Cmd/Ctrl+K 빠른 추가, Cmd/Ctrl+N 새 일정, Cmd/Ctrl+1~5 화면 이동). */
+    private void installShortcuts() {
+        int mask = menuShortcutMask();
+        var im = root.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
+        var am = root.getActionMap();
+        im.put(KeyStroke.getKeyStroke(KeyEvent.VK_K, mask), "quick-add");
+        am.put("quick-add", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                if (screenNames.contains("홈")) {
+                    selectNav("홈");
+                }
+                onQuickFocus.run();
+            }
+        });
+        im.put(KeyStroke.getKeyStroke(KeyEvent.VK_N, mask), "new-task");
+        am.put("new-task", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                onNewTask.run();
+            }
+        });
+        for (int i = 0; i < 5; i++) {
+            final int idx = i;
+            String key = "nav-" + (i + 1);
+            im.put(KeyStroke.getKeyStroke(KeyEvent.VK_1 + i, mask), key);
+            am.put(key, new AbstractAction() {
+                @Override
+                public void actionPerformed(ActionEvent e) {
+                    if (idx < screenNames.size()) {
+                        selectNav(screenNames.get(idx));
+                    }
+                }
+            });
+        }
+    }
+
+    private static int menuShortcutMask() {
+        try {
+            return Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+        } catch (java.awt.HeadlessException e) {
+            return KeyEvent.CTRL_DOWN_MASK;
+        }
+    }
+
+    private void selectNav(String name) {
+        onShow.getOrDefault(name, () -> { }).run();
+        show(name);
     }
 
     /** 창 내용(창 바탕). */
@@ -125,45 +192,45 @@ public final class AppWindow {
 
     /** right가 있으면 화면 머리 오른쪽에 공통 카드(연속 접속, 출석, 보유 포인트) 대신 그것을 둔다(D-47). */
     public void addScreen(String name, String subtitle, JComponent screen, JComponent right) {
+        screenNames.add(name);
+        int index = screenNames.size();
         Icons.Kind kind = ICONS.getOrDefault(name, Icons.Kind.PAW);
         JToggleButton b = new JToggleButton(name);
         b.putClientProperty(RoundButtonUI.NAV, Boolean.TRUE);
-        b.setFont(Theme.bold(17));
+        b.setFont(Theme.bold(15));
         b.setHorizontalAlignment(SwingConstants.LEFT);
-        b.setIcon(Icons.icon(kind, 22, Theme.ICON));
-        b.setDisabledIcon(Icons.icon(kind, 22, Theme.INK_DIM));
+        b.setIcon(Icons.icon(kind, 19, Theme.ICON));
+        b.setDisabledIcon(Icons.icon(kind, 19, Theme.INK_DIM));
         b.setIconTextGap(10);
-        b.setBorder(BorderFactory.createEmptyBorder(11, 12, 13, 8));
+        b.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 10));
+        if (index <= 5) {
+            b.setToolTipText(name + " (단축키 " + shortcutPrefix() + index + ")");
+        }
         navGroup.add(b);
         nav.add(b);
-        JLabel icon = new JLabel(Icons.icon(kind, 40, Theme.ICON));
+        JLabel icon = new JLabel(Icons.icon(kind, 28, Theme.ICON));
         JLabel title = new JLabel(name);
-        title.setFont(Theme.heavy(26));
-        // 기본 창(1000x680)에서 오른쪽 카드가 넓은 화면은 부제가 잘렸다. 자리가 모자라면 발자국을 빼고 12로 줄이고,
-        // 그래도 모자라면 가운데에 가까운 띄어쓰기에서 두 줄로 나눈다.
-        JLabel sub = new JLabel(subtitle, Icons.icon(Icons.Kind.PAW, 13, Theme.ICON), SwingConstants.LEFT) {
+        title.setFont(Theme.heavy(22));
+        JLabel sub = new JLabel(subtitle, SwingConstants.LEFT) {
             @Override
             public void setBounds(int x, int y, int w, int h) {
                 super.setBounds(x, y, w, h);
-                boolean full = w >= getFontMetrics(Theme.font(13)).stringWidth(subtitle) + 6 + 13;
+                boolean full = w >= getFontMetrics(Theme.font(13)).stringWidth(subtitle);
                 boolean one = full || w >= getFontMetrics(Theme.font(12)).stringWidth(subtitle);
                 String text = one ? subtitle : twoLines(subtitle);
-                if (!text.equals(getText()) || full != (getIcon() != null)) {
+                if (!text.equals(getText()) || (full ? 13 : 12) != getFont().getSize()) {
                     setFont(Theme.font(full ? 13 : 12));
-                    setIcon(full ? Icons.icon(Icons.Kind.PAW, 13, Theme.ICON) : null);
                     setText(text);
                 }
             }
         };
-        sub.setHorizontalTextPosition(SwingConstants.LEFT);
-        sub.setIconTextGap(6);
         sub.setFont(Theme.font(13));
         sub.setForeground(Theme.INK_SUB);
         JPanel words = new JPanel(new BorderLayout(0, 2));
         words.add(title, BorderLayout.NORTH);
         words.add(sub, BorderLayout.SOUTH);
         JPanel head = new JPanel(new BorderLayout(10, 0));
-        head.setBorder(BorderFactory.createEmptyBorder(6, 4, 0, 0));
+        head.setBorder(BorderFactory.createEmptyBorder(2, 2, 0, 0));
         head.add(icon, BorderLayout.WEST);
         head.add(words, BorderLayout.CENTER);
         heads.add(head, name);
@@ -174,23 +241,20 @@ public final class AppWindow {
             ownRight.add(name);
         }
         center.add(screen, name);
-        b.addActionListener(e -> {
-            onShow.getOrDefault(name, () -> { }).run();
-            show(name);
-        });
+        b.addActionListener(e -> selectNav(name));
         if (navGroup.getButtonCount() == 1) {
             b.setSelected(true);
             current = name;
         }
     }
 
-    /** 그 화면일 때 창 바탕의 사이드바 아래에 art를 그린다(05 통계의 자는 고양이, docs/porting/stats-screen.md S9k). */
+    /** 그 화면일 때 창 바탕의 사이드바 아래에 art를 그린다. */
     public void backdrop(String name, BufferedImage art) {
         arts.put(name, art);
         root.art(arts.get(current));
     }
 
-    /** 메뉴 단추로 그 화면을 고를 때마다 shown을 부른다. 이미 보이는 화면을 다시 눌러도 부른다(통계의 O1 잠정, S9k). */
+    /** 메뉴 단추로 그 화면을 고를 때마다 shown을 부른다. 이미 보이는 화면을 다시 눌러도 부른다. */
     public void onShow(String name, Runnable shown) {
         onShow.put(name, shown);
     }
@@ -213,41 +277,94 @@ public final class AppWindow {
         ((CardLayout) cards.getLayout()).show(cards, name);
     }
 
-    /** 사이드바 위의 로고(05 창 구조의 앱 이름). */
+    /** 사이드바 상단 컴팩트 브랜드 헤더: 작은 원형 펫 엠블럼 + 깔끔한 워드마크. */
     private JPanel logo() {
-        JPanel p = new JPanel(new BorderLayout(0, 2));
+        JPanel p = new JPanel(new BorderLayout(10, 0));
+        p.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.CARD_EDGE),
+                BorderFactory.createEmptyBorder(2, 4, 14, 4)));
         JComponent face = new JComponent() {
             @Override
             protected void paintComponent(Graphics graphics) {
-                // 앱이 그리는 고양이 얼굴(PetArt). 크기가 바뀌어도 흐려지지 않는다. 높이 64 칸에 폭 88까지 그린다.
                 Graphics2D g = (Graphics2D) graphics.create();
-                int w = Math.min(getWidth(), 88);
-                PetArt.drawLogo(g, (getWidth() - w) / 2.0, 0, w, getHeight());
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                int s = Math.min(getWidth(), getHeight());
+                g.setColor(Theme.MINT_PALE);
+                g.fillRoundRect(0, (getHeight() - s) / 2, s, s, 10, 10);
+                g.setColor(Theme.MINT_LINE);
+                g.drawRoundRect(0, (getHeight() - s) / 2, s - 1, s - 1, 10, 10);
+                PetArt.drawLogo(g, 3, (getHeight() - s) / 2.0 + 3, s - 6, s - 6);
                 g.dispose();
             }
         };
-        face.setPreferredSize(new Dimension(0, 64));
-        JLabel name = new JLabel("플래닝펫", SwingConstants.CENTER);
-        name.setFont(Theme.heavy(22));
-        JLabel en = new JLabel("Planning Pet", SwingConstants.CENTER);
+        face.setPreferredSize(new Dimension(38, 38));
+        JLabel name = new JLabel("플래닝펫", SwingConstants.LEFT);
+        name.setFont(Theme.heavy(16));
+        JLabel en = new JLabel("Planning Pet", SwingConstants.LEFT);
         en.setFont(Theme.font(11));
         en.setForeground(Theme.INK_SUB);
-        JPanel words = new JPanel(new BorderLayout());
-        words.add(name, BorderLayout.NORTH);
-        words.add(en, BorderLayout.SOUTH);
-        p.add(face, BorderLayout.NORTH);
+        JPanel words = new JPanel(new GridLayout(2, 1, 0, 0));
+        words.add(name);
+        words.add(en);
+        p.add(face, BorderLayout.WEST);
         p.add(words, BorderLayout.CENTER);
         return p;
     }
 
-    /** 본문 위 줄: 왼쪽은 화면 머리, 오른쪽은 홈, 일정관리, 설정에 같은 연속 접속, 출석, 보유 포인트(05 창 구조). */
+    /** 사이드바 하단 컴팩트 단축키 카드. 바쁜 사용자가 마우스 없이 빠르게 쓰도록 돕는다. */
+    private JPanel shortcutGuide() {
+        String mod = shortcutPrefix();
+        JPanel box = new JPanel(new GridLayout(0, 1, 0, 4)) {
+            @Override
+            protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setColor(Theme.SURFACE_MUTED);
+                g.fillRoundRect(0, 0, getWidth(), getHeight(), 10, 10);
+                g.setColor(Theme.CARD_EDGE);
+                g.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
+                g.dispose();
+            }
+        };
+        box.setBorder(BorderFactory.createEmptyBorder(9, 10, 9, 10));
+        JLabel head = new JLabel("빠른 단축키");
+        head.setFont(Theme.bold(11));
+        head.setForeground(Theme.INK_SUB);
+        box.add(head);
+        box.add(shortcutRow(mod + "K", "빠른 추가"));
+        box.add(shortcutRow(mod + "N", "일정 추가"));
+        box.add(shortcutRow(mod + "1–5", "화면 전환"));
+        return box;
+    }
+
+    private static JPanel shortcutRow(String key, String label) {
+        JPanel row = new JPanel(new BorderLayout(6, 0));
+        JLabel k = new JLabel(key);
+        k.setFont(Theme.bold(11));
+        k.setForeground(Theme.ICON);
+        JLabel l = new JLabel(label);
+        l.setFont(Theme.font(11));
+        l.setForeground(Theme.INK_SUB);
+        row.add(l, BorderLayout.WEST);
+        row.add(k, BorderLayout.EAST);
+        return row;
+    }
+
+    private static String shortcutPrefix() {
+        return System.getProperty("os.name", "").toLowerCase().contains("mac") ? "⌘" : "Ctrl+";
+    }
+
+    /** 본문 위 줄: 왼쪽은 화면 머리, 오른쪽은 연속 접속, 출석, 보유 포인트. */
     private JPanel topRow() {
         JPanel row = new JPanel(new BorderLayout(Theme.GAP, 0));
+        row.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.CARD_EDGE),
+                BorderFactory.createEmptyBorder(0, 0, 10, 0)));
         row.add(heads, BorderLayout.CENTER);
         attend.putClientProperty(RoundButtonUI.PRIMARY, Boolean.TRUE);
-        attend.setFont(Theme.bold(13));
-        attend.setBorder(BorderFactory.createEmptyBorder(7, 14, 9, 14));
-        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        attend.setFont(Theme.bold(12));
+        attend.setBorder(BorderFactory.createEmptyBorder(6, 12, 7, 12));
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         right.add(StatCard.of(Icons.Kind.FLAME, streak, attend));
         right.add(StatCard.of(Icons.Kind.COIN, points, null));
         rights.add(right, COMMON);
@@ -255,7 +372,7 @@ public final class AppWindow {
         return row;
     }
 
-    /** 카드 값과 출석 단추(06 11번: 오늘 출석했으면 "출석 완료"로 흐림). 앱 날짜가 바뀐 알림에도 이것이 단추를 되돌린다(23번). */
+    /** 카드 값과 출석 단추(06 11번: 오늘 출석했으면 "출석 완료"로 흐림). */
     private void refresh() {
         streak.set("연속 접속", data.getStreak() + "일");
         points.set("보유", String.format("%,dP", data.getPoints()));
@@ -307,15 +424,12 @@ public final class AppWindow {
         return f;
     }
 
-    /**
-     * 저장 실패 창(05 그 밖의 창과 알림). AppController의 errors로 넘긴다. 부모 없이 화면 가운데에 뜨고 확인을 누를 때까지
-     * 기다린다(docs/porting/pick.md).
-     */
+    /** 저장 실패 창(05 그 밖의 창과 알림). */
     public static void saveFailed(String text) {
         savePane(text).createDialog(null, SAVE_FAILED).setVisible(true);
     }
 
-    /** 저장 실패 창 내용: 오류 창에 06 22번 문장. 버튼 글은 로캘을 따르지 않게 "확인"으로 정한다(못 읽음 창과 같다). */
+    /** 저장 실패 창 내용. */
     static JOptionPane savePane(String text) {
         return new JOptionPane(text, JOptionPane.ERROR_MESSAGE, JOptionPane.DEFAULT_OPTION, null, new Object[] {"확인"}, "확인");
     }

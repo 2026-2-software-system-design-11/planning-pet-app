@@ -270,7 +270,7 @@ class TaskRowTest {
         assertEquals(new Dimension(303, 54), p.getPreferredSize());
         assertEquals(62, p.getMaximumSize().height);
         JLabel marks = (JLabel) p.getComponent(3);
-        assertEquals("<html><font color='#8A96A0'>~11/22까지</font></html>", marks.getText());
+        assertEquals("<html><font color='" + Theme.hex(Theme.INK_SUB) + "'>~11/22까지</font></html>", marks.getText());
         assertEquals("6,33 470x15", marks.getX() + "," + marks.getY() + " " + marks.getWidth() + "x" + marks.getHeight());
         looks("period-past", p);
     }

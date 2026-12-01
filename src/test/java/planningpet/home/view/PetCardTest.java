@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
@@ -60,26 +61,23 @@ class PetCardTest {
         return new PetCard(data, bubble, () -> { });
     }
 
-    /** w x h 카드를 그리고 이름 줄과 경험치 줄의 글 띠를 자홍색으로 덮어 기준 그림과 견준다(S3n). */
+    /** w x h 카드를 그리고 오른쪽 정보 열과 말풍선의 글 띠를 자홍색으로 덮어 기준 그림과 견준다(S3n). */
     static void assertCovered(String name, PetCard c, int w, int h) throws IOException {
         Snap.layOut(c, w, h);
         BufferedImage img = new BufferedImage(w + 4, h + 4, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
         c.paint(g);
-        Rectangle f = new Rectangle(2, 1, w - 4, h - 8);
-        int x = f.x + PetCardArt.petWidth(f) + PetCardArt.GAP;
-        int iw = f.x + f.width - 14 - x;
-        int r0 = f.y + 14 + Math.max(0, (f.height - 250) / 3);
+        Rectangle f = new Rectangle(1, 1, w - 2, h - 4);
+        Rectangle tile = PetCardArt.avatarRect(f);
+        int x = tile.x + tile.width + PetCardArt.GAP;
+        int iw = Math.max(40, f.x + f.width - 14 - x);
+        int top = f.y + 12;
         g.setColor(new Color(0xFF00FF));
-        g.fillRect(x + 19, r0 - 4, iw - 17, 37);
-        g.fillRect(x - 1, r0 + 30, iw + 3, 37);
-        g.fillRect(x + 6, r0 + 77, iw - 12, 24);
-        if (c.periodText() != null) {
-            g.fillRect(x + 6, r0 + 119, iw - 12, 19);
-        }
+        g.fillRect(x - 1, top - 1, iw + 2, 35);
+        g.fillRect(x - 1, top + 42, iw + 2, 20);
         Rectangle b = c.bubbleBox;
         if (b != null) {
-            g.fillRect(b.x + 30, b.y + 7, b.width - 34, b.height - 14);
+            g.fillRect(b.x + 26, b.y + 4, Math.max(0, b.width - 30), Math.max(0, b.height - 8));
         }
         g.dispose();
         Snap.assertLooksLikePrototype("petcard-" + name, img);
@@ -88,8 +86,8 @@ class PetCardTest {
     @Test
     void ePcard1CardSizes() throws IOException {
         PetCard c = card(data(PetKind.CAT, 0), new Bubble());
-        assertEquals(new Dimension(360, 240), c.getPreferredSize());
-        assertEquals(new Dimension(300, 210), c.getMinimumSize());
+        assertEquals(new Dimension(330, 168), c.getPreferredSize());
+        assertEquals(new Dimension(260, 148), c.getMinimumSize());
         // 이름 줄의 글은 덮은 띠 안이라 수로 본다(S3n E-PCOL-1).
         assertEquals(List.of("나비", "고양이", "Lv. 1"), List.of(c.nameText(), c.kindText(), c.levelText()));
         for (int[] s : new int[][] {{360, 240}, {300, 210}, {800, 500}}) {
@@ -127,13 +125,14 @@ class PetCardTest {
         AppData d = data(PetKind.CAT, 0);
         PetCard c = card(d, new Bubble());
         int[][] sizes = {{0, 0}, {4, 8}, {20, 20}, {120, 60}, {300, 100}, {1600, 300}, {360, 600}};
-        double[] fill = {0, 1.6429, 6.5, 0.5, 0.6795, 0.8045, 0.3692};
+        double[] fill = {0, 0.7534, 0.7534, 0.7534, 0.7534, 0.7905, 0.7905};
         for (int i = 0; i < sizes.length; i++) {
             int w = sizes[i][0];
             int h = sizes[i][1];
             assertCovered("odd-" + w + "x" + h, c, w, h);
             if (w > 0) {
-                assertEquals(fill[i], PetCardArt.petFill(d.activePet(), new Rectangle(2, 1, w - 4, h - 8)), 0.00005);
+                Rectangle tile = PetCardArt.avatarRect(new Rectangle(1, 1, w - 2, h - 4));
+                assertEquals(fill[i], PetCardArt.petFill(d.activePet(), tile), 0.00005);
             }
         }
     }
@@ -148,18 +147,18 @@ class PetCardTest {
         return Arrays.stream(Snap.pixels(Snap.paint(card(d, new Bubble()), 360, 240))).anyMatch(p -> p == 0xFF6C8EE0);
     }
 
-    /** 저장된 자세로 그리고 그 자세의 높이로 강조선 자리를 잡는다(character.md S8b E-PCARD-6). 자기는 누운 그림에 Zzz다(S8c). */
+    /** 저장된 자세로 그리고 그 자세의 높이 비율이 아바타 타일에 맞는다(character.md S8b E-PCARD-6). 자기는 누운 그림에 Zzz다(S8c). */
     @Test
     void ePcard6SavedPose() {
         AppData d = data(PetKind.CAT, 0);
-        Rectangle f = new Rectangle(2, 1, 356, 232);
+        Rectangle tile = PetCardArt.avatarRect(new Rectangle(1, 1, 358, 236));
         assertFalse(bowl(d));
         assertFalse(zzz(d));
         d.activePet().setPose(Pose.SLEEP);
-        assertEquals(0.4597, PetCardArt.petFill(d.activePet(), f), 0.00005);
+        assertEquals(0.4571, PetCardArt.petFill(d.activePet(), tile), 0.00005);
         assertTrue(zzz(d));
         d.activePet().setPose(Pose.EAT);
-        assertEquals(0.7488, PetCardArt.petFill(d.activePet(), f), 0.00005);
+        assertEquals(0.7429, PetCardArt.petFill(d.activePet(), tile), 0.00005);
         assertTrue(bowl(d));
     }
 
@@ -190,15 +189,14 @@ class PetCardTest {
         assertCovered("size-360x240", c, 360, 240);
     }
 
-    /** 경험치 막대는 "경험치" 알약 뒤에 온다. 알약 폭은 글꼴에 달려 테스트 때의 글꼴로 잰다(S3n E-PCOL-1). */
+    /** 경험치 막대는 아바타 타일 오른쪽(x)에 높이 6, top+34(y=47)에 놓인다(S3n E-PCOL-1). */
     @Test
     void ePcol1ExpBarPlace() {
         PetCard c = card(data(PetKind.CAT, 0), new Bubble());
-        int chip = c.getFontMetrics(Theme.bold(11)).stringWidth("경험치") + 16;
-        int[][] cases = {{360, 240, 152, 192, 51}, {300, 210, 128, 156, 51}, {800, 500, 270, 514, 131}, {120, 60, 128, -24, 51}};
+        int[][] cases = {{360, 240, 143, 202}, {330, 168, 136, 179}, {300, 210, 126, 159}, {800, 500, 143, 642}, {120, 60, 107, 40}};
         for (int[] k : cases) {
             Snap.layOut(c, k[0], k[1]);
-            assertEquals(new Rectangle(k[2] + chip + 8, k[4], Math.max(20, k[3] - chip - 8), 8), c.expBar.getBounds());
+            assertEquals(new Rectangle(k[2], 47, k[3], 6), c.expBar.getBounds());
         }
     }
 
@@ -262,15 +260,15 @@ class PetCardTest {
         }
     }
 
-    /** 칸 막대는 작은 카드 + 34에 열 폭 - 24다. 자리는 글꼴에 달리지 않아 덮지 않는다(S3o E-PTODAY-1). */
+    /** 오늘 달성 막대는 아바타 타일 오른쪽(x)에 높이 6, top+62(y=75)에 놓인다(S3o E-PTODAY-1). */
     @Test
     void ePtoday1MiniCard() {
         PetCard c = card(data(PetKind.CAT, 0), new Bubble());
         assertEquals("오늘 끝낸 일 0 / 0", c.doneText());
-        int[][] cases = {{360, 240, 164, 121, 168}, {300, 210, 140, 121, 132}, {800, 500, 282, 201, 490}, {120, 60, 140, 121, 20}};
+        int[][] cases = {{360, 240, 143, 202}, {330, 168, 136, 179}, {300, 210, 126, 159}, {800, 500, 143, 642}, {120, 60, 107, 40}};
         for (int[] k : cases) {
             Snap.layOut(c, k[0], k[1]);
-            assertEquals(new Rectangle(k[2], k[3], k[4], 8), c.doneBar.getBounds());
+            assertEquals(new Rectangle(k[2], 75, k[3], 6), c.doneBar.getBounds());
         }
         assertEquals(List.of(0.0, 0), List.of(c.doneBar.ratio(), c.doneBar.segments()));
     }
@@ -314,25 +312,36 @@ class PetCardTest {
         assertCovered("period-dueday-360x240", due, 360, 240);
     }
 
-    /** 말풍선은 작은 카드 아래 8에서 틀 아래 - 12까지 놓인다. 글 자리는 덮고 자리와 줄였는지를 본다(S3o E-PTODAY-4~6). */
+    /** 말풍선은 y=89(f.y+12+76)에서 틀 아래 - 10까지 최대 2줄로 놓인다. 글 자리는 덮고 자리와 줄였는지를 본다(S3o E-PTODAY-4~6). */
     @Test
     void ePtoday4To6Bubble() throws IOException {
+        FontMetrics fm = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics().getFontMetrics(Theme.font(12));
+        int lineH = fm.getHeight();
+        int h1 = lineH + 10;
+        int h2 = 2 * lineH + 10;
         String w6 = String.join(" ", java.util.Collections.nCopies(6, "가나다라마바사아자차"));
         String[][] talks = {{"one", "잘했어! +10P"}, {"six", w6}, {"blank", "   "}};
-        int[][] heights = {{33, 33, 33, 33, 33, 33, 33}, {67, 33, 50, 84, 50, 67, 50}, null};
+        int bigLines = PetCardArt.wrap(w6, fm, 642 - 38).size();
+        // hCut1과 hCut2는 긴 말이 1줄과 2줄로 갈리는 높이 경계다.
+        int hCut1 = 112 + 2 * lineH - 1;
+        int hCut2 = 112 + 2 * lineH;
+        int[][] heights = {{h1, h1, h1, h1, h1, h1, h1}, {h2, h2, bigLines * lineH + 10, h2, h1, h2, h2}, null};
         boolean[] six = {true, true, false, true, true, true, true};
-        // 360x232와 360x233은 말풍선 아래(틀 아래 - 12)가 213, 214라 긴 말이 2줄과 3줄로 갈리는 경계다.
-        int[][] sizes = {{360, 240, 152, 147, 192}, {300, 210, 128, 147, 156}, {800, 500, 270, 227, 514}, {360, 600, 152, 261, 192},
-            {360, 232, 152, 147, 192}, {360, 233, 152, 147, 192}, {360, 240, 152, 165, 192}};
+        int[][] sizes = {{360, 240}, {300, 210}, {800, 500}, {360, 600}, {360, hCut1}, {360, hCut2}, {360, 240}};
         for (int t = 0; t < talks.length; t++) {
             for (int i = 0; i < sizes.length; i++) {
                 Bubble said = new Bubble();
                 said.say(talks[t][1]);
-                boolean period = i == sizes.length - 1; // 마지막은 기간 할 일 줄이 있어 작은 카드가 70이다.
+                boolean period = i == sizes.length - 1;
                 PetCard c = card(period ? data(PetKind.CAT, 0, task("E사 지원서", 16, 22, false)) : data(PetKind.CAT, 0), said);
-                int[] s = sizes[i];
-                assertCovered("talk-" + talks[t][0] + (period ? "-period-" : "-") + s[0] + "x" + s[1], c, s[0], s[1]);
-                assertEquals(heights[t] == null ? null : new Rectangle(s[2], s[3], s[4], heights[t][i]), c.bubbleBox);
+                int w = sizes[i][0];
+                int h = sizes[i][1];
+                assertCovered("talk-" + talks[t][0] + (period ? "-period-" : "-") + w + "x" + h, c, w, h);
+                Rectangle f = new Rectangle(1, 1, w - 2, h - 4);
+                Rectangle tile = PetCardArt.avatarRect(f);
+                int bx = tile.x + tile.width + PetCardArt.GAP;
+                int bw = Math.max(40, f.x + f.width - 14 - bx);
+                assertEquals(heights[t] == null ? null : new Rectangle(bx, 89, bw, heights[t][i]), c.bubbleBox);
                 assertEquals(t == 1 && six[i], c.bubbleCut);
             }
         }
@@ -341,6 +350,7 @@ class PetCardTest {
     /** 할 일을 끝내고 펫이 말하면 변경 알림 한 번에 수, 칸 막대, 말풍선이 함께 바뀐다(S3o E-PTODAY-7). */
     @Test
     void ePtoday7Change() throws IOException {
+        int lineH = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics().getFontMetrics(Theme.font(12)).getHeight();
         AppData d = data(PetKind.CAT, 0, task("일", 20, 0, false), task("이", 20, 0, false));
         Bubble said = new Bubble();
         PetCard c = card(d, said);
@@ -350,6 +360,6 @@ class PetCardTest {
         d.changed();
         assertEquals(List.of("오늘 끝낸 일 1 / 2", 0.5, 2), List.of(c.doneText(), c.doneBar.ratio(), c.doneBar.segments()));
         assertCovered("today-change", c, 360, 240);
-        assertEquals(new Rectangle(152, 147, 192, 33), c.bubbleBox);
+        assertEquals(new Rectangle(143, 89, 202, lineH + 10), c.bubbleBox);
     }
 }

@@ -297,6 +297,14 @@ public final class Main {
         settings.clearSamples = clearSamples;
         window.watch(settings::refresh);
         window.addScreen("설정", "플래닝펫을 내게 맞게 바꿔요.", settings);
+        window.onQuickFocus = home::focusQuickAdd;
+        window.onNewTask = () -> {
+            if (window.current().equals("일정관리")) {
+                schedule.openAdd.accept(DefaultDates.forAdd(Screen.SCHEDULE, null, schedule.weekStart(), data.today()));
+            } else {
+                home.openAdd.accept(home.selectedDay());
+            }
+        };
         window.watch(() -> Theme.clear(window.root()));
         Theme.clear(window.root());
         Tray tray = new Tray(app, watcher, clock, window, home, shell::front);

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
@@ -11,7 +12,6 @@ import static planningpet.schedule.model.Tasks.task;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Container;
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
@@ -130,10 +130,10 @@ class StatsScreenTest {
             JLabel label = left(cards(s)[i], 0);
             JLabel q = left(cards(s)[i], 1);
             assertEquals(names[i], label.getText());
-            assertEquals(Theme.heavy(21), label.getFont());
+            assertEquals(Theme.heavy(17), label.getFont());
             assertEquals(30, label.getIcon().getIconWidth());
-            assertEquals(10, label.getIconTextGap());
-            assertEquals(20, q.getIcon().getIconWidth());
+            assertEquals(8, label.getIconTextGap());
+            assertEquals(16, q.getIcon().getIconWidth());
             assertEquals("<html><div style='width:250px'>" + helps[i] + "</div></html>", q.getToolTipText());
             assertEquals(names[i] + " 설명", q.getAccessibleContext().getAccessibleName());
         }
@@ -145,21 +145,8 @@ class StatsScreenTest {
     void E_SBOARD_3_pawsOnAllFourCards() {
         StatsScreen s = screen(784, 540);
         for (Card c : cards(s)) {
-            assertEquals(new Dimension(46, 34), east(c).getSize());
-            assertEquals(34, title(c).getHeight());
+            assertNull(east(c));
         }
-        BufferedImage img = Snap.paint((JComponent) east(s.rateCard));
-        int[] b = KindBarsTest.box(img, Theme.MINT_SELECTED, 0);
-        assertTrue(b[0] >= 4 && b[1] >= 0 && b[2] <= 40 && b[3] <= 32);
-        assertTrue(KindBarsTest.box(img.getSubimage(4, 14, 18, 18), Theme.MINT_SELECTED, 0)[2] > 0);
-        assertTrue(KindBarsTest.box(img.getSubimage(26, 0, 14, 10), Theme.MINT_SELECTED, 0)[2] > 0);
-        int alpha = 0;
-        for (int y = 0; y < img.getHeight(); y++) {
-            for (int x = 0; x < img.getWidth(); x++) {
-                alpha = Math.max(alpha, img.getRGB(x, y) >>> 24);
-            }
-        }
-        assertEquals(150, alpha);
     }
 
     @Test
@@ -395,11 +382,12 @@ class StatsScreenTest {
         assertEquals("11/16 ~ 11/22", text(s));
     }
 
-    /** 머리 오른쪽을 알맞은 크기(516x64)로 배치한 화면. 값은 refresh로 넣는다. */
+    /** 머리 오른쪽을 알맞은 크기로 배치한 화면. 값은 refresh로 넣는다. */
     private static StatsScreen head(Task... tasks) {
         StatsScreen s = open(tasks);
         s.refresh();
-        Snap.layOut(s.headControls(), 516, 64);
+        Dimension size = s.headControls().getPreferredSize();
+        Snap.layOut(s.headControls(), size.width, size.height);
         return s;
     }
 
@@ -418,9 +406,11 @@ class StatsScreenTest {
         return Snap.pixels(img);
     }
 
-    /** 아이콘의 다 칠한 점의 색. */
+    /** 아이콘에서 가장 진하게 칠한 점의 RGB 색. 15px 같은 작은 선 아이콘은 안티앨리어싱으로 알파가 255 미만일 수 있다. */
     private static int ink(Icon icon) {
-        return Arrays.stream(dots(icon)).filter(p -> p >>> 24 == 255).findFirst().orElse(0);
+        return Arrays.stream(dots(icon)).boxed()
+                .max(java.util.Comparator.comparingInt(p -> p >>> 24))
+                .map(p -> p & 0xFFFFFF).orElse(0);
     }
 
     @Test
@@ -430,19 +420,7 @@ class StatsScreenTest {
         PetArt.drawFace(g, PetKind.CAT, Set.of(WearId.BASIC_NECKLACE), 64, 60, 112);
         g.dispose();
         assertArrayEquals(Snap.pixels(face), Snap.pixels(StatsArt.PEEK_CAT));
-        JComponent peek = (JComponent) head().headControls().getComponent(0);
-        assertEquals(new Dimension(73, 64), peek.getSize());
-        // 상자가 36 높아지면 그림의 가장 아랫점도 36 내려간다(그림을 상자 아래에 붙임).
-        assertEquals(lowest(Snap.paint(peek, 73, 64)) + 36, lowest(Snap.paint(peek, 73, 100)));
-    }
-
-    /** 그림에서 칠한 점이 있는 가장 아래 줄. */
-    private static int lowest(BufferedImage img) {
-        int low = -1;
-        for (int i = 0; i < img.getWidth() * img.getHeight(); i++) {
-            low = img.getRGB(i % img.getWidth(), i / img.getWidth()) >>> 24 > 0 ? i / img.getWidth() : low;
-        }
-        return low;
+        assertEquals(2, head().headControls().getComponentCount());
     }
 
     private static List<Boolean> pressed(StatsScreen s) {
@@ -453,11 +431,13 @@ class StatsScreenTest {
     void E_SHEAD_2_weekAndMonthButtons() {
         StatsScreen s = head();
         for (JToggleButton b : new JToggleButton[] {s.weekButton, s.monthButton}) {
-            assertEquals(Theme.bold(15), b.getFont());
-            assertEquals(Theme.ICON.getRGB(), ink(b.getIcon()));
-            assertEquals(Color.WHITE.getRGB(), ink(b.getSelectedIcon()));
-            assertEquals(7, b.getIconTextGap());
-            assertEquals(new Insets(8, 16, 11, 18), b.getInsets());
+            assertEquals(Theme.bold(13), b.getFont());
+            assertEquals(15, b.getIcon().getIconWidth());
+            int ic = ink(b.getIcon()), sc = ink(b.getSelectedIcon());
+            assertTrue(Math.abs(((ic >> 16) & 0xFF) - Theme.ICON.getRed()) <= 2 && Math.abs(((ic >> 8) & 0xFF) - Theme.ICON.getGreen()) <= 2 && Math.abs((ic & 0xFF) - Theme.ICON.getBlue()) <= 2);
+            assertTrue(Math.abs(((sc >> 16) & 0xFF) - Theme.ON_PRIMARY.getRed()) <= 2 && Math.abs(((sc >> 8) & 0xFF) - Theme.ON_PRIMARY.getGreen()) <= 2 && Math.abs((sc & 0xFF) - Theme.ON_PRIMARY.getBlue()) <= 2);
+            assertEquals(6, b.getIconTextGap());
+            assertEquals(new Insets(6, 12, 7, 14), b.getInsets());
         }
         assertEquals(List.of("주간", "월간"), List.of(s.weekButton.getText(), s.monthButton.getText()));
         assertEquals("한 주씩 봐요. 한 주는 설정의 한 주 시작 요일부터예요", s.weekButton.getToolTipText());
@@ -517,16 +497,14 @@ class StatsScreenTest {
     @Test
     void E_SHEAD_5_whitePlates() {
         JComponent row = head().headControls();
-        assertEquals(List.of(new Dimension(73, 64), new Dimension(186, 48), new Dimension(217, 48)),
-                Arrays.stream(row.getComponents()).map(Component::getPreferredSize).toList());
-        assertEquals(new Rectangle(10, 0, 73, 64), row.getComponent(0).getBounds());
-        for (int i = 1; i <= 2; i++) {
+        assertEquals(2, row.getComponentCount());
+        assertEquals(48, row.getComponent(1).getPreferredSize().height);
+        for (int i = 0; i < 2; i++) {
             JComponent plate = (JComponent) row.getComponent(i);
             assertFalse(plate.isOpaque());
             assertEquals(new Insets(4, 5, 6, 5), plate.getInsets());
             BufferedImage img = Snap.paint(plate);
-            Color inside = new Color(img.getRGB(4, 22), true);
-            assertTrue(inside.getAlpha() >= 235 && inside.getRed() >= 245 && inside.getBlue() >= 245, inside.toString());
+            assertEquals(Theme.CARD_TOP.getRGB(), img.getRGB(4, plate.getHeight() / 2));
             assertEquals(Theme.CARD_EDGE.getRGB(), img.getRGB(plate.getWidth() / 2, 1) | 0xFF000000);
             assertEquals(0, img.getRGB(0, 0) >>> 24);
         }
@@ -566,16 +544,20 @@ class StatsScreenTest {
 
     @Test
     void E_SHEAD_7_headWidthShrinksSubtitle() {
-        assertEquals(new Dimension(516, 64), open().headControls().getPreferredSize());
         AppData data = Apps.data("2026-11-17T12:00");
         AppWindow w = new AppWindow(data, new AppController(data, new MemoryStore(), e -> { }));
         StatsScreen s = new StatsScreen(data);
+        Dimension pref = s.headControls().getPreferredSize();
+        assertEquals(48, pref.height);
         w.addScreen("통계", SUB, s, s.headControls());
         Snap.layOut(w.root(), 1000, 680);
         JLabel sub = subtitle(w.root());
-        assertEquals(List.of(222, 12, "<html>나의 계획 실천과 일정 완료<br>추이를 한눈에 확인해요!</html>"),
-                List.of(sub.getWidth(), sub.getFont().getSize(), sub.getText()));
-        assertEquals(null, sub.getIcon());
-        assertEquals(516, s.headControls().getWidth());
+        assertEquals(List.of(13, SUB), List.of(sub.getFont().getSize(), sub.getText()));
+        assertNull(sub.getIcon());
+        assertEquals(pref.width, s.headControls().getWidth());
+        Snap.layOut(w.root(), 860, 680);
+        assertEquals(List.of(12, "<html>나의 계획 실천과 일정 완료<br>추이를 한눈에 확인해요!</html>"),
+                List.of(sub.getFont().getSize(), sub.getText()));
+        assertEquals(pref.width, s.headControls().getWidth());
     }
 }

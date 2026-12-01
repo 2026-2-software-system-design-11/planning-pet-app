@@ -28,6 +28,8 @@ import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.common.model.Rules;
 import planningpet.common.view.Card;
+import planningpet.common.view.Icons;
+import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.pet.model.Bubble;
@@ -63,6 +65,7 @@ public final class ScheduleScreen extends JPanel {
     final JButton today = new JButton("오늘");
     final JButton autoPlace = new JButton("자동 배치");
     final JButton add = new JButton("일정 추가");
+    private final JLabel untimedHead = new JLabel("시각 없는 할 일");
     final TaskRows untimed;
     final JScrollPane scroll;
     /** 오른쪽 카드 아래 펫 말풍선(D-39, 06 16번 SCHEDULE_HINT). */
@@ -117,12 +120,15 @@ public final class ScheduleScreen extends JPanel {
         next.addActionListener(e -> move(start.plusWeeks(1)));
         today.addActionListener(e -> move(thisWeekStart()));
         autoPlace.addActionListener(e -> openAutoPlace.accept(start));
+        add.putClientProperty(RoundButtonUI.PRIMARY, Boolean.TRUE);
+        add.setIcon(Icons.icon(Icons.Kind.PLUS, 14, Theme.ON_PRIMARY));
+        add.setIconTextGap(6);
         add.addActionListener(e -> openAdd.accept(DefaultDates.forAdd(Screen.SCHEDULE, null, start, data.today())));
         JPanel bar = new JPanel(new BorderLayout());
         bar.add(Ui.flow(prev, range, next, today), BorderLayout.WEST);
         bar.add(Ui.flow(autoPlace, add), BorderLayout.EAST);
         // D-44: 시간표 블록 색의 뜻.
-        JPanel top = new JPanel(new BorderLayout(0, 4));
+        JPanel top = new JPanel(new BorderLayout(0, 6));
         top.add(bar, BorderLayout.NORTH);
         top.add(Ui.flow(swatch(Theme.TRACK, "고정 일정"), swatch(Theme.MINT_SOFT, "할 일"), swatch(Theme.DAY, "끝냄")),
                 BorderLayout.SOUTH);
@@ -137,7 +143,11 @@ public final class ScheduleScreen extends JPanel {
         add(tableCard, BorderLayout.CENTER);
         Card side = new Card(new BorderLayout(0, 8));
         side.setPreferredSize(new Dimension(252, 0));
-        side.add(new JLabel("<html><b>시각 없는 할 일</b></html>"), BorderLayout.NORTH);
+        untimedHead.setFont(Theme.heavy(15));
+        untimedHead.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.CARD_EDGE),
+                BorderFactory.createEmptyBorder(0, 0, 8, 0)));
+        side.add(untimedHead, BorderLayout.NORTH);
         JScrollPane sideScroll = new JScrollPane(untimed, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
                 JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         sideScroll.setBorder(BorderFactory.createEmptyBorder());
@@ -231,18 +241,37 @@ public final class ScheduleScreen extends JPanel {
         range.setText("<html><b>" + start.getMonthValue() + "월 " + start.getDayOfMonth() + "일 ~ "
                 + last.getMonthValue() + "월 " + last.getDayOfMonth() + "일</b></html>");
         header.removeAll();
-        header.setBorder(BorderFactory.createEmptyBorder(0, TimetablePanel.GUTTER, 0, 0));
+        header.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.CARD_EDGE),
+                BorderFactory.createEmptyBorder(6, TimetablePanel.GUTTER, 6, 0)));
         for (int i = 0; i < 7; i++) {
             LocalDate d = start.plusDays(i);
-            JLabel label = new JLabel(WEEK.charAt(d.getDayOfWeek().getValue() - 1) + " " + d.getDayOfMonth(), SwingConstants.CENTER);
-            if (d.equals(data.today())) {
-                label.setOpaque(true);
-                label.setBackground(Theme.DAY_SELECTED);
-            }
+            int dow = d.getDayOfWeek().getValue();
+            boolean isToday = d.equals(data.today());
+            JLabel label = new JLabel(WEEK.charAt(dow - 1) + " " + d.getDayOfMonth(), SwingConstants.CENTER) {
+                @Override
+                protected void paintComponent(Graphics graphics) {
+                    if (isToday) {
+                        Graphics2D g2 = (Graphics2D) graphics.create();
+                        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                        g2.setColor(Theme.DAY_SELECTED);
+                        g2.fillRoundRect(4, 0, getWidth() - 8, getHeight(), 10, 10);
+                        g2.dispose();
+                    }
+                    super.paintComponent(graphics);
+                }
+            };
+            label.setOpaque(false);
+            label.setFont(isToday ? Theme.heavy(13) : Theme.bold(13));
+            label.setForeground(isToday ? Theme.ICON : dow == 7 ? Theme.SUNDAY : dow == 6 ? Theme.SATURDAY : Theme.INK);
             header.add(label);
         }
-        untimed.show(data.getBook().untimedOfWeek(start));
+        var rowsList = data.getBook().untimedOfWeek(start);
+        untimedHead.setText("시각 없는 할 일 (" + rowsList.size() + ")");
+        untimed.show(rowsList);
         LocalDateTime now = LocalDateTime.now(clock);
+        int nm = now.getHour() * 60 + now.getMinute();
+        table.nowMinute = now.getHour() < 4 ? nm + 24 * 60 : nm;
         int targets = AutoPlacer.place(data.getBook(), start, now).count();
         autoPlace.setEnabled(targets > 0);
         boolean visible = shown.getAsBoolean();

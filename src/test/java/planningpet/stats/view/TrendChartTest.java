@@ -131,7 +131,7 @@ class TrendChartTest {
         assertEquals(0, img.getRGB(right, y) >>> 24, name + " 오른쪽 밖");
     }
 
-    /** 왼쪽 백분율 눈금(11, INK_SUB, 오른쪽 끝 36), 0xEEF5F8 눈금선 다섯, TRACK 1.4 세로선과 바닥선. */
+    /** 왼쪽 백분율 눈금(11, INK_SUB, 오른쪽 끝 36), GRID_LINE 눈금선 다섯, TRACK 1.4 세로선과 바닥선. */
     private static void scale(Graphics2D g) {
         g.setFont(Theme.font(11));
         FontMetrics fm = g.getFontMetrics();
@@ -141,7 +141,7 @@ class TrendChartTest {
             g.setColor(Theme.INK_SUB);
             g.drawString(s, 36 - fm.stringWidth(s), ys[k] + fm.getAscent() / 2 - 1);
             if (k > 0) {
-                g.setColor(new Color(0xEEF5F8));
+                g.setColor(Theme.GRID_LINE);
                 g.drawLine(47, ys[k], 387, ys[k]);
             }
         }
@@ -305,12 +305,20 @@ class TrendChartTest {
                 && Math.abs((argb >> 8 & 0xFF) - c.getGreen()) <= 3 && Math.abs((argb & 0xFF) - c.getBlue()) <= 3;
     }
 
-    /** 옅은 막대 채움(0xCDF3E6에서 0xB4ECDA) 사이의 불투명한 색이다. */
+    /** 점이 두 색 a, b 사이(채널마다 2 여유)이고 불투명하다. */
+    private static boolean between(int rgb, Color a, Color b) {
+        int r = rgb >> 16 & 0xFF;
+        int g = rgb >> 8 & 0xFF;
+        int bl = rgb & 0xFF;
+        return rgb >>> 24 == 255
+                && r >= Math.min(a.getRed(), b.getRed()) - 2 && r <= Math.max(a.getRed(), b.getRed()) + 2
+                && g >= Math.min(a.getGreen(), b.getGreen()) - 2 && g <= Math.max(a.getGreen(), b.getGreen()) + 2
+                && bl >= Math.min(a.getBlue(), b.getBlue()) - 2 && bl <= Math.max(a.getBlue(), b.getBlue()) + 2;
+    }
+
+    /** 막대 채움(CHART_BAR_TOP에서 CHART_BAR_BOTTOM) 사이의 불투명한 색이다. */
     private static boolean bar(BufferedImage img, int x, int y) {
-        int c = img.getRGB(x, y);
-        int r = c >> 16 & 0xFF;
-        int gr = c >> 8 & 0xFF;
-        return c >>> 24 == 255 && r >= 0xB2 && r <= 0xCF && gr >= 0xEA && gr <= 0xF5;
+        return between(img.getRGB(x, y), Theme.CHART_BAR_TOP, Theme.CHART_BAR_BOTTOM);
     }
 
     /** r 안에 argb와 똑같은 점이 있다. */
@@ -318,6 +326,18 @@ class TrendChartTest {
         for (int y = r.y; y < r.y + r.height; y++) {
             for (int x = r.x; x < r.x + r.width; x++) {
                 if (img.getRGB(x, y) == argb) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** r 안에 c와 채널마다 3 안으로 같고 불투명한 점이 있다. */
+    private static boolean hasNear(BufferedImage img, Rectangle r, Color c) {
+        for (int y = r.y; y < r.y + r.height; y++) {
+            for (int x = r.x; x < r.x + r.width; x++) {
+                if (near(c, img.getRGB(x, y))) {
                     return true;
                 }
             }
@@ -348,8 +368,8 @@ class TrendChartTest {
     @Test
     void eTrend10BarColors() {
         BufferedImage img = bars(d(17), 2, 2, 2, 2);
-        assertTrue(near(new Color(0xB4ECDA), img.getRGB(cx(0) - 11, 155)), "다른 칸 아래");
-        assertTrue(near(new Color(0xCDF3E6), img.getRGB(cx(0) - 11, 84)), "다른 칸 위");
+        assertTrue(near(Theme.CHART_BAR_BOTTOM, img.getRGB(cx(0) - 11, 155)), "다른 칸 아래");
+        assertTrue(near(Theme.CHART_BAR_TOP, img.getRGB(cx(0) - 11, 84)), "다른 칸 위");
         assertTrue(near(Theme.MINT_DEEP, img.getRGB(cx(1) - 11, 155)), "오늘 칸 아래");
         assertTrue(near(Theme.MINT_TOP, img.getRGB(cx(1) - 11, 84)), "오늘 칸 위");
     }
@@ -365,7 +385,7 @@ class TrendChartTest {
         assertTrue(has(bars(d(22), 1, 2, 3, 3), new Rectangle(cx(0) - 6, 139, 13, 14), ink), "24.64 막대 안");
         BufferedImage today = bars(d(17), 2, 2, 2, 2);
         assertTrue(has(today, new Rectangle(cx(0) - 6, 128, 13, 15), ink), "다른 칸 막대 안");
-        assertTrue(has(today, new Rectangle(cx(1) - 6, 128, 13, 15), Color.WHITE.getRGB()), "오늘 칸 막대 안의 흰 글");
+        assertTrue(has(today, new Rectangle(cx(1) - 6, 128, 13, 15), Theme.ON_PRIMARY.getRGB()), "오늘 칸 막대 안의 글");
         assertFalse(has(today, new Rectangle(cx(1) - 6, 128, 13, 15), ink), "오늘 칸 막대 안에 INK 없음");
     }
 
@@ -382,12 +402,12 @@ class TrendChartTest {
     @Test
     void eTrend13LineSkipsEmptyColumns() {
         BufferedImage img = bars(d(19), 1, 2, 0, 0, 2, 2, 1, 2);
-        Color line = new Color(0x22BE8E);
+        Color line = Theme.CHART_LINE;
         assertTrue(near(line, img.getRGB(cx(1), 71)), "0 / 0 칸을 건너 이은 선");
         assertEquals(0, alpha(img, cx(1), 150), "0 / 0 칸의 점 없음");
-        for (int y = 20; y < 156; y++) {
+        for (int y = 20; y < 155; y++) {
             int c = img.getRGB(414, y);
-            assertTrue(c >>> 24 == 0 || (c >> 16 & 0xFF) >= 0x80, "오늘 뒤로 잇지 않음 " + y);
+            assertTrue(c >>> 24 == 0 || (Math.abs(((c >> 16) & 0xFF) - Theme.GRID_LINE.getRed()) <= 4 && Math.abs(((c >> 8) & 0xFF) - Theme.GRID_LINE.getGreen()) <= 4 && Math.abs((c & 0xFF) - Theme.GRID_LINE.getBlue()) <= 4), "오늘 뒤로 잇지 않음 " + y);
         }
         assertEquals(0, alpha(img, cx(4), 39), "오늘 뒤 칸의 점 없음");
     }
@@ -395,17 +415,17 @@ class TrendChartTest {
     @Test
     void eTrend14PointsAndPercent() {
         BufferedImage img = bars(d(19), 1, 2, 0, 0, 2, 2, 1, 2);
-        assertEquals(Color.WHITE.getRGB(), img.getRGB(cx(0), 100), "흰 점");
-        assertTrue(near(new Color(0x22BE8E), img.getRGB(cx(0) - 5, 100)), "점 테두리");
+        assertEquals(Theme.CARD_TOP.getRGB(), img.getRGB(cx(0), 100), "점 안");
+        assertTrue(near(Theme.CHART_LINE, img.getRGB(cx(0) - 5, 100)), "점 테두리");
         Rectangle text = new Rectangle(cx(0) - 16, 76, 32, 14);
         assertTrue(has(img, text, Theme.INK.getRGB()), "점 위 50% 글");
-        assertTrue(has(img, text, Color.WHITE.getRGB()), "흰 테두리");
+        assertTrue(hasNear(img, text, Theme.CARD_TOP), "카드 바탕 테두리");
     }
 
     @Test
     void eTrend15ZeroDoneOnlyPoint() {
         BufferedImage img = bars(d(22), 1, 1, 2, 4, 4, 4, 0, 4);
-        assertEquals(Color.WHITE.getRGB(), img.getRGB(cx(3), 156), "0% 점");
+        assertEquals(Theme.CARD_TOP.getRGB(), img.getRGB(cx(3), 156), "0% 점");
         assertEquals(0, alpha(img, cx(3) - 11, 153), "막대 없음");
         for (int y = 146; y < 149; y++) {
             for (int x = cx(3) - 2; x <= cx(3) + 2; x++) {
@@ -417,11 +437,11 @@ class TrendChartTest {
     /** 오른쪽 끝이 right인 범례의 점은 (right - 153, 5)에서 10x10이다(글 폭 49와 56, Pretendard). */
     @Test
     void eTrend16Legend() {
-        Color line = new Color(0x22BE8E);
+        Color line = Theme.CHART_LINE;
         for (TrendChart c : new TrendChart[] {chart(NOW, THIS_WEEK, stat1()), chart(NOW, THIS_WEEK)}) {
             BufferedImage img = Snap.paint(c, W, H);
             assertTrue(near(line, img.getRGB(235, 10)), "점");
-            assertEquals(Color.WHITE.getRGB(), img.getRGB(239, 10), "점 안의 흰 점");
+            assertEquals(Theme.CARD_TOP.getRGB(), img.getRGB(239, 10), "점 안의 바탕 점");
             assertEquals(0, alpha(img, 233, 10), "점 왼쪽");
             assertTrue(bar(img, 319, 10), "막대 네모");
             int right = -1;
@@ -485,8 +505,8 @@ class TrendChartTest {
         BufferedImage off = Snap.paint(c, 700, H);
         c.setHover(0);
         BufferedImage on = Snap.paint(c, 700, H);
-        assertEquals(Color.WHITE.getRGB(), on.getRGB(cx(0), 44), "흰 점");
-        assertTrue(near(new Color(0x22BE8E), on.getRGB(cx(0) - 7, 44)), "반지름 6.5의 굵은 테두리");
+        assertEquals(Theme.CARD_TOP.getRGB(), on.getRGB(cx(0), 44), "점 안");
+        assertTrue(near(Theme.CHART_LINE, on.getRGB(cx(0) - 7, 44)), "반지름 6.5의 굵은 테두리");
         assertEquals(50, alpha(on, cx(0) - 10, 46), 3, "바깥 원");
         assertEquals(0, alpha(off, cx(0) - 10, 46), "올리지 않으면 바깥 원 없음");
         Rectangle text = new Rectangle(cx(0) - 16, 20, 32, 14);
@@ -521,21 +541,21 @@ class TrendChartTest {
         assertEquals(List.of("11/19 (목)", "셀 일정이 없어요"), c.tip(3), "셀 일정이 없는 지난 칸");
     }
 
-    /** 칸 i에 올려 w 폭에 그리면 r이 말풍선 상자다. 안쪽 네 끝은 흰색, 바깥은 흰색이 아니고 테두리는 0xCFE3EA와 흰색 사이다. */
+    /** 칸 i에 올려 w 폭에 그리면 r이 말풍선 상자다. 안쪽 네 끝은 CARD_TOP, 바깥은 CARD_TOP이 아니고 테두리는 CARD_LINE과 CARD_TOP 사이다. */
     private static void bubbleAt(TrendChart c, int i, int w, Rectangle r, String name) {
         c.setHover(i);
         BufferedImage img = Snap.paint(c, w, H);
-        int white = Color.WHITE.getRGB();
+        int fill = Theme.CARD_TOP.getRGB();
         int x = r.x + r.width - 3;
         int y = r.y + r.height / 2;
-        assertEquals(white, img.getRGB(r.x + 2, y), name + " 왼쪽 안");
-        assertEquals(white, img.getRGB(x, y), name + " 오른쪽 안");
-        assertEquals(white, img.getRGB(x, r.y + 3), name + " 위 안");
-        assertEquals(white, img.getRGB(x, r.y + r.height - 4), name + " 아래 안");
-        assertTrue(img.getRGB(r.x - 2, y) != white && img.getRGB(r.x + r.width + 1, y) != white, name + " 양옆 밖");
-        assertTrue(img.getRGB(x, r.y - 2) != white && img.getRGB(x, r.y + r.height + 1) != white, name + " 위아래 밖");
+        assertEquals(fill, img.getRGB(r.x + 2, y), name + " 왼쪽 안");
+        assertEquals(fill, img.getRGB(x, y), name + " 오른쪽 안");
+        assertEquals(fill, img.getRGB(x, r.y + 3), name + " 위 안");
+        assertEquals(fill, img.getRGB(x, r.y + r.height - 4), name + " 아래 안");
+        assertTrue(img.getRGB(r.x - 2, y) != fill && img.getRGB(r.x + r.width + 1, y) != fill, name + " 양옆 밖");
+        assertTrue(img.getRGB(x, r.y - 2) != fill && img.getRGB(x, r.y + r.height + 1) != fill, name + " 위아래 밖");
         int edge = img.getRGB(r.x, y);
-        assertTrue(edge != white && (edge >> 16 & 0xFF) >= 0xCF && (edge >> 8 & 0xFF) >= 0xE3 && (edge & 0xFF) >= 0xEA, name + " 테두리");
+        assertTrue(edge != fill && between(edge, Theme.CARD_LINE, Theme.CARD_TOP), name + " 테두리");
         assertTrue(has(img, new Rectangle(r.x + 12, r.y + 7, 20, 13), Theme.INK.getRGB()), name + " 첫 줄 글");
     }
 
@@ -554,7 +574,7 @@ class TrendChartTest {
         bubbleAt(narrow, 0, 200, new Rectangle(2, 21, 112, 59), "왼쪽 끝 2");
         bubbleAt(narrow, 6, 200, new Rectangle(98, 92, 100, 44), "오른쪽 끝 198, 바닥선 위");
         narrow.setHover(-1);
-        assertFalse(has(Snap.paint(narrow, 200, H), new Rectangle(98, 92, 100, 44), Color.WHITE.getRGB()), "올리지 않으면 없음");
+        assertFalse(has(Snap.paint(narrow, 200, H), new Rectangle(98, 92, 100, 44), Theme.CARD_TOP.getRGB()), "올리지 않으면 없음");
     }
 
     /** 프로토타입과 일부러 다름(05 통계): 오늘 뒤 칸과 셀 일정이 없는 기간에도 말풍선을 보인다. */

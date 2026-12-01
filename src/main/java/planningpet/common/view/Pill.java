@@ -131,8 +131,8 @@ public class Pill extends JToggleButton {
         g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
         int w = getWidth() - 1;
-        int h = getHeight() - 4;
-        int r = second != null || picture != null ? 22 : h;
+        int h = getHeight() - 3;
+        int r = second != null || picture != null ? 14 : Math.min(h, 2 * Theme.BUTTON_RADIUS);
         boolean on = isSelected();
         Card.shadow(g, 0, 0, w, h, r);
         if (on) {
@@ -143,7 +143,7 @@ public class Pill extends JToggleButton {
         g.fillRoundRect(0, 0, w, h, r, r);
         g.setColor(on ? Theme.MINT_DEEP : Theme.CARD_EDGE);
         g.drawRoundRect(0, 0, w, h, r, r);
-        Color ink = on ? Color.WHITE : Theme.INK;
+        Color ink = on ? Theme.ON_PRIMARY : Theme.INK;
         if (!isEnabled()) {
             ink = Theme.INK_DIM;
         }
@@ -158,8 +158,7 @@ public class Pill extends JToggleButton {
         if (picture != null && showIcon) {
             Images.fit(g, picture, x, 4, mark(), h - 8);
         } else if (kind != null && showIcon) {
-            // 비활성 아이콘은 INK_DIM(디자인 시스템 9절). 프로토타입과 일부러 다름(흐리지 않았다, docs/porting.md 4절).
-            Color line = !isEnabled() ? Theme.INK_DIM : on ? Color.WHITE : Theme.ICON;
+            Color line = !isEnabled() ? Theme.INK_DIM : on ? Theme.ON_PRIMARY : Theme.ICON;
             Icons.draw(g, kind, x, (h - size - 2) / 2, size + 2, line);
         }
         int tx = x + mark() + gap;
@@ -169,7 +168,8 @@ public class Pill extends JToggleButton {
         g.drawString(text, tx, base);
         if (small != null) {
             g.setFont(smallFont());
-            g.setColor(!isEnabled() ? Theme.INK_DIM : on ? new Color(255, 255, 255, 215) : Theme.INK_SUB);
+            Color subOn = new Color(Theme.ON_PRIMARY.getRed(), Theme.ON_PRIMARY.getGreen(), Theme.ON_PRIMARY.getBlue(), 210);
+            g.setColor(!isEnabled() ? Theme.INK_DIM : on ? subOn : Theme.INK_SUB);
             g.drawString(small, tx + fm.stringWidth(text) + 5, base);
             g.setColor(ink);
         }

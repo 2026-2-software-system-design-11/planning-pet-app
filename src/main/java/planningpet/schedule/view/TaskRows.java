@@ -291,7 +291,7 @@ public final class TaskRows extends JPanel implements Scrollable {
 
         TitleLabel(Task t, String date, boolean dim) {
             super("<html>" + date + (t.isDone() ? "<s>" + Ui.esc(t.getTitle()) + "</s>" : Ui.esc(t.getTitle()))
-                    + (t.getMemo().isBlank() ? "" : " <font size='2' color='#8A96A0'>메모</font>") + "</html>");
+                    + (t.getMemo().isBlank() ? "" : " <font size='2' color='" + Theme.hex(Theme.INK_SUB) + "'>메모</font>") + "</html>");
             this.t = t;
             this.date = date;
             this.dim = dim;
@@ -347,10 +347,12 @@ public final class TaskRows extends JPanel implements Scrollable {
                         .append("</font>");
             }
         };
-        part.accept(due, "#8A96A0");
-        part.accept(note, "#8A96A0");
-        part.accept(tag, "#C0392B");
-        part.accept(past ? "지난 날" : null, "#C0392B");
+        String subHex = Theme.hex(Theme.INK_SUB);
+        String dangerHex = Theme.hex(Theme.DANGER);
+        part.accept(due, subHex);
+        part.accept(note, subHex);
+        part.accept(tag, dangerHex);
+        part.accept(past ? "지난 날" : null, dangerHex);
         if (html.length() == 0) {
             return null;
         }

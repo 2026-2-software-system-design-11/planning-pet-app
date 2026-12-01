@@ -9,16 +9,16 @@ import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 
-/** 화면 머리 오른쪽의 수치 카드(D-47): 아이콘, 위 작은 이름과 아래 굵은 값, 오른쪽 버튼(선택). */
+/** 화면 머리 오른쪽의 컴팩트 수치 카드(D-47): 아이콘, 위 작은 이름과 아래 굵은 값, 오른쪽 버튼(선택). */
 public final class StatCard {
     private StatCard() {
     }
 
     /** 화면 머리 오른쪽의 수치 카드 하나. 나의 방처럼 화면이 따로 쓸 때도 이것을 쓴다. */
     public static Card of(Icons.Kind icon, Value stat, javax.swing.JComponent action) {
-        Card c = new Card(new BorderLayout(10, 0), Theme.CARD_RADIUS);
-        c.setBorder(BorderFactory.createEmptyBorder(8, 14, 12, 16));
-        JLabel mark = new JLabel(Icons.icon(icon, 30, icon == Icons.Kind.COIN ? Theme.COIN : Theme.ICON));
+        Card c = new Card(new BorderLayout(8, 0), Theme.CARD_RADIUS);
+        c.setBorder(BorderFactory.createEmptyBorder(6, 12, 8, 12));
+        JLabel mark = new JLabel(Icons.icon(icon, 24, icon == Icons.Kind.COIN ? Theme.COIN : Theme.ICON));
         c.add(mark, BorderLayout.WEST);
         c.add(stat, BorderLayout.CENTER);
         if (action != null) {
@@ -45,8 +45,8 @@ public final class StatCard {
         @Override
         public Dimension getPreferredSize() {
             java.awt.FontMetrics c = getFontMetrics(Theme.bold(11));
-            java.awt.FontMetrics v = getFontMetrics(Theme.heavy(20));
-            return new Dimension(Math.max(c.stringWidth(caption), v.stringWidth(value)) + 2, 42);
+            java.awt.FontMetrics v = getFontMetrics(Theme.heavy(17));
+            return new Dimension(Math.max(c.stringWidth(caption), v.stringWidth(value)) + 2, 36);
         }
 
         @Override
@@ -55,11 +55,11 @@ public final class StatCard {
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             g.setFont(Theme.bold(11));
             g.setColor(Theme.INK_SUB);
-            int top = (getHeight() - 42) / 2;
-            g.drawString(caption, 0, top + 13);
-            g.setFont(Theme.heavy(20));
+            int top = (getHeight() - 36) / 2;
+            g.drawString(caption, 0, top + 11);
+            g.setFont(Theme.heavy(17));
             g.setColor(Theme.INK);
-            g.drawString(value, 0, top + 38);
+            g.drawString(value, 0, top + 33);
             g.dispose();
         }
     }

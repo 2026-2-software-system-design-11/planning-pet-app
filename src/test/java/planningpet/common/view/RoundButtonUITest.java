@@ -58,9 +58,9 @@ class RoundButtonUITest {
     @Test
     void eBtn1Plain() throws IOException {
         JButton b = round(new JButton("저장"));
-        assertEquals(new Insets(9, 12, 9, 12), b.getInsets());
+        assertEquals(new Insets(8, 12, 8, 12), b.getInsets());
         assertFalse(b.isOpaque());
-        assertEquals("48x36", b.getPreferredSize().width + "x" + b.getPreferredSize().height);
+        assertEquals("48x34", b.getPreferredSize().width + "x" + b.getPreferredSize().height);
         assertEquals(Theme.INK, ink(b));
         looks("plain", button());
     }
@@ -103,7 +103,7 @@ class RoundButtonUITest {
     void eBtn8Primary() throws IOException {
         JButton b = button(RoundButtonUI.PRIMARY);
         looks("primary", b);
-        assertEquals(Color.WHITE, ink(b));
+        assertEquals(Theme.ON_PRIMARY, ink(b));
     }
 
     @Test
@@ -130,7 +130,7 @@ class RoundButtonUITest {
         JToggleButton off = round(new JToggleButton("", false));
         looks("toggle-on", on);
         looks("toggle-off", off);
-        assertEquals(List.of(Color.WHITE, Theme.INK), List.of(ink(on), ink(off)));
+        assertEquals(List.of(Theme.ON_PRIMARY, Theme.INK), List.of(ink(on), ink(off)));
     }
 
     /** w x h 단추에 그려지는 글(BasicButtonUI가 자리에 맞게 줄인 글). */
@@ -196,7 +196,7 @@ class RoundButtonUITest {
     @Test
     void eBtn2EmptyText() throws IOException {
         JButton b = round(new JButton(""));
-        assertEquals("24x18", b.getPreferredSize().width + "x" + b.getPreferredSize().height);
+        assertEquals("24x16", b.getPreferredSize().width + "x" + b.getPreferredSize().height);
         looks("plain", b);
     }
 
@@ -204,7 +204,7 @@ class RoundButtonUITest {
     void eBtn3VeryLongText() {
         String text = "일정 입력 창에서 아주 긴 제목을 넣어 단추보다 길어진 글";
         Dimension pref = round(new JButton(text)).getPreferredSize();
-        assertEquals("327x36", pref.width + "x" + pref.height);
+        assertEquals("327x34", pref.width + "x" + pref.height);
         assertEquals(List.of("일정 입력 창에서 아주 ...", "..."), List.of(shown(text, 160, 40), shown("저장", 40, 10)));
     }
 
@@ -222,7 +222,7 @@ class RoundButtonUITest {
         JButton off = button();
         off.setForeground(Theme.TASK_TEXT);
         off.setEnabled(false);
-        assertEquals(List.of(Theme.TASK_TEXT, Color.WHITE, Theme.INK_DIM), List.of(ink(own), ink(primary), ink(off)));
+        assertEquals(List.of(Theme.TASK_TEXT, Theme.ON_PRIMARY, Theme.INK_DIM), List.of(ink(own), ink(primary), ink(off)));
     }
 
     @Test
