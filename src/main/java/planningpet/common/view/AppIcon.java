@@ -3,6 +3,7 @@ package planningpet.common.view;
 import java.awt.Component;
 import java.awt.Graphics2D;
 import java.awt.Image;
+import java.awt.RenderingHints;
 import java.awt.Taskbar;
 import java.awt.Window;
 import java.awt.image.BufferedImage;
@@ -26,6 +27,9 @@ public final class AppIcon {
     static final int[] FACE = {32, 40, 48, 64};
     /** 앱을 연 동안의 macOS Dock 그림 크기. */
     static final int DOCK = 512;
+    /** 펫 얼굴 그림 파일(D-126)의 이름 앞부분과 크기. 원본을 줄여 둔 것이고 다른 크기(40)는 그보다 큰 가장 작은 그림을 줄인다. */
+    static final String FILE = "ui/app-icon-";
+    static final int[] FILES = {32, 48, 64, DOCK};
     private static List<Image> images = images(AppIcon::image);
 
     private AppIcon() {
@@ -46,6 +50,27 @@ public final class AppIcon {
                 .toList();
     }
 
+    /**
+     * 한 변 size의 펫 얼굴(D-126): images 안 prefix{크기}.png 가운데 size 이상인 가장 작은 그림(없으면 가장 큰 그림)을 size로 맞춘다.
+     * 그 파일을 읽지 못하면 예외 없이 drawn이 그린다(#705의 그림).
+     */
+    static Image face(String prefix, int size, IntFunction<? extends Image> drawn) {
+        int file = Arrays.stream(FILES).filter(n -> n >= size).findFirst().orElse(FILES[FILES.length - 1]);
+        BufferedImage im = Images.load(prefix + file + ".png");
+        if (im == null) {
+            return drawn.apply(size);
+        }
+        if (file == size) {
+            return im;
+        }
+        BufferedImage out = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = out.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        g.drawImage(im, 0, 0, size, size, null);
+        g.dispose();
+        return out;
+    }
+
     /** 창에 다는 목록. install로 펫 얼굴을 넘기기 전에는 모든 크기가 발자국이다. */
     public static List<Image> images() {
         return images;
@@ -63,11 +88,13 @@ public final class AppIcon {
     }
 
     /**
-     * Main이 창을 띄우기 전에 한 번 부른다. face는 펫 얼굴을 그린다(PetIcon.draw). 목록의 큰 크기를 펫 얼굴로 바꾸고(D-121), 주인 없이 뜨는
-     * 창의 주인(Swing 공유 프레임)에 달고, macOS Dock에 펫 얼굴을 단다(D-115, D-108의 java -jar 실행). macOS 알림은
-     * OptionPane.informationIcon을 붙이므로 이 값을 펫 얼굴로 둔다(D-121, docs/porting/tray.md). 창이 떠야 해서 검사하지 않는다.
+     * Main이 창을 띄우기 전에 한 번 부른다. 펫 얼굴은 그림 파일(face, D-126)이고 drawn은 그 파일이 없을 때 그린다(PetIcon.draw). 목록의
+     * 큰 크기를 펫 얼굴로 바꾸고(D-121), 주인 없이 뜨는 창의 주인(Swing 공유 프레임)에 달고, macOS Dock에 펫 얼굴을 단다(D-115, D-108의
+     * java -jar 실행). macOS 알림은 OptionPane.informationIcon을 붙이므로 이 값을 펫 얼굴로 둔다(D-121, docs/porting/tray.md). 창이
+     * 떠야 해서 검사하지 않는다.
      */
-    public static void install(IntFunction<? extends Image> face) {
+    public static void install(IntFunction<? extends Image> drawn) {
+        IntFunction<Image> face = size -> face(FILE, size, drawn);
         images = images(face);
         on(JOptionPane.getRootFrame());
         UIManager.put("OptionPane.informationIcon", new ImageIcon(face.apply(FACE[FACE.length - 1])));
