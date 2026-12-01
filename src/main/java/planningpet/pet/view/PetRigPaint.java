@@ -4,9 +4,11 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /**
  * 리그 한 벌을 한 장면으로 겹쳐 그린다(design-system.md 6절 "펫 그림"). 파츠는 z 차례이고, 파츠의 변환은 부모의 변환 뒤에 자기
@@ -15,9 +17,12 @@ import java.util.Map;
 final class PetRigPaint {
     /**
      * 한 장면. moves에 없는 파츠는 움직이지 않는다. variants에 없는 갈래(group)는 처음 보임을 따른다. collar가 거짓이면 그려진 기본
-     * 목걸이(neck 자리 파츠)를 숨긴다(D-124).
+     * 목걸이(neck 자리 파츠)를 숨긴다(D-124). layers는 파츠 사이에 끼워 그리는 것(밥그릇, Z, 음표, 장신구)이다.
      */
-    record Look(Map<String, PetRig.Move> moves, Map<String, String> variants, boolean collar) { }
+    record Look(Map<String, PetRig.Move> moves, Map<String, String> variants, boolean collar, List<Layer> layers) { }
+
+    /** 파츠 사이에 끼워 그리는 것. z가 같은 파츠 바로 뒤에 그리고, parent가 있으면 그 파츠의 변환을 따르는 캔버스 좌표로 그린다. */
+    record Layer(int z, String parent, Consumer<Graphics2D> paint) { }
 
     private PetRigPaint() {
     }
@@ -25,7 +30,7 @@ final class PetRigPaint {
     /** 표정 face의 갈래와 움직임으로 만든 장면. */
     static Look look(PetRig rig, String face, boolean collar) {
         PetRig.Face f = rig.faces.get(face);
-        return new Look(f.moves(), f.variants(), collar);
+        return new Look(f.moves(), f.variants(), collar, List.of());
     }
 
     /** 파츠마다 캔버스 좌표의 변환. */
@@ -66,7 +71,12 @@ final class PetRigPaint {
         g.scale(size / 512, size / 512);
         g.translate(-rig.centerX, -rig.groundY);
         Map<String, AffineTransform> world = transforms(rig, look.moves());
+        List<Layer> layers = look.layers().stream().sorted(Comparator.comparingInt(Layer::z)).toList();
+        int next = 0;
         for (PetRig.Part p : shown(rig, look)) {
+            for (; next < layers.size() && layers.get(next).z() < p.z(); next++) {
+                layer(g, layers.get(next), world);
+            }
             Graphics2D pg = (Graphics2D) g.create();
             pg.transform(world.get(p.id()));
             BufferedImage art = rig.art(p, Math.sqrt(Math.abs(pg.getTransform().getDeterminant())));
@@ -75,6 +85,16 @@ final class PetRigPaint {
             pg.drawImage(art, 0, 0, null);
             pg.dispose();
         }
+        layers.subList(next, layers.size()).forEach(l -> layer(g, l, world));
         g.dispose();
+    }
+
+    private static void layer(Graphics2D g, Layer l, Map<String, AffineTransform> world) {
+        Graphics2D lg = (Graphics2D) g.create();
+        if (l.parent() != null) {
+            lg.transform(world.get(l.parent()));
+        }
+        l.paint().accept(lg);
+        lg.dispose();
     }
 }
