@@ -1,6 +1,8 @@
 package planningpet.common.view;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Color;
 import java.awt.Component;
@@ -146,5 +148,23 @@ class PressTest {
         assertEquals(1, Press.of(circle).value(), 1e-9);
         assertEquals(0.92, Press.of(circle).scale(28, 28), 1e-9);
         assertEquals(1, Press.of(pill).value(), 1e-9);
+    }
+
+    @Test
+    void switchKnobStretchesWhilePressedThenSlidesToTheNewSide() {
+        Switch s = new Switch("미리보기", Icons.Kind.EYE, false);
+        s.getModel().setArmed(true);
+        s.getModel().setPressed(true);
+        at(80);
+        assertArrayEquals(new double[] {2, 20}, s.knob(), 1e-9);
+        s.getModel().setPressed(false);
+        assertTrue(s.isSelected());
+        at(160);
+        double half = Motion.standard(0.5);
+        double stretch = 4 * (1 - half);
+        assertArrayEquals(new double[] {2 + half * (16 - stretch), 16 + stretch}, s.knob(), 1e-9);
+        at(240);
+        assertArrayEquals(new double[] {18, 16}, s.knob(), 1e-9);
+        assertEquals(0, m.delay());
     }
 }

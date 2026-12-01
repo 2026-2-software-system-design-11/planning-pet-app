@@ -42,6 +42,15 @@ public final class Press implements Motion.Anim {
         shown = visible;
     }
 
+    public static Motion motion() {
+        return motion;
+    }
+
+    /** 움직임을 그려도 되는지(창에 붙어 보이는지). */
+    public static boolean shown(Component c) {
+        return shown.test(c);
+    }
+
     /** 부품 c의 Press. 처음 부르면 만들어 c에 둔다. */
     public static Press of(JComponent c) {
         Press p = (Press) c.getClientProperty(Press.class);
@@ -137,13 +146,18 @@ public final class Press implements Motion.Anim {
         apply(g, 0, 0, c.getWidth(), c.getHeight());
     }
 
-    /** 쉴 때 색에서 눌린 색으로 p만큼 섞은 색. 채널마다 반올림한다. */
+    /** 쉴 때 색에서 눌린 색으로 p만큼 섞은 색. */
     public Color mix(Color rest, Color pressed) {
-        return new Color(ch(rest.getRed(), pressed.getRed()), ch(rest.getGreen(), pressed.getGreen()),
-                ch(rest.getBlue(), pressed.getBlue()), ch(rest.getAlpha(), pressed.getAlpha()));
+        return mix(rest, pressed, p);
     }
 
-    private int ch(int a, int b) {
-        return (int) Math.round(a + (b - a) * p);
+    /** a에서 b로 t만큼 섞은 색. 채널마다 반올림한다. */
+    public static Color mix(Color a, Color b, double t) {
+        return new Color(ch(a.getRed(), b.getRed(), t), ch(a.getGreen(), b.getGreen(), t), ch(a.getBlue(), b.getBlue(), t),
+                ch(a.getAlpha(), b.getAlpha(), t));
+    }
+
+    private static int ch(int a, int b, double t) {
+        return (int) Math.round(a + (b - a) * t);
     }
 }
