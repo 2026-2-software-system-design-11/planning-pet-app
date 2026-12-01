@@ -170,4 +170,9 @@ class ScheduleParserTest {
             assertEquals(new Parsed(text, null, null, null, null, null), ScheduleParser.parse(text, NOW, DayOfWeek.MONDAY), text);
         }
     }
+
+    @Test
+    void T_PARSE_24_lengthBeforeAgoIsRelativeTime() {
+        check("1시간 반 뒤 전화", "2026-11-14 16:55 30 전화", "1시간 30분 뒤 전화", "2026-11-14 16:55 30 전화");
+    }
 }

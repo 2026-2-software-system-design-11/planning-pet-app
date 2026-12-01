@@ -24,10 +24,11 @@ import kochrono.WeekStart;
 public final class ScheduleParser {
     // D-119 Q11: 때 말만으로는 시각을 읽지 않는다. ko-chrono-java가 관례로 시각을 주는 말이다.
     private static final Pattern WORD_TIME = Pattern.compile("(?:^|\\s)(?:오전|오후|아침|점심|저녁|밤|낮|퇴근)$");
-    // D-119 Q17: 32번 minutes가 읽는 걸리는 시간 말. "3시 7분"의 "7분"은 시각이라 뺀다.
+    // D-119 Q17: 32번 minutes가 읽는 걸리는 시간 말. "3시 7분"의 "7분"은 시각이라 뺀다. "1시간 반 뒤"는 상대 시각이라
+    // "1시간"으로 되돌아가 맞추지 않게 꼬리를 놓지 않는다(?+).
     private static final Pattern LENGTH = Pattern.compile(
-            "(?<![\\S])(?<!시\\s)(?:\\d{1,3}(?:\\.\\d{1,3})?\\s*시간(?:\\s*(?:반|\\d{1,3}\\s*분))?|\\d{1,4}\\s*분|반\\s*시간)(?:\\s*동안)?"
-                    + "(?![\\S])(?!\\s*(?:뒤|후|전)(?![\\S]))");
+            "(?<![\\S])(?<!시\\s)(?:\\d{1,3}(?:\\.\\d{1,3})?\\s*시간(?:\\s*(?:반|\\d{1,3}\\s*분))?+|\\d{1,4}\\s*분|반\\s*시간)(?:\\s*동안)?"
+                    + "(?![\\S])(?!\\s*(?:뒤|후|전|있다가)(?![\\S]))");
     // 숫자로 쓴 날짜와 시각 말("3월", "3시")의 끝.
     private static final Pattern DIGIT_END = Pattern.compile("\\d\\S?$");
     // 날짜 말 바로 뒤에 붙은 조사는 함께 뺀다(ko-chrono-java parseEvent와 같은 목록).
