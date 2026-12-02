@@ -207,13 +207,13 @@ class AutoPlaceDialogTest {
         assertThrows(HeadlessException.class, () -> open("2026-11-18T10:00", d(16)).dialog(new JPanel()));
     }
 
-    /** 프로토타입과 일부러 다름(E-APD-8, O2 잠정): 적용이 저장에 실패하면 실패 창 글 뒤 놓인 블록 보이기 없이 닫고 빨래는 시각이 없다. */
+    /** 프로토타입과 일부러 다름(E-APD-8, O2 잠정): 적용이 저장에 실패하면 되돌린 알림과 실패 창 글(D-135) 뒤 놓인 블록 보이기 없이 닫고 빨래는 시각이 없다. */
     @Test
     void eApd8ApplyFails() {
         Task chore = task("빨래", d(18)).task();
         AutoPlaceDialog a = app("2026-11-18T10:00", chore);
         store.failing = true;
         a.apply.doClick();
-        assertEquals(List.of(List.of("할 일 자동 배치 저장에 실패해서 바꾸기 전으로 돌렸어요.", "알림", "닫음"), false), List.of(calls, chore.timed()));
+        assertEquals(List.of(List.of("알림", "할 일 자동 배치 저장에 실패해서 바꾸기 전으로 돌렸어요.", "닫음"), false), List.of(calls, chore.timed()));
     }
 }
