@@ -18,6 +18,7 @@ import java.awt.image.BufferedImage;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.ToIntBiFunction;
 import java.util.stream.Collectors;
 import javax.swing.BorderFactory;
@@ -80,6 +81,8 @@ final class CharacterScreen extends JPanel {
     static final double ROOM_TOP = 0.65;
     /** 아직 적용하지 않은 장신구(D-51). draftKind의 펫 것이다. */
     final Map<Slot, WearId> draft = new EnumMap<>(Slot.class);
+    /** 입혀 보기 전의 장신구. draft와 다른 칸만 적용한다(D-131). */
+    private final Map<Slot, WearId> worn = new EnumMap<>(Slot.class);
     private PetKind draftKind;
     /** 큰 펫 양옆 화살표. 고른 펫을 바꾼다(D-80). 펫이 하나면 흐리다. */
     final CircleButton prevPet = new CircleButton(Icons.Kind.LEFT, 40, "앞 펫", false);
@@ -228,7 +231,7 @@ final class CharacterScreen extends JPanel {
         apply.setIcon(Icons.icon(Icons.Kind.PAW, 20, Color.WHITE));
         apply.setIconTextGap(8);
         apply.setBorder(BorderFactory.createEmptyBorder(10, 60, 12, 60));
-        apply.addActionListener(e -> pets.applyWear(data.activePet().getKind(), new EnumMap<>(draft)));
+        apply.addActionListener(e -> applyDraft());
         JPanel applyRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
         applyRow.add(apply);
         JPanel lower = new JPanel(new BorderLayout(0, 10));
@@ -321,8 +324,7 @@ final class CharacterScreen extends JPanel {
         }
         int answer = ask.applyAsInt(LEAVE, leavePane());
         if (answer == 0) {
-            pets.applyWear(p.getKind(), new EnumMap<>(draft));
-            return draft.equals(data.activePet().getWear());
+            return applyDraft();
         }
         if (answer == 1) {
             draft.clear();
@@ -331,6 +333,16 @@ final class CharacterScreen extends JPanel {
             return true;
         }
         return false;
+    }
+
+    /** 입혀 본 것을 적용한다. 저장했으면 저장된 것에서 다시 시작하고(레벨이 모자라게 된 칸은 저장된 값이다, S306) 참이다. */
+    private boolean applyDraft() {
+        if (!pets.applyWear(data.activePet().getKind(), worn, new EnumMap<>(draft))) {
+            return false;
+        }
+        draftKind = null;
+        refresh();
+        return true;
     }
 
     /** 꾸미기 적용 확인 창의 내용(05). 처음 단추는 적용이다(계획 Q4). */
@@ -584,14 +596,23 @@ final class CharacterScreen extends JPanel {
         return b;
     }
 
-    /** 입혀 보는 장신구를 고른 펫이 바뀌었을 때만 그 펫의 저장된 것으로 되돌리고, 펫 탭과 자세 칸을 다시 만들고 오른쪽 글을 채운다. */
+    /** 입혀 보는 장신구를 고른 펫이 바뀌면 그 펫의 저장된 것으로 되돌리고, 펫 탭과 자세 칸을 다시 만들고 오른쪽 글을 채운다. */
     void refresh() {
         PetState p = data.activePet();
         if (p.getKind() != draftKind) {
             draftKind = p.getKind();
             draft.clear();
-            draft.putAll(p.getWear());
+            worn.clear();
         }
+        // D-131: 입혀 보지 않은 칸은 저장된 것을 따라간다. 다른 앱이 적용한 것이 입혀 본 것으로 남아 적용이나 물음에 들지 않는다.
+        for (Slot s : Slot.values()) {
+            if (draft.get(s) == worn.get(s)) {
+                draft.put(s, p.getWear().get(s));
+            }
+        }
+        draft.values().removeIf(Objects::isNull);
+        worn.clear();
+        worn.putAll(p.getWear());
         petTabs.removeAll();
         ButtonGroup g = new ButtonGroup();
         for (PetKind kind : PetKind.values()) {
@@ -652,9 +673,9 @@ final class CharacterScreen extends JPanel {
         stateText.setText("<html>오늘 끝낸 일 <b>" + DailyProgress.of(data.getBook(), data.today()).getDone() + "개</b><br><br>친밀도 <b>"
                 + percent + "%</b> (함께한 날 " + Bond.days(data.getBook().rewardHistory(), p.getKind()) + "일)<br><br>누적 경험치 <b>"
                 + p.getExp() + "</b></html>");
-        String worn = p.getWear().values().stream().map(WearId::label).collect(Collectors.joining(", "));
+        String names = p.getWear().values().stream().map(WearId::label).collect(Collectors.joining(", "));
         infoText.setText("<html>종류 <b>" + p.getKind().label() + "</b><br><br>이름 <b>" + Ui.esc(p.getName()) + "</b><br><br>자세 <b>"
-                + p.getPose().label() + "</b><br><br>입은 장신구 <b>" + (worn.isEmpty() ? "없음" : worn) + "</b></html>");
+                + p.getPose().label() + "</b><br><br>입은 장신구 <b>" + (names.isEmpty() ? "없음" : names) + "</b></html>");
         stages.repaint();
     }
 }

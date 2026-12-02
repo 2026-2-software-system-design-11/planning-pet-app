@@ -179,6 +179,48 @@ class CharacterDressTest {
         assertEquals(List.of(1, Map.of(Slot.NECK, WearId.RIBBON_NECKLACE)), List.of(store.saves, data.activePet().getWear()));
     }
 
+    /** 다른 앱이 적용한 모자를 이 앱의 적용이 벗기지 않는다(D-131). 모자를 입혀 보지 않았으니 묻지도 않는다. */
+    @Test
+    void eLeave8OtherAppsWearStays() {
+        CharacterScreen s = screen(130);
+        card(s, 1).doClick(0);
+        data.activePet().setWear(Map.of(Slot.NECK, WearId.BASIC_NECKLACE, Slot.HAT, WearId.STRAW_HAT));
+        assertTrue(s.confirmLeave());
+        assertEquals(Map.of(Slot.NECK, WearId.RIBBON_NECKLACE, Slot.HAT, WearId.STRAW_HAT), data.activePet().getWear());
+        data.activePet().setWear(Map.of(Slot.NECK, WearId.RIBBON_NECKLACE));
+        s.refresh();
+        assertTrue(s.confirmLeave());
+        assertEquals(1, asked.size());
+    }
+
+    /** 다른 앱이 벗긴 목걸이를 적용과 나가기가 되살리지 않는다(D-131). */
+    @Test
+    void eLeave9OtherAppsTakenOffStays() {
+        CharacterScreen s = screen(130);
+        slot(s, Slot.HAT);
+        card(s, 0).doClick(0);
+        data.activePet().setWear(Map.of());
+        s.apply.doClick(0);
+        assertEquals(Map.of(Slot.HAT, WearId.STRAW_HAT), data.activePet().getWear());
+        data.activePet().setWear(Map.of(Slot.NECK, WearId.BASIC_NECKLACE));
+        s.opened(true);
+        card(s, 0).doClick(0);
+        data.activePet().setWear(Map.of());
+        assertTrue(s.confirmLeave());
+        assertEquals(Map.of(Slot.HAT, WearId.STRAW_HAT), data.activePet().getWear());
+    }
+
+    /** 입혀 보던 장신구의 레벨이 모자라게 되면 적용하고 이어지며 저장된 것에서 다시 시작한다(S306). */
+    @Test
+    void eLeave10LockedWhileTrying() {
+        CharacterScreen s = screen(130);
+        card(s, 1).doClick(0);
+        data.activePet().setExp(50);
+        assertTrue(s.confirmLeave());
+        assertEquals(List.of(Map.of(Slot.NECK, WearId.BASIC_NECKLACE), Map.of(Slot.NECK, WearId.BASIC_NECKLACE), false),
+                List.of(data.activePet().getWear(), s.draft, s.apply.isEnabled()));
+    }
+
     @Test
     void eLeave3ApplyFailsStays() {
         CharacterScreen s = screen(130);
