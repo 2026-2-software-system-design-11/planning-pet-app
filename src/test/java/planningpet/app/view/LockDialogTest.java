@@ -26,7 +26,7 @@ class LockDialogTest {
     private static void check(IOException failure, String cause, String next) {
         JOptionPane pane = LockDialog.pane(failure, FILE);
         assertEquals(List.of("플래닝펫을 두 개 켜면 포인트가 옛 값으로 돌아갈 수 있어요. 하나만 켜 주세요", cause, next,
-                "확인을 누르면 앱을 켜요", "파일 위치", FILE.toString()), texts(pane));
+                "파일 위치", FILE.toString()), texts(pane));
         assertEquals(JOptionPane.WARNING_MESSAGE, pane.getMessageType());
         assertEquals(List.of("확인"), List.of(pane.getOptions()));
     }

@@ -89,7 +89,7 @@ public final class Main {
 
     /** 창을 띄우고 앱을 끝내는 일. 검사가 창 없이 바꿔 끼운다(docs/porting/main.md). */
     interface Shell {
-        /** 이미 켜져 있는지 확인하지 못함 창을 띄우고 확인이나 닫기를 누를 때까지 기다린다. */
+        /** 이미 켜져 있는지 확인하지 못함 창을 띄운다. 앱의 다른 창을 막지 않고, 닫히기를 기다리지 않는다. */
         void unchecked(IOException failure, Path file);
 
         /** 못 읽음 창을 띄우고 확인이나 닫기를 누를 때까지 기다린다. */
@@ -207,17 +207,21 @@ public final class Main {
         public void exit(int code) { System.exit(code); }
     }
 
-    /** 02 UC-01 1c. 이미 켜져 있는지 확인하지 못했으면 까닭을 알리는 창을 먼저 띄우고 켠다. --autostart도 같다(D-129). */
-    static void start(IOException failure, DataStore store, Path folder, Clock clock, Shell shell, boolean autostart) {
-        if (failure != null) {
-            shell.unchecked(failure, folder.resolve(SingleInstance.FILE));
-        }
-        start(store, folder, clock, shell, autostart);
+    /** 이미 켜져 있는지 확인한 실행. */
+    static void start(DataStore store, Path folder, Clock clock, Shell shell, boolean autostart) {
+        start(null, store, folder, clock, shell, autostart);
     }
 
-    /** UC-01. 06 21번 load의 결과로 갈린다. 창은 shell이 띄운다. autostart면 메인 창을 띄우지 않는다(07 실행 모드). */
-    static void start(DataStore store, Path folder, Clock clock, Shell shell, boolean autostart) {
+    /**
+     * UC-01. 06 21번 load의 결과로 갈린다. 창은 shell이 띄운다. autostart면 메인 창을 띄우지 않는다(07 실행 모드). failure는 이미
+     * 켜져 있는지 확인하지 못한 까닭(06 24번)이고, 있으면 앱이 켜지면서 그것을 알리는 창이 함께 뜬다(02 UC-01 1c, D-129).
+     */
+    static void start(IOException failure, DataStore store, Path folder, Clock clock, Shell shell, boolean autostart) {
         LoadResult result = store.load();
+        if (failure != null && result.status() != LoadResult.Status.UNREADABLE) {
+            // 첫 창을 띄운 뒤에 뜨게 뒤로 넣는다. 고르기 창은 막는 창이라 그 뒤의 문장은 고르기가 끝나야 돈다(07).
+            SwingUtilities.invokeLater(() -> shell.unchecked(failure, folder.resolve(SingleInstance.FILE)));
+        }
         switch (result.status()) {
             case UNREADABLE -> {
                 // UC-01 2b: 파일을 건드리지 않고 끝낸다. 종료 코드 1은 오류로 끝났다는 뜻이다(docs/porting/main.md).

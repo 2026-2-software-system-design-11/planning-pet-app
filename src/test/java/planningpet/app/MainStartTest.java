@@ -325,19 +325,34 @@ class MainStartTest {
         assertEquals(6, data.getStreak());
     }
 
-    /** 이미 켜져 있는지 확인하지 못하면 창을 먼저 띄우고 그대로 켠다. --autostart도 같다(D-129). */
+    /** Swing 스레드에서 잠금을 확인하지 못한 채 켜고, 그 뒤에 넣은 일까지 돌린 다음의 차례. */
+    private List<String> unchecked(DataStore store, boolean autostart) throws Exception {
+        calls.clear();
+        SwingUtilities.invokeAndWait(() -> Main.start(new IOException("잠김"), store, folder, CLOCK, shell, autostart));
+        SwingUtilities.invokeAndWait(() -> { });
+        return calls;
+    }
+
+    /** 이미 켜져 있는지 확인하지 못하면 켜는 일이 끝난 뒤 창을 띄운다. 창을 닫지 않아도 켜져 있다. --autostart도 같다(D-129, S216). */
     @Test
-    void eMain38UncheckedTellsThenOpens() {
+    void eMain38UncheckedOpensThenTells() throws Exception {
         trayOn = true;
-        for (boolean autostart : List.of(false, true)) {
-            calls.clear();
-            Main.start(new IOException("잠김"), store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, autostart);
-            assertEquals(autostart ? List.of("확인 못함 창 잠김 planningpet.lock", "Cmd+Q", "트레이", "메인 창", "타이머")
-                    : List.of("확인 못함 창 잠김 planningpet.lock", "Cmd+Q", "트레이", "메인 창", "앞으로", "저장", "타이머"), calls);
-        }
+        assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "앞으로", "저장", "타이머", "확인 못함 창 잠김 planningpet.lock"),
+                unchecked(store(LoadResult.loaded(saved()), false), false));
+        assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "타이머", "확인 못함 창 잠김 planningpet.lock"),
+                unchecked(store(LoadResult.loaded(saved()), false), true));
         calls.clear();
         Main.start(null, store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, true);
+        SwingUtilities.invokeAndWait(() -> { });
         assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "타이머"), calls);
+    }
+
+    /** 첫 실행은 고르기 창과 함께 뜨고, 못 읽으면 앱이 켜지지 않으므로 뜨지 않는다(D-129). */
+    @Test
+    void eMain39UncheckedFirstRunAndUnreadable() throws Exception {
+        assertEquals(List.of("고르기 창", "확인 못함 창 잠김 planningpet.lock"), unchecked(store(LoadResult.firstRun(), false), true));
+        assertEquals(List.of("못 읽음 창 READ_ERROR " + folder.resolve(SqliteDataStore.FILE), "끝내기 1"),
+                unchecked(store(LoadResult.unreadable(Reason.READ_ERROR), false), false));
     }
 
     @Test
