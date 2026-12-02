@@ -40,6 +40,8 @@ import planningpet.shop.model.ItemId;
  */
 final class Rows {
     static final DateTimeFormatter HHMM = DateTimeFormatter.ofPattern("HH:mm");
+    /** 달라진 행의 모든 칸을 쓰는 표. 시작 시각과 다음 날, 첫날과 마감이 두 실행의 값으로 섞이지 않는다(07). */
+    private static final Set<String> WHOLE = Set.of("task", "sample");
 
     private Rows() {
     }
@@ -115,8 +117,8 @@ final class Rows {
     }
 
     /**
-     * before와 after를 견줘 없어진 행을 지우고, 새 행을 넣고, 달라진 행은 달라진 칸만 고친다. 같은 파일을 읽은 다른 실행이 그 행의 다른 칸에
-     * 쓴 값을 옛 값으로 덮지 않는다(#713). 달라진 행 수를 돌려준다.
+     * before와 after를 견줘 없어진 행을 지우고, 새 행을 넣고, 달라진 행은 달라진 칸만(WHOLE은 모든 칸) 고친다. 같은 파일을 읽은 다른 실행이
+     * 그 행의 다른 칸에 쓴 값을 옛 값으로 덮지 않는다(#713). 달라진 행 수를 돌려준다.
      */
     static int write(Connection db, Map<String, Map<List<Object>, List<Object>>> before,
             Map<String, Map<List<Object>, List<Object>>> after) throws SQLException {
@@ -147,12 +149,12 @@ final class Rows {
         return n;
     }
 
-    /** 행에서 was와 달라진 칸만 now로 고친다. 고친 행 수를 돌려준다. 파일에 그 행이 없으면 0이다. */
+    /** 행에서 was와 달라진 칸만(WHOLE은 모든 칸) now로 고친다. 고친 행 수를 돌려준다. 파일에 그 행이 없으면 0이다. */
     private static int update(Connection db, Schema.Table t, List<Object> was, List<Object> now) throws SQLException {
         List<String> columns = new ArrayList<>();
         List<Object> values = new ArrayList<>();
         for (int i = t.keys(); i < now.size(); i++) {
-            if (!Objects.equals(was.get(i), now.get(i))) {
+            if (WHOLE.contains(t.name()) || !Objects.equals(was.get(i), now.get(i))) {
                 columns.add(t.columns().get(i));
                 values.add(now.get(i));
             }

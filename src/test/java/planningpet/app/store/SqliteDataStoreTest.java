@@ -243,6 +243,29 @@ class SqliteDataStoreTest {
         assertEquals("다시", back.activePet().getName());
     }
 
+    /** 두 실행이 한 기간 할 일의 기간을 나눠 고쳐도 첫날과 마감이 섞이지 않는다. 뒤에 저장한 쪽의 값이다. */
+    @Test
+    void E_STORE_16_periodOfTwoRunsDoesNotMix() throws IOException {
+        AppData data = new AppData(CLOCK);
+        data.getBook().add(period(data.today(), data.today().plusDays(4)));
+        store().save(data);
+        SqliteDataStore a = store();
+        SqliteDataStore b = store();
+        AppData first = a.load().data();
+        AppData second = b.load().data();
+        first.getBook().update(first.getBook().getTasks().get(0), period(data.today(), null), EditScope.ONLY_THIS);
+        a.save(first);
+        second.getBook().update(second.getBook().getTasks().get(0), period(data.today(), data.today().plusDays(7)), EditScope.ONLY_THIS);
+        b.save(second);
+        assertEquals(Filled.values(second.getBook().getTasks().get(0)), Filled.values(reload().getBook().getTasks().get(0)));
+    }
+
+    /** day부터 due까지 하는 할 일. due가 null이면 그날 할 일이다. */
+    private static TaskDraft period(LocalDate day, LocalDate due) {
+        return new TaskDraft(Kind.TASK, "과제", Category.OTHER, day, due, null, 30, "", null, null, false, null,
+                day, false);
+    }
+
     /** 모든 값을 채운 데이터를 형식 1 파일(app 표에 reduce_motion이 없음)로 저장하고 그 바이트를 돌려준다. */
     private byte[] v1File() throws Exception {
         store().save(Filled.data(CLOCK));
