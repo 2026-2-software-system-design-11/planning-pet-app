@@ -753,6 +753,20 @@ class MainStartTest {
         }
     }
 
+    /** 다른 주로 옮기고 닫은 다음 날 열면 이번 주다(docs/porting/tray.md E-MAIN-41, T-DAYW-7, D-132). */
+    @Test
+    void eMain41ClosedScheduleReopensThisWeek() {
+        trayOn = true;
+        Apps.Moving clock = new Apps.Moving("2026-11-18T10:00");
+        Main.start(store(LoadResult.loaded(Apps.data(clock)), false), folder, clock, shell, false);
+        ScheduleScreen schedule = parts(root, ScheduleScreen.class).get(0);
+        schedule.move(d(30));
+        closing.run();
+        clock.now = LocalDateTime.of(2026, 11, 19, 10, 0);
+        tray.menu().get("열기").run();
+        assertEquals(d(16), schedule.weekStart());
+    }
+
     /** 앱 창 안에서 보이는지(카드 넘기기로 숨긴 화면과 머리 오른쪽 카드는 조상이 보이지 않는다). */
     private boolean seen(Component c) {
         return c == root || c.isVisible() && seen(c.getParent());
