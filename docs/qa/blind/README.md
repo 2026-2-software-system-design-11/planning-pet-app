@@ -7,17 +7,17 @@
 | 차례 | 한 일 | 누가 | 결과 파일 |
 |---|---|---|---|
 | 1 | 화면 4개와 창 7개를 창 없이 그리고, 누르거나 글을 쓸 수 있는 부품마다 번호만 찍었다 | `BlindShots` | 그림(커밋하지 않음), 번호 열쇠 `key.md` |
-| 2 | 번호마다, 조작마다 실제 동작을 코드 줄을 근거로 적었다 | 사람(Claude Code) | [actual.md](actual.md) 146줄 |
-| 3 | 페르소나 10명마다 세션을 두 번 따로 열어 예측을 받았다. 단계 a는 번호 없는 그림만 보고 해 볼 수 있을 것 같은 곳, 헷갈리는 곳, 자기 일을 하는 순서를 적었다. 단계 b는 번호 그림까지 보고 번호마다 조작별 예측을 적었다 | 명세를 모르는 세션 20개 | `predictions.tar.gz` |
-| 4 | 예측 문장과 실제 문장 두 줄만 주고 같음, 다름, 판정 못 함을 정했다 | 도구 없는 판정 세션 10개 | [judged.md](judged.md) |
-| 5 | 단계 a의 답을 번호 열쇠와 맞춰, 모르고 지나친 부품과 눌러질 것 같다고 했지만 아닌 곳을 가렸다 | 도구 없는 맞추기 세션 10개 | `results.tar.gz` |
+| 2 | 번호마다, 조작마다 실제 동작을 코드 줄을 근거로 적었다 | 사람(Claude Code) | [actual.md](round1/actual.md) 146줄 |
+| 3 | 페르소나 10명마다 세션을 두 번 따로 열어 예측을 받았다. 단계 a는 번호 없는 그림만 보고 해 볼 수 있을 것 같은 곳, 헷갈리는 곳, 자기 일을 하는 순서를 적었다. 단계 b는 번호 그림까지 보고 번호마다 조작별 예측을 적었다 | 명세를 모르는 세션 20개 | `round1/predictions.tar.gz` |
+| 4 | 예측 문장과 실제 문장 두 줄만 주고 같음, 다름, 판정 못 함을 정했다 | 도구 없는 판정 세션 10개 | [judged.md](round1/judged.md) |
+| 5 | 단계 a의 답을 번호 열쇠와 맞춰, 모르고 지나친 부품과 눌러질 것 같다고 했지만 아닌 곳을 가렸다 | 도구 없는 맞추기 세션 10개 | `round1/results.tar.gz` |
 
 ### 결과를 알고 끼워맞추지 않게 한 장치
 
 - 예측 세션은 빈 임시 폴더에서 `claude -p`로 열었다. 도구는 Read뿐이고 MCP와 스킬은 껐다. 폴더에는 그림만 있다. 지시문은 [predict-a.md](../../../prototype/qa/blind/predict-a.md)와 [predict.md](../../../prototype/qa/blind/predict.md)에 고정했고, 페르소나는 `personas.md`의 사람, 원하는 것, 떠나는 이유, 시점 네 줄만 넣었다.
 - 세션 기록을 `audit.py`로 검사했다. 20개 모두 Read만 썼고 그 폴더 밖을 읽지 않았다. 판정과 맞추기 세션 20개는 도구가 하나도 없었고 쓰지도 않았다(`notool.py`). 세션에 들어간 훅 출력도 확인했고 프로젝트 문서는 들어가지 않았다.
 - 순서는 커밋 시각으로 남겼다. 원래 브랜치 `test/75-blind-check`에 도구와 지시문(0b00cf8, 11-16 23:32), 실제 동작 표(071667d부터 e55ca04, 23:36), 예측 잠금(8628520, 23:48), 판정 스크립트(084e32f, 23:48) 순으로 있다. 실제 동작 표는 예측을 읽기 전에 썼다. PR은 줄 수 규칙에 맞춰 커밋을 나눈 브랜치에서 올렸다.
-- `predictions.sha256`에 예측 원문, 지시문, 세션 기록의 sha256이 있다.
+- `round1/predictions.sha256`에 예측 원문, 지시문, 세션 기록의 sha256이 있다.
 
 ## 2. 예측과 실제가 갈린 곳
 
@@ -111,7 +111,7 @@
 ```sh
 ./blind.sh 1 2 3 4 5 6 7 8 9 10                # 예측 20개와 감사
 for n in 1 2 3 4 5 6 7 8 9 10; do qa/blind/judge.sh $n; qa/blind/notice.sh $n; done
-python3 qa/blind/tally.py out-blind ../docs/qa/blind/judged.md
+python3 qa/blind/tally.py out-blind ../docs/qa/blind/round1/judged.md
 ```
 
 2차는 `./usability.sh`(예측 a2, b2, 걸음 단위 점검, 10원칙 평가) 뒤에 페르소나마다 `qa/blind/judge.sh $n b2 ../docs/qa/blind/actual2.md`와 `qa/blind/notice.sh $n a2 out-blind/key2.md`를 돌리고, `merge.py`로 만든 지시문을 `qa/blind/ask.sh`로 묻는다.
