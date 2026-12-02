@@ -104,6 +104,17 @@ class TaskDialogTest {
         assertThrows(HeadlessException.class, () -> add.dialog(new JPanel()));
     }
 
+    /** 창을 연 뒤 바뀐 칸은 건드리지 않았으면 남는다(D-131). */
+    @Test
+    void savesOnlyTouchedFields() {
+        Task t = task("과제", d(16)).task();
+        TaskDialog dialog = open(t, t);
+        data.getBook().update(t, task("보고서", d(20)).draft(), EditScope.ONLY_THIS);
+        dialog.form.memo.setText("초안");
+        dialog.save.doClick(0);
+        assertEquals(List.of("보고서", d(20), "초안"), List.of(t.getTitle(), t.getDate(), t.getMemo()));
+    }
+
     /** 창 몸을 좋은 크기에 놓은 뒤 t.panel 좌표로 부품 자리를 돌려준다. */
     private static Rectangle boundsOf(TaskDialog t, JComponent c) {
         return SwingUtilities.convertRectangle(c.getParent(), c.getBounds(), t.panel);
