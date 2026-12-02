@@ -611,6 +611,47 @@ class TwoRunsTest {
         assertEquals(List.of("가 기타 18 null 30 ", "가 기타 19 15:00 30 ", "가 기타 20 null 30 "), plans());
     }
 
+    /** A가 "가"를 11-18 15:00에 놓고 B가 one을 한 뒤 A가 되돌린 글. */
+    private String undoAfter(Runnable one) throws IOException {
+        start(0, plan().task());
+        a.tasks.placeAt(a.task("가"), d(18), 900, o -> true, () -> null);
+        one.run();
+        return a.tasks.undoPlace();
+    }
+
+    @Test
+    void T_TWO_31_undoKeepsOtherTime() throws IOException {
+        assertEquals("그 사이 다른 창에서 16:00으로 바꿔서 되돌리지 않았어요", undoAfter(() -> window(b, plan().at("15:00"), plan().at("16:00"))));
+        assertEquals(List.of("가 기타 18 16:00 30 "), plans());
+        assertNull(undoAfter(() -> window(b, plan().at("15:00"), plan().at("15:00").minutes(45))));
+        assertEquals(List.of("가 기타 18 null 45 "), plans());
+    }
+
+    /** 다른 앱이 끝냈거나 지운 일은 그대로다. */
+    @Test
+    void E_TWO_9_undoLeavesDoneAndDeleted() throws IOException {
+        undoAfter(() -> b.reward.complete(b.task("가")));
+        assertEquals(List.of("가 기타 18 15:00 30  끝"), plans());
+        undoAfter(() -> b.tasks.delete(b.task("가"), DeleteScope.ONLY_THIS));
+        assertEquals(List.of(), plans());
+    }
+
+    @Test
+    void T_TWO_32_undoLeavesOtherDay() throws IOException {
+        List<String> texts = new ArrayList<>();
+        for (boolean mine : new boolean[] {false, true}) {
+            start(0, untimed(18).id("가18").task(), untimed(19).id("가19").task(), untimed(20).id("가20").task());
+            a.tasks.placeAt(a.task("가18"), d(18), 1200, o -> true, () -> EditScope.THIS_AND_AFTER);
+            save(b, b.task("가19"), task("가", d(19)).at("20:00"), task("가", d(19)).at("21:00"), true, EditScope.ONLY_THIS);
+            if (mine) {
+                save(a, a.task("가20"), task("가", d(20)).at("20:00"), task("가", d(20)).at("22:00"), true, EditScope.ONLY_THIS);
+            }
+            texts.add(a.tasks.undoPlace());
+            assertEquals(List.of("가 기타 18 null 30 ", "가 기타 19 21:00 30 ", "가 기타 20 " + (mine ? "22:00" : null) + " 30 "), plans());
+        }
+        assertEquals(List.of("다른 창에서 바꾼 날은 그대로 두고 되돌렸어요", "바꾼 날은 그대로 두고 되돌렸어요"), texts);
+    }
+
     @Test
     void T_TWO_11_wearOfBoth() throws IOException {
         AppData first = Apps.data(NOW);
