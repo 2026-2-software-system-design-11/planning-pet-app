@@ -307,6 +307,20 @@ class TaskControllerTest {
         assertEquals("잘했어! +10P", said());
     }
 
+    /** 다른 날로 넣은 뒤 넣기가 실패해도 처음 넣은 일을 가리킨다(E-TCTL-15). */
+    @Test
+    void E_TCTL_15_failedAddKeepsFirst() {
+        open("2026-11-18T10:00", task("과제", d(18)).task());
+        tasks.add(task("면접 준비", d(20)).draft(), answer(true));
+        store.failing = true;
+        tasks.add(task("은행", d(21)).draft(), answer(true));
+        store.failing = false;
+        app.change("설정", () -> { });
+        assertEquals("'면접 준비' 11/20에 넣었어.", said());
+        delete(found("면접 준비"));
+        assertEquals("오늘 할 일 1개 남았어.", said());
+    }
+
     @Test
     void E_TALK_25_dailySaysFirstCopy() {
         open();
