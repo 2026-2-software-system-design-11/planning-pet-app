@@ -9,7 +9,10 @@ package planningpet.app {
   class SingleInstance {
     - folder : Path
     - onSignal : Runnable
+    - pause : Runnable
+    - failure : IOException
     + acquire() : boolean
+    + failure() : IOException
   }
 }
 package planningpet.app.view {
@@ -18,6 +21,10 @@ package planningpet.app.view {
   class UnreadableDialog {
     {static} + show(parent : Component, reason : Reason, file : Path) : void
     {static} + pane(reason : Reason, file : Path) : JOptionPane
+  }
+  class LockDialog {
+    {static} + show(parent : Component, failure : IOException, file : Path) : void
+    {static} + pane(failure : IOException, file : Path) : JOptionPane
   }
 }
 package planningpet.app.controller {

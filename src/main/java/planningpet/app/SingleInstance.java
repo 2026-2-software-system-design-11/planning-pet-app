@@ -6,7 +6,6 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
-import java.nio.channels.FileLock;
 import java.nio.channels.OverlappingFileLockException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -18,52 +17,99 @@ public final class SingleInstance {
     static final String FILE = "planningpet.lock";
     /** 잠그는 자리. Windows는 잠근 영역을 다른 프로세스가 읽지 못해 포트를 적는 파일 앞쪽을 피한다. */
     private static final long LOCK_AT = Long.MAX_VALUE - 1;
+    /** 이미 실행 중인지 확인하지 못하면 다시 하는 수와 그 사이(D-129). 모두 1초쯤이다. */
+    private static final int RETRIES = 10;
+    private static final long PAUSE_MILLIS = 100;
     private final Path folder;
     private final Runnable onSignal;
+    /** 다시 하기 앞의 기다림. */
+    private final Runnable pause;
     private FileChannel channel;
     private ServerSocket server;
+    private IOException failure;
 
     /** onSignal은 두 번째 앱이 신호를 보낼 때마다 신호를 받는 스레드에서 불린다. */
     public SingleInstance(Path folder, Runnable onSignal) {
+        this(folder, onSignal, SingleInstance::sleep);
+    }
+
+    /** 기다림을 바꿔 끼우는 검사용 입구. */
+    SingleInstance(Path folder, Runnable onSignal, Runnable pause) {
         this.folder = folder;
         this.onSignal = onSignal;
+        this.pause = pause;
     }
 
     /**
-     * 잠금 파일을 잡으면 127.0.0.1의 빈 포트에서 신호를 기다리고 그 포트를 파일에 적고 true다. 못 잡으면 파일의 포트로 신호를 보내고
-     * false다. 잠금 파일을 만들 수 없으면 true로 실행을 잇는다(E-ONE-4, 06 24번이 정하지 않음, 페르소나 투표 전 잠정).
+     * 잠금 파일을 잡으면 127.0.0.1의 빈 포트에서 신호를 기다리고 그 포트를 파일에 적고 true다. 다른 실행이 잡고 있으면 파일의 포트로 신호를
+     * 보내고 바로 false다. 입출력 예외로 어느 쪽인지 모르면 다시 하고, 끝내 모르면 true이고 failure가 마지막 예외다(D-129).
      */
     public boolean acquire() {
-        Path file = folder.resolve(FILE);
-        try {
-            Files.createDirectories(folder);
-            FileChannel ch = FileChannel.open(file, StandardOpenOption.CREATE, StandardOpenOption.READ,
-                    StandardOpenOption.WRITE);
-            if (lock(ch) == null) {
-                ch.close();
-                signal(file);
-                return false;
+        for (int left = RETRIES; ; left--) {
+            try {
+                boolean first = hold();
+                failure = null;
+                if (first) {
+                    open();
+                } else {
+                    signal(folder.resolve(FILE));
+                }
+                return first;
+            } catch (IOException e) {
+                failure = e;
             }
-            channel = ch;
+            if (left == 0) {
+                return true;
+            }
+            pause.run();
+        }
+    }
+
+    /** 이미 실행 중인지 확인하지 못한 까닭. 확인했으면 null이다. */
+    public IOException failure() {
+        return failure;
+    }
+
+    /** 잠금을 잡으면 참, 다른 실행이 잡고 있으면 거짓. 같은 JVM이 잡았으면 OverlappingFileLockException이라 이것도 거짓이다. */
+    private boolean hold() throws IOException {
+        Files.createDirectories(folder);
+        FileChannel ch = FileChannel.open(folder.resolve(FILE), StandardOpenOption.CREATE, StandardOpenOption.READ,
+                StandardOpenOption.WRITE);
+        try {
+            if (ch.tryLock(LOCK_AT, 1, false) != null) {
+                channel = ch;
+                return true;
+            }
+        } catch (OverlappingFileLockException e) {
+            // 아래에서 닫는다.
+        } catch (IOException e) {
+            ch.close();
+            throw e;
+        }
+        ch.close();
+        return false;
+    }
+
+    /** 신호를 기다린다. 포트를 열거나 적지 못해도 첫 실행인 것은 확인했으므로 실행을 잇는다(06 24번). */
+    private void open() {
+        try {
             server = new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
-            ch.truncate(0);
-            ch.write(ByteBuffer.wrap(String.valueOf(server.getLocalPort()).getBytes(StandardCharsets.US_ASCII)), 0);
-            ch.force(false);
+            channel.truncate(0);
+            channel.write(ByteBuffer.wrap(String.valueOf(server.getLocalPort()).getBytes(StandardCharsets.US_ASCII)), 0);
+            channel.force(false);
             Thread listener = new Thread(this::listen, "하나만 실행");
             listener.setDaemon(true);
             listener.start();
         } catch (IOException e) {
-            return true;
+            // 두 번째 실행은 신호를 보내지 못하고 끝난다(E-ONE-3).
         }
-        return true;
     }
 
-    /** 잡지 못하면 null. 같은 JVM이 이미 잡았으면 OverlappingFileLockException이라 이것도 못 잡은 것이다. */
-    private static FileLock lock(FileChannel ch) throws IOException {
+    private static void sleep() {
         try {
-            return ch.tryLock(LOCK_AT, 1, false);
-        } catch (OverlappingFileLockException e) {
-            return null;
+            Thread.sleep(PAUSE_MILLIS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 

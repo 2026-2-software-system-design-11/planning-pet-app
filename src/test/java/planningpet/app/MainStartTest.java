@@ -12,6 +12,8 @@ import static planningpet.schedule.model.Tasks.task;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Rectangle;
+import java.awt.SecondaryLoop;
+import java.awt.Toolkit;
 import java.awt.event.MouseEvent;
 import java.io.IOException;
 import java.lang.reflect.Field;
@@ -110,6 +112,7 @@ class MainStartTest {
     private Tray tray;
     /** 트레이를 달았는지(shell.tray가 돌려줄 값). */
     private boolean trayOn;
+    private boolean pickBlocks;
     /** 메인 창의 닫기 버튼과 Cmd+Q에 이은 일. */
     private Runnable closing;
     private Runnable quitKey;
@@ -128,12 +131,21 @@ class MainStartTest {
     /** 이 검사가 화면의 오류를 일부러 내는지. */
     private boolean broken;
     private final Main.Shell shell = new Main.Shell() {
+        public void unchecked(IOException e, Path f) { calls.add("확인 못함 창 " + e.getMessage() + " " + f.getFileName()); }
+
         public void unreadable(Reason r, Path f) { calls.add("못 읽음 창 " + r + " " + f); }
 
         public void pick(PickDialog p, Runnable c) {
             pick = p;
             closed = c;
             calls.add("고르기 창");
+            if (pickBlocks) {
+                // 막는 창처럼 사건을 돌리며 기다린다. 넣는 때까지 쌓인 일이 먼저 돈 뒤 끝난다.
+                SecondaryLoop loop = Toolkit.getDefaultToolkit().getSystemEventQueue().createSecondaryLoop();
+                SwingUtilities.invokeLater(loop::exit);
+                loop.enter();
+                calls.add("고르기 끝");
+            }
         }
 
         public void main(JComponent r, Runnable c) {
@@ -321,6 +333,37 @@ class MainStartTest {
         tray.menu().get("열기").run();
         assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "타이머", "앞으로", "저장"), calls);
         assertEquals(6, data.getStreak());
+    }
+
+    /** Swing 스레드에서 잠금을 확인하지 못한 채 켜고, 그 뒤에 넣은 일까지 돌린 다음의 차례. */
+    private List<String> unchecked(DataStore store, boolean autostart) throws Exception {
+        calls.clear();
+        SwingUtilities.invokeAndWait(() -> Main.start(new IOException("잠김"), store, folder, CLOCK, shell, autostart));
+        SwingUtilities.invokeAndWait(() -> { });
+        return calls;
+    }
+
+    /** 이미 켜져 있는지 확인하지 못하면 켜는 일이 끝난 뒤 창을 띄운다. 창을 닫지 않아도 켜져 있다. --autostart도 같다(D-129, S216). */
+    @Test
+    void eMain38UncheckedOpensThenTells() throws Exception {
+        trayOn = true;
+        assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "앞으로", "저장", "타이머", "확인 못함 창 잠김 planningpet.lock"),
+                unchecked(store(LoadResult.loaded(saved()), false), false));
+        assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "타이머", "확인 못함 창 잠김 planningpet.lock"),
+                unchecked(store(LoadResult.loaded(saved()), false), true));
+        calls.clear();
+        Main.start(null, store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, true);
+        SwingUtilities.invokeAndWait(() -> { });
+        assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "타이머"), calls);
+    }
+
+    /** 첫 실행은 고르기 창과 함께 뜨고, 못 읽으면 앱이 켜지지 않으므로 뜨지 않는다(D-129). */
+    @Test
+    void eMain39UncheckedFirstRunAndUnreadable() throws Exception {
+        pickBlocks = true;
+        assertEquals(List.of("고르기 창", "확인 못함 창 잠김 planningpet.lock", "고르기 끝"), unchecked(store(LoadResult.firstRun(), false), true));
+        assertEquals(List.of("못 읽음 창 READ_ERROR " + folder.resolve(SqliteDataStore.FILE), "끝내기 1"),
+                unchecked(store(LoadResult.unreadable(Reason.READ_ERROR), false), false));
     }
 
     @Test

@@ -29,12 +29,18 @@ opt 2b UNREADABLE
   note right of Main : UnreadableDialog 창(05)에\n원인과 파일 자리.\n파일을 건드리지 않고 끝낸다
 end
 note right of Main : AppData와 controller를 만들어 잇는다.\n첫 실행이면 빈 AppData
+opt 1c 이미 실행 중인지 확인하지 못했다(failure()가 있다)
+  note right of SingleInstance : 0.1초마다 열 번까지 다시 한 뒤다(06 24번)
+  note right of Main : LockDialog 창(05)에 까닭과 파일 자리.\n띄우는 일을 Swing 사건 차례의 뒤에 넣고\n기다리지 않는다(D-129).\n뜨는 때는 아래의 "1c 창"이다
+end
 opt 2a FIRST_RUN
+  note right of Main : 1c 창. 고르기 창이 열린 동안 뜬다
   ref over Main, AppWindow : UC-17 반려동물 고르기
 end
 note right of Main : 창과 트레이를 만들어 잇는다
 alt 1b --autostart
   note right of Tray : 창을 띄우지 않고 트레이로 시작
+  note right of Main : 1c 창(첫 실행이 아니면).\n트레이를 달고 30초 타이머를 켠 뒤 뜬다
   사용자 -> Tray : 트레이 아이콘을 누르고 "열기" 누르기
   Tray -> AppController : onWindowShown()
 else 기본 흐름
@@ -53,6 +59,9 @@ else 그날 처음이다
   note right of PetTalk : 오늘 남은 일, 어제 못 끝낸 일, 마감.\n5a 오늘 할 일이 없으면 기간 할 일이나\n"아래 칸에 하나 적어 볼까?".\n5c 8일 이상 만이면 WELCOME_BACK.\n2a 첫 실행이면 FIRST_RUN
   AppController -> AppController : say(line, today)
   ref over AppController, AppData : 저장과 되돌리기. 4a 저장 실패면 연속 접속 일수를 되돌린다
+end
+opt 1c이고 기본 흐름이며 첫 실행이 아니다
+  note right of Main : 1c 창. 30초 타이머를 켠 뒤 메인 화면 앞에 뜬다
 end
 opt 5d 창을 켜 둔 채 새벽 4시가 지나 앱 날짜가 바뀌었다
   Tray -> DayWatcher : tick(now)
