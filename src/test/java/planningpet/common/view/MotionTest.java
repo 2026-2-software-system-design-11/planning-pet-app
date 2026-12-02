@@ -110,6 +110,21 @@ class MotionTest {
         assertEquals(Motion.AMBIENT, m.delay());
     }
 
+    /** T-FACE-15: rush 동안 보이는 펫 칸은 매 틱(16ms) 다시 그리고, 끝나면 숨쉬기 틱으로 돌아간다. 안 보이는 칸은 그리지 않는다. */
+    @Test
+    void tFace15RushRepaintsEveryFrame() {
+        int[] drawn = looped(new boolean[] {true});
+        int[] hidden = looped(new boolean[] {false});
+        m.rush(Motion.STAGE_FLASH);
+        assertEquals(Motion.FRAME, m.delay());
+        at(16);
+        at(32);
+        assertEquals(3, drawn[0]);
+        assertEquals(0, hidden[0]);
+        at(Motion.STAGE_FLASH);
+        assertEquals(Motion.AMBIENT, m.delay());
+    }
+
     @Test
     void m6LoopRepaintsEveryAmbient() {
         int[] drawn = looped(new boolean[] {true});

@@ -72,9 +72,11 @@ class PetMoodTest {
     @Test
     void tFace9StageFlash() {
         AppData data = Apps.data("2026-11-18T12:00");
-        mood(data);
+        Motion clock = new Motion(() -> now[0], false);
+        PetMood.use(new PetMood(data, bubble, clock));
         data.pet(PetKind.CAT).setExp(240); // 레벨 4, 단계 2
         data.changed();
+        assertEquals(Motion.FRAME, clock.delay(), "반짝임은 지나가는 움직임 틱");
         now[0] = 500_000_000L;
         assertEquals(0.5, PetMood.flash(PetKind.CAT), 1e-9);
         assertEquals(1, PetMood.flashFrom());

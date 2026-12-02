@@ -97,6 +97,7 @@ public final class PetMood {
                 staged = p.getKind();
                 fromStage = before.getStage();
                 stagedAt = motion.now();
+                motion.rush(Motion.STAGE_FLASH); // 반짝임은 지나가는 움직임이라 펫 칸을 매 틱 다시 그린다
             } else if (before != null && now.getStage() < before.getStage() && p.getKind() == staged) { // 체크를 풀면 반짝임도 멈춘다
                 stagedAt = Long.MIN_VALUE;
             }

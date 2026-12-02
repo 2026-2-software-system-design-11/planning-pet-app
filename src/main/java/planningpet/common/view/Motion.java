@@ -107,6 +107,15 @@ public final class Motion {
         }
     }
 
+    /** ms 동안 보이는 되풀이 움직임의 칸(펫 칸)을 지나가는 움직임처럼 매 틱 다시 그린다. 펫 단계 반짝임(D-127)이 쓴다. */
+    public void rush(int ms) {
+        long end = now() + ms * 1_000_000L;
+        play(t -> {
+            loops.values().stream().filter(l -> l.visible().getAsBoolean()).forEach(l -> l.c().repaint(l.dirty().get()));
+            return t < end;
+        });
+    }
+
     /** 되풀이 움직임(숨쉬기)을 건다. c가 창에 붙어 보이고 창이 최소화되지 않았을 때만 AMBIENT마다 c.repaint(dirty.get())를 부른다. */
     public void loop(JComponent c, Supplier<Rectangle> dirty) {
         if (c.getClientProperty(Motion.class) == null) {
