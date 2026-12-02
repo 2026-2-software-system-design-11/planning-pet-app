@@ -66,7 +66,7 @@ D-109의 방향(view에서 controller와 model, controller에서 model, store에
 | `sample` | 예시 일정 하나 | `taskId`(`sampleIds`)와 `sampleLooks`의 제목, 시작 시각, `nextDay`, 메모, 날짜 |
 
 - 열 이름은 06의 값 이름을 밑줄로 잇는다(`durationMinutes`는 `duration_minutes`). 날짜는 `2026-11-16`, 시각은 `14:30`, 반복은 `DAILY`나 `MON,WED` 같은 글이고, 값이 없으면 NULL이다.
-- `save`는 지난 저장(`saved`)과 달라진 행만 트랜잭션 하나로 쓴다. 체크 하나에 일정 10만 개를 다시 쓰지 않으려는 것이다. 달라진 행은 달라진 칸만 고쳐, 같은 파일을 읽은 다른 실행이 그 행의 다른 칸에 쓴 값을 옛 값으로 덮지 않는다(#713). 저널은 sqlite 기본(rollback 저널, synchronous FULL)이고, 강제 종료 20번을 잰 설정이다([research/storage.md](../research/storage.md)).
+- `save`는 지난 저장(`saved`)과 달라진 행만 트랜잭션 하나로 쓴다. 체크 하나에 일정 10만 개를 다시 쓰지 않으려는 것이다. 달라진 행은 달라진 칸만 고쳐, 같은 파일을 읽은 다른 실행이 그 행의 다른 칸에 쓴 값을 옛 값으로 덮지 않는다(#713). 다만 `task`와 `sample`은 달라진 행의 모든 칸을 쓴다. 시작 시각과 다음 날, 첫날과 마감처럼 함께 맞아야 하는 칸이 두 실행의 값으로 섞이면 06 2번 검사를 통과하지 못하는 일정이 남기 때문이다. 저널은 sqlite 기본(rollback 저널, synchronous FULL)이고, 강제 종료 20번을 잰 설정이다([research/storage.md](../research/storage.md)).
 - `load`는 파일이 없으면 파일을 만들지 않고 `FIRST_RUN`이다. 첫 `save`가 표를 만든다. 파일은 먼저 읽기 전용으로 열어 형식 번호를 보고, sqlite 파일이 아니면 건드리지 않고 `UNREADABLE`이다(T-STORE-3).
 
 **형식 번호와 변환.** 형식 번호는 1부터 세는 정수이고 파일의 `PRAGMA user_version`에 적는다. 표나 열이 바뀔 때만 올리고 앱 버전과는 따로 센다(D-111).
