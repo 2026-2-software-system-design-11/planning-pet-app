@@ -52,7 +52,9 @@ package planningpet.app.store {
     {static} + upgrade(db : Connection, from : int) : void
   }
   class ErrorLog {
-    - folder : Path
+    - file : Path
+    - clock : Clock
+    - version : String
     + record(error : Throwable) : void
   }
 }
@@ -79,6 +81,7 @@ package planningpet.app.model {
     - nextSeq : long
     - clock : Clock
     - listeners : List<Runnable>
+    - errors : Consumer<Throwable>
     + today() : LocalDate
     + activePet() : PetState
     + copy() : AppData
