@@ -281,15 +281,15 @@ public final class TaskController {
                 }
             });
             if (!saved || fits[0]) {
-                return new Applied(saved, null);
+                return new Applied(saved, null, Set.of());
             }
         }
         LocalDateTime now = data.now();
         Placement next = AutoPlacer.place(book, p.weekStart(), now);
-        return new Applied(false, next.count() > 0 ? next : null);
+        return next.count() > 0 ? new Applied(false, next, Set.of()) : new Applied(false, null, AutoPlacer.gone(p, book, now));
     }
 
-    /** 적용의 결과: 저장했는가, 같은 창에 다시 보일 안(없으면 null). */
-    public record Applied(boolean saved, Placement next) {
+    /** 적용의 결과: 저장했는가, 같은 창에 다시 보일 안(없으면 null), 놓을 일이 없어 닫는 까닭. */
+    public record Applied(boolean saved, Placement next, Set<Placement.Gone> gone) {
     }
 }

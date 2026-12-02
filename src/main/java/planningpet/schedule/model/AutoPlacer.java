@@ -6,9 +6,13 @@ import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Stream;
 import planningpet.common.model.AppDay;
+import planningpet.schedule.model.Placement.Gone;
 
 /** 06 18번. 시각 없는 할 일을 보이는 주의 빈 시간에 놓는 안을 만든다. 저장하지 않는다. */
 public final class AutoPlacer {
@@ -28,7 +32,7 @@ public final class AutoPlacer {
                     .findFirst()
                     .ifPresentOrElse(placed::add, () -> unplaced.add(t));
         }
-        return new Placement(placed, unplaced, weekStart);
+        return new Placement(placed, unplaced, weekStart, today);
     }
 
     /** 06 18번 적용할 때 다시 보기(D-139). 안의 줄이 최신 값 book과 지금 now로 모두 그대로 놓을 수 있는가. */
@@ -46,6 +50,19 @@ public final class AutoPlacer {
         int from = x.start().getHour() * 60 + x.start().getMinute();
         return book.getTasks().stream().noneMatch(o -> o.onTimetable(today) && o.getDate().equals(x.day())
                 && from < o.endMinute() && o.startMinute() < from + t.getDurationMinutes());
+    }
+
+    /** 다시 계산해 대상이 없을 때 안 p에 있던 일(놓지 못한 일도)의 까닭을 모두 모은다(D-139). */
+    public static Set<Gone> gone(Placement p, TaskBook book, LocalDateTime now) {
+        Set<Gone> out = EnumSet.noneOf(Gone.class);
+        Stream.concat(p.placed().stream().map(Placement.Placed::task), p.unplaced().stream()).map(t -> gone(book.find(t.getId()), p, AppDay.of(now)))
+                .forEach(out::add);
+        return out;
+    }
+
+    private static Gone gone(Task t, Placement p, LocalDate today) {
+        return t == null ? Gone.DELETED : t.isDone() ? Gone.DONE : t.onTimetable(today) ? Gone.TIMED
+                : days(t, p.weekStart(), p.today()).isEmpty() ? Gone.MOVED : Gone.DAY;
     }
 
     /**

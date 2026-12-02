@@ -15,8 +15,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
-import java.util.function.UnaryOperator;
+import java.util.function.Function;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
@@ -75,6 +76,7 @@ public final class AutoPlaceDialog {
     private final AppData data;
     private final LocalDate weekStart;
     private Placement placement;
+    private Set<Placement.Gone> gone = Set.of();
     /** 표가 바뀌면 창 크기를 다시 맞춘다. 창을 만들면 그 창을 맞춘다. */
     private Runnable refit = () -> { };
     /** 창 닫기. 창을 만들면 그 창을 닫는다. */
@@ -82,9 +84,9 @@ public final class AutoPlaceDialog {
 
     /**
      * 보이는 주의 첫날 weekStart와 지금 now의 자동 배치 안(06 18번)을 보인다. 이번 주인지는 지금의 앱 날짜와 설정의 한 주 시작으로 본다.
-     * 취소는 닫기만 한다. 적용은 안을 onApply에 넘겨 다시 보일 안을 받으면 그 안을 보이고, null이면 닫는다.
+     * 취소는 닫기만 한다. 적용은 안을 onApply에 넘겨 다시 보일 안을 받으면 그 안을 보이고, 없으면 닫는다.
      */
-    public AutoPlaceDialog(AppData data, LocalDate weekStart, LocalDateTime now, UnaryOperator<Placement> onApply) {
+    public AutoPlaceDialog(AppData data, LocalDate weekStart, LocalDateTime now, Function<Placement, TaskController.Applied> onApply) {
         this.data = data;
         this.weekStart = weekStart;
         head = new JLabel();
@@ -112,11 +114,12 @@ public final class AutoPlaceDialog {
         apply.putClientProperty(RoundButtonUI.PRIMARY, Boolean.TRUE);
         cancel.addActionListener(e -> close.run());
         apply.addActionListener(e -> {
-            Placement next = onApply.apply(placement);
-            if (next == null) {
+            TaskController.Applied done = onApply.apply(placement);
+            gone = done.gone();
+            if (done.next() == null) {
                 close.run();
             } else {
-                show(next, data.now());
+                show(done.next(), data.now());
                 refit.run();
             }
         });
@@ -171,7 +174,7 @@ public final class AutoPlaceDialog {
             if (done.saved()) {
                 shown.accept(p.placed().stream().map(x -> data.getBook().find(x.task().getId())).toList());
             }
-            return done.next();
+            return done;
         });
     }
 
@@ -263,6 +266,11 @@ public final class AutoPlaceDialog {
         hint.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
         box.add(hint);
         return box;
+    }
+
+    /** 놓을 일이 없어 닫은 까닭(D-139). 글은 짧은 글 이슈에서 보인다. */
+    public Set<Placement.Gone> gone() {
+        return gone;
     }
 
     /** 창 내용. 앱에서 여는 검사가 단추를 찾는다. */

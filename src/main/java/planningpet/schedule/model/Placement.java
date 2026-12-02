@@ -5,7 +5,7 @@ import java.time.LocalTime;
 import java.util.List;
 
 /** 06 18번 출력: 놓은 할 일과 놓지 못한 할 일(대상 순서대로). 저장하지 않는다. */
-public record Placement(List<Placed> placed, List<Task> unplaced, LocalDate weekStart) {
+public record Placement(List<Placed> placed, List<Task> unplaced, LocalDate weekStart, LocalDate today) {
     /** 놓은 할 일과 놓은 날, 시작 시각. 기간 할 일은 적용하면 날짜가 day로 바뀐다(D-65). */
     public record Placed(Task task, LocalDate day, LocalTime start, Was was) {
         Placed(Task task, LocalDate day, LocalTime start) {
@@ -19,6 +19,9 @@ public record Placement(List<Placed> placed, List<Task> unplaced, LocalDate week
             return new Was(t.getDate(), t.getStartTime(), t.isNextDay(), t.getDurationMinutes());
         }
     }
+
+    /** 다시 계산해 놓을 일이 없을 때 안에 있던 할 일의 까닭(D-139): 지움, 끝냄, 시각을 정함, 날짜를 옮김, 날이 바뀜. */
+    public enum Gone { DELETED, DONE, TIMED, MOVED, DAY }
 
     public Placement {
         placed = List.copyOf(placed);
