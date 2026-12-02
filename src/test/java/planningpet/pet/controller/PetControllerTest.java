@@ -367,7 +367,8 @@ class PetControllerTest {
         oneCat(130);
         wear(PetKind.CAT, Map.of(Slot.NECK, WearId.STAR_NECKLACE, Slot.HAT, WearId.STRAW_HAT,
                 Slot.CLOTHES, WearId.SCARF));
-        assertEquals(Map.of(Slot.HAT, WearId.STRAW_HAT, Slot.CLOTHES, WearId.SCARF), data.pet(PetKind.CAT).getWear());
+        assertEquals(Map.of(Slot.NECK, WearId.BASIC_NECKLACE, Slot.HAT, WearId.STRAW_HAT, Slot.CLOTHES, WearId.SCARF),
+                data.pet(PetKind.CAT).getWear());
         assertEquals(1, saves);
         assertEquals(1, heard);
     }

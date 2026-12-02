@@ -231,7 +231,7 @@ final class CharacterScreen extends JPanel {
         apply.setIcon(Icons.icon(Icons.Kind.PAW, 20, Color.WHITE));
         apply.setIconTextGap(8);
         apply.setBorder(BorderFactory.createEmptyBorder(10, 60, 12, 60));
-        apply.addActionListener(e -> pets.applyWear(data.activePet().getKind(), worn, new EnumMap<>(draft)));
+        apply.addActionListener(e -> applyDraft());
         JPanel applyRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
         applyRow.add(apply);
         JPanel lower = new JPanel(new BorderLayout(0, 10));
@@ -324,8 +324,7 @@ final class CharacterScreen extends JPanel {
         }
         int answer = ask.applyAsInt(LEAVE, leavePane());
         if (answer == 0) {
-            pets.applyWear(p.getKind(), worn, new EnumMap<>(draft));
-            return draft.equals(data.activePet().getWear());
+            return applyDraft();
         }
         if (answer == 1) {
             draft.clear();
@@ -334,6 +333,16 @@ final class CharacterScreen extends JPanel {
             return true;
         }
         return false;
+    }
+
+    /** 입혀 본 것을 적용한다. 저장했으면 저장된 것에서 다시 시작하고(레벨이 모자라게 된 칸은 저장된 값이다, S306) 참이다. */
+    private boolean applyDraft() {
+        if (!pets.applyWear(data.activePet().getKind(), worn, new EnumMap<>(draft))) {
+            return false;
+        }
+        draftKind = null;
+        refresh();
+        return true;
     }
 
     /** 꾸미기 적용 확인 창의 내용(05). 처음 단추는 적용이다(계획 Q4). */

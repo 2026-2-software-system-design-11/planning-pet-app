@@ -210,6 +210,17 @@ class CharacterDressTest {
         assertEquals(Map.of(Slot.HAT, WearId.STRAW_HAT), data.activePet().getWear());
     }
 
+    /** 입혀 보던 장신구의 레벨이 모자라게 되면 적용하고 이어지며 저장된 것에서 다시 시작한다(S306). */
+    @Test
+    void eLeave10LockedWhileTrying() {
+        CharacterScreen s = screen(130);
+        card(s, 1).doClick(0);
+        data.activePet().setExp(50);
+        assertTrue(s.confirmLeave());
+        assertEquals(List.of(Map.of(Slot.NECK, WearId.BASIC_NECKLACE), Map.of(Slot.NECK, WearId.BASIC_NECKLACE), false),
+                List.of(data.activePet().getWear(), s.draft, s.apply.isEnabled()));
+    }
+
     @Test
     void eLeave3ApplyFailsStays() {
         CharacterScreen s = screen(130);

@@ -124,15 +124,15 @@ public final class PetController {
     }
 
     /**
-     * 06 28번(D-51) 꾸미기 적용. 그 펫의 레벨(10번)에서 열리지 않았거나 칸이 맞지 않는 장신구는 빼고 나머지로 wear를 바꾼다. 입혀 보기 전의 worn과 같은 칸은 최신 값 그대로다(D-131). 값이 null인
-     * 칸은 안 입음이다(프로토타입과 같다). 그 칸에 이미 입은 장신구는 레벨이 내려가 잠겼어도 빼지 않는다. 프로토타입과 일부러 다름:
-     * 프로토타입은 빼서 캐릭터 창의 "꾸미기 적용"이 켜진 채 남았다(docs/porting/README.md 4절 S8g). 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
+     * 06 28번(D-51) 꾸미기 적용. 저장했으면 참이다. 입혀 보기 전의 worn과 다른 칸만 chosen으로 바꾼다(D-131). 값이 null인 칸은 안 입음이다
+     * (프로토타입과 같다). 그 펫의 레벨(10번)에서 열리지 않았거나 칸이 맞지 않는 장신구의 칸은 저장된 값이 남는다(S306). 프로토타입과 일부러
+     * 다름: 프로토타입은 빼서 캐릭터 창의 "꾸미기 적용"이 켜진 채 남았다(docs/porting/README.md 4절 S8g).
      */
-    public void applyWear(PetKind kind, Map<Slot, WearId> worn, Map<Slot, WearId> chosen) {
+    public boolean applyWear(PetKind kind, Map<Slot, WearId> worn, Map<Slot, WearId> chosen) {
         if (data.pet(kind) == null) {
-            return;
+            return false;
         }
-        app.change("펫 꾸미기", () -> {
+        return app.change("펫 꾸미기", () -> {
             PetState pet = data.pet(kind);
             int level = Level.of(pet.getExp()).getLevel();
             Map<Slot, WearId> saved = pet.getWear();
@@ -140,7 +140,7 @@ public final class PetController {
             for (Slot slot : Slot.values()) {
                 WearId w = chosen.get(slot);
                 boolean open = w != null && Wardrobe.slotOf(w) == slot && Wardrobe.opensAt(w) <= level;
-                WearId next = w == worn.get(slot) ? saved.get(slot) : open || saved.get(slot) == w ? w : null;
+                WearId next = w == worn.get(slot) || w != null && !open ? saved.get(slot) : w;
                 if (next != null) {
                     wear.put(slot, next);
                 }

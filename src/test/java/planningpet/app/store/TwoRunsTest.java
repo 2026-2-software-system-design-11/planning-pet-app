@@ -302,6 +302,20 @@ class TwoRunsTest {
                 new Run().data.pet(PetKind.CAT).getWear());
     }
 
+    /** A가 체크를 취소해 레벨이 3에서 2로 내려가면 B가 입혀 보던 리본 목걸이는 들어가지 않는다(S306). */
+    @Test
+    void T_TWO_24_lockedWearKeepsSaved() throws IOException {
+        AppData first = Apps.data(NOW, todo("가"));
+        first.pet(PetKind.CAT).setExp(120);
+        start(first);
+        a.reward.complete(a.task("가"));
+        b = new Run();
+        a.reward.uncomplete(a.task("가"));
+        Map<Slot, WearId> worn = Map.of(Slot.NECK, WearId.BASIC_NECKLACE);
+        b.pets.applyWear(PetKind.CAT, worn, Map.of(Slot.NECK, WearId.RIBBON_NECKLACE));
+        assertEquals(worn, new Run().data.pet(PetKind.CAT).getWear());
+    }
+
     @Test
     void T_TWO_8_attendOnce() throws IOException {
         start(0);
