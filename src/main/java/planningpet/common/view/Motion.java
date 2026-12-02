@@ -31,6 +31,9 @@ public final class Motion {
     public static final int THINK = 480, THINK_TILT = 140, THINK_DOT_START = 60, THINK_DOT_GAP = 100, THINK_DOT_GROW = 120;
     /** 고르기 창과 데려오기 창의 튀기(`PetRigArt.drawAt`의 since). */
     public static final int POP = 350;
+    /** 펫 단계 반짝임의 길이와 가장 큰 배율(D-127). */
+    public static final int STAGE_FLASH = 1000;
+    public static final double STAGE_FLASH_GROW = 1.12;
     /** 틱: 지나가는 움직임이 있을 때, 되풀이 움직임(숨쉬기)만 있을 때. */
     public static final int FRAME = 16, AMBIENT = 40;
     /** 고른 메뉴가 뜬 거리, 고민할 때 펫이 기우는 각도(도), 스위치 손잡이가 누르는 동안 늘어나는 폭. */
