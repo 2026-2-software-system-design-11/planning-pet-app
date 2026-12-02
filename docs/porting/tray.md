@@ -52,7 +52,7 @@ S11b(#524)와 S11c(#537)에서 07 안에서 정한 것과 그 까닭(창 닫기,
 
 ## 2. 입력의 경계와 결과
 
-프로토타입 결과는 모두 "없음"이다. 06에 검사 줄이 없는 경계는 `E-CLOSE`(T-WIN은 06, frame.md의 E-WIN과 겹치지 않게), `E-NTF`(reminders.md의 E-NTF-7에 이어), `E-ONE` 번호다. 따로 적지 않으면 지금은 11-16(월) 14:50이고 할 일은 11-16 15:00 "통계 과제"다. "본 구현" 칸의 결과는 `AppControllerCloseTest`, `AppControllerReminderTest`, `SingleInstanceTest`가 번호 이름의 테스트로 확인한다. #776의 E-ONE-7은 `LockDialogTest`, E-MAIN-38은 `MainStartTest`다. E-MAIN-20, E-ONE-5, E-TRAY-8은 S11b(#524)의 `MainStartTest`가, E-TRAY-2~5와 E-TRAY-7은 `TrayTest`가(E-TRAY-3의 달은 `MainScreenTest`가) 확인한다. S11c(#537)에서는 E-MAIN-21~24를 `MainStartTest`가, E-TRAY-6을 `TrayTest`가, E-CLOSE-4~6을 `AppWindowTest`가 확인한다.
+프로토타입 결과는 모두 "없음"이다. 06에 검사 줄이 없는 경계는 `E-CLOSE`(T-WIN은 06, frame.md의 E-WIN과 겹치지 않게), `E-NTF`(reminders.md의 E-NTF-7에 이어), `E-ONE` 번호다. 따로 적지 않으면 지금은 11-16(월) 14:50이고 할 일은 11-16 15:00 "통계 과제"다. "본 구현" 칸의 결과는 `AppControllerCloseTest`, `AppControllerReminderTest`, `SingleInstanceTest`가 번호 이름의 테스트로 확인한다. #776의 E-ONE-7은 `LockDialogTest`, E-MAIN-38, 39는 `MainStartTest`다. E-MAIN-20, E-ONE-5, E-TRAY-8은 S11b(#524)의 `MainStartTest`가, E-TRAY-2~5와 E-TRAY-7은 `TrayTest`가(E-TRAY-3의 달은 `MainScreenTest`가) 확인한다. S11c(#537)에서는 E-MAIN-21~24를 `MainStartTest`가, E-TRAY-6을 `TrayTest`가, E-CLOSE-4~6을 `AppWindowTest`가 확인한다.
 
 | 번호 | 입력과 경계 | 넣은 값 | 프로토타입 결과 | 본 구현 |
 |---|---|---|---|---|
@@ -83,7 +83,8 @@ S11b(#524)와 S11c(#537)에서 07 안에서 정한 것과 그 까닭(창 닫기,
 | E-MAIN-22 | `--autostart`, 트레이 없음 | E-MAIN-21에서 트레이를 달지 못함 | 없음 | S11c(#537). 부른 차례 Cmd+Q, 트레이, 메인 창, 앞으로, 저장, 타이머. 6일(잠정, 07 안에서 정한 것) |
 | E-MAIN-23 | 트레이 없는 창 닫기 | E-MAIN-11 뒤 메인 창의 닫기 버튼 | 없음 | S11c(#537). 끝내기 0(T-WIN-3) |
 | E-MAIN-24 | Cmd+Q | E-MAIN-11 뒤 Cmd+Q | 없음 | S11c(#537). 끝내기 0 |
-| E-MAIN-38 | 확인하지 못한 채 켜기(#776) | `failure`가 있음. 보통 실행과 `--autostart`(트레이를 단 채). 이어서 `failure` 없이 | 없음 | 확인 못함 창이 먼저이고 그 뒤는 보통 실행, E-MAIN-21과 같다. `failure`가 없으면 창이 없다 |
+| E-MAIN-38 | 확인하지 못한 채 켜기(#776) | `failure`가 있음. 보통 실행과 `--autostart`(트레이를 단 채). 이어서 `failure` 없이 | 없음 | 보통 실행, E-MAIN-21과 같은 일이 끝난 뒤 확인 못함 창. 창을 닫지 않아도 켜는 일이 끝나 있다. `failure`가 없으면 창이 없다 |
+| E-MAIN-39 | 확인하지 못한 채 첫 실행, 못 읽음(#776) | `failure`가 있음. 빈 폴더, 이어서 못 읽는 데이터 | 없음 | 고르기 창 뒤 확인 못함 창. 못 읽음 창이면 확인 못함 창이 없고 끝내기 1 |
 | E-TRAY-2 | 30초 확인의 알림 | 14:50에 확인, 이어서 14:50:30 | 없음 | 운영체제 알림 "플래닝펫", "통계 과제 10분 뒤 시작" 1번. 다음에는 없음(T-NTF-1, T-NTF-6) |
 | E-TRAY-3 | 알림 누르기 | 달력에서 12-02를 고르고 일정관리를 보는 중에 E-TRAY-2의 알림, 사건 | 없음 | 창 앞으로 1번, 지금 화면 "홈", 고른 날 11-16, 15번(`lastOpenDay` 11-16). 달력은 고른 날의 달로 옮긴다(`MainScreenTest`가 12-02를 고르면 "2026년 12월"과 그 날 목록) |
 | E-TRAY-4 | 다음 날 시작 일의 알림 | 11-16 할 일 다음 날 00:30(D-77), 11-17을 고름, 11-17 00:20에 확인, 사건 | 없음 | "10분 뒤 시작" 알림, 고른 날 11-16(할 일의 `date`) |
