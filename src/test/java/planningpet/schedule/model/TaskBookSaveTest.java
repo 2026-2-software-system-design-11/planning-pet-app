@@ -55,6 +55,7 @@ class TaskBookSaveTest {
     void placedPeriod() {
         assertEquals("과제 19 10:00 30분", save(period(18, 18), on(18), period(18, 19).at("10:00")));
         assertEquals("과제 18 14:00 30분", save(period(18, 18), on(18).at("14:00"), period(18, 19).at("10:00")));
+        assertEquals("과제 20 10:00 30분", save(period(18, 18), on(20), period(18, 19).at("10:00")));
         assertEquals("과제 18 null 30분 18~22", save(on(18).at("10:00"), on(18), period(18, 19).at("10:00")));
         assertEquals("과제 19 10:00 60분 18~22", save(period(18, 18), period(18, 18).minutes(60), period(18, 19).at("10:00")));
     }
@@ -74,5 +75,6 @@ class TaskBookSaveTest {
     void unstorableKeepsWindowValues() {
         assertEquals("과제 18 22:00 60분", save(on(18).at("20:00").minutes(60), on(18).at("22:00").minutes(60),
                 task("과제 2장", d(18)).id("과제").at("20:00").minutes(480)));
+        assertEquals("과제 18 null 600분", save(on(18), on(18).minutes(600), on(18).at("23:00")));
     }
 }
