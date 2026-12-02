@@ -471,6 +471,30 @@ class MainScreenTest {
         assertEquals("[ ] B / [ ] E", rows(m.rows).replace("기간 안에 할 일 / ", ""));
     }
 
+    /** "마감 임박"을 누르고 마감이 가까운 기간 할 일 둘 가운데 하나를 끝내 내려보낸 홈 화면. */
+    private MainScreen dueOneDone() {
+        period("B", 10, 16);
+        period("E", 10, 17);
+        MainScreen m = screen();
+        data.changed();
+        filter(m, "마감 임박");
+        check(m, "E");
+        m.rows.settle();
+        return m;
+    }
+
+    /** 06 T-LIST-12: "마감 임박"의 수는 끝낸 일을 세지 않는다. */
+    @Test
+    void tList12CountSkipsDone() {
+        assertEquals("마감 임박 1", pill(dueOneDone(), "마감 임박").getText());
+    }
+
+    /** 06 T-LIST-12: "마감 임박"의 목록은 끝낸 일을 보이지 않는다. */
+    @Test
+    void tList12RowsSkipDone() {
+        assertEquals("기간 안에 할 일 / [ ] B", rows(dueOneDone().rows));
+    }
+
     /** 06 T-LIST-12: 그날 할 일이 있는데 거르기에 맞는 것이 없으면 거르기의 글이고, 원래 없으면 지금 글이다(S310, S325). */
     @Test
     void tList12EmptyTexts() {
