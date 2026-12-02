@@ -42,6 +42,8 @@ import planningpet.reward.model.Level;
  */
 public final class PetCard extends JComponent {
     private static final int PAD = 14;
+    /** 기간 할 일 줄이 있으면 말풍선이 내려오는 높이(D-70). 가장 낮은 카드(156)에서도 말풍선 두 줄이 든다. */
+    private static final int PERIOD_H = 14;
     private final AppData data;
     private final Bubble bubble;
     final Bar expBar = new Bar(0, 6).track(Theme.TRACK);
@@ -267,7 +269,7 @@ public final class PetCard extends JComponent {
         PetCardArt.avatar(g, data.activePet(), tile, breath.t(), gaze);
         info(g, f);
         boolean[] cut = {false};
-        int bubbleTop = f.y + 12 + 76;
+        int bubbleTop = f.y + 12 + 76 + (periodText() == null ? 0 : PERIOD_H);
         bubbleBox = PetCardArt.bubble(g, bubbleText(), infoX(f), bubbleTop, infoW(f), f.y + f.height - 10, cut);
         bubbleCut = cut[0];
         g.setColor(down ? Theme.MINT : over ? Theme.MINT_LINE : Theme.CARD_EDGE);
@@ -332,5 +334,13 @@ public final class PetCard extends JComponent {
         FontMetrics dfm = g.getFontMetrics();
         g.setColor(Theme.INK);
         g.drawString(doneNums, x + w - dfm.stringWidth(doneNums), top + 58);
+
+        // Row 4: 오늘 기간 안에 할 일(막대 아래, D-70). 없으면 줄이 없다
+        String period = periodText();
+        if (period != null) {
+            g.setFont(Theme.font(11));
+            g.setColor(Theme.INK_SUB);
+            g.drawString(Ui.fit(period, g.getFontMetrics(), w), x, top + 81);
+        }
     }
 }
