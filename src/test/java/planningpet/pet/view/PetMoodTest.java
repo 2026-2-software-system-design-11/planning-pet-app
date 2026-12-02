@@ -81,6 +81,12 @@ class PetMoodTest {
         assertTrue(top(data, 0.5) < top(data, 1.5) - 3, "커진 옛 그림");
         now[0] = 1_000_000_000L;
         assertEquals(-1, PetMood.flash(PetKind.CAT));
+        data.pet(PetKind.CAT).setExp(750);
+        data.changed();
+        now[0] = 1_300_000_000L;
+        data.pet(PetKind.CAT).setExp(749); // 반짝이는 중에 단계가 내려가면 바로 멈춘다
+        data.changed();
+        assertEquals(-1, PetMood.flash(PetKind.CAT));
         PetMood.use(new PetMood(data, bubble, new Motion(() -> now[0], true)));
         data.pet(PetKind.CAT).setExp(750); // 레벨 7, 단계 3
         data.changed();

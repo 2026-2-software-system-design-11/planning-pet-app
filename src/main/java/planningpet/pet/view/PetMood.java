@@ -97,6 +97,8 @@ public final class PetMood {
                 staged = p.getKind();
                 fromStage = before.getStage();
                 stagedAt = motion.now();
+            } else if (before != null && now.getStage() < before.getStage() && p.getKind() == staged) { // 체크를 풀면 반짝임도 멈춘다
+                stagedAt = Long.MIN_VALUE;
             }
         }
         if (!Objects.equals(opened, data.getLastOpenDay())) {
