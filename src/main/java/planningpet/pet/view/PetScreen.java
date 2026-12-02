@@ -79,7 +79,7 @@ public final class PetScreen extends JPanel {
         @Override
         public void doLayout() {
             super.doLayout();
-            // 프로토타입과 일부러 다름(O3, docs/porting.md 4절 S7j): 탭 하나라도 얼굴 그림을 둔 채 첫 줄이 들지 않으면 탭 모두 얼굴
+            // 프로토타입과 일부러 다름(O3, docs/porting/README.md 4절 S7j): 탭 하나라도 얼굴 그림을 둔 채 첫 줄이 들지 않으면 탭 모두 얼굴
             // 그림을 뺀다(펫 칩과 같은 꼴). 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
             fitFaces(this);
         }
@@ -129,7 +129,7 @@ public final class PetScreen extends JPanel {
             public void doLayout() {
                 super.doLayout();
                 int row = room.getWidth() - 28;
-                // 프로토타입과 일부러 다름(O3, docs/porting.md 4절 S7i): 둘째 칩이 줄에 들지 않으면 FlowLayout이 그 칩을 보이지 않는 둘째
+                // 프로토타입과 일부러 다름(O3, docs/porting/README.md 4절 S7i): 둘째 칩이 줄에 들지 않으면 FlowLayout이 그 칩을 보이지 않는 둘째
                 // 줄로 내렸다. 그때는 칩 모두 얼굴 그림을 뺀다(분류 탭이 아이콘을 빼는 꼴). FlowLayout은 끝의 사이 8이 줄 밖이어도 한 줄에
                 // 둔다. 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
                 faces(chips, true);
@@ -199,7 +199,7 @@ public final class PetScreen extends JPanel {
         level.setFont(Theme.heavy(26));
         expText.setFont(Theme.font(12));
         expText.setForeground(Theme.INK_SUB);
-        // 프로토타입과 일부러 다름(O3, docs/porting.md 4절 S7j): 이름이 줄에 들지 않으면 끝을 "…"로 줄이고 툴팁에 전체 이름을
+        // 프로토타입과 일부러 다름(O3, docs/porting/README.md 4절 S7j): 이름이 줄에 들지 않으면 끝을 "…"로 줄이고 툴팁에 전체 이름을
         // 보인다(Ui.fit, 캐릭터 창 이름 줄과 같은 꼴). 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
         JPanel nameRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0)) {
             @Override
@@ -244,7 +244,7 @@ public final class PetScreen extends JPanel {
     /** 흰 카드 아래: 상태, 꾸미기, 정보 탭과 그 내용. */
     private JComponent lower() {
         ButtonGroup group = new ButtonGroup();
-        // 프로토타입과 일부러 다름(docs/porting.md 4절 S7k): 탭 하나라도 아이콘을 둔 채 들지 않으면 셋 모두 아이콘을 뺀다(분류 탭, 펫 탭과
+        // 프로토타입과 일부러 다름(docs/porting/README.md 4절 S7k): 탭 하나라도 아이콘을 둔 채 들지 않으면 셋 모두 아이콘을 뺀다(분류 탭, 펫 탭과
         // 같은 꼴). 펫 패널 270에서 "꾸미기"가 "꾸…"로 줄었다. 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
         JPanel tabRow = new JPanel(new GridLayout(1, 3, 6, 0)) {
             @Override

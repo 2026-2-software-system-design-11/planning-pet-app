@@ -41,7 +41,7 @@ final class WearCard extends JButton {
         setBorderPainted(false);
         setFocusPainted(false);
         // 레벨이 내려가 잠긴 장신구를 입고 있으면 벗기기만 누를 수 있다. 프로토타입과 일부러 다름: 프로토타입은 누를 수 없어 벗길 수 없었다
-        // (docs/porting.md 4절 S8g). 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
+        // (docs/porting/README.md 4절 S8g). 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
         setEnabled(open || on);
         setToolTipText(on ? "누르면 벗겨 봐요" : open ? "누르면 입혀 봐요" : lockedTip(Wardrobe.opensAt(wear)));
         addActionListener(e -> press.run());
