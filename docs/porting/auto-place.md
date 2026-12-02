@@ -1,6 +1,6 @@
 # 단위 M12. 자동 배치
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 M12다. 07의 `AutoPlacer`를 `planningpet.schedule.model`에 둔다. 기준은 06 18번과 그 검사 줄, D-25, D-38, D-65, D-67, D-76, D-77, D-91, D-94, 프로토타입 `schedule/model/Planner`의 `days`, `targets`, `earliest`, `place`, `slot`, `reason`, `nextWeekFits`, `dueText`다.
+[본 구현으로 옮기기](README.md) 1절 표의 단위 M12다. 07의 `AutoPlacer`를 `planningpet.schedule.model`에 둔다. 기준은 06 18번과 그 검사 줄, D-25, D-38, D-65, D-67, D-76, D-77, D-91, D-94, 프로토타입 `schedule/model/Planner`의 `days`, `targets`, `earliest`, `place`, `slot`, `reason`, `nextWeekFits`, `dueText`다.
 
 PR 하나의 크기 한도(1절) 때문에 둘로 나눠 옮긴다. 시각 없는 할 일을 빈 시간에 놓는 안(`place`)과 대상 수는 #377, 놓지 못한 일의 까닭(`reason`), 다음 주에 놓을 자리 찾기, 놓지 못한 일의 날짜 글("마감 11/22(일)", "날짜 11/17(화)")은 #378이다. 결과 창과 적용(`TaskController.applyPlacement`), 적용 뒤 시간표의 자리와 진한 블록은 S6 자동 배치 결과 창([auto-place-dialog.md](auto-place-dialog.md))과 S5 일정관리가 옮긴다.
 

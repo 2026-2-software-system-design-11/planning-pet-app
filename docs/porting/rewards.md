@@ -1,6 +1,6 @@
 # 단위 M9. 보상
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 M9다. 07의 `Rewards`, `Level`, `DailyProgress`를 `planningpet.reward.model`에, `Visits`를 `planningpet.app.model`에 두고 `Task.finish`, `unfinish`를 더한다. 기준은 06 8~13번과 그 검사 줄, D-18, D-19, D-20, D-48, D-55, 프로토타입 `reward/model`의 `Game`, `Level`, `RewardResult`, `DailyProgress`와 `app/model/Visits`다.
+[본 구현으로 옮기기](README.md) 1절 표의 단위 M9다. 07의 `Rewards`, `Level`, `DailyProgress`를 `planningpet.reward.model`에, `Visits`를 `planningpet.app.model`에 두고 `Task.finish`, `unfinish`를 더한다. 기준은 06 8~13번과 그 검사 줄, D-18, D-19, D-20, D-48, D-55, 프로토타입 `reward/model`의 `Game`, `Level`, `RewardResult`, `DailyProgress`와 `app/model/Visits`다.
 
 PR 하나의 크기 한도(1절) 때문에 셋으로 나눠 옮긴다. 할 일 끝내기의 보상과 레벨(06 8번, 10번, `Task.finish`)은 #359, 체크 풀기와 출석(9번, 11번, `Task.unfinish`)과 앞 단위가 넘긴 T-EDIT-1, T-DEL-1, T-EDIT-49의 포인트와 경험치, T-SAVE-1, T-SAVE-4는 #360, 연속 접속과 오늘 끝낸 일(12번 `Visits`, 13번 `DailyProgress`)과 T-LIST-3, T-LIST-7의 "끝낸 수 / 수"는 #361이다. 체크박스와 출석 단추, 펫 말풍선은 S1, S3과 M10이 옮긴다.
 
@@ -55,7 +55,7 @@ PR 하나의 크기 한도(1절) 때문에 셋으로 나눠 옮긴다. 할 일 �
 | T-RWD-10 | 고른 펫 | 고양이와 강아지(경험치 0), 고른 펫 강아지 | 강아지 경험치 10, 고양이 0. 할 일 `rewardPet` 강아지 | 같음 |
 | T-RWD-11 | 시각 없는 기간 할 일 | 시계 11-17 10:00. 할 일 P 11-16, 첫날 11-16, 마감 11-22. P를 완료 | `REWARDED`, 10P. P 날짜 11-16, `doneDay` 11-17, 마감 11-22. `dayPlan(11-17)`의 `untimed`에 P, 11-16과 11-18의 네 묶음에는 없다 | 같음 |
 | T-RWD-12 | 시각을 정한 기간 할 일 | P 11-18 09:00, 60분, 첫날 11-16, 마감 11-22. P를 완료 | P 날짜 11-18, 시작 09:00 그대로, `doneDay` 11-16. `dayPlan(11-16)`의 `untimed`에 P, `dayPlan(11-18)`의 네 묶음에는 없다 | 같음 |
-| E-RWD-2 | 이미 끝낸 일 | T-RWD-1 뒤 같은 할 일을 다시 완료 | `REWARDED`. 20P, 경험치 20, 횟수 2. 할 일 그대로 끝냄, 보상 10, 10 | 프로토타입과 일부러 다름: `IllegalStateException`이고 아무것도 바뀌지 않는다. 06 8번 오류 줄. 보상을 두 번 받는 것은 틀린 값이 저장되는 문제다(porting.md 3절) |
+| E-RWD-2 | 이미 끝낸 일 | T-RWD-1 뒤 같은 할 일을 다시 완료 | `REWARDED`. 20P, 경험치 20, 횟수 2. 할 일 그대로 끝냄, 보상 10, 10 | 프로토타입과 일부러 다름: `IllegalStateException`이고 아무것도 바뀌지 않는다. 06 8번 오류 줄. 보상을 두 번 받는 것은 틀린 값이 저장되는 문제다(porting/README.md 3절) |
 | E-RWD-3 | 펫이 없음 | 첫 실행, 반려동물 고르기 창 전 | 없음(프로토타입은 늘 펫이 있다) | 닿는 길 없음. 검사하지 않는다(위 "07 안에서 정한 것") |
 
 ### 레벨(06 10번)
@@ -87,7 +87,7 @@ PR 하나의 크기 한도(1절) 때문에 셋으로 나눠 옮긴다. 할 일 �
 | T-UNDO-6 | 받은 펫과 고른 펫이 다름 | T-RWD-10 뒤 고양이를 고름. 풀기 | 강아지 경험치 0, 고양이 0. 할 일 `rewardPet` `null` | 같음 |
 | E-UNDO-1 | 받은 펫이 적히지 않은 옛 데이터 | 고양이와 강아지, 고른 펫 강아지(경험치 10). 10P. 11-15에 받은 할 일(보상 10, 10, `rewardPet` 없음). 풀기 | 0P. 강아지 경험치 0 | 같음 |
 | T-UNDO-7 | 기간 할 일 | T-RWD-11 뒤 11-17에 P를 풀기. 이어서 T-RWD-12 뒤 Q를 풀기 | P 날짜 11-16, `doneDay` `null`, 마감 11-22. 11-16~11-21 `period`, 11-22 `dueToday`에 P. Q는 11-18 `timed`에만 있고 11-16에는 없다 | 같음 |
-| E-UNDO-2 | 끝내지 않은 일 | 10P, 끝내지 않은 할 일. 풀기 | 아무것도 바뀌지 않는다(빼는 보상이 0이고 `done`이 이미 false) | 프로토타입과 일부러 다름: `IllegalStateException`. 06 9번 오류 줄과 다른 동작이라 고친다(porting.md 3절 "명세와 다름") |
+| E-UNDO-2 | 끝내지 않은 일 | 10P, 끝내지 않은 할 일. 풀기 | 아무것도 바뀌지 않는다(빼는 보상이 0이고 `done`이 이미 false) | 프로토타입과 일부러 다름: `IllegalStateException`. 06 9번 오류 줄과 다른 동작이라 고친다(porting/README.md 3절 "명세와 다름") |
 
 ### 출석(06 11번)
 

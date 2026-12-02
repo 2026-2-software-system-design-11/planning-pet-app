@@ -1,6 +1,6 @@
 # 단위 M6. 일정 고치기와 지우기
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 M6이다. 07의 `TaskBook.update`, `clearTime`, `delete`와 지운 일의 보상 기록 `deletedRewarded`를 `planningpet.schedule.model`에 옮긴다. 기준은 06 4번(끌어 놓기 빼고), 5번과 그 검사 줄, 프로토타입 `schedule/model/TaskBook`의 고치기와 지우기 부분이다. PR 하나의 크기 한도(1절) 때문에 수정 창 저장(`update`의 수정 창 길)은 #339, 시각 고치기 창(`update`의 시각 고치기 창 길, `clearTime`, D-98의 "밤 4시")은 #340, 지우기(`delete`, `deletedRewarded`)는 #341로 나눠 옮긴다. 끌어 놓기(`placeAt`)는 C2, 수정 창과 범위 물음 창은 S4 일정 입력 창 단위다. T-EDIT-1, T-DEL-1의 보유 포인트, 경험치, 오늘 상한 횟수는 `AppData`의 값이라 M7, M9가 확인한다.
+[본 구현으로 옮기기](README.md) 1절 표의 단위 M6이다. 07의 `TaskBook.update`, `clearTime`, `delete`와 지운 일의 보상 기록 `deletedRewarded`를 `planningpet.schedule.model`에 옮긴다. 기준은 06 4번(끌어 놓기 빼고), 5번과 그 검사 줄, 프로토타입 `schedule/model/TaskBook`의 고치기와 지우기 부분이다. PR 하나의 크기 한도(1절) 때문에 수정 창 저장(`update`의 수정 창 길)은 #339, 시각 고치기 창(`update`의 시각 고치기 창 길, `clearTime`, D-98의 "밤 4시")은 #340, 지우기(`delete`, `deletedRewarded`)는 #341로 나눠 옮긴다. 끌어 놓기(`placeAt`)는 C2, 수정 창과 범위 물음 창은 S4 일정 입력 창 단위다. T-EDIT-1, T-DEL-1의 보유 포인트, 경험치, 오늘 상한 횟수는 `AppData`의 값이라 M7, M9가 확인한다.
 
 07 안에서 정한 것과 그 까닭:
 

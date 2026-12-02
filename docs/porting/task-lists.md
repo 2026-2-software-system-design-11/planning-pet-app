@@ -1,6 +1,6 @@
 # 단위 M5. 그날 목록과 주의 목록
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 M5다. 06 데이터 절의 "보이는 날"(`Task.shownOn`), 그날 목록(`TaskBook.dayPlan`), 목록 줄의 글(`timeText`, `dueText`, `periodNote`), 겹침 물음 글(`Overlap.question`)을 `planningpet.schedule.model`에 옮긴다. 기준은 06 데이터 절, 6번, 3번의 겹침 물음 글과 그 검사 줄, 프로토타입 `schedule/model/TaskBook`의 목록 부분과 `Task.shownOn`이다. PR 하나의 크기 한도(1절) 때문에 그날 목록(T-LIST, E-LIST 줄과 물음 글)은 #335, 주의 목록(`WeekRow`, `untimedOfWeek`, 06 7번)은 #336으로 나눠 옮겼다. 목록을 그리는 일(T-LIST-8~10의 1.5초 머묾과 창 크기)은 S3 홈 목록 단위, T-LIST-3, 7의 성취도 "0 / 2"는 M9 보상 단위다. 주의 목록 줄에 붙는 "지난 날", "마감", 흐림과 줄 높이(T-WEEK-6)는 S5 일정관리 단위다.
+[본 구현으로 옮기기](README.md) 1절 표의 단위 M5다. 06 데이터 절의 "보이는 날"(`Task.shownOn`), 그날 목록(`TaskBook.dayPlan`), 목록 줄의 글(`timeText`, `dueText`, `periodNote`), 겹침 물음 글(`Overlap.question`)을 `planningpet.schedule.model`에 옮긴다. 기준은 06 데이터 절, 6번, 3번의 겹침 물음 글과 그 검사 줄, 프로토타입 `schedule/model/TaskBook`의 목록 부분과 `Task.shownOn`이다. PR 하나의 크기 한도(1절) 때문에 그날 목록(T-LIST, E-LIST 줄과 물음 글)은 #335, 주의 목록(`WeekRow`, `untimedOfWeek`, 06 7번)은 #336으로 나눠 옮겼다. 목록을 그리는 일(T-LIST-8~10의 1.5초 머묾과 창 크기)은 S3 홈 목록 단위, T-LIST-3, 7의 성취도 "0 / 2"는 M9 보상 단위다. 주의 목록 줄에 붙는 "지난 날", "마감", 흐림과 줄 높이(T-WEEK-6)는 S5 일정관리 단위다.
 
 07 안에서 정한 것과 그 까닭:
 

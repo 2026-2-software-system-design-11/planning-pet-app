@@ -1,6 +1,6 @@
 # 단위 M3. 반복
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 M3다. 07의 반복 방식 `Repeat`를 `planningpet.schedule.model`에 두고, `Task`에 반복 값 `repeat`를, `TaskDraft`에 반복 칸과 그 검사를 더한다. 기준은 06 데이터 절 `repeat`, 06 2번의 반복 칸 검사 줄(T-VAL-11~13, 15, 16, 18), D-64, 프로토타입 `Repeat`, `TaskCheck`다. 반복하는 날마다 사본을 만드는 일은 M4(일정 넣기, 06 3번)다.
+[본 구현으로 옮기기](README.md) 1절 표의 단위 M3다. 07의 반복 방식 `Repeat`를 `planningpet.schedule.model`에 두고, `Task`에 반복 값 `repeat`를, `TaskDraft`에 반복 칸과 그 검사를 더한다. 기준은 06 데이터 절 `repeat`, 06 2번의 반복 칸 검사 줄(T-VAL-11~13, 15, 16, 18), D-64, 프로토타입 `Repeat`, `TaskCheck`다. 반복하는 날마다 사본을 만드는 일은 M4(일정 넣기, 06 3번)다.
 
 07 안에서 정한 것과 그 까닭:
 

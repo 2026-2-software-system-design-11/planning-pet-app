@@ -1,6 +1,6 @@
 # 단위 M8. 저장
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 M8이다. 07의 `DataStore`, `SqliteDataStore`, `Schema`, `AppController.change`, `AppData.copy`, `restore`를 옮긴다. 기준은 06 21번, 22번과 그 검사 줄, 07 저장 형식, D-08, D-111이다. 프로토타입은 저장이 없어 비교 기준이 없고 06 검사 줄만 기준이다(porting.md 2절 6번).
+[본 구현으로 옮기기](README.md) 1절 표의 단위 M8이다. 07의 `DataStore`, `SqliteDataStore`, `Schema`, `AppController.change`, `AppData.copy`, `restore`를 옮긴다. 기준은 06 21번, 22번과 그 검사 줄, 07 저장 형식, D-08, D-111이다. 프로토타입은 저장이 없어 비교 기준이 없고 06 검사 줄만 기준이다(porting/README.md 2절 6번).
 
 PR 하나의 크기 한도(1절) 때문에 넷으로 나눠 옮긴다. 되돌리기(`AppData.copy`, `restore`, `TaskBook`의 지운 보상 기록 생성자, 값 넣는 메서드)는 #351, 저장의 틀(`DataStore`, `LoadResult`, `AppController.change`)은 #354, sqlite 파일 저장과 읽기(`Schema`, `SqliteDataStore`)는 #352, 형식 번호와 강제 종료(07의 형식 번호와 변환, T-STORE-3, 4, 6, 7)는 #353이다. 시작할 때 읽고 `UNREADABLE`이면 창을 띄우는 `Main` 잇기는 창이 필요해 S1 창 틀 단위가 한다.
 

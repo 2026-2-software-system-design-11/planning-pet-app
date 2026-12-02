@@ -1,6 +1,6 @@
 # 단위 M15. 상점과 방
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 M15다. 07의 `Shop`, `Item`을 `planningpet.shop.model`에, `Room`을 `planningpet.pet.model`에 둔다. 기준은 06 20번과 그 검사 줄, 06 22번 T-SAVE-2([store.md](store.md)가 이 단위로 넘겼다), D-19, D-28, D-52, D-53, D-85, 프로토타입 `shop/model/Shop`의 `buy`, `sell`, `satisfaction`, `find`와 `pet/controller/PetController.toggle`이다. 상점 칸, 미리보기 칸, 구매 확인 창, 머리의 만족도와 배치 아이템 카드, `ShopController`는 1절 표대로 S7 나의 방이 옮긴다.
+[본 구현으로 옮기기](README.md) 1절 표의 단위 M15다. 07의 `Shop`, `Item`을 `planningpet.shop.model`에, `Room`을 `planningpet.pet.model`에 둔다. 기준은 06 20번과 그 검사 줄, 06 22번 T-SAVE-2([store.md](store.md)가 이 단위로 넘겼다), D-19, D-28, D-52, D-53, D-85, 프로토타입 `shop/model/Shop`의 `buy`, `sell`, `satisfaction`, `find`와 `pet/controller/PetController.toggle`이다. 상점 칸, 미리보기 칸, 구매 확인 창, 머리의 만족도와 배치 아이템 카드, `ShopController`는 1절 표대로 S7 나의 방이 옮긴다.
 
 07 안에서 정한 것과 그 까닭:
 
@@ -59,4 +59,4 @@
 - T-SHOP-5: 0P에서 다섯 개를 끝내 50P, 쿠션을 사 0P, 체크를 풀어 -50P, 다시 끝내 0P다. 체크를 풀면 받은 포인트를 빼므로(D-19) 되풀이해도 포인트가 늘지 않는다.
 - E-SHOP-4: 가진 아이템은 포인트를 보기 전에 `ALREADY_OWNED`다. 다시 사는 길로 치운 아이템이 방에 돌아오지 않는다. 돌려 놓는 길은 미리보기 칸의 "방에 놓기"다(05 나의 방).
 - E-SHOP-6, E-SHOP-7: 모든 가격이 10의 배수이고 합이 2210이라 백분율의 끝자리가 .5가 되는 가격 합이 없다. 반올림 방식에 따라 결과가 갈리지 않는다.
-- E-ROOM-1: 화면은 가진 아이템에만 "방에 놓기"를 보이므로(05 나의 방 입력 항목 12) 화면 밖 길이다. 프로토타입은 사지 않은 아이템을 놓인 목록에 넣어 만족도와 배치 아이템 수가 늘었다. 고친 커밋에서 06 20번 "오류"대로 막는다([porting.md](../porting.md) 4절).
+- E-ROOM-1: 화면은 가진 아이템에만 "방에 놓기"를 보이므로(05 나의 방 입력 항목 12) 화면 밖 길이다. 프로토타입은 사지 않은 아이템을 놓인 목록에 넣어 만족도와 배치 아이템 수가 늘었다. 고친 커밋에서 06 20번 "오류"대로 막는다([porting/README.md](README.md) 4절).
