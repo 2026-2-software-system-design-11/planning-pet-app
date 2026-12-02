@@ -167,28 +167,13 @@ public final class TaskController {
      * 되돌렸으면 null이라 글 상자 없이 저장 실패 창만 보인다(S4 O1). 펫은 말하지 않는다(프로토타입 drop).
      */
     public String placeAt(Task task, LocalDate day, int minute, Predicate<Overlap> ask, Supplier<EditScope> chooseScope) {
-        LocalDate today = data.today();
         TaskBook book = data.getBook();
-        if (task.pastDue(today)) {
-            return null;
-        }
-        List<LocalDate> range = book.dropRange(task, today);
-        if (day.isBefore(today)) {
-            return "지난 날에는 놓을 수 없어요";
-        }
-        if (day.isBefore(range.get(0)) || range.size() > 1 && day.isAfter(range.get(1))) {
-            return md(range.get(0)) + "부터 " + md(range.get(1)) + "까지 놓을 수 있어요";
-        }
-        int start = book.dropStart(minute, task.getDurationMinutes());
-        // 한 날만 보는 겹침: 놓을 날과 시작으로 만든 반복 없는 값이다(TimeEditor.draft와 같은 꼴, docs/porting/drag.md C2b).
-        TaskDraft at = new TaskDraft(task.getKind(), task.getTitle(), task.getCategory(), day, null,
-                LocalTime.of(start % Task.DAY / 60, start % 60), task.getDurationMinutes(), task.getMemo(), null, null,
-                start >= Task.DAY, null, null, true, true);
-        Overlap overlap = book.overlap(at, task);
-        if (task.isDone() || overlap != null && !ask.test(overlap)) {
-            return null;
+        Drop at = drop(task, day, minute);
+        if (!at.can() || task.isDone() || at.overlap() != null && !ask.test(at.overlap())) {
+            return at.why();
         }
         EditScope scope = task.getSeriesId() == null ? EditScope.ONLY_THIS : chooseScope.get();
+        int start = at.start();
         if (scope == null || !app.change(PLACE, () -> {
             book.keep(task, scope);
             book.placeAt(task, day, start, scope);
@@ -198,6 +183,34 @@ public final class TaskController {
         return Math.max(0, minute) / 30 * 30 > start
                 ? "다음 날 04:00까지 끝나야 해서 " + Task.hhmm(start) + (start >= Task.DAY ? "(다음 날)" : "") + "에 놓았어요"
                 : md(day) + " " + book.timeText(task) + "에 놓았어요";
+    }
+
+    /** 최신 값의 일(지워졌으면 잡아 둔 일), 놓을 수 있는가와 없는 까닭 글(없으면 null), 놓을 시작, 겹침. */
+    private record Drop(Task task, boolean can, String why, int start, Overlap overlap) {
+    }
+
+    /** 지금 값으로 held를 day의 minute 자리에 놓는 것(06 4번). 끝냈거나 지워진 일은 겹침이 없다. */
+    private Drop drop(Task held, LocalDate day, int minute) {
+        LocalDate today = data.today();
+        TaskBook book = data.getBook();
+        Task live = book.find(held.getId());
+        Task task = live != null ? live : held;
+        if (task.pastDue(today)) {
+            return new Drop(task, false, null, 0, null);
+        }
+        List<LocalDate> range = book.dropRange(task, today);
+        if (day.isBefore(today)) {
+            return new Drop(task, false, "지난 날에는 놓을 수 없어요", 0, null);
+        }
+        if (day.isBefore(range.get(0)) || range.size() > 1 && day.isAfter(range.get(1))) {
+            return new Drop(task, false, md(range.get(0)) + "부터 " + md(range.get(1)) + "까지 놓을 수 있어요", 0, null);
+        }
+        int start = book.dropStart(minute, task.getDurationMinutes());
+        // 한 날만 보는 겹침: 놓을 날과 시작으로 만든 반복 없는 값이다(TimeEditor.draft와 같은 꼴, docs/porting/drag.md C2b).
+        TaskDraft at = new TaskDraft(task.getKind(), task.getTitle(), task.getCategory(), day, null,
+                LocalTime.of(start % Task.DAY / 60, start % 60), task.getDurationMinutes(), task.getMemo(), null, null,
+                start >= Task.DAY, null, null, true, true);
+        return new Drop(task, true, null, start, live == null || task.isDone() ? null : book.overlap(at, task));
     }
 
     /** UC-05, 06 4번 끌어 놓기의 되돌리기(D-99). 묻지 않고 change 하나로 placeAt 전 값으로 돌린다(TaskBook.keep). 펫은 말하지 않는다. */
