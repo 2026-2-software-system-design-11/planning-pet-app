@@ -95,6 +95,22 @@ class PetMoodTest {
         assertEquals(-1, PetMood.flash(PetKind.CAT));
     }
 
+    /** T-FACE-16: 반짝임이 끝나면 새 단계 그림이 1.12배로 나타나 200ms 동안 제 크기로 돌아온다. */
+    @Test
+    void tFace16SettleAfterFlash() {
+        AppData data = Apps.data("2026-11-18T12:00");
+        mood(data);
+        data.pet(PetKind.CAT).setExp(240);
+        data.changed();
+        now[0] = 1_000_000_000L;
+        assertEquals(Motion.STAGE_FLASH_GROW, PetFlash.grow(PetKind.CAT), 1e-9);
+        now[0] = 1_100_000_000L;
+        double mid = PetFlash.grow(PetKind.CAT);
+        assertTrue(mid > 1 && mid < Motion.STAGE_FLASH_GROW, "사이 " + mid);
+        now[0] = 1_200_000_000L;
+        assertEquals(1, PetFlash.grow(PetKind.CAT), 1e-9);
+    }
+
     /** 시계를 sec초로 두고 1단계 높이로 그린 펫의 진한 외곽선 위 끝. 1.5초에는 반짝임이 끝나 새 단계를 1단계 배율로 그린다. */
     private int top(AppData data, double sec) {
         now[0] = (long) (sec * 1e9);

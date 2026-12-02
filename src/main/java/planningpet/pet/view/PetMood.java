@@ -56,6 +56,12 @@ public final class PetMood {
         return s >= 0 && s * 1000 < Motion.STAGE_FLASH ? s * 1000 / Motion.STAGE_FLASH : -1;
     }
 
+    /** 반짝임 뒤 새 단계 그림이 제 크기로 돌아오는 진행(0에서 1, STAGE_SETTLE 동안). 아니면 -1이다. */
+    public static double settle(PetKind kind) {
+        double ms = current == null || kind != current.staged || current.motion.reduced() ? -1 : current.since(current.stagedAt) * 1000;
+        return ms >= Motion.STAGE_FLASH && ms < Motion.STAGE_FLASH + Motion.STAGE_SETTLE ? (ms - Motion.STAGE_FLASH) / Motion.STAGE_SETTLE : -1;
+    }
+
     /** 반짝이는 동안 그리는 옛 단계. */
     public static int flashFrom() {
         return current == null ? 1 : current.fromStage;
@@ -97,7 +103,7 @@ public final class PetMood {
                 staged = p.getKind();
                 fromStage = before.getStage();
                 stagedAt = motion.now();
-                motion.rush(Motion.STAGE_FLASH); // 반짝임은 지나가는 움직임이라 펫 칸을 매 틱 다시 그린다
+                motion.rush(Motion.STAGE_FLASH + Motion.STAGE_SETTLE); // 반짝임과 돌아오기는 지나가는 움직임이라 펫 칸을 매 틱 다시 그린다
             } else if (before != null && now.getStage() < before.getStage() && p.getKind() == staged) { // 체크를 풀면 반짝임도 멈춘다
                 stagedAt = Long.MIN_VALUE;
             }

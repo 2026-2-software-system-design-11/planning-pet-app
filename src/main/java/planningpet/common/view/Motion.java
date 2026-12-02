@@ -31,8 +31,8 @@ public final class Motion {
     public static final int THINK = 480, THINK_TILT = 140, THINK_DOT_START = 60, THINK_DOT_GAP = 100, THINK_DOT_GROW = 120;
     /** 고르기 창과 데려오기 창의 튀기(`PetRigArt.drawAt`의 since). */
     public static final int POP = 350;
-    /** 펫 단계 반짝임의 길이와 가장 큰 배율(D-127). */
-    public static final int STAGE_FLASH = 1000;
+    /** 펫 단계 반짝임의 길이, 그 뒤 새 단계 그림이 제 크기로 돌아오는 길이, 가장 큰 배율(D-127). */
+    public static final int STAGE_FLASH = 1000, STAGE_SETTLE = 200;
     public static final double STAGE_FLASH_GROW = 1.12;
     /** 펫 따라보기(D-127): 나간 뒤 돌아오는 길이, 눈과 눈동자의 가로 세로 거리, 머리 각도(도)와 가로 세로 거리(캔버스 512 기준). */
     public static final int GAZE_BACK = 300;
