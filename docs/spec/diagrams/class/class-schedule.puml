@@ -57,12 +57,15 @@ package planningpet.schedule.model {
     - sameDay : boolean
     + question() : String
   }
+  class PlaceUndo {
+    - days : List<Day>
+  }
   class TaskBook {
     - tasks : List<Task>
     - deletedRewarded : List<Task>
     - nextSeq : LongSupplier
     - today : Supplier<LocalDate>
-    - unplace : Runnable
+    - undo : PlaceUndo
     + add(draft : TaskDraft) : List<Task>
     + overlap(draft : TaskDraft, self : Task) : Overlap
     + overlap(task : Task, opened : TaskDraft, draft : TaskDraft) : Overlap
@@ -72,7 +75,9 @@ package planningpet.schedule.model {
     + clearTime(task : Task, scope : EditScope) : void
     + placeAt(task : Task, day : LocalDate, start : int, scope : EditScope) : Task
     + keep(task : Task, scope : EditScope) : void
-    + undoPlace() : void
+    + watchUndo(edit : Runnable) : Runnable
+    + canUndoPlace() : boolean
+    + undoPlace() : String
     + dropRange(task : Task, today : LocalDate) : List<LocalDate>
     + dropStart(minute : int, durationMinutes : int) : int
     + delete(task : Task, scope : DeleteScope) : void
@@ -85,6 +90,7 @@ package planningpet.schedule.model {
   }
 }
 TaskBook *-- "0..*" Task : tasks
+TaskBook *-- "1" PlaceUndo : undo
 TaskBook ..> TaskDraft
 TaskBook ..> Overlap
 Overlap --> "1" Task : other

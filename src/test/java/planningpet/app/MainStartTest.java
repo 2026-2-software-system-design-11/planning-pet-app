@@ -1012,7 +1012,7 @@ class MainStartTest {
         ScheduleScreen schedule = parts(root, ScheduleScreen.class).get(0);
         String text = schedule.onPlace.place(hw, d(19), 14 * 60 + 7);
         List<Object> placed = List.of(hw.getDate(), hw.getStartTime().toString());
-        schedule.onUndo.run();
+        schedule.onUndo.get();
         assertEquals(List.of("11/19 14:00~14:30에 놓았어요", List.of(d(19), "14:00"), d(17), false),
                 List.of(text, placed, hw.getDate(), hw.timed()));
     }

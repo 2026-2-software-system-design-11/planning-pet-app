@@ -37,8 +37,10 @@ import planningpet.common.view.PressClock;
 import planningpet.common.view.Snap;
 import planningpet.common.view.ThemeOn;
 import planningpet.reward.controller.RewardController;
+import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
+import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
 
 /**
@@ -75,7 +77,10 @@ class TaskRowDragTest {
             }
             return reason == null ? "놓았어요" : reason;
         };
-        screen.onUndo = () -> got.add("되돌리기");
+        screen.onUndo = () -> {
+            got.add("되돌리기");
+            return null;
+        };
     }
 
     private JComponent row(int i) {
@@ -205,6 +210,72 @@ class TaskRowDragTest {
             Point p = SwingUtilities.convertPoint(screen.table, at(18), root.getLayeredPane());
             assertEquals(SwingUtilities.convertRectangle(screen.untimed, row(1).getBounds(), root.getLayeredPane()), r.to);
             assertEquals(List.of(p.x, p.y), List.of((int) r.from.getCenterX(), (int) r.from.getCenterY()));
+        });
+    }
+
+    /** 놓기를 진짜 controller에 잇고 데이터 변경 알림에 화면을 건다. 화면과 같은 데이터를 쓰는 controller를 돌려준다. */
+    private AppController wire() {
+        AppController app = new AppController(data, new MemoryStore(), e -> { });
+        TaskController tasks = new TaskController(data, app);
+        screen.onPlace = (t, day, minute) -> tasks.placeAt(t, day, minute, o -> true, () -> EditScope.THIS_AND_AFTER);
+        screen.onUndo = tasks::undoPlace;
+        data.onChange(screen::refresh);
+        return app;
+    }
+
+    /** 첫 줄을 11-19에 놓는다. */
+    private void dropFirst() {
+        JComponent held = title(0);
+        drag(held, at(19));
+        move(held, MOUSE_RELEASED, at(19));
+    }
+
+    /** 이 앱이 놓은 일의 시각을 바꾸거나 지우면 글 상자가 사라지고, 걸리는 시간만 바꾸거나 다른 앱이 바꾸면 남는다(D-138). */
+    @Test
+    void eDrag8NoteCloses() throws Exception {
+        edt(() -> {
+            List<Boolean> seen = new ArrayList<>();
+            for (int n = 0; n < 4; n++) {
+                Task t = task("과제", d(17)).task();
+                open("2026-11-17T10:00", t);
+                AppController app = wire();
+                dropFirst();
+                Runnable late = () -> data.getBook().update(t, task("과제", d(19)).at("16:00").draft(), EditScope.ONLY_THIS);
+                if (n == 3) {
+                    late.run();
+                    screen.refresh();
+                }
+                app.change("변경", List.<Runnable>of(() -> data.getBook().delete(t, DeleteScope.ONLY_THIS), late,
+                        () -> data.getBook().update(t, task("과제", d(19)).at("14:00").minutes(90).draft(), EditScope.ONLY_THIS), () -> { }).get(n));
+                seen.add(screen.table.note.isVisible());
+            }
+            assertEquals(List.of(false, false, true, true), seen);
+        });
+    }
+
+    /** 되돌리면 같은 자리의 글 상자가 남은 날을 알리는 글을 되돌리기 없이 3초 보이고, 글이 없으면 사라진다. */
+    @Test
+    void eDrag9UndoText() throws Exception {
+        edt(() -> {
+            for (boolean edited : new boolean[] {true, false}) {
+                Task t = task("운동", d(18)).id("w18").series("S", Repeat.DAILY).task();
+                Task next = task("운동", d(20)).id("w20").series("S", Repeat.DAILY).task();
+                open("2026-11-17T10:00", t, next);
+                AppController app = wire();
+                dropFirst();
+                Point at = screen.table.note.getLocation();
+                app.change("변경", () -> {
+                    if (edited) {
+                        data.getBook().update(next, task("운동", d(20)).at("08:00").draft(), EditScope.ONLY_THIS);
+                    }
+                });
+                screen.table.note.undo.doClick(0);
+                assertEquals(edited, screen.table.note.isVisible());
+                if (edited) {
+                    assertEquals(List.of("바꾼 날은 그대로 두고 되돌렸어요", false, 3000, at.y), List.of(screen.table.note.text.getText(),
+                            screen.table.note.undo.isVisible(), screen.table.note.timer.getInitialDelay(), screen.table.note.getY()));
+                }
+            }
         });
     }
 

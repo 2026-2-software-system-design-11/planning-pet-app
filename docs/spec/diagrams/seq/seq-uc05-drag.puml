@@ -47,7 +47,7 @@ else 끌린다
         AppController -> TaskController : edit()
         TaskController -> TaskBook : undoPlace()
         ref over TaskController, AppController : 저장과 되돌리기
-        note right of TaskRows : 묻지 않고 놓기 전으로 돌린다
+        note right of TaskRows : 묻지 않고 놓은 값 그대로인 날만\n놓기 전으로 돌린다. 남은 날이 있으면 글
       end
     end
   end

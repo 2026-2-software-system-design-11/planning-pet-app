@@ -150,20 +150,25 @@ class TaskBookDropTest {
         assertEquals(d(19), week[3].getDate());
     }
 
+    private static void drop(TaskBook b, Task t, LocalDate day, int start, EditScope scope) {
+        b.watchUndo(() -> {
+            b.keep(t, scope);
+            b.placeAt(t, day, start, scope);
+        }).run();
+    }
+
     /** keep이 적은 값으로 undoPlace가 돌린다(docs/porting/drag.md C2b E-DROP-6). 처음 undoPlace는 아무것도 하지 않는다. */
     @Test
     void eDrop6UndoPlace() {
         Task hw = task("과제", d(17)).task();
         TaskBook b = book(hw);
         b.undoPlace();
-        b.keep(hw, EditScope.ONLY_THIS);
-        b.placeAt(hw, d(19), 14 * 60, EditScope.ONLY_THIS);
+        drop(b, hw, d(19), 14 * 60, EditScope.ONLY_THIS);
         b.undoPlace();
         assertEquals(List.of(d(17), false), List.of(hw.getDate(), hw.timed()));
         Task[] week = {copy(18).task(), copy(19).done(d(19)).at("06:00").task(), copy(20).at("01:30").nextDay().minutes(60).task()};
         b = book(week);
-        b.keep(week[0], EditScope.THIS_AND_AFTER);
-        b.placeAt(week[0], d(20), 7 * 60, EditScope.THIS_AND_AFTER);
+        drop(b, week[0], d(20), 7 * 60, EditScope.THIS_AND_AFTER);
         b.undoPlace();
         assertEquals(List.of(d(18), false), List.of(week[0].getDate(), week[0].timed()));
         assertEquals(List.of(d(19), LocalTime.of(6, 0)), List.of(week[1].getDate(), week[1].getStartTime()));

@@ -20,8 +20,10 @@ public final class TaskBook {
     private final Supplier<LocalDate> today;
     /** 지운 일정 가운데 보상을 받았던 것(06 데이터 절, D-19). */
     private final List<Task> deletedRewarded = new ArrayList<>();
-    /** 끌어 놓기의 되돌리기(D-99). keep이 적은 놓기 전 값을 넣는다. 처음은 아무것도 하지 않는다. */
-    private Runnable unplace = () -> { };
+    /** 끌어 놓기의 되돌리기(D-138). 놓기를 저장한 뒤 placing이 들어온다. 처음은 돌릴 날이 없다. */
+    private PlaceUndo undo = new PlaceUndo(List.of());
+    /** 지금 변경이 하는 놓기의 되돌리기. 없으면 null. */
+    private PlaceUndo placing;
 
     /** nextSeq는 앱 데이터의 다음 넣은 순 번호를 하나 꺼내고 늘린다. today는 앱의 오늘이다(못 끝낸 계획, D-67). */
     public TaskBook(List<Task> tasks, LongSupplier nextSeq, Supplier<LocalDate> today) {
@@ -278,10 +280,15 @@ public final class TaskBook {
         }
         task.setStart(null, false);
         if (task.period()) {
-            LocalDate now = today.get();
-            LocalDate from = now.isBefore(task.getStartDay()) ? task.getStartDay() : now;
-            task.setDate(from.isAfter(task.getDueDate()) ? task.getDueDate() : from);
+            task.setDate(untimedDay(task));
         }
+    }
+
+    /** 시각 없는 기간 할 일의 날짜. 오늘이고, 첫날이 뒤면 첫날, 마감이 지났으면 마감이다. */
+    LocalDate untimedDay(Task task) {
+        LocalDate now = today.get();
+        LocalDate from = now.isBefore(task.getStartDay()) ? task.getStartDay() : now;
+        return from.isAfter(task.getDueDate()) ? task.getDueDate() : from;
     }
 
     /**
@@ -324,36 +331,51 @@ public final class TaskBook {
                 first = stays && (first == null || t.getDate().isBefore(first.getDate())) ? t : first;
             }
         }
+        if (placing != null) {
+            placing.placed(this);
+        }
         return first;
     }
 
     /**
      * 06 4번 끌어 놓기의 되돌리기에 쓸 놓기 전 값(D-99, 프로토타입 keep). task의 날짜, 시작 시각, 다음 날, 걸리는 시간을 적고,
-     * THIS_AND_AFTER면 placeAt이 함께 바꾸는 끝내지 않은 뒤 사본의 값도 적는다. 앞서 적은 값은 버린다. placeAt 바로 전에 부른다
-     * (07 seq-uc05-drag).
+     * THIS_AND_AFTER면 placeAt이 함께 바꾸는 끝내지 않은 뒤 사본의 값도 적는다. 끝냈거나 지워져 놓이지 않는 task는 적지 않는다(D-138).
+     * placeAt 바로 전에 부른다(07 seq-uc05-drag).
      */
     public void keep(Task task, EditScope scope) {
-        List<Task> kept = new ArrayList<>(List.of(task));
+        List<Task> kept = new ArrayList<>(task.isDone() || find(task.getId()) == null ? List.of() : List.of(task));
         if (scope == EditScope.THIS_AND_AFTER) {
             kept.addAll(laterCopies(task, task.getDate()));
         }
-        List<Runnable> back = kept.stream().map(t -> {
-            LocalDate date = t.getDate();
-            LocalTime start = t.getStartTime();
-            boolean nextDay = t.isNextDay();
-            int minutes = t.getDurationMinutes();
-            return (Runnable) () -> {
-                t.setDate(date);
-                t.setStart(start, nextDay);
-                t.setDurationMinutes(minutes);
-            };
-        }).toList();
-        unplace = () -> back.forEach(Runnable::run);
+        placing = new PlaceUndo(kept);
     }
 
-    /** 06 4번 끌어 놓기의 되돌리기(D-99). 묻지 않고 keep이 적은 값으로 돌린다. 포인트, 경험치, 끝냄은 바꾸지 않는다. */
-    public void undoPlace() {
-        unplace.run();
+    /** edit를 하고, 저장한 뒤에 부를 것을 돌려준다(07). 놓기였으면 그 되돌리기로 바꾸고, 돌릴 날이 edit 때문에 없어졌으면 버린다(D-138). */
+    public Runnable watchUndo(Runnable edit) {
+        boolean had = undo.any(this);
+        PlaceUndo old = undo;
+        Map<String, PlaceUndo.Spot> before = old.now(this);
+        placing = null;
+        edit.run();
+        Map<String, PlaceUndo.Spot> after = old.now(this);
+        PlaceUndo next = placing != null ? placing : had && !undo.any(this) ? new PlaceUndo(List.of()) : undo;
+        placing = null;
+        return () -> {
+            undo = next;
+            old.own(before, after);
+        };
+    }
+
+    /** 되돌릴 놓기가 있는가. 다른 앱의 변경으로는 없어지지 않는다. */
+    public boolean canUndoPlace() {
+        return !undo.isEmpty();
+    }
+
+    /** 06 4번 끌어 놓기의 되돌리기(D-138). 남은 날을 알리는 글, 없으면 null을 돌려준다. 저장한 뒤에는 돌릴 날이 없다. */
+    public String undoPlace() {
+        String text = undo.undo(this);
+        placing = new PlaceUndo(List.of());
+        return text;
     }
 
     /**

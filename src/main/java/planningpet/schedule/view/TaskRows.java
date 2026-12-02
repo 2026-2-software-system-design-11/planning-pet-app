@@ -37,6 +37,7 @@ import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.Icon;
@@ -99,7 +100,7 @@ public final class TaskRows extends JPanel implements Scrollable {
     TimetablePanel dropOn;
     /** D-99: 시간표에 놓을 때 부르는 놓기와 놓은 글 상자의 "되돌리기". 일정관리가 넣는다(docs/porting/drag.md C2f). */
     Placer place = (t, day, minute) -> null;
-    Runnable undo = () -> { };
+    Supplier<String> undo = () -> null;
     /** D-99: 끄는 중이라 흐리게 그리는 줄의 일. 끌지 않으면 null. 검사가 읽는다. */
     Task lifted;
     /** 끄는 동안 시간표를 굴리는 타이머(30ms마다). 끌지 않으면 null. 검사가 읽는다. */
@@ -673,7 +674,7 @@ public final class TaskRows extends JPanel implements Scrollable {
                 // 놓기가 최신 값을 읽으므로 놓은 뒤에 본다(D-137). 그 일이 놓이지 않았으면(S344) 블록이 없다.
                 String text = place.place(t, spot.day(), spot.minute());
                 Task live = data.getBook().find(t.getId());
-                Runnable u = dropOn.blocked(live != null ? live : t, spot.day()) == null ? undo : null;
+                Runnable u = dropOn.blocked(live != null ? live : t, spot.day()) == null ? () -> dropOn.note.say(undo.get()) : null;
                 dropOn.dropped(text, u, live != null && live.timed() && !live.isDone() ? live : null, p);
                 // 놓을 수 없는 날에 놓아도 상자가 줄 자리로 돌아간다(까닭 글은 dropped가 띄운다). 물음에서 취소해 글이 없으면 돌아가는
                 // 상자도 없다(열린 선택 O7, 05, 06이 정하지 않음, 페르소나 투표 전 잠정, README.md 일정관리 절).

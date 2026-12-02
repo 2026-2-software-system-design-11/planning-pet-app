@@ -10,7 +10,9 @@ import static planningpet.schedule.model.Tasks.task;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -635,6 +637,108 @@ class TaskControllerTest {
         tasks.undoPlace();
         assertEquals(List.of(d(18), d(19), true), List.of(week[2].getDate(), week[3].getDate(), week[3].isDone()));
         assertEquals(List.of(), List.of(week).stream().filter(Task::timed).toList());
+    }
+
+    /** 11-17 "과제"를 11-19 14:00에 놓은 앱. */
+    private Task placed() {
+        Task hw = task("과제", d(17)).task();
+        open("2026-11-17T10:00", hw);
+        tasks.placeAt(hw, d(19), 14 * 60, answer(true), scope(null));
+        return hw;
+    }
+
+    /** 저장에 실패한 놓기는 앞 되돌리기를 바꾸지 않는다(D-138). */
+    @Test
+    void ePlace6FailedPlaceKeepsUndo() {
+        Task hw = placed();
+        store.failing = true;
+        tasks.placeAt(hw, d(20), 600, answer(true), scope(null));
+        store.failing = false;
+        tasks.undoPlace();
+        assertEquals(List.of(d(17), false), List.of(hw.getDate(), hw.timed()));
+    }
+
+    private static List<Object> at(Task t) {
+        return Arrays.asList(t.getDate().getDayOfMonth(), t.getStartTime(), t.getDurationMinutes());
+    }
+
+    /** 지우기의 저장이 실패한 뒤에도 돌아간다(#812). */
+    @Test
+    void tEdit59UndoAfterFailure() {
+        Task hw = placed();
+        store.failing = true;
+        tasks.delete(hw, DeleteScope.ONLY_THIS);
+        store.failing = false;
+        tasks.undoPlace();
+        assertEquals(Arrays.asList(17, null, 30), at(data.getBook().getTasks().get(0)));
+    }
+
+    /** 이 앱이 일정 입력 창처럼 t에 wrote를 저장한다. */
+    private void write(Task t, Tasks.Spec wrote) {
+        assertTrue(app.change("수정", () -> data.getBook().update(t, wrote.draft(), EditScope.ONLY_THIS)));
+    }
+
+    /** 되돌리기는 놓은 것만 돌린다(S321). 시각을 고친 일과 끝낸 일은 그대로이고 체크를 풀어도 돌아오지 않는다(S322, S329, S334). */
+    @Test
+    void tEdit54To56UndoOnlyPlaced() {
+        Task hw = placed();
+        write(hw, task("과제", d(19)).at("14:00").minutes(90));
+        tasks.undoPlace();
+        assertEquals(Arrays.asList(17, null, 90), at(hw));
+        hw = placed();
+        new RewardController(data, app).complete(hw);
+        new RewardController(data, app).uncomplete(hw);
+        tasks.undoPlace();
+        assertEquals(Arrays.asList(19, LocalTime.of(14, 0), 30), at(hw));
+        hw = placed();
+        write(hw, task("과제", d(19)).at("15:00"));
+        tasks.undoPlace();
+        assertEquals(Arrays.asList(19, LocalTime.of(15, 0), 30), at(hw));
+    }
+
+    /** 반복에서 고친 날과 끝낸 날은 그대로고 나머지만 돌아간다(S328, S331, S332). */
+    @Test
+    void tEdit57And58UndoLeavesDays() {
+        Task[] week = runWeek(false);
+        tasks.placeAt(week[2], d(18), 7 * 60, answer(true), scope(EditScope.THIS_AND_AFTER));
+        write(week[4], task("운동", d(20)).at("08:00"));
+        new RewardController(data, app).complete(week[2]);
+        tasks.undoPlace();
+        assertEquals(Arrays.asList(null, null, LocalTime.of(7, 0), null, LocalTime.of(8, 0), null, null),
+                Arrays.stream(week).map(Task::getStartTime).toList());
+    }
+
+    /** 놓기 전 날짜가 바뀐 기간 밖이면 시각 빼기처럼 기간 안에 둔다. */
+    @Test
+    void tEdit60UndoInNewPeriod() {
+        Task p = task("P", d(17)).period(d(17), d(22)).task();
+        open("2026-11-17T10:00", p);
+        tasks.placeAt(p, d(20), 600, answer(true), scope(null));
+        write(p, task("P", d(19)).period(d(19), d(21)));
+        tasks.undoPlace();
+        assertEquals(Arrays.asList(19, null, 30), at(p));
+    }
+
+    /** 이후 반복 모두로 놓은 뒤 11-20을 고치고(edited) done 번째를 끝낸 되돌리기의 글(S330, S346, S349). 남은 날이 없거나 하나면 글이 없다. */
+    private String undoText(boolean edited, int done) {
+        Task[] week = runWeek(false);
+        tasks.placeAt(week[2], d(18), 7 * 60, answer(true), scope(EditScope.THIS_AND_AFTER));
+        if (edited) {
+            write(week[4], task("운동", d(20)).at("08:00"));
+        }
+        if (done >= 0) {
+            new RewardController(data, app).complete(week[done]);
+        }
+        return tasks.undoPlace();
+    }
+
+    @Test
+    void tEdit57And58UndoTexts() {
+        assertEquals(Arrays.asList(null, "바꾼 날은 그대로 두고 되돌렸어요", "끝낸 날은 그대로 두고 되돌렸어요", "끝낸 날은 그대로 두고 되돌렸어요",
+                "바꾸거나 끝낸 날은 그대로 두고 되돌렸어요"),
+                Arrays.asList(undoText(false, -1), undoText(true, -1), undoText(false, 2), undoText(false, 4), undoText(true, 3)));
+        placed();
+        assertNull(tasks.undoPlace());
     }
 
     /** 저장에 실패하면 놓기는 null, 되돌리기는 놓은 자리 그대로이고 실패 창 이름은 O8 잠정이다(drag.md C2b E-PLACE-4). */

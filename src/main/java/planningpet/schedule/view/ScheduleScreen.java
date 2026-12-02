@@ -20,6 +20,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import javax.swing.BorderFactory;
 import javax.swing.Icon;
 import javax.swing.JButton;
@@ -93,16 +94,18 @@ public final class ScheduleScreen extends JPanel {
     private boolean closed;
     /** 주를 옮겨 처음 보이는 자리로 내려야 한다(D-89). */
     private boolean scrollPending;
+    /** 지난번에 그릴 때 되돌릴 놓기가 있었는가(D-138). */
+    private boolean undoable;
     /** 목록 줄의 연필, 휴지통, 시계 단추와 시간표 블록의 두 번 누르기, 메뉴. 창은 S4와 S5f가 넣는다. */
     public Consumer<Task> onEdit = t -> { };
     public Consumer<Task> onDelete = t -> { };
     public TaskRows.TimeOpener onTime = (t, day, at) -> { };
     /**
      * D-99: 목록 줄을 시간표에 놓으면 할 일, 놓은 날, 손을 놓은 자리의 분을 받아 놓은 자리 옆 글을 돌려주고(취소면 null), 그 글 상자의
-     * "되돌리기"를 부른다. 처음은 아무것도 하지 않는다. TaskController.placeAt과 undoPlace는 C2b가 넣는다(docs/porting/drag.md C2f).
+     * "되돌리기"를 불러 남은 날의 글을 받는다. 처음은 아무것도 하지 않는다. TaskController.placeAt과 undoPlace는 C2b가 넣는다(docs/porting/drag.md C2f).
      */
     public TaskRows.Placer onPlace = (t, day, minute) -> null;
-    public Runnable onUndo = () -> { };
+    public Supplier<String> onUndo = () -> null;
     /** "일정 추가"를 누르면 06 14번의 날을 받는다. 일정 입력 창은 S5g(#692)가 넣는다. */
     public Consumer<LocalDate> openAdd = day -> { };
     /** "자동 배치"를 누르면 보이는 주의 첫날을 받는다. 결과 창은 S6이 넣는다. */
@@ -139,7 +142,7 @@ public final class ScheduleScreen extends JPanel {
         untimed = new TaskRows(data, reward, t -> onEdit.accept(t), t -> onDelete.accept(t), (t, day, at) -> onTime.open(t, day, at));
         untimed.dropOn = table;
         untimed.place = (t, day, minute) -> onPlace.place(t, day, minute);
-        untimed.undo = () -> onUndo.run();
+        untimed.undo = () -> onUndo.get();
         prev.addActionListener(e -> move(start.minusWeeks(1)));
         next.addActionListener(e -> move(start.plusWeeks(1)));
         today.addActionListener(e -> move(thisWeekStart()));
@@ -341,6 +344,11 @@ public final class ScheduleScreen extends JPanel {
 
     /** 기간 글, 요일 머리, "오늘"과 "자동 배치" 단추, 오른쪽 목록, 시간표를 보이는 주로 다시 그린다. */
     public void refresh() {
+        boolean can = data.getBook().canUndoPlace();
+        if (undoable && !can && table.note.undo.isVisible()) {
+            table.note.close(); // 이 앱의 변경으로 되돌릴 날이 없어졌다(D-138).
+        }
+        undoable = can;
         // D-91: 한 주 시작을 바꾸면 보던 주의 첫날이 든 새 주로 바꾼다.
         start = Rules.weekStart(start, data.getWeekStart());
         followDay();

@@ -601,6 +601,16 @@ class TwoRunsTest {
         assertEquals(List.of("가 기타 18 null 30 ", "가 기타 19 null 30  끝", "가 기타 20 null 30 "), plans());
     }
 
+    /** 범위를 묻는 사이 끝나 놓이지 않은 날은 되돌리기가 건드리지 않는다. */
+    @Test
+    void E_TWO_17_undoLeavesUnplaced() throws IOException {
+        dropSecond(() -> a.reward.complete(a.task("가19")), EditScope.THIS_AND_AFTER);
+        a.reward.uncomplete(a.task("가19"));
+        a.tasks.placeAt(a.task("가19"), d(19), 15 * 60, o -> true, () -> EditScope.ONLY_THIS);
+        b.tasks.undoPlace();
+        assertEquals(List.of("가 기타 18 null 30 ", "가 기타 19 15:00 30 ", "가 기타 20 null 30 "), plans());
+    }
+
     @Test
     void T_TWO_11_wearOfBoth() throws IOException {
         AppData first = Apps.data(NOW);
