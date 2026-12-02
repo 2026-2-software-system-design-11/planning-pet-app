@@ -35,9 +35,22 @@ public final class PetRigArt {
     /** 상황 표정 face(06 35번, null이면 자세의 얼굴)와 입 talk(talk_o)를 얹어 그린다(D-127). */
     public static void drawAt(Graphics2D g, PetKind kind, int stage, Pose pose, Collection<WearId> wear, double t, double since,
             double x, double ground, double size, String face, boolean talk) {
+        drawAt(g, kind, stage, pose, wear, t, since, x, ground, size, face, talk, 0, 0);
+    }
+
+    /** 따라보기 방향 (lookX, lookY)(길이 1까지, D-127 (8))도 얹어 그린다. */
+    public static void drawAt(Graphics2D g, PetKind kind, int stage, Pose pose, Collection<WearId> wear, double t, double since,
+            double x, double ground, double size, String face, boolean talk, double lookX, double lookY) {
         PetRig rig = PetRig.of(kind, stage);
         double pop = since < 0.35 ? 0.9 + 0.1 * PetPaintBase.easeOutBack(since / 0.35) : 1.0;
-        PetRigPaint.paint(g, rig, PetRigWear.dress(PetMoves.look(rig, pose, face, talk, t, true), rig, wear), x, ground, size * pop);
+        PetRigPaint.paint(g, rig, PetRigWear.dress(PetMoves.look(rig, pose, face, talk, lookX, lookY, t, true), rig, wear), x, ground, size * pop);
+    }
+
+    /** (x, ground)에 상자 size로 그린 펫의 머리 회전 중심(화면 좌표). 따라보기 방향을 잰다. */
+    public static Point2D headAt(PetKind kind, int stage, double x, double ground, double size) {
+        PetRig rig = PetRig.of(kind, stage);
+        PetRig.Part head = rig.byId.get("head_base");
+        return new Point2D.Double(x + (head.px() - rig.footX) * size / 512, ground + (head.py() - rig.groundY) * size / 512);
     }
 
     /**

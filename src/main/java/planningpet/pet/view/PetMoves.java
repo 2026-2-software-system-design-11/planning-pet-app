@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import planningpet.common.view.Motion;
 import planningpet.pet.model.Pose;
 
 /**
@@ -37,6 +38,24 @@ final class PetMoves {
      * 쉬고 자세의 움직임은 그대로다. talk이면 입만 talk_o다.
      */
     static PetRigPaint.Look look(PetRig rig, Pose pose, String face, boolean talk, double t, boolean collar) {
+        return look(rig, pose, face, talk, 0, 0, t, collar);
+    }
+
+    /** 따라보기(D-127 (8))를 더한 장면. (lookX, lookY)는 마우스 쪽 방향(길이 1까지)이고 눈과 눈동자, 머리가 그쪽으로 조금 간다. */
+    static PetRigPaint.Look look(PetRig rig, Pose pose, String face, boolean talk, double lookX, double lookY, double t,
+            boolean collar) {
+        PetRigPaint.Look look = look0(rig, pose, face, talk, t, collar);
+        if (lookX != 0 || lookY != 0) {
+            Map<String, PetRig.Move> moves = look.moves();
+            add(moves, "head_base", new PetRig.Move(Motion.GAZE_HEAD_DEG * lookX, 1, 1, Motion.GAZE_HEAD_X * lookX,
+                    Motion.GAZE_HEAD_Y * lookY));
+            rig.parts.stream().filter(p -> p.group() != null && p.group().matches("eye_[lr]|pupil_[lr]")).forEach(p -> add(moves,
+                    p.id(), new PetRig.Move(0, 1, 1, Motion.GAZE_EYE_X * lookX, Motion.GAZE_EYE_Y * lookY)));
+        }
+        return look;
+    }
+
+    private static PetRigPaint.Look look0(PetRig rig, Pose pose, String face, boolean talk, double t, boolean collar) {
         boolean own = face == null;
         PetRig.Face f = rig.faces.get(own ? pose == Pose.SLEEP || pose == Pose.STRETCH ? "sleep" : "happy_default" : face);
         Map<String, PetRig.Move> moves = new HashMap<>(f.moves());

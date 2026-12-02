@@ -34,6 +34,9 @@ public final class Motion {
     /** 펫 단계 반짝임의 길이와 가장 큰 배율(D-127). */
     public static final int STAGE_FLASH = 1000;
     public static final double STAGE_FLASH_GROW = 1.12;
+    /** 펫 따라보기(D-127): 나간 뒤 돌아오는 길이, 눈과 눈동자의 가로 세로 거리, 머리 각도(도)와 가로 세로 거리(캔버스 512 기준). */
+    public static final int GAZE_BACK = 300;
+    public static final double GAZE_EYE_X = 6, GAZE_EYE_Y = 4, GAZE_HEAD_DEG = 4, GAZE_HEAD_X = 4, GAZE_HEAD_Y = 3;
     /** 틱: 지나가는 움직임이 있을 때, 되풀이 움직임(숨쉬기)만 있을 때. */
     public static final int FRAME = 16, AMBIENT = 40;
     /** 고른 메뉴가 뜬 거리, 고민할 때 펫이 기우는 각도(도), 스위치 손잡이가 누르는 동안 늘어나는 폭. */
