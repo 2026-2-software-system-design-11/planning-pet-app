@@ -1,6 +1,6 @@
 # 03. 유스케이스 다이어그램
 
-[02-usecases.md](02-usecases.md)의 액터와 유스케이스 사이의 관계를 그린 그림이다. 표기는 수업 슬라이드 "0. Diagrams"를 따른다.
+[02-usecases.md](spec/02-usecases.md)의 액터와 유스케이스 사이의 관계를 그린 그림이다. 표기는 수업 슬라이드 "0. Diagrams"를 따른다.
 
 ![유스케이스 다이어그램](diagrams/usecase.png)
 

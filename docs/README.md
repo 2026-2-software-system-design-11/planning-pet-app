@@ -4,8 +4,8 @@
 
 | 순서 | 문서 | 양식의 절 |
 |---|---|---|
-| 01 | [개요와 요구사항](01-requirements.md) | CHARACTERISTICS, REQUIREMENT LISTS |
-| 02 | [유스케이스](02-usecases.md) | USECASES |
+| 01 | [개요와 요구사항](spec/01-requirements.md) | CHARACTERISTICS, REQUIREMENT LISTS |
+| 02 | [유스케이스](spec/02-usecases.md) | USECASES |
 | 03 | [유스케이스 다이어그램](03-usecase-diagram.md) | USECASE DIAGRAM |
 | 04 | [시퀀스 다이어그램](04-sequence-diagram.md) | SEQUENCE DIAGRAM |
 | 05 | [화면 설계](05-ui-design.md) | USER INTERFACE DESIGNS |

@@ -1,6 +1,6 @@
 # 04. 시퀀스 다이어그램
 
-유스케이스([02-usecases.md](02-usecases.md))마다 어느 객체가 누구를 어떤 순서로 부르는지 그린다. 참여자와 메시지는 [07 클래스 다이어그램](07-class-diagram.md)의 클래스 이름과 메서드 이름 그대로다. 표기는 수업 슬라이드 "0. Diagrams"의 Sequence Diagram을 따른다.
+유스케이스([02-usecases.md](spec/02-usecases.md))마다 어느 객체가 누구를 어떤 순서로 부르는지 그린다. 참여자와 메시지는 [07 클래스 다이어그램](07-class-diagram.md)의 클래스 이름과 메서드 이름 그대로다. 표기는 수업 슬라이드 "0. Diagrams"의 Sequence Diagram을 따른다.
 
 ## 읽는 법
 
