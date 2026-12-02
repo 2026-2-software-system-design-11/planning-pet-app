@@ -220,11 +220,11 @@ class SqliteDataStoreTest {
         AppData second = b.load().data();
         int exp = first.activePet().getExp() + 10;
         Pose pose = Pose.values()[(second.activePet().getPose().ordinal() + 1) % Pose.values().length];
-        first.setPoints(first.getPoints() + 10);
-        first.activePet().setExp(exp);
-        a.save(first);
-        second.activePet().setPose(pose);
-        b.save(second);
+        a.change(first, () -> {
+            first.setPoints(first.getPoints() + 10);
+            first.activePet().setExp(exp);
+        });
+        b.change(second, () -> second.activePet().setPose(pose));
         assertEquals(1, b.written());
         AppData back = reload();
         assertEquals(first.getPoints(), back.getPoints());
@@ -232,17 +232,16 @@ class SqliteDataStoreTest {
         assertEquals(pose, back.activePet().getPose());
     }
 
-    /** 다른 실행이 지운 행을 바꿔 저장하면 그 행을 모든 값으로 다시 넣는다. */
+    /** 다른 실행이 지운 행은 다음 저장에서 되살아나지 않는다(D-130). */
     @Test
     void E_STORE_14_rowDeletedByOtherRun() throws Exception {
         store().save(Filled.data(CLOCK));
         SqliteDataStore b = store();
         AppData data = b.load().data();
-        sql("DELETE FROM pet WHERE kind = 'CAT'");
         sql("DELETE FROM task WHERE id = 'a'");
-        data.pet(PetKind.CAT).setName("다시");
-        data.getBook().clearTime(data.getBook().getTasks().get(0), EditScope.ONLY_THIS);
-        b.save(data);
+        b.change(data, () -> data.pet(PetKind.CAT).setName("다시"));
+        assertEquals(1, b.written());
+        assertEquals(List.of("b"), reload().getBook().getTasks().stream().map(Task::getId).toList());
         assertEquals(Filled.values(data), Filled.values(reload()));
     }
 
@@ -274,10 +273,9 @@ class SqliteDataStoreTest {
         SqliteDataStore b = store();
         AppData first = a.load().data();
         AppData second = b.load().data();
-        first.getBook().update(first.getBook().getTasks().get(0), period(data.today(), null), EditScope.ONLY_THIS);
-        a.save(first);
-        second.getBook().update(second.getBook().getTasks().get(0), period(data.today(), data.today().plusDays(7)), EditScope.ONLY_THIS);
-        b.save(second);
+        a.change(first, () -> first.getBook().update(first.getBook().getTasks().get(0), period(data.today(), null), EditScope.ONLY_THIS));
+        b.change(second, () -> second.getBook().update(second.getBook().getTasks().get(0),
+                period(data.today(), data.today().plusDays(7)), EditScope.ONLY_THIS));
         assertEquals(Filled.values(second.getBook().getTasks().get(0)), Filled.values(reload().getBook().getTasks().get(0)));
     }
 
