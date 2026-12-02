@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -23,8 +24,10 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -478,6 +481,34 @@ class SqliteDataStoreTest {
         assertEquals(LoadResult.unreadable(LoadResult.Reason.UPGRADE_FAILED),
                 new SqliteDataStore(folder, CLOCK, unreadable).load());
         assertArrayEquals(v1, Files.readAllBytes(file()));
+    }
+
+    /** 사본을 쓰다 실패하면 잘린 사본이 남지 않고, 다음에 켤 때 온전한 사본을 만든다. 파일 크기를 3MB로 묶은 새 JVM이 쓰다 실패한다. */
+    @Test
+    void E_STORE_24_copyFails() throws Exception {
+        assumeTrue(Files.exists(Path.of("/bin/bash")));
+        v1File();
+        sql("UPDATE task SET memo = hex(zeroblob(4000000)) WHERE id = 'a'");
+        byte[] v1 = Files.readAllBytes(file());
+        Process p = new ProcessBuilder("/bin/bash", "-c", "ulimit -f 3000 && exec \"$0\" \"$@\"",
+                Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-cp",
+                System.getProperty("java.class.path"), Loader.class.getName(), folder.toString()).start();
+        assertEquals("UPGRADE_FAILED", p.inputReader().readLine());
+        p.waitFor();
+        assertArrayEquals(v1, Files.readAllBytes(file()));
+        assertFalse(Files.exists(copyV1()));
+        reload();
+        assertArrayEquals(v1, Files.readAllBytes(copyV1()));
+        try (Stream<Path> files = Files.list(folder)) {
+            assertEquals(Set.of(file(), copyV1()), files.collect(Collectors.toSet()));
+        }
+    }
+
+    /** 새 JVM에서 첫 인자 폴더를 읽고 이유를 찍는다. */
+    static final class Loader {
+        public static void main(String[] args) {
+            System.out.println(new SqliteDataStore(Path.of(args[0]), CLOCK).load().reason());
+        }
     }
 
     /** day부터 due까지 하는 할 일. due가 null이면 그날 할 일이다. */

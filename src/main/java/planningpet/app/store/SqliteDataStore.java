@@ -92,7 +92,7 @@ public final class SqliteDataStore implements DataStore {
                 Path copy = folder.resolve("planningpet.v" + version + ".db");
                 if (!Files.exists(copy)) {
                     // 잠근 채 자바로 파일을 열면 닫을 때 잠금이 풀리므로(07) sqlite가 읽은 바이트를 쓴다.
-                    Files.write(copy, db.unwrap(SQLiteConnection.class).serialize("main"));
+                    writeWhole(copy, db.unwrap(SQLiteConnection.class).serialize("main"));
                 }
                 Schema.upgrade(db, version, steps);
             }
@@ -101,6 +101,17 @@ public final class SqliteDataStore implements DataStore {
             return result;
         } catch (IOException | SQLException | RuntimeException e) {
             return LoadResult.unreadable(Reason.UPGRADE_FAILED);
+        }
+    }
+
+    /** 다른 이름에 다 쓴 뒤 이름을 바꾼다. 쓰다 실패하거나 꺼져도 잘린 파일이 file로 남지 않는다. */
+    private static void writeWhole(Path file, byte[] bytes) throws IOException {
+        Path writing = file.resolveSibling(file.getFileName() + ".tmp");
+        try {
+            Files.write(writing, bytes);
+            Files.move(writing, file);
+        } finally {
+            Files.deleteIfExists(writing);
         }
     }
 
