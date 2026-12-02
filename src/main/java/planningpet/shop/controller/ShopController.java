@@ -57,13 +57,15 @@ public final class ShopController {
     }
 
     /**
-     * UC-16. 사지 않은 아이템이면 Room.toggle의 IllegalStateException을 change가 되돌린 뒤 다시 던진다(E-ROOM-1). 화면에는 가진
-     * 것이지만 다른 실행이 되판 아이템이면 바꾸지 않는다(06 22번).
+     * UC-16. 사지 않은 아이템이면 Room.toggle의 IllegalStateException을 change가 되돌린 뒤 다시 던진다(E-ROOM-1). 누를 때
+     * 화면에 보이던 쪽(놓기 또는 치우기)으로 맞춘다. 다른 실행이 되판 아이템이거나 이미 그쪽이면 바꾸지 않는다(06 22번).
      */
     public void toggle(ItemId item) {
-        boolean shown = data.getOwnedItems().contains(item);
+        boolean owned = data.getOwnedItems().contains(item);
+        boolean placed = data.getPlacedItems().contains(item);
         app.change(TOGGLE, () -> {
-            if (!shown || data.getOwnedItems().contains(item)) {
+            boolean sold = owned && !data.getOwnedItems().contains(item);
+            if (!sold && data.getPlacedItems().contains(item) == placed) {
                 room.toggle(item);
             }
         });

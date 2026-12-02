@@ -188,15 +188,39 @@ class TwoRunsTest {
     /** A가 되판 쿠션을 B가 놓고 되판다. 예외 없이 그대로다. */
     @Test
     void E_TWO_2_itemSoldByOtherRun() throws IOException {
-        AppData first = Apps.data(NOW);
-        first.setOwnedItems(Set.of(ItemId.CUSHION));
-        start(first);
+        start(cushion(Set.of()));
         a.shop.sell(ItemId.CUSHION);
         int points = new Run().data.getPoints();
         b.shop.toggle(ItemId.CUSHION);
         assertEquals(-1, b.shop.sell(ItemId.CUSHION));
         assertEquals(points, new Run().data.getPoints());
         assertEquals(Set.of(), new Run().data.getPlacedItems());
+    }
+
+    @Test
+    void T_TWO_7_bothRemove() throws IOException {
+        start(cushion(Set.of(ItemId.CUSHION)));
+        a.shop.toggle(ItemId.CUSHION);
+        b.shop.toggle(ItemId.CUSHION);
+        assertEquals(Set.of(), new Run().data.getPlacedItems());
+        assertEquals(Set.of(), b.data.getPlacedItems());
+    }
+
+    @Test
+    void T_TWO_7_bothPlace() throws IOException {
+        start(cushion(Set.of()));
+        a.shop.toggle(ItemId.CUSHION);
+        b.shop.toggle(ItemId.CUSHION);
+        assertEquals(Set.of(ItemId.CUSHION), new Run().data.getPlacedItems());
+        assertEquals(Set.of(ItemId.CUSHION), b.data.getPlacedItems());
+    }
+
+    /** 쿠션을 가졌고 placed가 놓인 데이터. */
+    private static AppData cushion(Set<ItemId> placed) {
+        AppData first = Apps.data(NOW);
+        first.setOwnedItems(Set.of(ItemId.CUSHION));
+        first.setPlacedItems(placed);
+        return first;
     }
 
     @Test
