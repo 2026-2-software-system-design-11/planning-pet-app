@@ -17,6 +17,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -26,6 +27,8 @@ import planningpet.app.model.LoadResult;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.Pose;
+import planningpet.pet.model.Slot;
+import planningpet.pet.model.WearId;
 import planningpet.schedule.model.Category;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
@@ -235,12 +238,30 @@ class SqliteDataStoreTest {
         store().save(Filled.data(CLOCK));
         SqliteDataStore b = store();
         AppData data = b.load().data();
-        sql("DELETE FROM pet");
-        data.activePet().setName("다시");
+        sql("DELETE FROM pet WHERE kind = 'CAT'");
+        sql("DELETE FROM task WHERE id = 'a'");
+        data.pet(PetKind.CAT).setName("다시");
+        data.getBook().clearTime(data.getBook().getTasks().get(0), EditScope.ONLY_THIS);
         b.save(data);
-        AppData back = reload();
-        assertEquals(data.activePet().getExp(), back.activePet().getExp());
-        assertEquals("다시", back.activePet().getName());
+        assertEquals(Filled.values(data), Filled.values(reload()));
+    }
+
+    /** 한 행의 여러 칸과, 키가 둘인 장신구 표의 한 칸이 모두 고쳐지고 다른 칸의 장신구는 그대로다. */
+    @Test
+    void E_STORE_15_allChangedColumnsOfARow() throws IOException {
+        SqliteDataStore store = store();
+        AppData data = Filled.data(CLOCK);
+        store.save(data);
+        PetState cat = data.pet(PetKind.CAT);
+        cat.setName("까망");
+        cat.setExp(200);
+        cat.setPose(Pose.SIT);
+        cat.setWear(Map.of(Slot.NECK, WearId.STAR_NECKLACE, Slot.HAT, WearId.BERET));
+        data.setPoints(70);
+        data.setStreak(4);
+        store.save(data);
+        assertEquals(3, store.written());
+        assertEquals(Filled.values(data), Filled.values(reload()));
     }
 
     /** 두 실행이 한 기간 할 일의 기간을 나눠 고쳐도 첫날과 마감이 섞이지 않는다. 뒤에 저장한 쪽의 값이다. */
