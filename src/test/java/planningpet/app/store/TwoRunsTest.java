@@ -8,6 +8,8 @@ import static planningpet.schedule.model.Tasks.task;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -78,6 +80,38 @@ class TwoRunsTest {
         AppData data = new Run().data;
         return data.getPoints() + "P " + data.pet(PetKind.CAT).getExp() + " " + data.getRewardCount() + " "
                 + data.getBook().getTasks().stream().filter(Task::isDone).map(Task::getId).toList();
+    }
+
+    /** 그날 처음 켠 앱의 브리핑은 목록과 같은 최신 수이고, 다른 앱이 먼저 브리핑했어도 브리핑한다(설문 55 S243). */
+    @Test
+    void E_TWO_3_briefingCountsLatest() throws IOException {
+        AppData first = Apps.data(NOW, todo("가"));
+        first.setLastOpenDay(d(15));
+        first.setStreak(5);
+        start(first);
+        a.app.onWindowShown();
+        a.tasks.add(task("나", d(16)).draft(), o -> true);
+        b.app.onWindowShown();
+        assertEquals("오늘 할 일 2개 남았어.", b.app.getBubble().getLine());
+        assertEquals(6, new Run().data.getStreak());
+    }
+
+    /** 다른 앱이 오늘 브리핑한 뒤 저장에 실패해도 앞에서 만든 브리핑을 보인다. */
+    @Test
+    void E_TWO_4_briefingKeptWhenSaveFails() throws Exception {
+        AppData first = Apps.data(NOW, todo("가"));
+        first.setLastOpenDay(d(15));
+        start(first);
+        a.app.onWindowShown();
+        b.store.waitMillis = 50;
+        try (Connection held = DriverManager.getConnection("jdbc:sqlite:" + folder.resolve(SqliteDataStore.FILE))) {
+            held.createStatement().execute("BEGIN");
+            held.createStatement().executeQuery("SELECT points FROM app").next();
+            b.app.onWindowShown();
+        }
+        assertEquals("오늘 할 일 1개 남았어.", b.app.getBubble().getLine());
+        assertEquals(List.of("연속 접속 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
+        errors.clear();
     }
 
     @AfterEach
@@ -188,15 +222,39 @@ class TwoRunsTest {
     /** A가 되판 쿠션을 B가 놓고 되판다. 예외 없이 그대로다. */
     @Test
     void E_TWO_2_itemSoldByOtherRun() throws IOException {
-        AppData first = Apps.data(NOW);
-        first.setOwnedItems(Set.of(ItemId.CUSHION));
-        start(first);
+        start(cushion(Set.of()));
         a.shop.sell(ItemId.CUSHION);
         int points = new Run().data.getPoints();
         b.shop.toggle(ItemId.CUSHION);
         assertEquals(-1, b.shop.sell(ItemId.CUSHION));
         assertEquals(points, new Run().data.getPoints());
         assertEquals(Set.of(), new Run().data.getPlacedItems());
+    }
+
+    @Test
+    void T_TWO_7_bothRemove() throws IOException {
+        start(cushion(Set.of(ItemId.CUSHION)));
+        a.shop.toggle(ItemId.CUSHION);
+        b.shop.toggle(ItemId.CUSHION);
+        assertEquals(Set.of(), new Run().data.getPlacedItems());
+        assertEquals(Set.of(), b.data.getPlacedItems());
+    }
+
+    @Test
+    void T_TWO_7_bothPlace() throws IOException {
+        start(cushion(Set.of()));
+        a.shop.toggle(ItemId.CUSHION);
+        b.shop.toggle(ItemId.CUSHION);
+        assertEquals(Set.of(ItemId.CUSHION), new Run().data.getPlacedItems());
+        assertEquals(Set.of(ItemId.CUSHION), b.data.getPlacedItems());
+    }
+
+    /** 쿠션을 가졌고 placed가 놓인 데이터. */
+    private static AppData cushion(Set<ItemId> placed) {
+        AppData first = Apps.data(NOW);
+        first.setOwnedItems(Set.of(ItemId.CUSHION));
+        first.setPlacedItems(placed);
+        return first;
     }
 
     @Test

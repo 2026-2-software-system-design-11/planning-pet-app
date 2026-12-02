@@ -92,14 +92,26 @@ public final class SqliteDataStore implements DataStore {
                 Path copy = folder.resolve("planningpet.v" + version + ".db");
                 if (!Files.exists(copy)) {
                     // 잠근 채 자바로 파일을 열면 닫을 때 잠금이 풀리므로(07) sqlite가 읽은 바이트를 쓴다.
-                    Files.write(copy, db.unwrap(SQLiteConnection.class).serialize("main"));
+                    writeWhole(copy, db.unwrap(SQLiteConnection.class).serialize("main"));
                 }
                 Schema.upgrade(db, version, steps);
-                db.commit();
             }
-            return read(db);
+            LoadResult result = read(db); // 읽지 못하면 옮긴 것도 되돌린다.
+            commit(db);
+            return result;
         } catch (IOException | SQLException | RuntimeException e) {
             return LoadResult.unreadable(Reason.UPGRADE_FAILED);
+        }
+    }
+
+    /** 다른 이름에 다 쓴 뒤 이름을 바꾼다. 쓰다 실패하거나 꺼져도 잘린 파일이 file로 남지 않는다. */
+    private static void writeWhole(Path file, byte[] bytes) throws IOException {
+        Path writing = file.resolveSibling(file.getFileName() + ".tmp");
+        try {
+            Files.write(writing, bytes);
+            Files.move(writing, file);
+        } finally {
+            Files.deleteIfExists(writing);
         }
     }
 
@@ -133,7 +145,7 @@ public final class SqliteDataStore implements DataStore {
             try {
                 edit.run();
                 int n = Rows.write(db, file == null ? Map.of() : Rows.of(file), Rows.of(data));
-                db.commit();
+                commit(db);
                 written = n;
                 committed = true;
             } finally {
@@ -159,6 +171,11 @@ public final class SqliteDataStore implements DataStore {
         }
     }
 
+    /** 커밋만 한다. 이 드라이버의 commit()은 이어서 쓰기 잠금을 다시 잡아, 그것을 못 잡으면 저장했는데 실패로 알린다. */
+    private static void commit(Connection db) throws SQLException {
+        db.setAutoCommit(true);
+    }
+
     int written() {
         return written;
     }
@@ -167,14 +184,19 @@ public final class SqliteDataStore implements DataStore {
         return DriverManager.getConnection("jdbc:sqlite:" + file);
     }
 
-    /** 첫 문장에서 쓰기 잠금을 잡는 트랜잭션으로 연다(IMMEDIATE). 먼저 읽고 잠금을 올리면 두 실행이 서로 막아 바로 실패한다. */
+    /** 쓰기 잠금을 잡은 트랜잭션으로 연다(IMMEDIATE). 먼저 읽고 잠금을 올리면 두 실행이 서로 막아 바로 실패한다. */
     private Connection openToWrite() throws SQLException {
         SQLiteConfig config = new SQLiteConfig();
         config.setTransactionMode(SQLiteConfig.TransactionMode.IMMEDIATE);
         config.setBusyTimeout(waitMillis);
         Connection db = config.createConnection("jdbc:sqlite:" + folder.resolve(FILE));
-        db.setAutoCommit(false);
-        return db;
+        try {
+            db.setAutoCommit(false);
+            return db;
+        } catch (SQLException e) { // 잠금을 못 잡았다.
+            db.close();
+            throw e;
+        }
     }
 
     /** 읽기 전용으로 연다. 저장 도중 꺼져 저널이 남았으면 sqlite가 되돌리도록 읽고 쓰기로 다시 연다(06 21번). */

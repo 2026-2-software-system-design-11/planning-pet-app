@@ -4,12 +4,16 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import com.sun.management.UnixOperatingSystemMXBean;
 import java.io.IOException;
+import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -19,9 +23,13 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -399,6 +407,128 @@ class SqliteDataStoreTest {
             held.createStatement().execute("PRAGMA user_version = " + version);
             held.createStatement().execute("COMMIT");
             return b.get();
+        }
+    }
+
+    /** 저장이 끝나자마자 다른 실행이 잠금을 잡아도, 실패라고 알리면 파일은 옛 값이고 아니면 새 값이다. */
+    @Test
+    void E_STORE_21_lockTakenRightAfterCommit() throws Exception {
+        store().save(Filled.data(CLOCK));
+        SqliteDataStore b = store();
+        b.waitMillis = 100;
+        AppData data = b.load().data();
+        for (int i = 0; i < 15; i++) {
+            int n = i;
+            AtomicBoolean taken = new AtomicBoolean();
+            List<CompletableFuture<Void>> others = new ArrayList<>();
+            try {
+                b.change(data, () -> {
+                    data.setPoints(n);
+                    for (int k = 0; k < 3; k++) {
+                        others.add(CompletableFuture.runAsync(() -> assertDoesNotThrow(() -> takeLock(taken, 150))));
+                    }
+                });
+                assertEquals(n, data.getPoints());
+            } catch (IOException e) {
+                assertNotEquals(n, data.getPoints());
+            }
+            assertEquals(data.getPoints(), Integer.parseInt(value("SELECT points FROM app")));
+            CompletableFuture.allOf(others.toArray(new CompletableFuture<?>[0])).get();
+        }
+    }
+
+    /** 하나가 잡을 때까지 쓰기 잠금을 노리고, 잡으면 millis 동안 쥔다. */
+    private void takeLock(AtomicBoolean taken, int millis) throws Exception {
+        try (Connection db = DriverManager.getConnection("jdbc:sqlite:" + file())) {
+            db.createStatement().execute("PRAGMA busy_timeout = 0");
+            while (!taken.get()) {
+                try {
+                    db.createStatement().execute("BEGIN IMMEDIATE");
+                } catch (SQLException e) {
+                    continue;
+                }
+                taken.set(true);
+                Thread.sleep(millis);
+            }
+        }
+    }
+
+    /** 커밋하지 못하면(다른 연결이 읽는 중) 변경 전 값이고, 다시 저장할 수 있다. */
+    @Test
+    void E_STORE_22_commitFails() throws Exception {
+        store().save(Filled.data(CLOCK));
+        SqliteDataStore b = store();
+        b.waitMillis = 50;
+        AppData data = b.load().data();
+        List<Object> before = Filled.values(data);
+        try (Connection held = DriverManager.getConnection("jdbc:sqlite:" + file())) {
+            held.createStatement().execute("BEGIN");
+            held.createStatement().executeQuery("SELECT points FROM app").next();
+            assertThrows(IOException.class, () -> b.change(data, () -> data.setPoints(1)));
+        }
+        assertEquals(before, Filled.values(data));
+        assertEquals(before, Filled.values(reload()));
+        b.change(data, () -> data.setPoints(2));
+        assertEquals(2, reload().getPoints());
+    }
+
+    /** 옮긴 뒤 읽지 못하면 옮기지 않은 것이다. 파일은 옮기기 전 그대로다. */
+    @Test
+    void E_STORE_23_unreadableAfterUpgrade() throws Exception {
+        byte[] v1 = v1File();
+        List<Schema.Step> unreadable = List.of(db -> {
+            Schema.STEPS.get(0).apply(db);
+            db.createStatement().execute("DROP TABLE sample");
+        });
+        assertEquals(LoadResult.unreadable(LoadResult.Reason.UPGRADE_FAILED),
+                new SqliteDataStore(folder, CLOCK, unreadable).load());
+        assertArrayEquals(v1, Files.readAllBytes(file()));
+    }
+
+    /** 사본을 쓰다 실패하면 잘린 사본이 남지 않고, 다음에 켤 때 온전한 사본을 만든다. 파일 크기를 3MB로 묶은 새 JVM이 쓰다 실패한다. */
+    @Test
+    void E_STORE_24_copyFails() throws Exception {
+        assumeTrue(Files.exists(Path.of("/bin/bash")));
+        v1File();
+        sql("UPDATE task SET memo = hex(zeroblob(4000000)) WHERE id = 'a'");
+        byte[] v1 = Files.readAllBytes(file());
+        Process p = new ProcessBuilder("/bin/bash", "-c", "ulimit -f 3000 && exec \"$0\" \"$@\"",
+                Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-cp",
+                System.getProperty("java.class.path"), Loader.class.getName(), folder.toString()).start();
+        assertEquals("UPGRADE_FAILED", p.inputReader().readLine());
+        p.waitFor();
+        assertArrayEquals(v1, Files.readAllBytes(file()));
+        assertFalse(Files.exists(copyV1()));
+        reload();
+        assertArrayEquals(v1, Files.readAllBytes(copyV1()));
+        try (Stream<Path> files = Files.list(folder)) {
+            assertEquals(Set.of(file(), copyV1()), files.collect(Collectors.toSet()));
+        }
+    }
+
+    /** 새 JVM에서 첫 인자 폴더를 읽고 이유를 찍는다. */
+    static final class Loader {
+        public static void main(String[] args) {
+            System.out.println(new SqliteDataStore(Path.of(args[0]), CLOCK).load().reason());
+        }
+    }
+
+    /** 잠금을 못 잡은 저장이 파일을 열어 둔 채 두지 않는다. 열린 파일 수를 알려 주는 운영체제에서만 본다. */
+    @Test
+    void E_STORE_25_lockFailureClosesFile() throws Exception {
+        store().save(Filled.data(CLOCK));
+        assumeTrue(ManagementFactory.getOperatingSystemMXBean() instanceof UnixOperatingSystemMXBean);
+        UnixOperatingSystemMXBean os = (UnixOperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
+        SqliteDataStore b = store();
+        b.waitMillis = 1;
+        AppData data = b.load().data();
+        try (Connection held = DriverManager.getConnection("jdbc:sqlite:" + file())) {
+            held.createStatement().execute("BEGIN IMMEDIATE");
+            long before = os.getOpenFileDescriptorCount();
+            for (int i = 0; i < 50; i++) {
+                assertThrows(IOException.class, () -> b.change(data, () -> fail("잠금을 못 잡았는데 바꿨다")));
+            }
+            assertTrue(os.getOpenFileDescriptorCount() < before + 25);
         }
     }
 

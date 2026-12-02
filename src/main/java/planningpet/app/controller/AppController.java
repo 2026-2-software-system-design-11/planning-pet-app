@@ -145,22 +145,28 @@ public final class AppController {
         }
         Situation situation = before == null ? Situation.FIRST_RUN
                 : ChronoUnit.DAYS.between(before, today) >= 8 ? Situation.WELCOME_BACK : Situation.BRIEFING;
+        Runnable shown = brief(situation, today);
+        boolean saved = change("연속 접속", () -> {
+            Runnable latest = brief(situation, today); // 목록과 같은 최신 값의 말이다(D-130).
+            new Visits(data).recordOpen(today);
+            latest.run();
+        });
+        if (!saved) { // 저장에 실패해 되돌렸어도 브리핑은 보인다(02 UC-01 4a).
+            shown.run();
+            data.changed();
+        }
+    }
+
+    /** 지금 값으로 브리핑의 말을 만든다. 돌려준 것을 부르면 그 말을 한다. */
+    private Runnable brief(Situation situation, LocalDate today) {
         Supplier<String> how = situation == Situation.FIRST_RUN ? null : talk.recount(situation);
         String line = how != null ? how.get() : talk.say(situation);
-        Runnable speak = () -> {
+        return () -> {
             bubble.say(line);
             if (how != null) {
                 bubble.follow(today, how);
             }
         };
-        change("연속 접속", () -> {
-            new Visits(data).recordOpen(today);
-            speak.run();
-        });
-        if (!today.equals(data.getLastOpenDay())) { // 저장에 실패해 되돌렸어도 브리핑은 보인다(02 UC-01 4a).
-            speak.run();
-            data.changed();
-        }
     }
 
     /**

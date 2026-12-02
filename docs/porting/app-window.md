@@ -10,7 +10,7 @@ PR 하나의 크기 한도(1절) 때문에 둘로 나눠 옮긴다. 창이 보�
 
 07 안에서 정한 것과 그 까닭:
 
-- **`onWindowShown`은 연속 접속을 `change`로 감싸고, 저장에 실패하면 같은 브리핑을 다시 둔다.** 브리핑은 edit 안에서 말해 성공하면 알림이 `change`의 한 번이다. 실패하면 `change`가 연속 접속과 말풍선을 되돌리고 저장 실패 창을 띄운 뒤, 같은 말을 다시 두고 알림을 한 번 더 보낸다(UC-01 4a, E-BRF-5).
+- **`onWindowShown`은 연속 접속을 `change`로 감싸고, 저장에 실패하면 같은 브리핑을 다시 둔다.** 브리핑은 edit 안에서 최신 값으로 만들어 말해(#782, 다른 앱이 바꾼 목록의 수와 같다) 성공하면 알림이 `change`의 한 번이다. 실패하면 `change`가 연속 접속과 말풍선을 되돌리고 저장 실패 창을 띄운 뒤, `change` 앞에서 만든 말을 두고 알림을 한 번 더 보낸다(UC-01 4a, E-BRF-5).
 - **무엇을 말할지.** `lastOpenDay`가 오늘이면 `USUAL`을 `say(line, 오늘)`로 말해 오늘 목록을 따라간다. 아니면 이전 날이 없으면 `FIRST_RUN`, `ChronoUnit.DAYS.between(이전 날, 오늘)`이 8 이상이면 `WELCOME_BACK`, 그 밖은 `BRIEFING`이다(06 15번, 프로토타입 `Talk.opening`). `BRIEFING`과 `WELCOME_BACK`은 `PetTalk.recount(situation)`을 말풍선이 오늘의 다시 만들 말로 따라가고, `FIRST_RUN`은 수가 없어 따라가지 않는다(pet-talk.md, 프로토타입 `openingRecount`).
 - **저장 실패 창의 이름은 "연속 접속"과 "출석"이다.** 06 22번의 예 "할 일 완료"처럼 한 일의 이름을 쓴다.
 - **`windowVisible`은 `onWindowShown`이 true로 둔다.** 처음은 false라 창을 아직 띄우지 않은 앱(`--autostart`, 07 실행 모드)은 날이 바뀌어도 말하지 않는다. false로 두는 길(창 닫기의 `onClose`)은 S11이 옮긴다.
