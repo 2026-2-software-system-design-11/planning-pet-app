@@ -229,6 +229,41 @@ class TaskDialogTest {
         assertEquals(List.of(d(20), LocalTime.of(10, 0)), List.of(t.getDate(), t.getStartTime()));
     }
 
+    /** 제목만 고쳐도 창이 보이는 자리가 저장될 자리면 묻고(앱 하나), 다른 앱이 걸리는 시간을 바꿨으면 묻지 않는다(S355). */
+    @Test
+    void titleOnlyAsksShownPlace() {
+        for (int minutes : new int[] {30, 120}) {
+            Task t = task("과제", d(18)).at(minutes == 30 ? "16:00" : "15:00").task();
+            TaskDialog dialog = open(t, t, task("스터디", d(18)).at("16:00").minutes(60).task());
+            data.getBook().update(t, task("과제", d(18)).at(t.getStartTime()).minutes(minutes).draft(), EditScope.ONLY_THIS);
+            dialog.form.title.setText("보고서");
+            dialog.save.doClick(0);
+        }
+        assertEquals(List.of("16:00~17:00 '스터디'와 30분 겹쳐요. 그래도 넣을까요?"), asked);
+        assertEquals(1, closed);
+    }
+
+    /** 날짜만 옮기거나 기간만 꺼도 다른 앱이 정한 시각이 그 자리에서 겹치면 묻는다. 넣기를 고르고 저장에 실패하면 창은 그대로다. */
+    @Test
+    void movedWindowAsksForOtherTime() {
+        Task t = task("과제", d(16)).task();
+        Task study = task("스터디", d(18)).at("16:00").task();
+        TaskDialog dialog = open(t, t, study);
+        data.getBook().update(t, task("과제", d(16)).at("16:00").draft(), EditScope.ONLY_THIS);
+        Ui.setDate(dialog.form.date, d(18));
+        dialog.save.doClick(0);
+        t = task("과제", d(16)).period(d(16), d(20)).task();
+        dialog = open(t, t, study);
+        data.getBook().placeAt(t, d(18), 960, EditScope.ONLY_THIS);
+        dialog.form.period.doClick(0);
+        insert = true;
+        store.failing = true;
+        dialog.save.doClick(0);
+        assertEquals(d(16), Ui.dateOf(dialog.form.date));
+        assertEquals(List.of("16:00~16:30 '스터디'와 30분 겹쳐요. 그래도 넣을까요?",
+                "11/18(수) 16:00~16:30 '스터디'와 30분 겹쳐요. 그래도 넣을까요?"), asked);
+    }
+
     /** 창 몸을 좋은 크기에 놓은 뒤 t.panel 좌표로 부품 자리를 돌려준다. */
     private static Rectangle boundsOf(TaskDialog t, JComponent c) {
         return SwingUtilities.convertRectangle(c.getParent(), c.getBounds(), t.panel);
