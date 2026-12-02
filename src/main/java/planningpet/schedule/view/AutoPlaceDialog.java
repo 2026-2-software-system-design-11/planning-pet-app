@@ -15,7 +15,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
@@ -65,39 +67,41 @@ public final class AutoPlaceDialog {
     final JLabel head;
     final JTable table;
     /** "놓지 못한 일" 칸. 놓지 못한 일이 없으면 null이다. */
-    final JPanel missed;
+    JPanel missed;
     private final JPanel panel = new JPanel(new BorderLayout(0, Theme.GAP));
     private final JScrollPane scroll;
-    private final Placement placement;
+    private final DefaultTableModel model;
+    /** 표와 "놓지 못한 일" 칸. */
+    private final JPanel middle = new JPanel(new BorderLayout(0, 12));
+    private final AppData data;
+    private final LocalDate weekStart;
+    private Placement placement;
+    private Set<Placement.Gone> gone = Set.of();
+    /** 표가 바뀌면 창 크기를 다시 맞춘다. 창을 만들면 그 창을 맞춘다. */
+    private Runnable refit = () -> { };
     /** 창 닫기. 창을 만들면 그 창을 닫는다. */
     Runnable close = () -> { };
 
     /**
      * 보이는 주의 첫날 weekStart와 지금 now의 자동 배치 안(06 18번)을 보인다. 이번 주인지는 지금의 앱 날짜와 설정의 한 주 시작으로 본다.
-     * 취소는 닫기만 하고, 적용은 안을 onApply에 넘긴 뒤 닫는다.
+     * 취소는 닫기만 한다. 적용은 안을 onApply에 넘겨 다시 보일 안을 받으면 그 안을 보이고, 없으면 닫는다.
      */
-    public AutoPlaceDialog(AppData data, LocalDate weekStart, LocalDateTime now, Consumer<Placement> onApply) {
-        placement = AutoPlacer.place(data.getBook(), weekStart, now);
-        boolean thisWeek = Rules.weekStart(AppDay.of(now), data.getWeekStart()).equals(weekStart);
-        head = new JLabel(head(weekStart, thisWeek, AutoPlacer.earliest(now)));
+    public AutoPlaceDialog(AppData data, LocalDate weekStart, LocalDateTime now, Function<Placement, TaskController.Applied> onApply) {
+        this.data = data;
+        this.weekStart = weekStart;
+        head = new JLabel();
         head.setFont(Theme.bold(14));
         head.setIcon(Icons.icon(Icons.Kind.CLOCK, 20, Theme.ICON));
         head.setIconTextGap(8);
         head.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.CARD_EDGE),
                 BorderFactory.createEmptyBorder(0, 0, 10, 0)));
         // D-43: 결과 표는 보기만 한다. 칸을 고치거나 열을 옮길 수 없다.
-        DefaultTableModel model = new DefaultTableModel(new Object[] {"할 일", "날짜", "시각", "걸리는 시간"}, 0) {
+        model = new DefaultTableModel(new Object[] {"할 일", "날짜", "시각", "걸리는 시간"}, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
                 return false;
             }
         };
-        for (Placement.Placed x : placement.placed()) {
-            int minutes = x.task().getDurationMinutes();
-            LocalTime end = x.start().plusMinutes(minutes);
-            model.addRow(new Object[] {x.task().getTitle(), day(x.day()),
-                    x.start() + " ~ " + (end.equals(LocalTime.MIDNIGHT) ? "24:00" : end), minutes + "분"});
-        }
         table = new JTable(model);
         table.getTableHeader().setReorderingAllowed(false);
         look(table);
@@ -107,24 +111,23 @@ public final class AutoPlaceDialog {
         scroll.setOpaque(false);
         scroll.getViewport().setOpaque(false);
         scroll.getColumnHeader().setOpaque(false);
-        scroll.setPreferredSize(new Dimension(560, HEAD_ROW + ROW * model.getRowCount()));
         apply.putClientProperty(RoundButtonUI.PRIMARY, Boolean.TRUE);
-        apply.setEnabled(!placement.placed().isEmpty());
         cancel.addActionListener(e -> close.run());
         apply.addActionListener(e -> {
-            onApply.accept(placement);
-            close.run();
+            TaskController.Applied done = onApply.apply(placement);
+            gone = done.gone();
+            if (done.next() == null) {
+                close.run();
+            } else {
+                show(done.next(), data.now());
+                refit.run();
+            }
         });
         panel.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
         Card card = new Card(new BorderLayout(0, 10));
         card.add(head, BorderLayout.NORTH);
-        JPanel middle = new JPanel(new BorderLayout(0, 12));
         middle.setOpaque(false);
         middle.add(scroll, BorderLayout.CENTER);
-        missed = placement.unplaced().isEmpty() ? null : unplaced(data, weekStart, now);
-        if (missed != null) {
-            middle.add(missed, BorderLayout.SOUTH);
-        }
         card.add(middle, BorderLayout.CENTER);
         panel.add(card, BorderLayout.CENTER);
         JPanel buttons = new JPanel(new BorderLayout());
@@ -133,6 +136,30 @@ public final class AutoPlaceDialog {
         pair.add(apply);
         buttons.add(pair, BorderLayout.EAST);
         panel.add(buttons, BorderLayout.SOUTH);
+        show(AutoPlacer.place(data.getBook(), weekStart, now), now);
+    }
+
+    /** now에 만든 안 p로 머리 글, 표, "놓지 못한 일" 칸, 적용의 흐림을 다시 놓는다. */
+    private void show(Placement p, LocalDateTime now) {
+        placement = p;
+        boolean thisWeek = Rules.weekStart(AppDay.of(now), data.getWeekStart()).equals(weekStart);
+        head.setText(head(weekStart, thisWeek, AutoPlacer.earliest(now)));
+        model.setRowCount(0);
+        for (Placement.Placed x : p.placed()) {
+            int minutes = x.task().getDurationMinutes();
+            LocalTime end = x.start().plusMinutes(minutes);
+            model.addRow(new Object[] {x.task().getTitle(), day(x.day()),
+                    x.start() + " ~ " + (end.equals(LocalTime.MIDNIGHT) ? "24:00" : end), minutes + "분"});
+        }
+        scroll.setPreferredSize(new Dimension(560, HEAD_ROW + ROW * model.getRowCount()));
+        apply.setEnabled(!p.placed().isEmpty());
+        if (missed != null) {
+            middle.remove(missed);
+        }
+        missed = p.unplaced().isEmpty() ? null : unplaced(now);
+        if (missed != null) {
+            middle.add(missed, BorderLayout.SOUTH);
+        }
     }
 
     /**
@@ -143,9 +170,11 @@ public final class AutoPlaceDialog {
         return new AutoPlaceDialog(data, weekStart, now, p -> {
             // 프로토타입과 일부러 다름(E-APD-8): 저장에 실패해 되돌린 일은 시각이 없어 내리기와 진하게 보이기를 건너뛰고 닫는다(O2, 05, 06이
             // 정하지 않음, 페르소나 투표 전 잠정).
-            if (tasks.applyPlacement(p)) {
-                shown.accept(p.placed().stream().map(Placement.Placed::task).toList());
+            TaskController.Applied done = tasks.applyPlacement(p);
+            if (done.saved()) {
+                shown.accept(p.placed().stream().map(x -> data.getBook().find(x.task().getId())).toList());
             }
+            return done;
         });
     }
 
@@ -207,7 +236,7 @@ public final class AutoPlaceDialog {
     }
 
     /** D-76: 표 아래 "놓지 못한 일" 칸. 일마다 굵은 제목과 날짜 글, 그 아래 빨간 까닭이고 맨 아래에 흐린 안내를 붙인다. */
-    private JPanel unplaced(AppData data, LocalDate weekStart, LocalDateTime now) {
+    private JPanel unplaced(LocalDateTime now) {
         JPanel box = new JPanel() {
             @Override
             protected void paintComponent(Graphics graphics) {
@@ -239,6 +268,11 @@ public final class AutoPlaceDialog {
         return box;
     }
 
+    /** 놓을 일이 없어 닫은 까닭(D-139). 글은 짧은 글 이슈에서 보인다. */
+    public Set<Placement.Gone> gone() {
+        return gone;
+    }
+
     /** 창 내용. 앱에서 여는 검사가 단추를 찾는다. */
     public JComponent content() {
         return panel;
@@ -252,12 +286,15 @@ public final class AutoPlaceDialog {
         JDialog d = AppIcon.on(new JDialog(SwingUtilities.getWindowAncestor(root), "자동 배치 결과", Dialog.ModalityType.APPLICATION_MODAL));
         d.setContentPane(panel);
         close = d::dispose;
-        d.pack();
-        GraphicsConfiguration gc = d.getGraphicsConfiguration();
-        Insets screen = Toolkit.getDefaultToolkit().getScreenInsets(gc);
-        Insets frame = d.getInsets();
-        fit(gc.getBounds().height - screen.top - screen.bottom - frame.top - frame.bottom);
-        d.pack();
+        refit = () -> {
+            d.pack();
+            GraphicsConfiguration gc = d.getGraphicsConfiguration();
+            Insets screen = Toolkit.getDefaultToolkit().getScreenInsets(gc);
+            Insets frame = d.getInsets();
+            fit(gc.getBounds().height - screen.top - screen.bottom - frame.top - frame.bottom);
+            d.pack();
+        };
+        refit.run();
         d.setLocationRelativeTo(root);
         return d;
     }

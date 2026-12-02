@@ -11,11 +11,16 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.HeadlessException;
 import java.awt.Rectangle;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import javax.swing.JComponent;
@@ -37,6 +42,7 @@ import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.Kind;
+import planningpet.schedule.model.Placement.Gone;
 import planningpet.schedule.model.Task;
 
 /** 자동 배치 결과 창. 번호는 docs/porting/auto-place-dialog.md 2절이다. 주는 11-16(월)부터이고 창은 띄우지 않는다. */
@@ -47,6 +53,7 @@ class AutoPlaceDialogTest {
     private final MemoryStore store = new MemoryStore();
     /** 데이터 변경 "알림", 실패 창 글, 놓인 블록 보이기에 넘긴 일, "닫음"을 차례로 적는다. */
     private final List<Object> calls = new ArrayList<>();
+    private AppData data;
 
     /** now에 일정 have로 연 앱의 결과 창(of, 11-16 주). */
     private AutoPlaceDialog app(String now, Task... have) {
@@ -58,9 +65,79 @@ class AutoPlaceDialogTest {
         return a;
     }
 
+    /** 시계가 at인 앱의 결과 창(11-16 주). at을 바꾸면 시계가 바뀐다. */
+    private AutoPlaceDialog moving(String[] at, Task... have) {
+        data = new AppData(new Clock() {
+            public ZoneId getZone() { return ZoneId.systemDefault(); }
+            public Clock withZone(ZoneId zone) { return this; }
+            public Instant instant() { return LocalDateTime.parse(at[0]).atZone(getZone()).toInstant(); }
+        }, List.of(have), List.of());
+        AutoPlaceDialog a = AutoPlaceDialog.of(data, d(16), data.now(), new TaskController(data, new AppController(data, store, calls::add)), calls::add);
+        a.close = () -> calls.add("닫음");
+        return a;
+    }
+
+    /** 06 T-AUTO-18: 지난 자리가 있으면 저장하지 않고 같은 창에 새 표를 보이고, 다시 적용하면 들어간다(S318). */
+    @Test
+    void tAuto18PastSlot() {
+        Task a = task("A", d(18)).minutes(60).task();
+        String[] at = {"2026-11-18T10:07"};
+        AutoPlaceDialog w = moving(at, a, task("수업", d(18)).kind(Kind.FIXED).at("09:00").minutes(120).task());
+        at[0] = "2026-11-18T13:37";
+        w.apply.doClick();
+        assertEquals(List.of(List.of(), 0, false, List.of(List.of("A", "11월 18일", "13:40 ~ 14:40", "60분")), "11월 18일 13:40부터 11월 22일" + TAIL),
+                List.of(calls, store.saves, a.timed(), rows(w), w.head.getText()));
+        w.apply.doClick();
+        assertEquals(List.of(List.of(List.of(a), "닫음"), 1, "13:40"), List.of(calls, store.saves, a.getStartTime().toString()));
+    }
+
+    /** 06 T-AUTO-19: 지나지 않은 자리면 바로 들어간다. */
+    @Test
+    void tAuto19NotPast() {
+        Task a = task("A", d(18)).minutes(60).task();
+        String[] at = {"2026-11-18T10:07"};
+        AutoPlaceDialog w = moving(at, a, task("수업", d(18)).kind(Kind.FIXED).at("09:00").minutes(120).task());
+        at[0] = "2026-11-18T10:30";
+        w.apply.doClick();
+        assertEquals(List.of(List.of(List.of(a), "닫음"), "11:00"), List.of(calls, a.getStartTime().toString()));
+    }
+
+    /** 06 T-AUTO-20: 날이 바뀌어 놓을 일이 없으면 저장 없이 닫고 까닭은 DAY다(S343). */
+    @Test
+    void tAuto20NextDay() {
+        Task chore = task("빨래", d(18)).task();
+        String[] at = {"2026-11-18T23:20"};
+        AutoPlaceDialog w = moving(at, chore);
+        at[0] = "2026-11-19T04:01";
+        w.apply.doClick();
+        assertEquals(List.of(List.of("닫음"), 0, false, EnumSet.of(Gone.DAY)), List.of(calls, store.saves, chore.timed(), w.gone()));
+    }
+
+    /** 06 T-AUTO-21: 날이 바뀌어도 지난 자리가 없으면 그대로 들어간다(S375). */
+    @Test
+    void tAuto21NextDayNotPast() {
+        Task chore = task("빨래", d(19)).task();
+        String[] at = {"2026-11-18T23:20"};
+        AutoPlaceDialog w = moving(at, chore);
+        at[0] = "2026-11-19T04:01";
+        w.apply.doClick();
+        assertEquals(List.of(List.of(List.of(chore), "닫음"), "09:00", Set.of()), List.of(calls, chore.getStartTime().toString(), w.gone()));
+    }
+
+    /** 06 T-AUTO-22: 새 안에 놓지 못한 일만 있으면 빈 표, "놓지 못한 일", 흐린 적용으로 남고 까닭은 없다. 창을 다시 보면 칸이 하나다. */
+    @Test
+    void tAuto22OnlyUnplaced() {
+        String[] at = {"2026-11-18T23:20"};
+        AutoPlaceDialog w = moving(at, task("빨래", d(18)).task());
+        at[0] = "2026-11-18T23:50";
+        w.apply.doClick();
+        assertEquals(List.of(List.of(), List.of(), List.of(line("빨래", "날짜 11/18(수)", "그날 빈 시간이 모자라요")), false, Set.of(), 2),
+                List.of(calls, rows(w), missed(w), w.apply.isEnabled(), w.gone(), w.missed.getParent().getComponentCount()));
+    }
+
     /** now에 일정 have가 있는 앱에서 weekStart 주의 결과 창을 만든다. */
     private static AutoPlaceDialog open(String now, LocalDate weekStart, Task... have) {
-        return new AutoPlaceDialog(Apps.data(now, have), weekStart, LocalDateTime.parse(now), p -> { });
+        return new AutoPlaceDialog(Apps.data(now, have), weekStart, LocalDateTime.parse(now), p -> new TaskController.Applied(true, null, Set.of()));
     }
 
     private static List<List<Object>> rows(AutoPlaceDialog a) {
