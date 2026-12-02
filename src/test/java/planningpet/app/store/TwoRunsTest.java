@@ -87,6 +87,19 @@ class TwoRunsTest {
     }
 
     @Test
+    void T_TWO_3_oneRewardForOneTask() throws IOException {
+        start(0, todo("가"));
+        Task held = b.task("가");
+        a.reward.complete(a.task("가"));
+        b.reward.complete(held);
+        assertEquals("10P 10 1 [가]", saved());
+        assertEquals("오늘 할 일은 다 끝냈어!", b.app.getBubble().getLine()); // 완료 말이 아니라 다시 센 말(D-106)
+        a.reward.uncomplete(a.task("가"));
+        b.reward.uncomplete(held);
+        assertEquals("0P 0 0 []", saved());
+    }
+
+    @Test
     void T_TWO_8_attendOnce() throws IOException {
         start(0);
         a.reward.attend();

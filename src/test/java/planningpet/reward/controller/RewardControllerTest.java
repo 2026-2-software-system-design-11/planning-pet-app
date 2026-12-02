@@ -2,7 +2,6 @@ package planningpet.reward.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
 import java.time.Clock;
@@ -162,10 +161,10 @@ class RewardControllerTest {
     void E_HOME_2_completeDoneTask() {
         Task t = tasks(d(16), "가", "나");
         reward.complete(t);
-        assertThrows(IllegalStateException.class, () -> reward.complete(t));
+        reward.complete(t);
         assertEquals("10P 10 2026-11-16/1", totals());
         assertEquals("잘했어! +10P", app.getBubble().getLine());
-        assertEquals("저장 1 알림 2", "저장 " + saves + " 알림 " + heard);
+        assertEquals("저장 2 알림 2", "저장 " + saves + " 알림 " + heard);
     }
 
     @Test
@@ -229,10 +228,10 @@ class RewardControllerTest {
     @Test
     void E_HOME_6_uncompleteNotDone() {
         Task t = tasks(d(16), "가", "나");
-        assertThrows(IllegalStateException.class, () -> reward.uncomplete(t));
+        reward.uncomplete(t);
         assertEquals("false 0 0 null null null", rewardOf(t));
         assertEquals("", app.getBubble().getLine());
-        assertEquals("저장 0 알림 1", "저장 " + saves + " 알림 " + heard);
+        assertEquals("저장 1 알림 1", "저장 " + saves + " 알림 " + heard);
     }
 
     @Test
