@@ -25,8 +25,9 @@ public final class PetMood {
     private final Bubble bubble;
     private final Motion motion;
     private final Map<PetKind, Integer> levels = new EnumMap<>(PetKind.class);
-    /** 표정이 끝나는 때 앱의 창을 모두 한 번 다시 그린다. */
-    private final Timer wake = new Timer(0, e -> List.of(Window.getWindows()).forEach(Window::repaint));
+    /** 걱정과 입이 끝나는 때 앱의 창을 모두 한 번 다시 그린다. 따로 건다. */
+    final Timer worryEnd = redraw();
+    final Timer talkEnd = redraw();
     private PetKind leveled;
     private int leveledLines;
     private String leveledLine;
@@ -87,13 +88,26 @@ public final class PetMood {
             line = bubble.getLine() == null ? "" : bubble.getLine();
             lineAt = motion.now();
         }
-        double left = Math.max(PetFace.WORRY_SECONDS - since(briefAt), PetFace.talkSeconds(line) - since(lineAt));
-        if (left > 0) { // 움직임 줄이기에는 숨쉬기 다시 그리기가 없어 끝나는 때에 한 번 다시 그린다.
-            wake.stop();
-            wake.setInitialDelay((int) Math.ceil(left * 1000) + 20);
-            wake.setRepeats(false);
-            wake.start();
+        // 움직임 줄이기에는 숨쉬기 다시 그리기가 없어 걱정(걱정할 일이 있을 때만)과 입이 끝나는 때에 따로 한 번씩 다시 그린다.
+        if (PetFace.worry(since(briefAt), data.getBook().getTasks(), data.today())) {
+            later(worryEnd, PetFace.WORRY_SECONDS - since(briefAt));
         }
+        if (since(lineAt) < PetFace.talkSeconds(line)) {
+            later(talkEnd, PetFace.talkSeconds(line) - since(lineAt));
+        }
+    }
+
+    private static Timer redraw() {
+        Timer t = new Timer(0, e -> List.of(Window.getWindows()).forEach(Window::repaint));
+        t.setRepeats(false);
+        return t;
+    }
+
+    /** timer를 left초와 20ms 뒤에 한 번 울린다. */
+    private static void later(Timer timer, double left) {
+        timer.stop();
+        timer.setInitialDelay((int) Math.round(left * 1000) + 20);
+        timer.start();
     }
 
     /** at부터 지난 초. 없었으면 무한대다. */

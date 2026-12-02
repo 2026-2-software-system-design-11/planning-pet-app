@@ -64,4 +64,17 @@ class PetMoodTest {
         assertNull(m.pick(PetKind.CAT, false));
         assertFalse(PetMood.talk());
     }
+
+    /** 움직임 줄이기: 걱정할 일이 없으면 걱정 끝 다시 그리기는 없고, 입 끝 다시 그리기는 말 길이(1.12초) 뒤다. */
+    @Test
+    void reducedRedrawsWhenTalkEnds() {
+        AppData data = Apps.data("2026-11-18T12:00");
+        PetMood m = new PetMood(data, bubble, new Motion(() -> now[0], true));
+        data.setLastOpenDay(d(18));
+        bubble.say("오늘 할 일 1개 남았어.");
+        data.changed();
+        assertFalse(m.worryEnd.isRunning());
+        assertEquals(1140, m.talkEnd.getInitialDelay());
+        assertTrue(m.talkEnd.isRunning());
+    }
 }
