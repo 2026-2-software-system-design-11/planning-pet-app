@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -19,9 +20,11 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -400,6 +403,81 @@ class SqliteDataStoreTest {
             held.createStatement().execute("COMMIT");
             return b.get();
         }
+    }
+
+    /** 저장이 끝나자마자 다른 실행이 잠금을 잡아도, 실패라고 알리면 파일은 옛 값이고 아니면 새 값이다. */
+    @Test
+    void E_STORE_21_lockTakenRightAfterCommit() throws Exception {
+        store().save(Filled.data(CLOCK));
+        SqliteDataStore b = store();
+        b.waitMillis = 100;
+        AppData data = b.load().data();
+        for (int i = 0; i < 15; i++) {
+            int n = i;
+            AtomicBoolean taken = new AtomicBoolean();
+            List<CompletableFuture<Void>> others = new ArrayList<>();
+            try {
+                b.change(data, () -> {
+                    data.setPoints(n);
+                    for (int k = 0; k < 3; k++) {
+                        others.add(CompletableFuture.runAsync(() -> assertDoesNotThrow(() -> takeLock(taken, 150))));
+                    }
+                });
+                assertEquals(n, data.getPoints());
+            } catch (IOException e) {
+                assertNotEquals(n, data.getPoints());
+            }
+            assertEquals(data.getPoints(), Integer.parseInt(value("SELECT points FROM app")));
+            CompletableFuture.allOf(others.toArray(new CompletableFuture<?>[0])).get();
+        }
+    }
+
+    /** 하나가 잡을 때까지 쓰기 잠금을 노리고, 잡으면 millis 동안 쥔다. */
+    private void takeLock(AtomicBoolean taken, int millis) throws Exception {
+        try (Connection db = DriverManager.getConnection("jdbc:sqlite:" + file())) {
+            db.createStatement().execute("PRAGMA busy_timeout = 0");
+            while (!taken.get()) {
+                try {
+                    db.createStatement().execute("BEGIN IMMEDIATE");
+                } catch (SQLException e) {
+                    continue;
+                }
+                taken.set(true);
+                Thread.sleep(millis);
+            }
+        }
+    }
+
+    /** 커밋하지 못하면(다른 연결이 읽는 중) 변경 전 값이고, 다시 저장할 수 있다. */
+    @Test
+    void E_STORE_22_commitFails() throws Exception {
+        store().save(Filled.data(CLOCK));
+        SqliteDataStore b = store();
+        b.waitMillis = 50;
+        AppData data = b.load().data();
+        List<Object> before = Filled.values(data);
+        try (Connection held = DriverManager.getConnection("jdbc:sqlite:" + file())) {
+            held.createStatement().execute("BEGIN");
+            held.createStatement().executeQuery("SELECT points FROM app").next();
+            assertThrows(IOException.class, () -> b.change(data, () -> data.setPoints(1)));
+        }
+        assertEquals(before, Filled.values(data));
+        assertEquals(before, Filled.values(reload()));
+        b.change(data, () -> data.setPoints(2));
+        assertEquals(2, reload().getPoints());
+    }
+
+    /** 옮긴 뒤 읽지 못하면 옮기지 않은 것이다. 파일은 옮기기 전 그대로다. */
+    @Test
+    void E_STORE_23_unreadableAfterUpgrade() throws Exception {
+        byte[] v1 = v1File();
+        List<Schema.Step> unreadable = List.of(db -> {
+            Schema.STEPS.get(0).apply(db);
+            db.createStatement().execute("DROP TABLE sample");
+        });
+        assertEquals(LoadResult.unreadable(LoadResult.Reason.UPGRADE_FAILED),
+                new SqliteDataStore(folder, CLOCK, unreadable).load());
+        assertArrayEquals(v1, Files.readAllBytes(file()));
     }
 
     /** day부터 due까지 하는 할 일. due가 null이면 그날 할 일이다. */

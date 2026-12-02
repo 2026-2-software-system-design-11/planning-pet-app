@@ -95,9 +95,10 @@ public final class SqliteDataStore implements DataStore {
                     Files.write(copy, db.unwrap(SQLiteConnection.class).serialize("main"));
                 }
                 Schema.upgrade(db, version, steps);
-                db.commit();
             }
-            return read(db);
+            LoadResult result = read(db); // 읽지 못하면 옮긴 것도 되돌린다.
+            commit(db);
+            return result;
         } catch (IOException | SQLException | RuntimeException e) {
             return LoadResult.unreadable(Reason.UPGRADE_FAILED);
         }
@@ -133,7 +134,7 @@ public final class SqliteDataStore implements DataStore {
             try {
                 edit.run();
                 int n = Rows.write(db, file == null ? Map.of() : Rows.of(file), Rows.of(data));
-                db.commit();
+                commit(db);
                 written = n;
                 committed = true;
             } finally {
@@ -157,6 +158,11 @@ public final class SqliteDataStore implements DataStore {
         } catch (RuntimeException e) {
             throw new IOException(e);
         }
+    }
+
+    /** 커밋만 한다. 이 드라이버의 commit()은 이어서 쓰기 잠금을 다시 잡아, 그것을 못 잡으면 저장했는데 실패로 알린다. */
+    private static void commit(Connection db) throws SQLException {
+        db.setAutoCommit(true);
     }
 
     int written() {
