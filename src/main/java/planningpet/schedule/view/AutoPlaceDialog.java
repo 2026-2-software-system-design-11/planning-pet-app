@@ -16,6 +16,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
@@ -79,9 +80,9 @@ public final class AutoPlaceDialog {
 
     /**
      * 보이는 주의 첫날 weekStart와 지금 now의 자동 배치 안(06 18번)을 보인다. 이번 주인지는 지금의 앱 날짜와 설정의 한 주 시작으로 본다.
-     * 취소는 닫기만 하고, 적용은 안을 onApply에 넘긴 뒤 닫는다.
+     * 취소는 닫기만 한다. 적용은 안을 onApply에 넘겨 다시 보일 안을 받으면 그 안을 보이고, null이면 닫는다.
      */
-    public AutoPlaceDialog(AppData data, LocalDate weekStart, LocalDateTime now, Consumer<Placement> onApply) {
+    public AutoPlaceDialog(AppData data, LocalDate weekStart, LocalDateTime now, UnaryOperator<Placement> onApply) {
         this.data = data;
         this.weekStart = weekStart;
         head = new JLabel();
@@ -109,8 +110,12 @@ public final class AutoPlaceDialog {
         apply.putClientProperty(RoundButtonUI.PRIMARY, Boolean.TRUE);
         cancel.addActionListener(e -> close.run());
         apply.addActionListener(e -> {
-            onApply.accept(placement);
-            close.run();
+            Placement next = onApply.apply(placement);
+            if (next == null) {
+                close.run();
+            } else {
+                show(next, data.now());
+            }
         });
         panel.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
         Card card = new Card(new BorderLayout(0, 10));
@@ -159,9 +164,11 @@ public final class AutoPlaceDialog {
         return new AutoPlaceDialog(data, weekStart, now, p -> {
             // 프로토타입과 일부러 다름(E-APD-8): 저장에 실패해 되돌린 일은 시각이 없어 내리기와 진하게 보이기를 건너뛰고 닫는다(O2, 05, 06이
             // 정하지 않음, 페르소나 투표 전 잠정).
-            if (tasks.applyPlacement(p)) {
-                shown.accept(p.placed().stream().map(Placement.Placed::task).toList());
+            TaskController.Applied done = tasks.applyPlacement(p);
+            if (done.saved()) {
+                shown.accept(p.placed().stream().map(x -> data.getBook().find(x.task().getId())).toList());
             }
+            return done.next();
         });
     }
 

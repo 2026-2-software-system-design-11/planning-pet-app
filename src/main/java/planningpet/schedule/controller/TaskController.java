@@ -1,6 +1,7 @@
 package planningpet.schedule.controller;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,6 +15,7 @@ import planningpet.app.model.AppData;
 import planningpet.app.model.Examples;
 import planningpet.pet.model.PetTalk;
 import planningpet.pet.model.Situation;
+import planningpet.schedule.model.AutoPlacer;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Overlap;
@@ -263,10 +265,31 @@ public final class TaskController {
 
     /**
      * UC-11, 06 18번 적용(seq-uc11). 놓은 일마다 날짜를 놓은 날로 옮기고 시작 시각을 넣는다. 걸리는 시간, 기간 첫날, 마감은 그대로다(D-65).
-     * 놓지 못한 일은 바꾸지 않는다. change 하나로 저장한다. 저장했으면 참이고, 저장에 실패해 되돌렸으면 거짓이다(O2). 펫은 말하지 않는다.
+     * 놓지 못한 일은 바꾸지 않는다. change 하나로 저장한다. 최신 값으로 놓을 수 없는 줄이 있으면 아무것도 바꾸지 않고 다시 계산한 안을
+     * 돌려준다(D-139). 저장에 실패해 되돌렸으면 안도 없다(O2). 펫은 말하지 않는다.
      */
-    public boolean applyPlacement(Placement p) {
-        return app.change(AUTO_PLACE, () -> p.placed().forEach(x -> data.getBook().placeAt(x.task(), x.day(),
-                x.start().getHour() * 60 + x.start().getMinute(), EditScope.ONLY_THIS)));
+    public Applied applyPlacement(Placement p) {
+        app.refresh();
+        TaskBook book = data.getBook();
+        boolean[] fits = {AutoPlacer.fits(p, book, data.now())};
+        if (fits[0]) {
+            boolean saved = app.change(AUTO_PLACE, () -> {
+                fits[0] = AutoPlacer.fits(p, book, data.now());
+                if (fits[0]) {
+                    p.placed().forEach(x -> book.placeAt(book.find(x.task().getId()), x.day(),
+                            x.start().getHour() * 60 + x.start().getMinute(), EditScope.ONLY_THIS));
+                }
+            });
+            if (!saved || fits[0]) {
+                return new Applied(saved, null);
+            }
+        }
+        LocalDateTime now = data.now();
+        Placement next = AutoPlacer.place(book, p.weekStart(), now);
+        return new Applied(false, next.count() > 0 ? next : null);
+    }
+
+    /** 적용의 결과: 저장했는가, 같은 창에 다시 보일 안(없으면 null). */
+    public record Applied(boolean saved, Placement next) {
     }
 }
