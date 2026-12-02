@@ -228,7 +228,7 @@ final class CharacterScreen extends JPanel {
         apply.setIcon(Icons.icon(Icons.Kind.PAW, 20, Color.WHITE));
         apply.setIconTextGap(8);
         apply.setBorder(BorderFactory.createEmptyBorder(10, 60, 12, 60));
-        apply.addActionListener(e -> pets.applyWear(data.activePet().getKind(), new EnumMap<>(draft)));
+        apply.addActionListener(e -> pets.applyWear(data.activePet().getKind(), data.activePet().getWear(), new EnumMap<>(draft)));
         JPanel applyRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
         applyRow.add(apply);
         JPanel lower = new JPanel(new BorderLayout(0, 10));
@@ -321,7 +321,7 @@ final class CharacterScreen extends JPanel {
         }
         int answer = ask.applyAsInt(LEAVE, leavePane());
         if (answer == 0) {
-            pets.applyWear(p.getKind(), new EnumMap<>(draft));
+            pets.applyWear(p.getKind(), p.getWear(), new EnumMap<>(draft));
             return draft.equals(data.activePet().getWear());
         }
         if (answer == 1) {
