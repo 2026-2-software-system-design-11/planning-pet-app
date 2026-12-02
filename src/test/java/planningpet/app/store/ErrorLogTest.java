@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 
 /** 07 오류 기록(D-128). 번호는 docs/porting/store.md 2절. */
@@ -71,6 +72,25 @@ class ErrorLogTest {
         a.setStackTrace(deep);
         log("2026-11-16T10:00").record(a);
         assertTrue(text().lines().count() <= 2 + 6 * 21 + 1);
+    }
+
+    /** 기록하다 예외나 Error가 나도 뒤의 화면이 알림을 받는다. */
+    @Test
+    void E_LOG_6_errorWhileRecordingIsIgnored() {
+        AppData data = new AppData(Apps.clock("2026-11-16T10:00"));
+        data.onError(log("2026-11-16T10:00")::record);
+        data.onChange(() -> {
+            throw new IllegalStateException() {
+                @Override
+                public synchronized Throwable getCause() {
+                    throw new AssertionError();
+                }
+            };
+        });
+        int[] heard = {0};
+        data.onChange(() -> heard[0]++);
+        data.changed();
+        assertEquals(1, heard[0]);
     }
 
     @Test

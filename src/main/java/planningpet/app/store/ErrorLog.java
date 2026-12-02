@@ -30,7 +30,7 @@ public final class ErrorLog {
         this.version = version;
     }
 
-    /** 파일을 읽거나 쓰지 못하면 적지 않는다. 앱은 계속 돈다. */
+    /** 파일을 읽거나 쓰지 못하거나 기록하다 오류가 나면 적지 않는다. 앱은 계속 돈다. */
     public void record(Throwable error) {
         try {
             String old = Files.exists(file) && Files.size(file) <= LIMIT
@@ -44,7 +44,7 @@ public final class ErrorLog {
                 all = all.substring(old.length());
             }
             Files.writeString(file, all);
-        } catch (IOException | RuntimeException e) {
+        } catch (IOException | RuntimeException | Error e) {
             // 기록하지 못했다. 알릴 곳도 남길 곳도 없어 넘어간다(D-128).
         }
     }
