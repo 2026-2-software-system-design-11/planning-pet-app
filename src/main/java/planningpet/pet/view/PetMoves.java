@@ -29,9 +29,22 @@ final class PetMoves {
      * collar가 거짓이면 그려진 기본 목걸이를 숨긴다.
      */
     static PetRigPaint.Look look(PetRig rig, Pose pose, double t, boolean collar) {
-        PetRig.Face face = rig.faces.get(pose == Pose.SLEEP || pose == Pose.STRETCH ? "sleep" : "happy_default");
-        Map<String, PetRig.Move> moves = new HashMap<>(face.moves());
-        Map<String, String> variants = new HashMap<>(face.variants());
+        return look(rig, pose, null, false, t, collar);
+    }
+
+    /**
+     * 상황 표정 face(06 35번, D-127)를 얹은 장면. null이면 자세의 얼굴이다. 상황 표정이 있으면 자세가 바꾸던 눈과 입, 눈 깜빡임은
+     * 쉬고 자세의 움직임은 그대로다. talk이면 입만 talk_o다.
+     */
+    static PetRigPaint.Look look(PetRig rig, Pose pose, String face, boolean talk, double t, boolean collar) {
+        boolean own = face == null;
+        PetRig.Face f = rig.faces.get(own ? pose == Pose.SLEEP || pose == Pose.STRETCH ? "sleep" : "happy_default" : face);
+        Map<String, PetRig.Move> moves = new HashMap<>(f.moves());
+        Map<String, String> variants = new HashMap<>(f.variants());
+        Map<String, String> posed = own ? variants : new HashMap<>(); // 상황 표정이면 자세의 눈과 입은 버린다
+        if (talk) {
+            variants.put("mouth", "talk_o");
+        }
         List<PetRigPaint.Layer> layers = new ArrayList<>();
         if (pose == Pose.SLEEP) {
             breathe(rig, moves, 1 + 0.035 * swing(t, 3.6));
@@ -53,20 +66,20 @@ final class PetMoves {
         }
         if (pose == Pose.STRETCH) {
             add(moves, "head_base", new PetRig.Move(0, 1, 1, 0, -6 * stretch));
-            variants.put("mouth", "talk_o");
+            posed.put("mouth", "talk_o");
             add(moves, "mouth_talk_o", new PetRig.Move(0, 1 + 0.6 * stretch, 1 + 0.6 * stretch, 0, 0));
         } else if (mod(t, 4) >= 3.85) {
-            variants.put("eye_l", "closed");
-            variants.put("eye_r", "closed");
+            posed.put("eye_l", "closed");
+            posed.put("eye_r", "closed");
         }
         if (pose == Pose.EAT) {
             add(moves, "head_base", new PetRig.Move(0, 1, 1, 0, 18 + 4 * swing(t, 0.7)));
-            variants.put("mouth", mod(t, 0.7) < 0.35 ? "smile_closed" : "talk_o");
+            posed.put("mouth", talk ? "talk_o" : mod(t, 0.7) < 0.35 ? "smile_closed" : "talk_o");
             layers.add(new PetRigPaint.Layer(35, null, g -> bowl(g, bowlBox(rig))));
         } else if (pose == Pose.SING) {
             double lift = swing(t, 0.8);
             add(moves, "paw_r", new PetRig.Move(-8 * lift, 1, 1, 0, -5 * lift));
-            variants.put("mouth", mod(t, 0.5) < 0.25 ? "happy_open" : "talk_o");
+            posed.put("mouth", talk ? "talk_o" : mod(t, 0.5) < 0.25 ? "happy_open" : "talk_o");
             layers.add(new PetRigPaint.Layer(100, "head_base", g -> notes(g, rig.byId.get("head_base"), t)));
         }
         return new PetRigPaint.Look(moves, variants, collar, layers);
