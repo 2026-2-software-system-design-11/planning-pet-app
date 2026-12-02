@@ -77,6 +77,12 @@ class PetMoodTest {
         data.pet(PetKind.CAT).setExp(240); // 레벨 4, 단계 2
         data.changed();
         assertEquals(Motion.FRAME, clock.delay(), "반짝임은 지나가는 움직임 틱");
+        now[0] = 1_199_000_000L;
+        clock.tick();
+        assertEquals(Motion.FRAME, clock.delay(), "돌아오기까지 1.2초 동안 16ms 틱");
+        now[0] = 1_200_000_000L;
+        clock.tick();
+        assertEquals(0, clock.delay(), "1.2초에 끝나 틱이 선다(숨쉬기 칸이 없는 시계)");
         now[0] = 500_000_000L;
         assertEquals(0.5, PetMood.flash(PetKind.CAT), 1e-9);
         assertEquals(1, PetMood.flashFrom());

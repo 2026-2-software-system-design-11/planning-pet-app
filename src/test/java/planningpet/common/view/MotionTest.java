@@ -115,13 +115,13 @@ class MotionTest {
     void tFace15RushRepaintsEveryFrame() {
         int[] drawn = looped(new boolean[] {true});
         int[] hidden = looped(new boolean[] {false});
-        m.rush(Motion.STAGE_FLASH);
+        m.rush(Motion.STAGE_FLASH + Motion.STAGE_SETTLE);
         assertEquals(Motion.FRAME, m.delay());
         at(16);
         at(32);
         assertEquals(3, drawn[0]);
         assertEquals(0, hidden[0]);
-        at(Motion.STAGE_FLASH);
+        at(Motion.STAGE_FLASH + Motion.STAGE_SETTLE);
         assertEquals(Motion.AMBIENT, m.delay());
     }
 
