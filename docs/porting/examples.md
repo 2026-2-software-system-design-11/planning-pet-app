@@ -98,6 +98,7 @@ C5는 화면 하나가 아니라 고르기 창, 홈, 설정에 걸친 편의 기
 - **확인은 07대로 `Predicate<String>`으로 받는다.** 06 31번 제목은 `clearSamples()`이지만 07 class-schedule-rules는 `clearSamples(confirm : Predicate<String>) : int`이고 07 본문 "controller는 창을 모른다"가 `confirm`을 view가 넘긴 함수로 적었다. 물음 글(고친 예시 꼬리 포함)은 controller가 만들고, 창은 그 글을 받아 참 거짓만 돌려준다. 프로토타입은 controller의 `chooser`가 창을 띄웠다.
 - **남은 예시와 고친 예시는 C5b의 `Examples.samples`, `edited`로 센다.** 홈 띠와 설정의 수와 같은 셈이다.
 - **예시는 하나씩 `TaskBook.delete(task, ONLY_THIS)`로 지운다.** 프로토타입 `delete(t, false)`와 같다. 요일 반복 수업은 사본마다 목록에 들어 있어 하나씩 지워도 모두 지워지고, 고친 사본은 남는다. 보상을 받은 예시는 `delete`가 `deletedRewarded`에 남겨 보상 기록이 그대로다(D-19).
+- **지울 예시는 변경 안에서 최신 값으로 다시 고른다(#785, 06 22번).** 물음의 수는 묻기 전 값이라 지운 수와 다를 수 있다. 앱이 둘인 줄은 [store.md](store.md) E-TWO-10이다.
 - **`sampleIds`와 `sampleLooks`는 `setSamples`로 모두 비운다.** 고친 예시도 그 뒤로는 예시가 아니다(프로토타입 그대로, plan-c 4-2 Q9).
 - **펫 말은 `app.say(SAMPLES_CLEARED, null)`이다.** 프로토타입 `store.say`가 새 말이라 같은 꼴로 옮겼다. 홈에서 누르든 설정에서 누르든 같다. 새 말이라 그 `change`의 다시 세기(D-106)가 이 말을 덮지 않는다. 다음에 목록이 바뀌면 그날 수 말로 바뀐다.
 - **저장에 실패하면 0이다.** S4 O1이 (a)(`change`가 저장했으면 참)로 정해져 plan-c 4-1 Q4대로다. 일정, `sampleIds`, 말풍선이 되돌아가고 저장 실패 창이 뜬다.
