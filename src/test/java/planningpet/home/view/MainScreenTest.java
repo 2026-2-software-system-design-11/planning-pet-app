@@ -579,11 +579,13 @@ class MainScreenTest {
         assertTrue(rows(m.rows).endsWith("끝낸 일 1개 / [x] 보고서"), rows(m.rows));
     }
 
-    /** "마감 임박"에서 날을 옮기고 체크한 줄도 "전체"로 돌아가면 그날 목록의 체크하기 전 자리에 머문다. 지워진 일은 다시 그릴 때 빠진다. */
+    /** "전체"로 다른 날을 보다 "마감 임박"에서 오늘로 옮겨 체크한 줄도 "전체"로 돌아가면 그날 목록의 체크하기 전 자리에 머문다. 지워진 일은 다시 그릴 때 빠진다. */
     @Test
     void tList13BackToAllAndDeleted() {
         MainScreen m = dueScreen();
+        filter(m, "전체");
         m.showDay(LocalDate.of(2026, 11, 21));
+        filter(m, "마감 임박");
         m.showDay(LocalDate.of(2026, 11, 14));
         check(m, "과제");
         filter(m, "전체");
