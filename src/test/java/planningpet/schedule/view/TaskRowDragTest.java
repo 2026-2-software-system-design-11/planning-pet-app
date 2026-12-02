@@ -296,6 +296,30 @@ class TaskRowDragTest {
         });
     }
 
+    /** 다시 그려진 목록에 줄이 남아도, 되돌리기가 있는 글이거나 물음에서 취소해 글이 없으면 상자가 돌아가지 않는다(S344, O7). */
+    @Test
+    void eDrag11NoReturnWithUndoOrNoText() throws Exception {
+        edt(() -> {
+            List<Object> seen = new ArrayList<>();
+            for (String text : new String[] {"놓았어요", null}) {
+                for (int day : new int[] {19, 16}) {
+                    if (text == null || day == 19) {
+                        open("2026-11-17T10:00", task("과제", d(18)).task());
+                        screen.onPlace = (t, to, minute) -> {
+                            screen.refresh();
+                            return text;
+                        };
+                        JComponent held = title(0);
+                        drag(held, at(day));
+                        move(held, MOUSE_RELEASED, at(day));
+                        seen.add((screen.table.note.isVisible() && screen.table.note.undo.isVisible()) + " " + returning());
+                    }
+                }
+            }
+            assertEquals(List.of("true 0", "false 0", "false 0"), seen);
+        });
+    }
+
     @Test
     void tEdit21PastDueNotDraggable() throws Exception {
         edt(() -> {
