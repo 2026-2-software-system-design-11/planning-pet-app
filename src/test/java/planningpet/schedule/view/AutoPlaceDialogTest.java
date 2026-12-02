@@ -128,6 +128,7 @@ class AutoPlaceDialogTest {
     void tAuto28HoldsAfterNewTable() {
         long[][] t = {null};
         AutoPlaceDialog w = changed(t);
+        assertEquals(List.of(true, 1000), List.of(w.hold.isRunning(), w.hold.getInitialDelay()));
         List<List<Object>> rows = rows(w);
         assertEquals(List.of("14:00 ~ 15:00", "15:00 ~ 16:00"), rows.stream().map(r -> r.get(2)).toList());
         List<Object> seen = new ArrayList<>();
