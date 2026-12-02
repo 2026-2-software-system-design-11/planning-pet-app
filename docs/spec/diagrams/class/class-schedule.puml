@@ -47,6 +47,8 @@ package planningpet.schedule.model {
     - editing : boolean
     - timeOnly : boolean
     + validate() : List<FieldError>
+    {static} + of(task : Task, today : LocalDate) : TaskDraft
+    + onto(opened : TaskDraft, latest : TaskDraft) : TaskDraft
   }
   class Overlap <<record>> {
     - other : Task
@@ -62,6 +64,7 @@ package planningpet.schedule.model {
     - unplace : Runnable
     + add(draft : TaskDraft) : List<Task>
     + overlap(draft : TaskDraft, self : Task) : Overlap
+    + save(task : Task, opened : TaskDraft, draft : TaskDraft, scope : EditScope) : void
     + update(task : Task, draft : TaskDraft, scope : EditScope) : void
     + clearTime(task : Task, scope : EditScope) : void
     + placeAt(task : Task, day : LocalDate, start : int, scope : EditScope) : void
