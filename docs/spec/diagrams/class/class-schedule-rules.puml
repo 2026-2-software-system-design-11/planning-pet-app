@@ -16,7 +16,7 @@ package planningpet.schedule.controller {
     + savedDay(task : Task, opened : TaskDraft, draft : TaskDraft) : LocalDate
     + clearTime(task : Task, scope : EditScope) : boolean
     + placeAt(task : Task, day : LocalDate, minute : int, ask : Predicate<Overlap>, chooseScope : Supplier<EditScope>) : String
-    + undoPlace() : void
+    + undoPlace() : String
     + delete(task : Task, scope : DeleteScope) : void
     + applyPlacement(p : Placement) : boolean
     + clearSamples(confirm : Predicate<String>) : int
