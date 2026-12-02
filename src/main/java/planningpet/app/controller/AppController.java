@@ -55,6 +55,17 @@ public final class AppController {
     public void setHomeDay(Supplier<LocalDate> homeDay) { this.homeDay = homeDay; }
     public void setQuit(Runnable quit) { this.quit = quit; }
 
+    /** 저장하기 전의 물음을 최신 값으로 한다(06 3번, D-131). 달라졌으면 말풍선의 수를 다시 세고 데이터 변경 알림을 보낸다. */
+    public void refresh() {
+        LocalDate day = bubble.getRecountDay() != null ? bubble.getRecountDay() : homeDay.get();
+        String list = talk.listKey(day);
+        saidAtHome = false;
+        if (store.refresh(data)) {
+            recount(bubble.getNewLines(), day, list);
+            data.changed();
+        }
+    }
+
     /**
      * 06 22번. 저장소의 change로 최신 값 위에 edit를 적용해 저장한다(D-130). 저장에 실패하면 저장소가 값을 되돌리고 errors에 창 내용을
      * 넘긴다. edit가 예외를 던지면 저장하지 않고 그 예외를 다시 던진다(docs/porting/store.md). 되돌릴 때는 말풍선도 되돌린다. 어느 길이든

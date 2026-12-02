@@ -287,6 +287,24 @@ class TwoRunsTest {
         assertEquals(PetKind.CAT, saved.getActiveKind());
     }
 
+    /** 새로 읽으면 다른 앱의 일이 보이고 말풍선의 수를 다시 센다. 달라진 것이 없거나 쓰기 잠금이 걸려 있어도 그대로다. */
+    @Test
+    void E_TWO_7_refresh() throws Exception {
+        start(0, todo("가"));
+        b.app.onWindowShown();
+        int[] heard = {0};
+        b.data.onChange(() -> heard[0]++);
+        b.app.refresh();
+        assertEquals(0, heard[0]);
+        a.tasks.add(task("나", d(16)).draft(), o -> true);
+        try (Connection held = DriverManager.getConnection("jdbc:sqlite:" + folder.resolve(SqliteDataStore.FILE))) {
+            held.createStatement().execute("BEGIN IMMEDIATE");
+            b.app.refresh();
+        }
+        assertEquals(List.of(1, 2, "오늘 할 일 2개 남았어."),
+                List.of(heard[0], b.data.getBook().getTasks().size(), b.app.getBubble().getLine()));
+    }
+
     @Test
     void T_TWO_8_attendOnce() throws IOException {
         start(0);
