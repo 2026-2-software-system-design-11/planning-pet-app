@@ -7,6 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import planningpet.app.model.AppData;
@@ -75,11 +78,27 @@ class PetMoodTest {
         now[0] = 500_000_000L;
         assertEquals(0.5, PetMood.flash(PetKind.CAT), 1e-9);
         assertEquals(1, PetMood.flashFrom());
+        assertTrue(top(data, 0.5) < top(data, 1.5) - 3, "커진 옛 그림");
         now[0] = 1_000_000_000L;
         assertEquals(-1, PetMood.flash(PetKind.CAT));
         PetMood.use(new PetMood(data, bubble, new Motion(() -> now[0], true)));
         data.pet(PetKind.CAT).setExp(750); // 레벨 7, 단계 3
         data.changed();
         assertEquals(-1, PetMood.flash(PetKind.CAT));
+    }
+
+    /** 시계를 sec초로 두고 1단계 높이로 그린 펫의 진한 외곽선 위 끝. 1.5초에는 반짝임이 끝나 새 단계를 1단계 배율로 그린다. */
+    private int top(AppData data, double sec) {
+        now[0] = (long) (sec * 1e9);
+        BufferedImage im = new BufferedImage(300, 300, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = im.createGraphics();
+        PetFlash.draw(g, data.activePet(), 0, 150, 280, 200, s -> s == 1 ? 1 : PetRigArt.sitScale(PetKind.CAT, s, 0.57));
+        g.dispose();
+        return IntStream.range(0, 300 * 300).filter(i -> dark(im.getRGB(i % 300, i / 300))).findFirst().orElse(0) / 300;
+    }
+
+    /** 리그 외곽선처럼 진한 칠(빛과 별은 아니다). */
+    private static boolean dark(int argb) {
+        return (argb >>> 24) >= 128 && (argb >> 16 & 255) < 140 && (argb >> 8 & 255) < 100;
     }
 }
