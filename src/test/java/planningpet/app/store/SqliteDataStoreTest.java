@@ -3,8 +3,10 @@ package planningpet.app.store;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -277,6 +279,73 @@ class SqliteDataStoreTest {
         b.change(second, () -> second.getBook().update(second.getBook().getTasks().get(0),
                 period(data.today(), data.today().plusDays(7)), EditScope.ONLY_THIS));
         assertEquals(Filled.values(second.getBook().getTasks().get(0)), Filled.values(reload().getBook().getTasks().get(0)));
+    }
+
+    /** 다른 실행이 저장한 값이 들어온 위에 바꾸고, 잡아 둔 일정과 펫은 그대로 목록의 것이다. */
+    @Test
+    void T_STORE_8_changeOnTopOfOtherRun() throws IOException {
+        store().save(Filled.data(CLOCK));
+        SqliteDataStore b = store();
+        AppData second = b.load().data();
+        Task task = second.getBook().getTasks().get(0);
+        PetState cat = second.pet(PetKind.CAT);
+        SqliteDataStore a = store();
+        AppData first = a.load().data();
+        a.change(first, () -> {
+            first.setPoints(first.getPoints() + 10);
+            first.pet(PetKind.CAT).setExp(130);
+            first.getBook().clearTime(first.getBook().getTasks().get(0), EditScope.ONLY_THIS);
+        });
+        b.change(second, () -> {
+            assertEquals(-10, second.getPoints());
+            second.setPoints(second.getPoints() + 10);
+            add(second, "B", "");
+        });
+        assertEquals(0, second.getPoints());
+        assertEquals(List.of("E사 지원서", "알바", "B"), second.getBook().getTasks().stream().map(Task::getTitle).toList());
+        assertSame(task, second.getBook().getTasks().get(0));
+        assertSame(cat, second.pet(PetKind.CAT));
+        assertFalse(task.timed());
+        assertEquals(130, cat.getExp());
+        assertEquals(Filled.values(second), Filled.values(reload()));
+    }
+
+    /** 쓰기 잠금을 못 잡으면 edit를 부르지 않는다. edit가 예외를 던지면 다른 실행의 값만 남는다. */
+    @Test
+    void T_STORE_9_lockedFile() throws Exception {
+        store().save(Filled.data(CLOCK));
+        SqliteDataStore b = store();
+        b.waitMillis = 50;
+        AppData data = b.load().data();
+        List<Object> before = Filled.values(data);
+        try (Connection held = DriverManager.getConnection("jdbc:sqlite:" + file())) {
+            held.createStatement().execute("BEGIN IMMEDIATE");
+            held.createStatement().execute("UPDATE app SET points = 7");
+            assertThrows(IOException.class, () -> b.change(data, () -> fail("잠금을 못 잡았는데 바꿨다")));
+            assertEquals(before, Filled.values(data));
+            held.createStatement().execute("COMMIT");
+        }
+        assertThrows(IllegalStateException.class, () -> b.change(data, () -> {
+            data.setPoints(50);
+            throw new IllegalStateException("변경 오류");
+        }));
+        assertEquals(7, data.getPoints());
+        b.change(data, () -> data.setPoints(data.getPoints() + 1));
+        assertEquals(8, reload().getPoints());
+    }
+
+    /** 켠 동안 파일이 없어지면 가진 값을 모두 쓰고, 파일의 형식 번호가 달라지면 쓰지 않는다. */
+    @Test
+    void E_STORE_17_fileGoneOrNewer() throws Exception {
+        SqliteDataStore b = store();
+        AppData data = Filled.data(CLOCK);
+        b.save(data);
+        Files.delete(file());
+        b.change(data, () -> data.setPoints(1));
+        assertEquals(Filled.values(data), Filled.values(reload()));
+        sql("PRAGMA user_version = " + (Schema.VERSION + 1));
+        assertThrows(IOException.class, () -> b.change(data, () -> fail("새 형식의 파일을 바꿨다")));
+        assertEquals("1", value("SELECT points FROM app"));
     }
 
     /** day부터 due까지 하는 할 일. due가 null이면 그날 할 일이다. */

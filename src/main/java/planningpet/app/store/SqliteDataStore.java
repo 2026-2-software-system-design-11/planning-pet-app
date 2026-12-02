@@ -28,6 +28,8 @@ public final class SqliteDataStore implements DataStore {
     private final Clock clock;
     /** 낮은 번호 파일을 옮기는 단계(Schema.STEPS). 이 앱의 형식 번호는 단계 수 + 1이다. */
     private final List<Schema.Step> steps;
+    /** 다른 실행이 잡은 잠금을 기다리는 시간(D-130). 검사가 줄인다. */
+    int waitMillis = 3000;
     /** 지난 저장이 쓰거나 지운 행 수. 검사가 본다. */
     private int written;
 
@@ -133,10 +135,14 @@ public final class SqliteDataStore implements DataStore {
         }
     }
 
-    /** 잠금을 잡은 파일의 값. 파일이 없었거나 표가 없으면(형식 번호 0) null이다. */
+    /** 잠금을 잡은 파일의 값. 파일이 없었거나 표가 없으면(형식 번호 0) null이다. 형식 번호가 이 앱의 것이 아니면 쓰지 않는다(07). */
     private AppData current(Connection db) throws IOException, SQLException {
+        int version = version(db);
+        if (version != 0 && version != steps.size() + 1) {
+            throw new IOException("켠 동안 파일의 형식 번호가 " + version + "로 바뀌었다");
+        }
         try {
-            return version(db) == 0 ? null : Rows.read(db, clock);
+            return version == 0 ? null : Rows.read(db, clock);
         } catch (RuntimeException e) {
             throw new IOException(e);
         }
@@ -154,6 +160,7 @@ public final class SqliteDataStore implements DataStore {
     private Connection openToWrite() throws SQLException {
         SQLiteConfig config = new SQLiteConfig();
         config.setTransactionMode(SQLiteConfig.TransactionMode.IMMEDIATE);
+        config.setBusyTimeout(waitMillis);
         Connection db = config.createConnection("jdbc:sqlite:" + folder.resolve(FILE));
         db.setAutoCommit(false);
         return db;
