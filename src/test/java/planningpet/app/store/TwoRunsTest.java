@@ -354,6 +354,15 @@ class TwoRunsTest {
     }
 
     @Test
+    void T_TWO_22_periodOffFollowsTime() throws IOException {
+        Tasks.Spec period = plan().period(d(18), d(22));
+        start(0, period.task());
+        save(a, a.task("가"), period, plan().at("16:00"), true, EditScope.ONLY_THIS);
+        window(b, period, plan());
+        assertEquals(List.of("가 기타 18 16:00 30 "), plans());
+    }
+
+    @Test
     void T_TWO_17_timeEditorKeepsDeletedAndDone() throws IOException {
         start(0, plan().task(), task("나", d(18)).task());
         Task held = b.task("가");

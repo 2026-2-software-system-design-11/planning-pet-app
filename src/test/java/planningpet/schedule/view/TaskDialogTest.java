@@ -18,6 +18,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import javax.swing.JComponent;
 import javax.swing.JFormattedTextField;
@@ -128,6 +129,20 @@ class TaskDialogTest {
         dialog.save.doClick(0);
         assertEquals(List.of("보고서", "초안", d(17), LocalTime.of(23, 0), 600, 1),
                 List.of(t.getTitle(), t.getMemo(), t.getDate(), t.getStartTime(), t.getDurationMinutes(), closed));
+    }
+
+    /** 창을 열 때 놓여 있던 기간 할 일에서 기간을 끄면, 다른 앱이 자리를 옮겼어도 앱 하나일 때처럼 시각이 빠진다(S303). */
+    @Test
+    void periodOffDropsPlacedTime() {
+        Tasks.Spec spec = task("과제", d(17)).at("16:00").period(d(16), d(20));
+        for (String moved : new String[] {"16:00", "18:00"}) {
+            Task t = spec.task();
+            TaskDialog dialog = open(t, t);
+            data.getBook().placeAt(t, d(17), 60 * Integer.parseInt(moved.substring(0, 2)), EditScope.ONLY_THIS);
+            dialog.form.period.doClick(0);
+            dialog.save.doClick(0);
+            assertEquals(Arrays.asList(d(16), null, false), Arrays.asList(t.getDate(), t.getStartTime(), t.period()));
+        }
     }
 
     /** 창 몸을 좋은 크기에 놓은 뒤 t.panel 좌표로 부품 자리를 돌려준다. */

@@ -45,8 +45,11 @@ public record TaskDraft(Kind kind, String title, Category category, LocalDate da
         LocalDate first = timeOnly || !day ? latest.date : date;
         LocalDate due = timeOnly || Objects.equals(dueDate, opened.dueDate) ? latest.dueDate : dueDate;
         boolean timed = !Objects.equals(startMinute(), opened.startMinute()) || timeOnly && day;
-        // 기간을 끈 수정 창은 창의 날짜와 시각이다(06 4번).
-        TaskDraft time = timed || due == null && latest.dueDate != null ? this : latest;
+        // 기간을 끈 수정 창은 창을 열 때 놓여 있던 시각을 뺀다(06 4번). 놓여 있지 않았으면 다른 앱이 정한 날과 시각이다(S303).
+        TaskDraft time = timed || due == null && latest.dueDate != null && opened.placed != null ? this : latest;
+        if (!timeOnly && due == null && !day && time == latest && latest.placed != null) {
+            first = latest.placed;
+        }
         LocalDate kept = latest.placed != null ? latest.placed : latest.date;
         // 시각 고치기 창에는 날짜 칸이 없어, 옮긴 날이 아니면 기간 할 일일 때만 창의 날이다.
         LocalDate on = time == latest ? kept : timeOnly && !day && opened.dueDate == null && due == null ? first : date;

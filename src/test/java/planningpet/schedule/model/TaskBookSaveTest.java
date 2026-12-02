@@ -50,10 +50,11 @@ class TaskBookSaveTest {
         assertEquals("과제 20 null 30분 20~22", save(on(18), period(20, 20), on(18).at("16:00")));
     }
 
-    /** 기간을 끈 창의 값은 놓은 시각을 빼고, 다른 앱이 놓은 자리는 시각을 건드리지 않은 창의 저장에 남는다. */
+    /** 기간을 끈 창은 다른 앱이 놓은 날과 시각을 따라가고(S303), 다른 앱이 놓은 자리는 시각을 건드리지 않은 창의 저장에 남는다. */
     @Test
     void placedPeriod() {
-        assertEquals("과제 18 null 30분", save(period(18, 18), on(18), period(18, 19).at("10:00")));
+        assertEquals("과제 19 10:00 30분", save(period(18, 18), on(18), period(18, 19).at("10:00")));
+        assertEquals("과제 18 14:00 30분", save(period(18, 18), on(18).at("14:00"), period(18, 19).at("10:00")));
         assertEquals("과제 18 null 30분 18~22", save(on(18).at("10:00"), on(18), period(18, 19).at("10:00")));
         assertEquals("과제 19 10:00 60분 18~22", save(period(18, 18), period(18, 18).minutes(60), period(18, 19).at("10:00")));
     }
