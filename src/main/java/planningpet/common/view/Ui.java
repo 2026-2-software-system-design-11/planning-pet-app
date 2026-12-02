@@ -131,6 +131,8 @@ public final class Ui {
 
     /**
      * room 폭을 넘는 글은 그 폭에서 줄을 바꿔 잘리지 않게 한다. 줄은 빈칸에서 바꾸고, 빈칸 없이 폭을 넘는 낱말만 글자에서 끊는다.
+     * 글자는 06 읽는 법대로 코드 포인트로 세어 이모지가 반쪽으로 나뉘지 않는다. 프로토타입과 일부러 다름(UTF-16 단위로 끊었다,
+     * docs/porting/task-dialog.md E-LINE-6).
      * 괄호 묶음("03:55(다음 날)로")은 한 낱말로 보아 괄호 안의 빈칸에서 줄을 바꾸지 않는다(S162). 묶음이 room보다 넓을 때만 그 안에서
      * 바꾼다. 입력 창 오류 글(D-100)이 쓴다. 폭은 라벨 글꼴로 잰다. 폭 안이면 글 그대로다. Swing HTML은 글자색의 알파를 버리므로, 접은
      * 글은 라벨 글자색을 흰 바탕에 섞은 불투명 색으로 적어 흐린 글(INK_DIM)도 흐리게 보인다(docs/porting/task-dialog.md S4i).
@@ -159,10 +161,14 @@ public final class Ui {
                 lines.add(line);
             }
             line = word;
-            while (fm.stringWidth(line) > room && line.length() > 1) {
-                int cut = line.length() - 1;
-                while (cut > 1 && fm.stringWidth(line.substring(0, cut)) > room) {
-                    cut--;
+            while (fm.stringWidth(line) > room && line.codePointCount(0, line.length()) > 1) {
+                int cut = line.offsetByCodePoints(line.length(), -1);
+                while (cut > 0 && fm.stringWidth(line.substring(0, cut)) > room) {
+                    int previous = line.offsetByCodePoints(cut, -1);
+                    if (previous == 0) {
+                        break; // 한 글자도 폭에 안 들어가면 글자 하나는 둔다
+                    }
+                    cut = previous;
                 }
                 lines.add(line.substring(0, cut));
                 line = line.substring(cut);
