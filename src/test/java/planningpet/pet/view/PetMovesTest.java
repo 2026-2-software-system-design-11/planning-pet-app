@@ -10,6 +10,7 @@ import java.awt.image.BufferedImage;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import planningpet.pet.model.PetFace;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.Pose;
 
@@ -135,5 +136,17 @@ class PetMovesTest {
         assertEquals(List.of(-8.0, -5.0), List.of(PetMoves.look(rig, Pose.SING, 0.4, true).moves().get("paw_r").rot(),
                 PetMoves.look(rig, Pose.SING, 0.4, true).moves().get("paw_r").dy()));
         assertEquals("head_base", PetMoves.look(rig, Pose.SING, 0, true).layers().get(0).parent());
+    }
+
+    /** T-FACE-8: 상황 표정은 얼굴만 바꾸고 자세의 움직임은 그대로다. 입 움직임은 입만 talk_o다. */
+    @Test
+    void tFace8PoseKeepsMoves() {
+        PetRig rig = PetRig.of(PetKind.DOG, 3);
+        PetRigPaint.Look worry = PetMoves.look(rig, Pose.EAT, PetFace.WORRY, true, 0.35, true);
+        assertEquals(22, worry.moves().get("head_base").dy(), 1e-9);
+        assertEquals("sad", worry.variants().get("eye_l"));
+        assertEquals("talk_o", worry.variants().get("mouth"));
+        assertEquals("smile_closed", PetMoves.look(rig, Pose.EAT, null, false, 0, true).variants().get("mouth"));
+        assertEquals("talk_o", PetMoves.look(rig, Pose.EAT, null, false, 0.35, true).variants().get("mouth"));
     }
 }
