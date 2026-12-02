@@ -12,7 +12,7 @@ import javax.swing.UIManager;
 import javax.swing.plaf.ColorUIResource;
 import javax.swing.plaf.FontUIResource;
 
-/** 디자인 시스템(docs/design-system.md)의 값. 2030 바쁜 사용자를 위한 Warm Minimal Desk 테마. */
+/** 디자인 시스템(docs/ux/design-system.md)의 값. 2030 바쁜 사용자를 위한 Warm Minimal Desk 테마. */
 public final class Theme {
     /** 글자. 깊은 에스프레소 차콜 잉크. */
     public static final Color INK = new Color(0x1F1C18);

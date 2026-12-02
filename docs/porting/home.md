@@ -53,9 +53,9 @@
 
 이 단위는 화면이 없다. 화면에 드러나는 곳은 홈 목록 줄의 둥근 체크(다음 이슈들의 `TaskRows`)와 일정관리 시간표 블록의 체크(S5)다.
 
-1. 홈 목록에서 오늘 할 일 넷 가운데 하나를 끝낸 채 다른 하나의 둥근 체크를 누르면 체크되고, 보유 포인트가 10P 늘고, 펫 카드의 "오늘 끝낸 일" 막대가 2 / 4로 차고, 말풍선이 "잘했어! +10P"다. 위 줄 카드, 목록, 막대, 레벨 막대가 함께 바뀐다([UF-1-1](../user-flows.md) 2단계, T-SAVE-5).
-2. 그 체크를 다시 누르면 체크가 풀리고 10P가 빠지고 말풍선이 "체크를 풀었어. -10P"다(UF-1-1 3단계). 경험치가 줄어 레벨이 내려가면 "체크를 풀었어. -10P, 이제 Lv.1"처럼 바뀐 레벨을 붙인다([UF-5-1](../user-flows.md) 2단계, T-TALK-7).
-3. 오늘 보상 횟수 20을 채운 뒤 끝낸 할 일의 체크를 풀면 포인트는 그대로이고 말풍선이 "체크를 풀었어."다([UF-4-1](../user-flows.md) 4단계, T-TALK-8).
+1. 홈 목록에서 오늘 할 일 넷 가운데 하나를 끝낸 채 다른 하나의 둥근 체크를 누르면 체크되고, 보유 포인트가 10P 늘고, 펫 카드의 "오늘 끝낸 일" 막대가 2 / 4로 차고, 말풍선이 "잘했어! +10P"다. 위 줄 카드, 목록, 막대, 레벨 막대가 함께 바뀐다([UF-1-1](../ux/user-flows.md) 2단계, T-SAVE-5).
+2. 그 체크를 다시 누르면 체크가 풀리고 10P가 빠지고 말풍선이 "체크를 풀었어. -10P"다(UF-1-1 3단계). 경험치가 줄어 레벨이 내려가면 "체크를 풀었어. -10P, 이제 Lv.1"처럼 바뀐 레벨을 붙인다([UF-5-1](../ux/user-flows.md) 2단계, T-TALK-7).
+3. 오늘 보상 횟수 20을 채운 뒤 끝낸 할 일의 체크를 풀면 포인트는 그대로이고 말풍선이 "체크를 풀었어."다([UF-4-1](../ux/user-flows.md) 4단계, T-TALK-8).
 4. 저장할 수 없을 때 체크를 누르면 "저장하지 못했어요" 창에 "할 일 완료 저장에 실패해서 바꾸기 전으로 돌렸어요."가 보이고 체크, 포인트, 경험치, 말풍선이 그대로다(UC-07 4a, T-SAVE-1). 체크 풀기면 "할 일 완료 취소 저장에 실패해서 바꾸기 전으로 돌렸어요."다(UC-08 4a).
 
 ### 2. 입력의 경계와 프로토타입 결과
@@ -115,7 +115,7 @@
 
 ## S3c. 원 버튼과 꺾쇠 아이콘
 
-홈 달력 제목 줄 오른쪽의 이전 달, 다음 달 꺾쇠(05 홈 "달력", 입력 항목 2, D-60)가 쓰는 원 아이콘 버튼 `CircleButton`과 꺾쇠 아이콘 `LEFT`, `RIGHT`를 `planningpet.common.view`에 둔다. 06에 이 부품의 검사 줄은 없고, 기준은 [디자인 시스템](../design-system.md) 5절 "원 아이콘 버튼", 9절, 10절 홈의 달력 카드(흰 원 버튼 32 둘)와 프로토타입 `common/view/CircleButton`, `Icons`다.
+홈 달력 제목 줄 오른쪽의 이전 달, 다음 달 꺾쇠(05 홈 "달력", 입력 항목 2, D-60)가 쓰는 원 아이콘 버튼 `CircleButton`과 꺾쇠 아이콘 `LEFT`, `RIGHT`를 `planningpet.common.view`에 둔다. 06에 이 부품의 검사 줄은 없고, 기준은 [디자인 시스템](../ux/design-system.md) 5절 "원 아이콘 버튼", 9절, 10절 홈의 달력 카드(흰 원 버튼 32 둘)와 프로토타입 `common/view/CircleButton`, `Icons`다.
 
 이 단위가 옮기지 않는 것:
 
@@ -186,7 +186,7 @@
 
 ## S3e. 홈 달력 날짜 칸
 
-홈 달력의 날짜 칸 하나를 `planningpet.home.view`의 패키지 안 클래스 `DayCell`로 둔다. 기준은 05 홈 "달력"(오늘과 고른 날짜의 표시, "{수}개"와 그 색), D-86, D-69, 06 26번의 출력 `CellPreview`, [디자인 시스템](../design-system.md) 5절 "달력 칸", 7절, 10절 홈의 달력 카드(날짜 14, 오늘과 고른 날은 굵게, 일의 수 11)와 프로토타입 `CalendarPanel.cell`이다.
+홈 달력의 날짜 칸 하나를 `planningpet.home.view`의 패키지 안 클래스 `DayCell`로 둔다. 기준은 05 홈 "달력"(오늘과 고른 날짜의 표시, "{수}개"와 그 색), D-86, D-69, 06 26번의 출력 `CellPreview`, [디자인 시스템](../ux/design-system.md) 5절 "달력 칸", 7절, 10절 홈의 달력 카드(날짜 14, 오늘과 고른 날은 굵게, 일의 수 11)와 프로토타입 `CalendarPanel.cell`이다.
 
 이 단위가 옮기지 않는 것:
 
@@ -227,7 +227,7 @@
 
 ## S3f. 홈 달력 몸과 마감 점
 
-07의 `CalendarPanel`(07 [class-home-settings](../spec/diagrams/class/class-home-settings.puml))을 `planningpet.home.view`에 두고 보이는 달의 날짜 칸을 놓는다. 날짜 칸(S3e)에 마감 날의 빨간 점과 마감 툴팁을 더한다. 기준은 05 홈 "달력"과 입력 항목 3, D-86, D-91, D-94, 06 26번, 06 데이터 절의 한 주, [디자인 시스템](../design-system.md) 5절 "달력 칸", 7절, 10절 홈의 달력 카드와 프로토타입 `CalendarPanel`이다.
+07의 `CalendarPanel`(07 [class-home-settings](../spec/diagrams/class/class-home-settings.puml))을 `planningpet.home.view`에 두고 보이는 달의 날짜 칸을 놓는다. 날짜 칸(S3e)에 마감 날의 빨간 점과 마감 툴팁을 더한다. 기준은 05 홈 "달력"과 입력 항목 3, D-86, D-91, D-94, 06 26번, 06 데이터 절의 한 주, [디자인 시스템](../ux/design-system.md) 5절 "달력 칸", 7절, 10절 홈의 달력 카드와 프로토타입 `CalendarPanel`이다.
 
 이 단위가 옮기지 않는 것:
 
@@ -272,7 +272,7 @@
 
 ## S3g. 홈 달력 머리와 달 옮기기
 
-`CalendarPanel`(S3f)의 날짜 칸 줄 위에 요일 줄과 제목 줄을 두고, 이전 달과 다음 달 꺾쇠로 보이는 달을 옮긴다. 기준은 05 홈 "달력"과 입력 항목 2, D-60, D-91, [디자인 시스템](../design-system.md) 5절 "원 아이콘 버튼", 10절 홈의 달력 카드(제목 줄은 `CALENDAR` 24와 아주 굵은 21 "2026년 11월", 오른쪽에 흰 원 버튼 32 둘, 아래 `CARD_EDGE` 선, 요일은 굵은 13)와 프로토타입 `CalendarPanel`이다. 요일 줄의 경계는 S3f 표의 E-MON-4, 5이고 이 단위가 옮긴다.
+`CalendarPanel`(S3f)의 날짜 칸 줄 위에 요일 줄과 제목 줄을 두고, 이전 달과 다음 달 꺾쇠로 보이는 달을 옮긴다. 기준은 05 홈 "달력"과 입력 항목 2, D-60, D-91, [디자인 시스템](../ux/design-system.md) 5절 "원 아이콘 버튼", 10절 홈의 달력 카드(제목 줄은 `CALENDAR` 24와 아주 굵은 21 "2026년 11월", 오른쪽에 흰 원 버튼 32 둘, 아래 `CARD_EDGE` 선, 요일은 굵은 13)와 프로토타입 `CalendarPanel`이다. 요일 줄의 경계는 S3f 표의 E-MON-4, 5이고 이 단위가 옮긴다.
 
 이 단위가 옮기지 않는 것:
 
@@ -329,7 +329,7 @@
 3. 다음 달 꺾쇠를 누르고 12월 5일을 누르면 "12월 5일은 할 일이 없어."다. "오늘"을 누르면 "2026년 11월"로 돌아와 16일을 고르고 "오늘 할 일 1개 남았어."다(05 입력 항목 2, D-60).
 4. 1일 앞의 빈 칸은 눌러도 아무 일이 없다(05 입력 항목 3).
 5. 18일을 고른 채 16일 할 일을 끝내면 "오늘 할 일을 다 끝냈어! 푹 쉬어."이고, 이어서 18일 할 일 하나를 지우면 말풍선이 고른 날의 수를 다시 세어 "11월 18일 할 일은 1개야."다(D-106, 06 16번 다시 세기 2).
-6. 오늘을 고른 채 창을 켜 두고 04:00을 넘기면 고른 날이 17일로 옮겨 간다. 20일을 고르고 있었으면 20일 그대로다([UF-4-2](../user-flows.md), T-DAYW-4).
+6. 오늘을 고른 채 창을 켜 두고 04:00을 넘기면 고른 날이 17일로 옮겨 간다. 20일을 고르고 있었으면 20일 그대로다([UF-4-2](../ux/user-flows.md), T-DAYW-4).
 
 ### 2. 입력의 경계와 프로토타입 결과
 
@@ -352,7 +352,7 @@
 
 ## S3i. 둥근 막대
 
-양 끝이 둥근 진행 막대 `Bar`를 `planningpet.common.view`에 둔다. 홈 펫 카드의 경험치 막대와 "오늘 끝낸 일" 막대(05 홈 "펫 카드", D-59)가 쓴다. 06에 이 부품의 검사 줄은 없고, 기준은 [디자인 시스템](../design-system.md) 5절 "진행 막대", 7절의 `TRACK`, `TRACK_DEEP`, `MINT_TOP`, `MINT`, 10절 홈의 펫 카드(막대 높이 8, 바탕 `TRACK_DEEP`)와 프로토타입 `common/view/Bar`다.
+양 끝이 둥근 진행 막대 `Bar`를 `planningpet.common.view`에 둔다. 홈 펫 카드의 경험치 막대와 "오늘 끝낸 일" 막대(05 홈 "펫 카드", D-59)가 쓴다. 06에 이 부품의 검사 줄은 없고, 기준은 [디자인 시스템](../ux/design-system.md) 5절 "진행 막대", 7절의 `TRACK`, `TRACK_DEEP`, `MINT_TOP`, `MINT`, 10절 홈의 펫 카드(막대 높이 8, 바탕 `TRACK_DEEP`)와 프로토타입 `common/view/Bar`다.
 
 이 단위가 옮기지 않는 것:
 
@@ -388,7 +388,7 @@
 
 ## S3j. 펫 카드 배경 장면과 색 도우미
 
-홈 펫 카드 안의 한 장면(하늘, 구름 둘, 먼 언덕, 가까운 풀밭, 풀잎)을 그리는 `scene`과 그것이 쓰는 색 섞기 `mix`, 알파 바꾸기 `withAlpha`를 `planningpet.home.view`의 패키지 안 클래스 `PetCardArt`에 둔다. 06에 이 그림의 검사 줄은 없고, 기준은 05 홈 "펫 카드", D-59, [디자인 시스템](../design-system.md) 7절의 `SKY_TOP`, `SKY_BOTTOM`, `GRASS`, `GRASS_FAR`, `GRASS_DEEP`, 10절 홈의 펫 카드 장면과 프로토타입 `home/view/PetCardArt`의 `scene`, `mix`, `withAlpha`다.
+홈 펫 카드 안의 한 장면(하늘, 구름 둘, 먼 언덕, 가까운 풀밭, 풀잎)을 그리는 `scene`과 그것이 쓰는 색 섞기 `mix`, 알파 바꾸기 `withAlpha`를 `planningpet.home.view`의 패키지 안 클래스 `PetCardArt`에 둔다. 06에 이 그림의 검사 줄은 없고, 기준은 05 홈 "펫 카드", D-59, [디자인 시스템](../ux/design-system.md) 7절의 `SKY_TOP`, `SKY_BOTTOM`, `GRASS`, `GRASS_FAR`, `GRASS_DEEP`, 10절 홈의 펫 카드 장면과 프로토타입 `home/view/PetCardArt`의 `scene`, `mix`, `withAlpha`다.
 
 이 단위가 옮기지 않는 것:
 
@@ -426,7 +426,7 @@
 
 ## S3k. 펫 말풍선 줄바꿈
 
-펫 말을 말풍선 글 폭에 맞춰 줄로 나누는 `wrap(글, FontMetrics, 폭)`을 `planningpet.home.view`의 패키지 안 클래스 `PetCardArt`(S3j)에 둔다. 06에 이 도우미의 검사 줄은 없고, 기준은 05 홈 "펫 카드"(말풍선은 카드 폭에서 줄을 바꾼다), D-59, 06 읽는 법(글자 수는 코드 포인트로 센다), [디자인 시스템](../design-system.md) 10절 홈의 말풍선과 프로토타입 `home/view/PetCardArt.wrap`이다.
+펫 말을 말풍선 글 폭에 맞춰 줄로 나누는 `wrap(글, FontMetrics, 폭)`을 `planningpet.home.view`의 패키지 안 클래스 `PetCardArt`(S3j)에 둔다. 06에 이 도우미의 검사 줄은 없고, 기준은 05 홈 "펫 카드"(말풍선은 카드 폭에서 줄을 바꾼다), D-59, 06 읽는 법(글자 수는 코드 포인트로 센다), [디자인 시스템](../ux/design-system.md) 10절 홈의 말풍선과 프로토타입 `home/view/PetCardArt.wrap`이다.
 
 이 단위가 옮기지 않는 것:
 
@@ -462,7 +462,7 @@
 
 ## S3l. 펫 말풍선 그리기와 하트 아이콘
 
-펫 옆 말풍선을 그리는 `bubble(g, 글, x, 위, 폭, 아래, 줄였는지)`와 보이는 줄 수 `BUBBLE_MAX_LINES`(4)를 `planningpet.home.view`의 패키지 안 `PetCardArt`(S3j, S3k)에 두고, 말풍선 앞 하트를 그리는 `HEART`를 `common.view`의 `Icons`에 더한다. 06에 이 그림의 검사 줄은 없고, 기준은 05 홈 "펫 카드"(말풍선은 펫 옆에 뜨고 꼬리가 펫을 가리키며 카드 폭에서 줄을 바꾼다), D-59, 06 16번의 펫 말, [디자인 시스템](../design-system.md) 5절의 말풍선, 9절의 `HEART`, 10절 홈의 말풍선과 프로토타입 `home/view/PetCardArt.bubble`, `common/view/Icons`다.
+펫 옆 말풍선을 그리는 `bubble(g, 글, x, 위, 폭, 아래, 줄였는지)`와 보이는 줄 수 `BUBBLE_MAX_LINES`(4)를 `planningpet.home.view`의 패키지 안 `PetCardArt`(S3j, S3k)에 두고, 말풍선 앞 하트를 그리는 `HEART`를 `common.view`의 `Icons`에 더한다. 06에 이 그림의 검사 줄은 없고, 기준은 05 홈 "펫 카드"(말풍선은 펫 옆에 뜨고 꼬리가 펫을 가리키며 카드 폭에서 줄을 바꾼다), D-59, 06 16번의 펫 말, [디자인 시스템](../ux/design-system.md) 5절의 말풍선, 9절의 `HEART`, 10절 홈의 말풍선과 프로토타입 `home/view/PetCardArt.bubble`, `common/view/Icons`다.
 
 이 단위가 옮기지 않는 것:
 
@@ -501,7 +501,7 @@
 
 ## S3m. 펫 카드 몸
 
-홈 왼쪽 위 펫 카드 `PetCard`를 `planningpet.home.view`에 두고 카드 몸을 그린다. 카드 틀과 그림자, 둥근 틀로 자른 풀밭 장면(S3j), 고른 펫(D-48)과 발 그림자, 펫 오른쪽 귀 옆 강조선, 쉴 때 테두리다. 06에 이 그림의 검사 줄은 없고, 기준은 05 홈 "펫 카드"와 입력 항목 9, D-48, D-59, D-93, [디자인 시스템](../design-system.md) 4절 그림자, 10절 홈의 펫 카드, 07 `PetCard ..> PetArt`와 프로토타입 `home/view/PetCard`, `pet/view/Pet`의 `drawAt`(움직이는 판)과 `cardDrawnHeight`, `PetArt.cardScale`이다.
+홈 왼쪽 위 펫 카드 `PetCard`를 `planningpet.home.view`에 두고 카드 몸을 그린다. 카드 틀과 그림자, 둥근 틀로 자른 풀밭 장면(S3j), 고른 펫(D-48)과 발 그림자, 펫 오른쪽 귀 옆 강조선, 쉴 때 테두리다. 06에 이 그림의 검사 줄은 없고, 기준은 05 홈 "펫 카드"와 입력 항목 9, D-48, D-59, D-93, [디자인 시스템](../ux/design-system.md) 4절 그림자, 10절 홈의 펫 카드, 07 `PetCard ..> PetArt`와 프로토타입 `home/view/PetCard`, `pet/view/Pet`의 `drawAt`(움직이는 판)과 `cardDrawnHeight`, `PetArt.cardScale`이다.
 
 이 단위가 옮기지 않는 것:
 
@@ -541,7 +541,7 @@
 
 ## S3n. 펫 카드 이름 줄과 경험치 줄
 
-홈 펫 카드(S3m) 오른쪽 열의 위 두 줄을 `PetCard`에 더한다. 이름 줄은 발자국 아이콘, 지은 이름, 그 옆 작은 종류("고양이"), "Lv. 3"이고(D-81), 경험치 줄은 민트빛 "경험치" 알약, 경험치 막대(S3i의 `Bar`), 그 아래 오른쪽 "80 / 110"이다(06 10번). 종류의 화면 이름은 `PetKind`의 `label()`에 둔다. 06 10번의 검사 줄(T-LVL-1~7)은 M8의 `Level`이 이미 확인했고, 이 단위의 기준은 05 홈 "펫 카드", D-48, D-81, [디자인 시스템](../design-system.md) 5절 진행 막대, 10절 홈의 펫 카드와 프로토타입 `home/view/PetCard`의 `info`, `rows`, `doLayout`, `nameText`, `kindText`, `levelText`, `expText`다.
+홈 펫 카드(S3m) 오른쪽 열의 위 두 줄을 `PetCard`에 더한다. 이름 줄은 발자국 아이콘, 지은 이름, 그 옆 작은 종류("고양이"), "Lv. 3"이고(D-81), 경험치 줄은 민트빛 "경험치" 알약, 경험치 막대(S3i의 `Bar`), 그 아래 오른쪽 "80 / 110"이다(06 10번). 종류의 화면 이름은 `PetKind`의 `label()`에 둔다. 06 10번의 검사 줄(T-LVL-1~7)은 M8의 `Level`이 이미 확인했고, 이 단위의 기준은 05 홈 "펫 카드", D-48, D-81, [디자인 시스템](../ux/design-system.md) 5절 진행 막대, 10절 홈의 펫 카드와 프로토타입 `home/view/PetCard`의 `info`, `rows`, `doLayout`, `nameText`, `kindText`, `levelText`, `expText`다.
 
 이 단위가 옮기지 않는 것:
 
@@ -580,7 +580,7 @@
 
 ## S3o. 펫 카드 흰 작은 카드와 말풍선 놓기
 
-홈 펫 카드(S3m, S3n) 오른쪽 열의 경험치 줄 아래에 흰 작은 카드와 펫 말풍선을 `PetCard`에 더한다. 흰 작은 카드는 "오늘 끝낸 일", 발자국과 "1 / 4", 그 아래 칸 막대(S3i의 `Bar`)이고, 오늘 기간 안에 할 일이 있으면 막대 아래에 "기간 할 일 1개 (~11/22)"가 붙어 카드가 한 줄 길어진다(D-70). 말풍선은 S3l의 `PetCardArt.bubble`을 작은 카드 아래에 놓고 펫 말(`Bubble.getLine`)을 보인다. 06 13번(T-PRG-1~7)과 `periodNote`는 M8과 M4~M6의 `DailyProgress`, `TaskBook`이 이미 확인했고, 이 단위의 기준은 05 홈 "펫 카드", D-35, D-59, D-70, 06 13번, 16번의 펫 말, [디자인 시스템](../design-system.md) 5절 진행 막대, 10절 홈의 펫 카드와 프로토타입 `home/view/PetCard`의 `info`, `rows`, `miniHeight`, `doLayout`, `refresh`, `doneText`, `periodText`, `bubbleText`다.
+홈 펫 카드(S3m, S3n) 오른쪽 열의 경험치 줄 아래에 흰 작은 카드와 펫 말풍선을 `PetCard`에 더한다. 흰 작은 카드는 "오늘 끝낸 일", 발자국과 "1 / 4", 그 아래 칸 막대(S3i의 `Bar`)이고, 오늘 기간 안에 할 일이 있으면 막대 아래에 "기간 할 일 1개 (~11/22)"가 붙어 카드가 한 줄 길어진다(D-70). 말풍선은 S3l의 `PetCardArt.bubble`을 작은 카드 아래에 놓고 펫 말(`Bubble.getLine`)을 보인다. 06 13번(T-PRG-1~7)과 `periodNote`는 M8과 M4~M6의 `DailyProgress`, `TaskBook`이 이미 확인했고, 이 단위의 기준은 05 홈 "펫 카드", D-35, D-59, D-70, 06 13번, 16번의 펫 말, [디자인 시스템](../ux/design-system.md) 5절 진행 막대, 10절 홈의 펫 카드와 프로토타입 `home/view/PetCard`의 `info`, `rows`, `miniHeight`, `doLayout`, `refresh`, `doneText`, `periodText`, `bubbleText`다.
 
 이 단위가 옮기지 않는 것:
 
@@ -688,7 +688,7 @@
 
 ## S3ab. 홈 화면의 모양과 다시 그리기
 
-홈 화면(05 메인, D-59)을 07의 `MainScreen`으로 `planningpet.home.view`에 둔다. 왼쪽 위 펫 카드(S3m~S3q), 왼쪽 아래 달력 카드(S3c~S3h), 오른쪽 위아래 할 일 카드다. 할 일 카드는 위에 제목 줄("11월 14일 (토) 할 일"과 "일정 추가"), 가운데 스크롤 목록(`TaskRows`, [task-rows.md](task-rows.md)), 아래 빠른 추가 칸과 "추가"와 안내다. 고른 날과 데이터가 바뀌면 목록 제목, 목록, 달력, 펫 카드를 다시 그린다. 목록 제목의 아이콘 `CHECKLIST`와 "일정 추가"의 `PLUS`를 `common.view`의 `Icons`에 더한다. 06에 이 화면만의 검사 줄은 없고, 기준은 05 메인과 입력 항목 5, 6, 10, D-40, D-59, D-74, [디자인 시스템](../design-system.md) 10절 홈, 07 [class-home-settings](../spec/diagrams/class/class-home-settings.puml), 프로토타입 `home/view/MainScreen`과 `common/view/Icons`다.
+홈 화면(05 메인, D-59)을 07의 `MainScreen`으로 `planningpet.home.view`에 둔다. 왼쪽 위 펫 카드(S3m~S3q), 왼쪽 아래 달력 카드(S3c~S3h), 오른쪽 위아래 할 일 카드다. 할 일 카드는 위에 제목 줄("11월 14일 (토) 할 일"과 "일정 추가"), 가운데 스크롤 목록(`TaskRows`, [task-rows.md](task-rows.md)), 아래 빠른 추가 칸과 "추가"와 안내다. 고른 날과 데이터가 바뀌면 목록 제목, 목록, 달력, 펫 카드를 다시 그린다. 목록 제목의 아이콘 `CHECKLIST`와 "일정 추가"의 `PLUS`를 `common.view`의 `Icons`에 더한다. 06에 이 화면만의 검사 줄은 없고, 기준은 05 메인과 입력 항목 5, 6, 10, D-40, D-59, D-74, [디자인 시스템](../ux/design-system.md) 10절 홈, 07 [class-home-settings](../spec/diagrams/class/class-home-settings.puml), 프로토타입 `home/view/MainScreen`과 `common/view/Icons`다.
 
 프로토타입 `MainScreen`(169줄)은 아이콘 둘과 테스트를 더하면 PR 한도를 넘어 셋으로 나눈다. 이 차례로 옮긴다.
 

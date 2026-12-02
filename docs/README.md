@@ -11,10 +11,10 @@
 | 05 | [화면 설계](spec/05-ui-design.md) | USER INTERFACE DESIGNS |
 | 06 | [함수 명세와 검사 표](spec/06-functions.md) | FUNCTION SPECIFICATION |
 | 07 | [클래스 다이어그램](spec/07-class-diagram.md) | 개인과제 CP4 |
-| - | [페르소나](personas.md) | 양식에 없음. 사용자 열 명과 고정 데이터(D-37) |
-| - | [유저플로우](user-flows.md) | 양식에 없음. 페르소나별 흐름 35개, 06 커버리지 |
-| - | [페르소나 선정 근거](research/personas.md) | 양식에 없음. 통계, 채널, 점수 |
-| - | [디자인 시스템](design-system.md) | 양식에 없음. 색, 글꼴, 모양, 그림(D-30) |
+| - | [페르소나](ux/personas.md) | 양식에 없음. 사용자 열 명과 고정 데이터(D-37) |
+| - | [유저플로우](ux/user-flows.md) | 양식에 없음. 페르소나별 흐름 35개, 06 커버리지 |
+| - | [페르소나 선정 근거](research/persona-selection.md) | 양식에 없음. 통계, 채널, 점수 |
+| - | [디자인 시스템](ux/design-system.md) | 양식에 없음. 색, 글꼴, 모양, 그림(D-30) |
 | - | [디자인 방향 조사](research/design.md) | 양식에 없음. 디자인 시스템의 근거 |
 | - | [결정 기록](decisions.md) | 양식에 없음. 무엇을 왜 정했는지 |
 | - | [본 구현으로 옮기기](porting.md) | 양식에 없음. 프로토타입을 본 구현으로 옮기는 단위와 순서, 비교 기준 |

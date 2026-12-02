@@ -4,7 +4,7 @@
 set -e
 n=$1
 OUT="out-blind/p$n-${2:-b}"
-ACTUAL="${3:-../docs/qa/blind/actual.md}"
+ACTUAL="${3:-../docs/qa/blind/round1/actual.md}"
 python3 qa/blind/pairs.py "$ACTUAL" "$OUT/answer.md" "$OUT/pairs.tsv"
 python3 - "$OUT/pairs.tsv" qa/blind/judge.md > "$OUT/judge-prompt.md" <<'PY'
 import sys
