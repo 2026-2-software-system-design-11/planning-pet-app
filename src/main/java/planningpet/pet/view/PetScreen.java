@@ -361,7 +361,7 @@ public final class PetScreen extends JPanel {
 
     /**
      * "+"(UC-20, 05 펫 데려오기 창). 아직 없는 종류 하나로 창을 띄우고 답을 넘긴다. 저장에 실패하면 같은 창을 다시 띄운다(O6 잠정,
-     * AdoptDialog.answer). 둘 다 있으면 아무것도 하지 않는다.
+     * AdoptDialog.answer). 창이 열린 사이 다른 앱이 그 종류를 데려왔으면 다시 띄우지 않는다(06 22번). 둘 다 있으면 아무것도 하지 않는다.
      */
     void openAdopt() {
         PetKind kind = data.pet(PetKind.DOG) == null ? PetKind.DOG : data.pet(PetKind.CAT) == null ? PetKind.CAT : null;
@@ -373,7 +373,7 @@ public final class PetScreen extends JPanel {
         do {
             pane = d.pane();
             showAdopt.accept(d, pane);
-        } while (d.answer(pane, pets));
+        } while (d.answer(pane, pets) && data.pet(kind) == null);
     }
 
     /** 지금 데이터로 머리 카드, 펫 칩, 펫 패널을 다시 채우고 방을 다시 그린다. */
