@@ -1,6 +1,7 @@
 package planningpet.app.store;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
@@ -75,6 +76,17 @@ class TwoAppsTest {
             assertEquals(List.of(), failures(p));
         }
         assertEquals(TASKS, done());
+    }
+
+    @Test
+    void T_TWO_13_oneAppKilled() throws Exception {
+        start(2);
+        for (int i = 0; i < 4; i++) {
+            apps.get(0).inputReader().readLine();
+        }
+        apps.get(0).destroyForcibly().waitFor();
+        assertEquals(List.of(), failures(apps.get(1)));
+        assertTrue(done() >= TASKS / 2 + 3); // 남은 앱의 10개와, 꺼진 앱이 저장했다고 찍은 출석 하나와 완료 셋
     }
 
     /** 새 JVM의 앱 하나. 인자는 데이터 폴더, 앱 번호, 앱 수다. 표준 입력이 닫히면 출석하고 제 몫의 할 일을 모두 완료한다. */

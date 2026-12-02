@@ -101,6 +101,7 @@ class TwoRunsTest {
         a.reward.complete(a.task("가"));
         b.reward.complete(b.task("나"));
         assertEquals("10P 10 20 [가, 나]", saved());
+        assertEquals(0, new Run().task("나").getRewardPoints());
     }
 
     @Test
