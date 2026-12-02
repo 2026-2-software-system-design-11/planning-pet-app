@@ -461,6 +461,18 @@ public final class TaskBook {
     }
 
     /**
+     * 06 6번의 거르기 "마감 임박"(D-140). 마감이 오늘부터 사흘 안인 기간 할 일을 마감, 줄의 날, 그날 목록의 차례로 세운다. 체크해도
+     * 머무는 줄이 움직이지 않게 끝낸 일도 같은 차례로 든다(화면이 뺀다).
+     */
+    public List<Task> dueSoon() {
+        LocalDate now = today.get();
+        return tasks.stream().filter(t -> t.dueSoon(now))
+                .sorted(Comparator.comparing(Task::getDueDate).thenComparing(t -> t.listDay(now))
+                        .thenComparingInt(t -> t.listOrder(now)).thenComparingLong(Task::getSeq))
+                .toList();
+    }
+
+    /**
      * 06 7번. 일정관리 오른쪽 목록: weekStart부터 7일 동안 보이는 시각 없는 할 일을 한 줄씩(줄의 날짜는 rowDay, D-105). 끝내지 않은
      * 기간 할 일은 마감 날이 그 주에 있고 줄의 날짜와 다르면 마감 날에 한 줄을 더한다(D-93). 줄의 날짜 순, 같은 날은 넣은 순.
      */
