@@ -540,6 +540,38 @@ class TwoRunsTest {
         assertEquals(List.of("스터디 기타 18 17:00 60 "), plans());
     }
 
+    /** 시각 없는 매일 사본 셋(11-18부터). B가 둘째를 11-19 20:00에 놓아 범위를 묻는 사이 A가 one을 하고 B가 scope를 고른다. */
+    private String dropSecond(Runnable one, EditScope scope) throws IOException {
+        start(0, untimed(18).task(), untimed(19).id("가19").task(), untimed(20).id("가20").task());
+        return drop(b.task("가19"), 19, 20, new ArrayList<>(), () -> true, () -> {
+            one.run();
+            return scope;
+        });
+    }
+
+    private static Tasks.Spec untimed(int day) {
+        return task("가", d(day)).seq(day).series("S", Repeat.DAILY);
+    }
+
+    @Test
+    void T_TWO_35_dropAllAfterLeavesDeleted() throws IOException {
+        Runnable delete = () -> a.tasks.delete(a.task("가19"), DeleteScope.ONLY_THIS);
+        assertEquals("11/20 20:00~20:30에 놓았어요", dropSecond(delete, EditScope.THIS_AND_AFTER));
+        assertEquals(List.of("가 기타 18 null 30 ", "가 기타 20 20:00 30 "), plans());
+        b.tasks.undoPlace();
+        assertEquals(List.of("가 기타 18 null 30 ", "가 기타 20 null 30 "), plans());
+        assertNull(dropSecond(delete, EditScope.ONLY_THIS));
+        assertEquals(List.of("가 기타 18 null 30 ", "가 기타 20 null 30 "), plans());
+    }
+
+    @Test
+    void T_TWO_36_dropAllAfterLeavesDone() throws IOException {
+        assertEquals("11/20 20:00~20:30에 놓았어요", dropSecond(() -> a.reward.complete(a.task("가19")), EditScope.THIS_AND_AFTER));
+        assertEquals(List.of("가 기타 18 null 30 ", "가 기타 19 null 30  끝", "가 기타 20 20:00 30 "), plans());
+        b.tasks.undoPlace();
+        assertEquals(List.of("가 기타 18 null 30 ", "가 기타 19 null 30  끝", "가 기타 20 null 30 "), plans());
+    }
+
     @Test
     void T_TWO_11_wearOfBoth() throws IOException {
         AppData first = Apps.data(NOW);

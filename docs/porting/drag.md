@@ -38,7 +38,7 @@ C2b 전에 정한 것:
 07 안에서 정한 것과 그 까닭:
 
 - **`dropRange`는 07대로 오늘을 인자로 받고 생성자의 `today`를 읽지 않는다.** 끄는 화면(C2d)과 controller(C2b)가 앱의 오늘을 넘긴다. 프로토타입은 `today()`를 읽었다.
-- **`placeAt`은 놓을 수 있는 날인지, 끝낸 일인지 보지 않는다.** 07 seq-uc05-drag 1f대로 controller(C2b)가 `dropRange`로 먼저 보고 놓을 수 있을 때만 부른다. 프로토타입도 `TaskBook.placeAt`은 보지 않고 `TaskController.drop`이 보았다.
+- **`placeAt`은 놓을 수 있는 날인지 보지 않는다.** 끝냈거나 지워진 일은 #785부터 그대로 두고 뒤 사본에만 넣는다(D-132, T-TWO-35, T-TWO-36). 07 seq-uc05-drag 1f대로 controller(C2b)가 `dropRange`로 먼저 보고 놓을 수 있을 때만 부른다. 프로토타입도 `TaskBook.placeAt`은 보지 않고 `TaskController.drop`이 보았다.
 - **시작은 앱 하루의 분을 `setStart(시각, 다음 날)`로 넣는다.** 24:00부터는 다음 날 시각이고 날짜는 놓은 날이다(D-77). `TimeEditor`의 저장 값과 같은 꼴이다.
 - **`span`을 public으로 연다.** 끄는 상자 글 "14:00~14:30"(C2d)을 view가 만든다. 값을 읽기만 하는 함수라 07에 그리지 않는다(07 읽는 법 "값을 읽기만 하거나 값 하나만 바꾸는 메서드는 그리지 않았다", task-dialog.md S4j의 `seriesEnd`와 같은 꼴). 프로토타입 `spanText`와 같은 글이다.
 

@@ -181,11 +181,9 @@ public final class TaskController {
         EditScope scope = at[0].task().getSeriesId() == null ? EditScope.ONLY_THIS : chooseScope.get();
         Task[] placed = new Task[1];
         if (scope == null || !change(PLACE, overlap, ask, () -> (at[0] = drop(held, day, minute)).overlap(), () -> {
-            Task task = at[0].task();
-            if (at[0].can() && !task.isDone() && book.find(task.getId()) == task) {
-                book.keep(task, scope);
-                book.placeAt(task, day, at[0].start(), scope);
-                placed[0] = task;
+            if (at[0].can()) {
+                book.keep(at[0].task(), scope);
+                placed[0] = book.placeAt(at[0].task(), day, at[0].start(), scope);
             }
         })) {
             return null;
