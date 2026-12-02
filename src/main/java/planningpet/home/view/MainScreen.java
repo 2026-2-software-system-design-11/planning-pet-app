@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
-import java.util.stream.Stream;
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
@@ -349,20 +348,6 @@ public final class MainScreen extends JPanel {
         calendar.pick(date);
     }
 
-    /** 지금 거르기에서 보이는 줄인가. group은 TaskRows.showPlan의 묶음 이름이다(D-133). */
-    private boolean kept(String group, Task task) {
-        return switch (filter) {
-            case ALL -> true;
-            case OPEN -> !group.equals("done");
-            case DUE -> !group.equals("done") && task.dueSoon(data.today());
-        };
-    }
-
-    /** 그날 일정이 있는데 지금 거르기에 맞는 것이 없을 때의 글(D-133). */
-    private String none() {
-        return filter == Filter.DUE ? "마감이 가까운 할 일이 없어요" : "남은 할 일이 없어요";
-    }
-
     private static String formatDuration(int minutes) {
         if (minutes <= 0) {
             return "예상 0분";
@@ -391,8 +376,7 @@ public final class MainScreen extends JPanel {
         int doneCount = (int) allTasks.stream().filter(Task::isDone).count();
         int remainCount = totalCount - doneCount;
         int remainMinutes = allTasks.stream().filter(t -> !t.isDone()).mapToInt(Task::getDurationMinutes).sum();
-        long dueCount = Stream.concat(allTasks.stream(), full.period().stream())
-                .filter(t -> !t.isDone() && t.dueSoon(data.today())).count();
+        List<Task> dueSoon = data.getBook().dueSoon();
 
         summaryRemain.setText("남은 할 일 " + remainCount + "건");
         summaryTime.setText("·  " + formatDuration(remainMinutes));
@@ -402,9 +386,14 @@ public final class MainScreen extends JPanel {
         int allWithPeriod = totalCount + full.period().size();
         filterAll.setText("전체 " + allWithPeriod);
         filterOpen.setText("미완료 " + (remainCount + (int) full.period().stream().filter(t -> !t.isDone()).count()));
-        filterDue.setText("마감 임박 " + dueCount);
+        filterDue.setText("마감 임박 " + dueSoon.stream().filter(t -> !t.isDone()).count());
 
-        rows.showPlan(full, this::kept, none());
+        // "마감 임박"은 고른 날과 관계없다(D-140). 나머지는 그날 목록을 거른다(D-133).
+        if (filter == Filter.DUE) {
+            rows.showDue(full, dueSoon, "마감이 가까운 할 일이 없어요");
+        } else {
+            rows.showPlan(full, group -> filter == Filter.ALL || !group.equals("done"), "남은 할 일이 없어요");
+        }
         boolean shown = samples.getAsBoolean();
         sampleBar.setVisible(shown);
         sampleButton.setVisible(shown);

@@ -207,6 +207,53 @@ class TaskBookListTest {
                 time(23 * 60, 60), time(Task.DAY + 235, 5)));
     }
 
+    /** 기간 할 일 title을 date의 minute에 둔다. 첫날은 11-16이다. */
+    private Task soon(String title, int due, int date, Integer minute) {
+        return put(Kind.TASK, title, day(11, date), minute, 30, day(11, 16), day(11, due), null);
+    }
+
+    /** 마감, 줄의 날, 그날 목록의 차례 순이고 끝내도 자리가 같다(T-LIST-13). 마감이 지났거나 나흘 뒤인 것과 마감 없는 일은 없다. */
+    @Test
+    void T_LIST_13_dueSoonOrder() {
+        soon("21시각 없음", 21, 16, null);
+        soon("20일 08:00", 20, 20, 480);
+        soon("19일부터", 20, 19, null);
+        soon("19일 00:30(다음 날)", 20, 19, Task.DAY + 30);
+        soon("19일 09:00", 20, 19, 540);
+        soon("놓친 계획", 20, 17, 600);
+        soon("오늘 시각 없음", 20, 16, null);
+        soon("오늘 15:00", 20, 18, 900);
+        soon("18 오늘 10:00", 18, 18, 600);
+        soon("18 마감", 18, 16, null);
+        soon("지남", 17, 16, null);
+        soon("나흘 뒤", 22, 16, null);
+        put(Kind.TASK, "마감 없음", today, null);
+        List<String> want = List.of("18 마감", "18 오늘 10:00", "오늘 15:00", "놓친 계획", "오늘 시각 없음", "19일 09:00",
+                "19일 00:30(다음 날)", "19일부터", "20일 08:00", "21시각 없음");
+        TaskBook book = new TaskBook(tasks, () -> 0, () -> today);
+        assertEquals(want, book.dueSoon().stream().map(Task::getTitle).toList());
+        tasks.forEach(t -> t.finish(today, 0, 0, null));
+        assertEquals(want, book.dueSoon().stream().map(Task::getTitle).toList());
+        today = day(11, 19);
+        assertEquals("9 나흘 뒤", book.dueSoon().size() + " " + book.dueSoon().getLast().getTitle()); // 04:00 뒤
+    }
+
+    private String dayText(LocalDate from, LocalDate due, LocalDate date, Integer minute) {
+        return new TaskBook(tasks, () -> 0, () -> today).dayText(plan(from, due, date, minute));
+    }
+
+    @Test
+    void E_LIST_13_dayText() {
+        LocalDate due = day(11, 20);
+        LocalDate from = day(11, 17);
+        assertEquals(Arrays.asList("11/19 14:00", "11/19 00:30(다음 날)", null, null, "11/19~11/20", null),
+                Arrays.asList(dayText(from, due, day(11, 19), 840), dayText(from, due, day(11, 19), Task.DAY + 30),
+                        dayText(from, due, today, 840), dayText(from, due, from, 540), dayText(day(11, 19), due, day(11, 19), null),
+                        dayText(from, due, from, null)));
+        today = day(12, 30);
+        assertEquals("12/31~1/2", dayText(day(12, 31), LocalDate.of(2027, 1, 2), day(12, 31), null));
+    }
+
     /** 오늘(today)을 넘긴 periodNote. */
     private String note() {
         return new TaskBook(tasks, () -> 0, () -> today).periodNote(today);

@@ -198,6 +198,24 @@ public final class Task {
         return period() && !dueDate.isBefore(today) && !dueDate.isAfter(today.plusDays(3));
     }
 
+    /** "마감 임박" 줄의 날(06 6번, D-140). 오늘 목록에 있으면 오늘, 아니면 하기로 정한 날이나 기간 첫날이다. */
+    public LocalDate listDay(LocalDate today) {
+        return date.isAfter(today) ? date : today;
+    }
+
+    /** 줄의 날에 시각이 있는가. 못 끝낸 계획(D-67)은 아니다. 끝냈는지는 보지 않는다. */
+    public boolean timedOnListDay(LocalDate today) {
+        return timed() && !date.isBefore(today);
+    }
+
+    /** 줄의 날 목록의 차례(06 6번): 그날 마감, 시각 순, 기간 안에 할 일. */
+    int listOrder(LocalDate today) {
+        if (timedOnListDay(today)) {
+            return startMinute();
+        }
+        return dueDate.equals(listDay(today)) ? -1 : Integer.MAX_VALUE;
+    }
+
     /** 시각을 정한 날이 지났고 마감보다도 앞인 끝내지 않은 기간 할 일. 마감이 지나도 정한 날로 돌아가지 않는다. */
     private boolean leftPlan(LocalDate today) {
         return period() && !done && timed() && date.isBefore(today) && date.isBefore(dueDate);

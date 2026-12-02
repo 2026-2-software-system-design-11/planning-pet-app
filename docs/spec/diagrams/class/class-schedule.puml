@@ -24,6 +24,8 @@ package planningpet.schedule.model {
     - rewardPet : PetKind
     + missed(today : LocalDate) : boolean
     + dueSoon(today : LocalDate) : boolean
+    + listDay(today : LocalDate) : LocalDate
+    + timedOnListDay(today : LocalDate) : boolean
     + pastCopy(today : LocalDate) : boolean
     + countDay() : LocalDate
     + startMinute() : int
@@ -82,9 +84,11 @@ package planningpet.schedule.model {
     + dropStart(minute : int, durationMinutes : int) : int
     + delete(task : Task, scope : DeleteScope) : void
     + dayPlan(date : LocalDate) : DayPlan
+    + dueSoon() : List<Task>
     + untimedOfWeek(weekStart : LocalDate) : List<WeekRow>
     + timeText(task : Task) : String
     + dueText(task : Task) : String
+    + dayText(task : Task) : String
     + periodNote(today : LocalDate) : String
     + rewardHistory() : List<Task>
   }
