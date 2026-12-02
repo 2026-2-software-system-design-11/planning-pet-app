@@ -22,10 +22,12 @@ public final class ShopController {
 
     private final AppController app;
     private final Shop shop;
+    private final AppData data;
     private final Room room;
     private final PetTalk talk;
 
     public ShopController(AppData data, AppController app) {
+        this.data = data;
         this.app = app;
         this.shop = new Shop(data);
         this.room = new Room(data);
@@ -54,8 +56,16 @@ public final class ShopController {
         return got[0]; // 저장에 실패해 되돌렸을 때 돌려줄 값은 S4 O1을 기다린다(docs/porting/room.md E-SHOPC-7)
     }
 
-    /** UC-16. 사지 않은 아이템이면 Room.toggle의 IllegalStateException을 change가 되돌린 뒤 다시 던진다(E-ROOM-1). */
+    /**
+     * UC-16. 사지 않은 아이템이면 Room.toggle의 IllegalStateException을 change가 되돌린 뒤 다시 던진다(E-ROOM-1). 화면에는 가진
+     * 것이지만 다른 실행이 되판 아이템이면 바꾸지 않는다(06 22번).
+     */
     public void toggle(ItemId item) {
-        app.change(TOGGLE, () -> room.toggle(item));
+        boolean shown = data.getOwnedItems().contains(item);
+        app.change(TOGGLE, () -> {
+            if (!shown || data.getOwnedItems().contains(item)) {
+                room.toggle(item);
+            }
+        });
     }
 }

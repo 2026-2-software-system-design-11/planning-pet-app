@@ -120,14 +120,15 @@ class PetControllerTest {
     }
 
     @Test
-    void E_PET_12_chooseReplacesPets() {
+    void E_PET_12_chooseKeepsPets() {
         data.addPet(new PetState(PetKind.CAT, "나비"));
         data.addPet(new PetState(PetKind.DOG, "바둑이"));
         data.setActiveKind(PetKind.DOG);
-        pets.choose(PetKind.CAT, "콩", false);
-        assertEquals(1, data.getPets().size());
-        assertEquals("콩", data.pet(PetKind.CAT).getName());
-        assertEquals(PetKind.CAT, data.getActiveKind());
+        pets.choose(PetKind.CAT, "콩", true);
+        assertEquals(2, data.getPets().size());
+        assertEquals("나비", data.pet(PetKind.CAT).getName());
+        assertEquals(PetKind.DOG, data.getActiveKind());
+        assertEquals(List.of(), data.getBook().getTasks());
     }
 
     @Test

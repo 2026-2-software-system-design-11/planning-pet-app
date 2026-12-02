@@ -1,6 +1,8 @@
 package planningpet.app.store;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
@@ -8,15 +10,26 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
+import planningpet.pet.controller.PetController;
 import planningpet.pet.model.PetKind;
+import planningpet.pet.model.PetState;
 import planningpet.reward.controller.RewardController;
+import planningpet.schedule.controller.TaskController;
+import planningpet.schedule.model.Category;
+import planningpet.schedule.model.DeleteScope;
+import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Task;
+import planningpet.schedule.model.TaskDraft;
+import planningpet.shop.controller.ShopController;
+import planningpet.shop.model.BuyResult;
+import planningpet.shop.model.ItemId;
 
 /** 06 22번 "다른 실행이 먼저 저장했을 때"(D-130). 한 파일을 읽은 두 실행 A와 B다. 화면은 없다. */
 class TwoRunsTest {
@@ -30,9 +43,13 @@ class TwoRunsTest {
     /** 한 실행. 파일에서 읽은 데이터와 controller. */
     private final class Run {
         final SqliteDataStore store = new SqliteDataStore(folder, Apps.clock(NOW));
-        final AppData data = store.load().data();
+        final AppData loaded = store.load().data();
+        final AppData data = loaded != null ? loaded : new AppData(Apps.clock(NOW));
         final AppController app = new AppController(data, store, errors::add);
         final RewardController reward = new RewardController(data, app);
+        final TaskController tasks = new TaskController(data, app);
+        final ShopController shop = new ShopController(data, app);
+        final PetController pets = new PetController(data, app);
 
         Task task(String id) {
             return data.getBook().getTasks().stream().filter(t -> t.getId().equals(id)).findFirst().orElseThrow();
@@ -84,6 +101,128 @@ class TwoRunsTest {
         a.reward.complete(a.task("가"));
         b.reward.complete(b.task("나"));
         assertEquals("10P 10 20 [가, 나]", saved());
+        assertEquals(0, new Run().task("나").getRewardPoints());
+    }
+
+    @Test
+    void T_TWO_3_oneRewardForOneTask() throws IOException {
+        start(0, todo("가"));
+        Task held = b.task("가");
+        a.reward.complete(a.task("가"));
+        b.reward.complete(held);
+        assertEquals("10P 10 1 [가]", saved());
+        assertEquals("오늘 할 일은 다 끝냈어!", b.app.getBubble().getLine()); // 완료 말이 아니라 다시 센 말(D-106)
+        a.reward.uncomplete(a.task("가"));
+        b.reward.uncomplete(held);
+        assertEquals("0P 0 0 []", saved());
+    }
+
+    @Test
+    void T_TWO_4_deletedTaskStaysDeleted() throws IOException {
+        start(0, todo("가"));
+        Task held = b.task("가");
+        a.reward.complete(a.task("가"));
+        a.tasks.delete(a.task("가"), DeleteScope.ONLY_THIS);
+        b.reward.complete(held);
+        b.reward.uncomplete(held);
+        b.tasks.delete(held, DeleteScope.ONLY_THIS);
+        assertEquals("10P 10 1 []", saved());
+        assertEquals(List.of(), new Run().data.getBook().getTasks());
+        assertEquals(1, new Run().data.getBook().getDeletedRewarded().size());
+    }
+
+    @Test
+    void T_TWO_5_deletedTaskSavedInDialogComesBack() throws IOException {
+        start(0, todo("가"));
+        Task held = b.task("가");
+        a.reward.complete(a.task("가"));
+        a.tasks.delete(a.task("가"), DeleteScope.ONLY_THIS);
+        assertTrue(b.tasks.update(held, edited("고침"), o -> true, () -> null));
+        assertSame(held, b.task("가"));
+        assertEquals("고침", new Run().task("가").getTitle());
+        assertEquals("10P 10 1 [가]", saved());
+        assertEquals(List.of(), new Run().data.getBook().getDeletedRewarded());
+        b.reward.uncomplete(held);
+        assertEquals("0P 0 0 []", saved());
+    }
+
+    /** A가 취소하고 지운 보상은 B가 다시 만들어도 남지 않는다. 다시 만든 일을 A가 잡은 옛 객체로 지워도 지워진다. */
+    @Test
+    void E_TWO_1_canceledRewardIsNotRevived() throws IOException {
+        start(0, todo("가"));
+        a.reward.complete(a.task("가"));
+        b.reward.attend();
+        Task held = b.task("가");
+        Task old = a.task("가");
+        a.reward.uncomplete(old);
+        a.tasks.delete(old, DeleteScope.ONLY_THIS);
+        assertTrue(b.tasks.update(held, edited("고침"), o -> true, () -> null));
+        assertEquals("고침", new Run().task("가").getTitle());
+        assertEquals("20P 0 0 []", saved());
+        a.tasks.delete(old, DeleteScope.ONLY_THIS);
+        assertEquals(List.of(), new Run().data.getBook().getTasks());
+    }
+
+    private static TaskDraft edited(String title) {
+        return new TaskDraft(Kind.TASK, title, Category.OTHER, d(16), null, null, 30, "", null, null, false, null,
+                d(16), true);
+    }
+
+    @Test
+    void T_TWO_6_pointsSpentByOtherRun() throws IOException {
+        start(120);
+        a.shop.buy(ItemId.RUG);
+        assertEquals(new BuyResult(BuyResult.Outcome.NOT_ENOUGH, 60), b.shop.buy(ItemId.PLANT));
+        assertEquals("20P 0 0 []", saved());
+        assertEquals(Set.of(ItemId.RUG), new Run().data.getOwnedItems());
+    }
+
+    @Test
+    void T_TWO_6_sameItemOnce() throws IOException {
+        start(120);
+        a.shop.buy(ItemId.BONE);
+        b.shop.buy(ItemId.BONE);
+        assertEquals("80P 0 0 []", saved());
+    }
+
+    /** A가 되판 쿠션을 B가 놓고 되판다. 예외 없이 그대로다. */
+    @Test
+    void E_TWO_2_itemSoldByOtherRun() throws IOException {
+        AppData first = Apps.data(NOW);
+        first.setOwnedItems(Set.of(ItemId.CUSHION));
+        start(first);
+        a.shop.sell(ItemId.CUSHION);
+        int points = new Run().data.getPoints();
+        b.shop.toggle(ItemId.CUSHION);
+        assertEquals(-1, b.shop.sell(ItemId.CUSHION));
+        assertEquals(points, new Run().data.getPoints());
+        assertEquals(Set.of(), new Run().data.getPlacedItems());
+    }
+
+    @Test
+    void T_TWO_9_firstPetStays() {
+        a = new Run();
+        b = new Run();
+        a.pets.choose(PetKind.CAT, "나비", false);
+        b.pets.choose(PetKind.DOG, "바둑이", true);
+        AppData saved = new Run().data;
+        assertEquals(List.of("나비"), saved.getPets().stream().map(PetState::getName).toList());
+        assertEquals(PetKind.CAT, b.data.getActiveKind());
+        assertEquals(List.of(), saved.getBook().getTasks());
+    }
+
+    /** A가 먼저 데려와 키운 강아지의 이름과 경험치, A가 다시 고른 고양이가 그대로다. */
+    @Test
+    void T_TWO_10_adoptedPetStays() throws IOException {
+        start(0, todo("가"));
+        a.pets.adopt(PetKind.DOG, "초코");
+        a.reward.complete(a.task("가"));
+        a.pets.select(PetKind.CAT);
+        assertTrue(b.pets.adopt(PetKind.DOG, "보리"));
+        AppData saved = new Run().data;
+        assertEquals(List.of("나비", "초코"), saved.getPets().stream().map(PetState::getName).toList());
+        assertEquals(10, saved.pet(PetKind.DOG).getExp());
+        assertEquals(PetKind.CAT, saved.getActiveKind());
     }
 
     @Test
