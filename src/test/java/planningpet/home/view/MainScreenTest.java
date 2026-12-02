@@ -356,6 +356,47 @@ class MainScreenTest {
         }
     }
 
+    /** 목록에 보이는 그 할 일의 체크를 누른다. */
+    private static void check(MainScreen m, String title) {
+        for (Component c : m.rows.getComponents()) {
+            if (c instanceof JPanel row && row.getComponent(0) instanceof JPanel p && p.getComponent(0) instanceof JCheckBox b
+                    && ((Task) b.getClientProperty(Task.class)).getTitle().equals(title)) {
+                b.doClick();
+                return;
+            }
+        }
+        throw new AssertionError(title + " 줄이 없다: " + rows(m.rows));
+    }
+
+    private void period(String title, int day, int due) {
+        LocalDate d = LocalDate.of(2026, 11, day);
+        tasks.add(new Task("id" + tasks.size(), tasks.size() + 1, Kind.TASK, title, d, null, 30, "", false, Category.OTHER, null, null,
+                LocalDate.of(2026, 11, due), d, false, null, 0, 0, null, null));
+    }
+
+    /** 06 T-LIST-11: 체크한 줄은 거르기를 켜도 체크하기 전 자리에 머물고 풀 수 있으며, 다 머물면 빠진다(D-88, D-94, #803). */
+    @Test
+    void tList11CheckedRowStaysUnderFilter() {
+        base();
+        period("마감", 10, 14);
+        period("기간", 10, 20);
+        MainScreen m = screen();
+        data.changed();
+        filter(m, "미완료");
+        String open = "[ ] 마감 / [ ] 보고서 / 시각 없는 할 일 / [ ] 토익 공부 / 기간 안에 할 일 / [ ] 기간";
+        assertEquals(open, rows(m.rows));
+        for (String t : List.of("마감", "보고서", "토익 공부", "기간")) {
+            check(m, t);
+            assertEquals(open.replace("[ ] " + t, "[x] " + t), rows(m.rows));
+            check(m, t);
+            assertEquals(open + " false", rows(m.rows) + " " + m.rows.settling());
+        }
+        check(m, "토익 공부");
+        check(m, "기간");
+        m.rows.settle();
+        assertEquals("[ ] 마감 / [ ] 보고서", rows(m.rows));
+    }
+
     /** 운영체제마다 픽셀이 다른 글을 빼려고 배치한 뒤 라벨과 버튼의 글을 비우고 줄 제목 칸을 감추고 달력 칸 글을 뺀다. */
     private static void noText(MainScreen m) {
         Snap.layOut(m, 804, 554);
