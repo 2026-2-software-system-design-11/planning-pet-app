@@ -379,8 +379,21 @@ class TwoRunsTest {
         Tasks.Spec title = task("보고서", d(18));
         assertEquals(List.of(), questions(() -> window(a, plan(), plan().at("16:00")), title, false));
         assertEquals("보고서 기타 18 16:00 30 ", plans().get(0));
-        assertEquals(List.of(), questions(() -> window(a, plan(), plan().at("16:00")), plan().minutes(45), false));
-        assertEquals("가 기타 18 16:00 45 ", plans().get(0));
+        assertEquals(List.of(), questions(() -> window(a, plan(), plan().at("16:00")), plan().minutes(15), false));
+        assertEquals("가 기타 18 16:00 15 ", plans().get(0));
+    }
+
+    /** 다른 앱이 정한 자리에서 걸리는 시간을 늘리면 묻고(S380, S381), 겹치지 않거나 줄였으면(S382, 위) 묻지 않는다. 시각 고치기 창도 같다. */
+    @Test
+    void T_TWO_43_asksForLonger() throws IOException {
+        Runnable on = () -> window(a, plan(), plan().at("16:00"));
+        Runnable before = () -> window(a, plan(), plan().at("15:00"));
+        assertEquals(List.of("16:00~17:00 '스터디'와 45분 겹쳐요. 그래도 넣을까요?"), questions(on, plan().minutes(45), false));
+        assertEquals(List.of(), questions(before, plan().minutes(45), false));
+        assertEquals(List.of("16:00~17:00 '스터디'와 30분 겹쳐요. 그래도 넣을까요?"), questions(before, plan().minutes(90), false));
+        Runnable moved = () -> window(a, plan(), task("가", d(18)).at("15:00"));
+        assertEquals(List.of("16:00~17:00 '스터디'와 30분 겹쳐요. 그래도 넣을까요?"), questions(moved, plan().minutes(90), true));
+        assertEquals(List.of(), questions(moved, plan().minutes(45), true));
     }
 
     /** 물을 자리: 놓인 기간 할 일과 시각 고치기 창의 지운 일, 끝낸 일은 묻지 않고, 나머지는 합친 날과 걸리는 시간으로 묻는다. */
