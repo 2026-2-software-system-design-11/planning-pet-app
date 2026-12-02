@@ -16,6 +16,7 @@ import java.awt.Rectangle;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -66,10 +67,14 @@ class ScheduleScreenTest {
 
     /** now의 앱 데이터에 tasks를 둔 화면을 1000 x height로 배치하고 데이터 변경에 refresh를 건다. */
     private ScheduleScreen open(String now, Task... tasks) {
-        data = Apps.data(now, tasks);
+        return open(Apps.clock(now), tasks);
+    }
+
+    private ScheduleScreen open(Clock clock, Task... tasks) {
+        data = Apps.data(clock, tasks);
         app = new AppController(data, new MemoryStore(), e -> { });
         reward = new RewardController(data, app);
-        screen = new ScheduleScreen(data, app, reward, Apps.clock(now));
+        screen = new ScheduleScreen(data, app, reward, clock);
         screen.onEdit = t -> heard.add("수정 " + t.getTitle());
         screen.onDelete = t -> heard.add("삭제 " + t.getTitle());
         screen.onTime = (t, day, at) -> heard.add("시각 " + t.getTitle() + " " + day);
