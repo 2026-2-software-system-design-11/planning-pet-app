@@ -40,6 +40,7 @@ import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
+import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
 
 /**
@@ -76,7 +77,10 @@ class TaskRowDragTest {
             }
             return reason == null ? "놓았어요" : reason;
         };
-        screen.onUndo = () -> got.add("되돌리기");
+        screen.onUndo = () -> {
+            got.add("되돌리기");
+            return null;
+        };
     }
 
     private JComponent row(int i) {
@@ -246,6 +250,32 @@ class TaskRowDragTest {
                 seen.add(screen.table.note.isVisible());
             }
             assertEquals(List.of(false, false, true, true), seen);
+        });
+    }
+
+    /** 되돌리면 같은 자리의 글 상자가 남은 날을 알리는 글을 되돌리기 없이 3초 보이고, 글이 없으면 사라진다. */
+    @Test
+    void eDrag9UndoText() throws Exception {
+        edt(() -> {
+            for (boolean edited : new boolean[] {true, false}) {
+                Task t = task("운동", d(18)).id("w18").series("S", Repeat.DAILY).task();
+                Task next = task("운동", d(20)).id("w20").series("S", Repeat.DAILY).task();
+                open("2026-11-17T10:00", t, next);
+                AppController app = wire();
+                dropFirst();
+                Point at = screen.table.note.getLocation();
+                app.change("변경", () -> {
+                    if (edited) {
+                        data.getBook().update(next, task("운동", d(20)).at("08:00").draft(), EditScope.ONLY_THIS);
+                    }
+                });
+                screen.table.note.undo.doClick(0);
+                assertEquals(edited, screen.table.note.isVisible());
+                if (edited) {
+                    assertEquals(List.of("바꾼 날은 그대로 두고 되돌렸어요", false, 3000, at.y), List.of(screen.table.note.text.getText(),
+                            screen.table.note.undo.isVisible(), screen.table.note.timer.getInitialDelay(), screen.table.note.getY()));
+                }
+            }
         });
     }
 

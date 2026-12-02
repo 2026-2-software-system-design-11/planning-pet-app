@@ -86,6 +86,13 @@ final class DropNote extends Card {
         repaint();
     }
 
+    /** 되돌린 뒤의 글 message를 같은 자리에 되돌리기 없이 보인다(D-138). null이면 닫힌 채다. */
+    void say(String message) {
+        if (message != null) {
+            open(message, null, getX(), getY(), getX() + getWidth(), null);
+        }
+    }
+
     /** 상자를 닫는다. */
     void close() {
         timer.stop();
