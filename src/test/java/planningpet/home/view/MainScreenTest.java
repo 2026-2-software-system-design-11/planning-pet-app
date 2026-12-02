@@ -444,6 +444,33 @@ class MainScreenTest {
         }
     }
 
+    private static List<String> filterTexts(MainScreen m) {
+        return List.of("전체", "미완료", "마감 임박").stream().map(n -> pill(m, n).getText()).toList();
+    }
+
+    /** 06 T-LIST-12: "마감 임박"은 마감이 오늘부터 사흘 안인 것이고 시각을 정한 것도 든다(D-133, S312). 다른 날을 골라도 오늘부터다. */
+    @Test
+    void tList12DueSoon() {
+        period("A", 14, 14, LocalTime.of(16, 0));
+        period("B", 10, 16);
+        period("C", 10, 23);
+        period("E", 10, 17);
+        period("F", 10, 18);
+        period("지남", 10, 13);
+        task("D", 11, 14, null, 30, false);
+        MainScreen m = screen();
+        data.changed();
+        assertEquals(List.of("전체 6", "미완료 6", "마감 임박 3"), filterTexts(m));
+        filter(m, "마감 임박");
+        assertEquals("[ ] A / 기간 안에 할 일 / [ ] B / [ ] E", rows(m.rows));
+        m.showDay(LocalDate.of(2026, 11, 16));
+        assertEquals("[ ] B / 기간 안에 할 일 / [ ] E", rows(m.rows));
+        m.showDay(LocalDate.of(2026, 11, 18));
+        assertEquals("마감 임박 0 마감이 가까운 할 일이 없어요", pill(m, "마감 임박").getText() + " " + rows(m.rows));
+        m.showDay(LocalDate.of(2026, 11, 13));
+        assertEquals("[ ] B / [ ] E", rows(m.rows).replace("기간 안에 할 일 / ", ""));
+    }
+
     /** 운영체제마다 픽셀이 다른 글을 빼려고 배치한 뒤 라벨과 버튼의 글을 비우고 줄 제목 칸을 감추고 달력 칸 글을 뺀다. */
     private static void noText(MainScreen m) {
         Snap.layOut(m, 804, 554);
