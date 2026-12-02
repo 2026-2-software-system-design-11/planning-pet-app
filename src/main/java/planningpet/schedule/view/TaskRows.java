@@ -34,8 +34,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
-import java.util.function.BiPredicate;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
@@ -176,24 +176,26 @@ public final class TaskRows extends JPanel implements Scrollable {
      * 아래 "기간 안에 할 일"(D-70), 맨 아래 "끝낸 일"(D-88). 일정이 하나도 없는 날은 흐린 안내다(D-33, docs/porting/task-rows.md S3w, S3x).
      */
     public void showPlan(DayPlan plan) {
-        showPlan(plan, (name, t) -> true, NO_PLAN);
+        showPlan(plan, name -> true, NO_PLAN);
     }
 
     /**
-     * 묶음 이름("due", "timed", "untimed", "period", "done")과 할 일이 keep에 드는 줄만 보인다. 머무는 줄은 체크하기 전 묶음의 줄로
-     * 보고 거르므로 거르기를 켜도 1.5초 머문다(D-88, D-94). 그날 일정이 있는데 남은 줄이 없으면 none을 보인다(D-133).
+     * 묶음 이름("due", "timed", "untimed", "period", "done")이 keep에 드는 묶음만 보인다. 머무는 줄은 체크하기 전 묶음의 줄로 보고
+     * 거르므로 거르기를 켜도 1.5초 머문다(D-88, D-94). 그날 일정이 있는데 남은 줄이 없으면 none을 보인다(D-133).
      */
-    public void showPlan(DayPlan plan, BiPredicate<String, Task> keep, String none) {
+    public void showPlan(DayPlan plan, Predicate<String> keep, String none) {
         removeAll();
         Map<String, List<Task>> groups = groups(plan);
-        groups.replaceAll((name, l) -> l.stream().filter(t -> keep.test(name, t)).toList());
+        groups.replaceAll((name, l) -> keep.test(name) ? l : List.of());
         groups.get("due").forEach(t -> add(row(t, "", null, plan.date())));
         groups.get("timed").forEach(t -> add(row(t, data.getBook().timeText(t), null, plan.date())));
         group("시각 없는 할 일", groups.get("untimed"), plan.date());
         group("기간 안에 할 일", groups.get("period"), plan.date());
-        List<Task> done = new ArrayList<>(plan.timed().stream().filter(this::down).toList());
-        done.addAll(plan.untimed().stream().filter(this::down).toList());
-        done.removeIf(t -> !keep.test("done", t));
+        List<Task> done = new ArrayList<>();
+        if (keep.test("done")) {
+            plan.timed().stream().filter(this::down).forEach(done::add);
+            plan.untimed().stream().filter(this::down).forEach(done::add);
+        }
         if (done.isEmpty() && groups.values().stream().allMatch(List::isEmpty)) {
             add(empty(plan.isEmpty() ? NO_PLAN : none));
         }

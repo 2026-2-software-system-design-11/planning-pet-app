@@ -421,9 +421,9 @@ class MainScreenTest {
         check(m, "토익 공부");
         check(m, "기간");
         filter(m, "마감 임박");
-        assertEquals("[ ] 마감 / 기간 안에 할 일 / [x] 기간", rows(m.rows));
+        assertEquals("[ ] 마감 / [x] 기간", rows(m.rows));
         check(m, "마감");
-        String due = "[x] 마감 / 기간 안에 할 일 / [x] 기간";
+        String due = "[x] 마감 / [x] 기간";
         assertEquals(due, rows(m.rows));
         filter(m, "미완료");
         assertEquals("[x] 마감 / [ ] 보고서 / 시각 없는 할 일 / [x] 토익 공부 / 기간 안에 할 일 / [x] 기간", rows(m.rows));
@@ -436,18 +436,15 @@ class MainScreenTest {
         assertEquals("[ ] 보고서 / 끝낸 일 4개 / [x] 토익 공부 / [x] 빨래 / [x] 마감 / [x] 기간", rows(m.rows));
     }
 
-    /** 다른 날을 보며 끝낸 기간 할 일은 거르기를 켜도 그 목록에서 바로 빠진다(D-66). */
+    /** 다른 날을 보며 끝낸 기간 할 일은 "미완료"를 켜도 그 목록에서 바로 빠진다(D-66). "마감 임박"은 그날 목록이 아니라 머문다(T-LIST-13). */
     @Test
     void tList11OtherDayPeriodLeaves() {
-        for (String name : List.of("미완료", "마감 임박")) {
-            tasks.clear();
-            period("기간", 10, 17);
-            MainScreen m = screen();
-            m.showDay(LocalDate.of(2026, 11, 16));
-            filter(m, name);
-            check(m, "기간");
-            assertFalse(rows(m.rows).contains("기간"), name + " " + rows(m.rows));
-        }
+        period("기간", 10, 17);
+        MainScreen m = screen();
+        m.showDay(LocalDate.of(2026, 11, 16));
+        filter(m, "미완료");
+        check(m, "기간");
+        assertFalse(rows(m.rows).contains("기간"), rows(m.rows));
     }
 
     private static List<String> filterTexts(MainScreen m) {
@@ -468,13 +465,10 @@ class MainScreenTest {
         data.changed();
         assertEquals(List.of("전체 6", "미완료 6", "마감 임박 3"), filterTexts(m));
         filter(m, "마감 임박");
-        assertEquals("[ ] A / 기간 안에 할 일 / [ ] B / [ ] E", rows(m.rows));
-        m.showDay(LocalDate.of(2026, 11, 16));
-        assertEquals("[ ] B / 기간 안에 할 일 / [ ] E", rows(m.rows));
-        m.showDay(LocalDate.of(2026, 11, 18));
-        assertEquals("마감 임박 0 마감이 가까운 할 일이 없어요", pill(m, "마감 임박").getText() + " " + rows(m.rows));
-        m.showDay(LocalDate.of(2026, 11, 13));
-        assertEquals("[ ] B / [ ] E", rows(m.rows).replace("기간 안에 할 일 / ", ""));
+        for (int day : new int[] {14, 16, 18, 13}) {
+            m.showDay(LocalDate.of(2026, 11, day));
+            assertEquals("마감 임박 3 [ ] A / [ ] B / [ ] E", pill(m, "마감 임박").getText() + " " + rows(m.rows));
+        }
     }
 
     /** "마감 임박"을 누르고 마감이 가까운 기간 할 일 둘 가운데 하나를 끝내 내려보낸 홈 화면. */
@@ -498,10 +492,10 @@ class MainScreenTest {
     /** 06 T-LIST-12: "마감 임박"의 목록은 끝낸 일을 보이지 않는다. */
     @Test
     void tList12RowsSkipDone() {
-        assertEquals("기간 안에 할 일 / [ ] B", rows(dueOneDone().rows));
+        assertEquals("[ ] B", rows(dueOneDone().rows));
     }
 
-    /** 06 T-LIST-12: 그날 할 일이 있는데 거르기에 맞는 것이 없으면 거르기의 글이고, 원래 없으면 지금 글이다(S310, S325). */
+    /** 06 T-LIST-12: 거르기에 맞는 것이 없으면 거르기의 글이다(S310, S325). 일정이 없는 날의 "마감 임박"도 같다(S368). */
     @Test
     void tList12EmptyTexts() {
         period("C", 10, 23);
@@ -517,10 +511,12 @@ class MainScreenTest {
         m.rows.settle();
         assertEquals("남은 할 일이 없어요", rows(m.rows));
         m.showDay(LocalDate.of(2026, 11, 24));
-        for (String name : List.of("전체", "미완료", "마감 임박")) {
+        for (String name : List.of("전체", "미완료")) {
             filter(m, name);
             assertEquals("아직 일정이 없어요. 작은 계획을 추가해 보세요.", rows(m.rows));
         }
+        filter(m, "마감 임박");
+        assertEquals("마감이 가까운 할 일이 없어요", rows(m.rows));
     }
 
     /** 06 T-SAVE-7: 저장 실패 창이 뜰 때 뒤 목록은 체크하기 전 모습이다(D-135, S317). */
