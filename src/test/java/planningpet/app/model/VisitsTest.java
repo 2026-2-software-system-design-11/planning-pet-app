@@ -52,6 +52,22 @@ class VisitsTest {
         assertEquals("3 2026-12-01 3", open(d(11, 30), 2, "2026-12-01T10:00"));
     }
 
+    /** 세지 못한 날은 마지막 날 뒤일 때만 센다(D-134). */
+    @Test
+    void E_VIS_4_missedDay() {
+        AppData data = new AppData(Clock.fixed(LocalDateTime.parse("2026-11-18T10:00").atZone(ZONE).toInstant(), ZONE));
+        Visits visits = new Visits(data);
+        for (int day : new int[] {17, 17, 18, 18, 17, 20}) {
+            visits.recordMissed(d(11, day));
+        }
+        assertEquals("1 2026-11-20", data.getStreak() + " " + data.getLastOpenDay());
+        data.setLastOpenDay(d(11, 17));
+        data.setStreak(6);
+        visits.recordMissed(d(11, 18));
+        visits.recordMissed(d(11, 17));
+        assertEquals("7 2026-11-18", data.getStreak() + " " + data.getLastOpenDay());
+    }
+
     @Test
     void E_VIS_2_lastDayAfterToday() {
         assertEquals("1 2026-11-16 1", open(d(11, 17), 4, "2026-11-16T10:00"));

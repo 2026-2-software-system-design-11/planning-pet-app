@@ -6,7 +6,9 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.List;
+import java.util.NavigableSet;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import planningpet.app.model.AppData;
@@ -37,6 +39,8 @@ public final class AppController {
     private boolean saidAtHome;
     /** 창이 보이는 중인지. onWindowShown이 true로, onClose가 false로 둔다. */
     private boolean windowVisible;
+    /** 연속 접속을 세는 저장이 실패한 날. 다음 저장이 함께 센다(06 12번, D-134). */
+    private final NavigableSet<LocalDate> missed = new TreeSet<>();
     /** quit가 부르는 끝내기. Main이 넣는다(docs/porting/tray.md). */
     private Runnable quit = () -> { };
     /** 이번 실행에서 보낸 일정 시작 알림. 저장하지 않는다(06 17번). */
@@ -68,7 +72,11 @@ public final class AppController {
         saidAtHome = false;
         boolean saved = true;
         try {
-            store.change(data, () -> apply(edit));
+            store.change(data, () -> {
+                Visits visits = new Visits(data);
+                missed.forEach(visits::recordMissed);
+                apply(edit);
+            });
         } catch (RuntimeException e) {
             bubble.restore(said);
             data.changed();
@@ -77,6 +85,10 @@ public final class AppController {
             bubble.restore(said);
             errors.accept(what + " 저장에 실패해서 바꾸기 전으로 돌렸어요.");
             saved = false;
+        }
+        if (saved && !missed.isEmpty()) {
+            bubble.setCountedDay(missed.last());
+            missed.clear();
         }
         if (saved) {
             recount(said.getNewLines(), day, list);
@@ -146,12 +158,14 @@ public final class AppController {
         Situation situation = before == null ? Situation.FIRST_RUN
                 : ChronoUnit.DAYS.between(before, today) >= 8 ? Situation.WELCOME_BACK : Situation.BRIEFING;
         Runnable shown = brief(situation, today);
+        missed.remove(today); // 지금 다시 세고 브리핑한다.
         boolean saved = change("연속 접속", () -> {
             Runnable latest = brief(situation, today); // 목록과 같은 최신 값의 말이다(D-130).
             new Visits(data).recordOpen(today);
             latest.run();
         });
         if (!saved) { // 저장에 실패해 되돌렸어도 브리핑은 보인다(02 UC-01 4a).
+            missed.add(today);
             shown.run();
             data.changed();
         }
