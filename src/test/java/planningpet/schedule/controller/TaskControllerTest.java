@@ -719,6 +719,18 @@ class TaskControllerTest {
         assertEquals(Arrays.asList(19, null, 30), at(p));
     }
 
+    /** 놓기 전 시각은 쓰지 않으므로 그 시각으로는 04:00을 넘어도 돌린다. */
+    @Test
+    void tEdit60UndoLongInNewPeriod() {
+        Task p = task("P", d(17)).period(d(17), d(22)).task();
+        open("2026-11-17T10:00", p);
+        tasks.placeAt(p, d(17), 22 * 60, answer(true), scope(null));
+        tasks.placeAt(p, d(20), 600, answer(true), scope(null));
+        write(p, task("P", d(19)).period(d(19), d(21)).minutes(480));
+        assertNull(tasks.undoPlace());
+        assertEquals(Arrays.asList(19, null, 480), at(p));
+    }
+
     /** 이후 반복 모두로 놓은 뒤 11-20을 고치고(edited) done 번째를 끝낸 되돌리기의 글(S330, S346, S349). 남은 날이 없거나 하나면 글이 없다. */
     private String undoText(boolean edited, int done) {
         Task[] week = runWeek(false);
@@ -758,15 +770,32 @@ class TaskControllerTest {
                 null, List.of(21, LocalTime.of(22, 0), 360), false), seen);
     }
 
-    /** 하나뿐인 날이 04:00을 넘으면 그대로 두고 까닭을 알린다(S385). */
+    /** 놓는 날의 480분을 함께 받은 사본은 놓기 전 30분으로 돌리므로 04:00을 넘지 않는다. */
+    @Test
+    void tEdit61UndoBringsBackLength() {
+        Task[] week = runWeek(false);
+        write(week[2], task("운동", d(18)).minutes(480));
+        write(week[5], task("운동", d(21)).at("22:00"));
+        tasks.placeAt(week[2], d(18), 14 * 60, answer(true), scope(EditScope.THIS_AND_AFTER));
+        assertEquals(List.of(21, LocalTime.of(14, 0), 480), at(week[5]));
+        assertNull(tasks.undoPlace());
+        assertEquals(List.of(21, LocalTime.of(22, 0), 30), at(week[5]));
+    }
+
+    /** 하나뿐인 날이 04:00을 넘으면 그대로 두고 까닭을 알린다(S385). 다음 날 새벽과 분까지 본다. */
     @Test
     void tEdit62UndoOnlyDayPastDayEnd() {
-        Task hw = task("과제", d(17)).at("22:00").task();
-        open("2026-11-17T10:00", hw);
-        tasks.placeAt(hw, d(19), 14 * 60, answer(true), scope(null));
-        write(hw, task("과제", d(19)).at("14:00").minutes(480));
-        assertTrue(data.getBook().canUndoPlace());
-        assertEquals(List.of("끝이 다음 날 04:00을 넘어 되돌리지 않았어요", List.of(19, LocalTime.of(14, 0), 480)), List.of(tasks.undoPlace(), at(hw)));
+        List<Tasks.Spec> before = List.of(task("과제", d(17)).at("22:00"), task("과제", d(17)).at("01:00").nextDay(), task("과제", d(17)).at("22:30"));
+        int[] minutes = {480, 185, 335};
+        for (int i = 0; i < minutes.length; i++) {
+            Task hw = before.get(i).task();
+            open("2026-11-17T10:00", hw);
+            tasks.placeAt(hw, d(19), 14 * 60, answer(true), scope(null));
+            write(hw, task("과제", d(19)).at("14:00").minutes(minutes[i]));
+            assertTrue(data.getBook().canUndoPlace());
+            assertEquals(Arrays.asList("끝이 다음 날 04:00을 넘어 되돌리지 않았어요", List.of(19, LocalTime.of(14, 0), minutes[i])),
+                    Arrays.asList(tasks.undoPlace(), at(hw)));
+        }
     }
 
     /** 저장에 실패하면 놓기는 null, 되돌리기는 놓은 자리 그대로이고 실패 창 이름은 O8 잠정이다(drag.md C2b E-PLACE-4). */
