@@ -58,6 +58,16 @@ class TaskBookSaveTest {
         assertEquals("과제 19 10:00 60분 18~22", save(period(18, 18), period(18, 18).minutes(60), period(18, 19).at("10:00")));
     }
 
+    /** 23:00에 놓인 기간 할 일의 600분은 앱 하나에서 저장된다. 그래서 #783이 아니고 다른 칸이 모두 남는다. */
+    @Test
+    void latePlacedPeriodKeepsBoth() {
+        Tasks.Spec opened = period(18, 18);
+        Tasks.Spec placed = task("과제 2장", d(19)).id("과제").at("23:00").period(d(18), d(22));
+        assertEquals("과제 2장 19 23:00 600분 18~22", save(opened, period(18, 18).minutes(600), placed));
+        assertEquals("보고서 19 23:00 600분 18~22", save(opened, task("보고서", d(18)).id("과제").period(d(18), d(22)),
+                placed.minutes(600)));
+    }
+
     /** #783: 합친 값을 저장할 수 없으면 창의 값이 모두 들어간다. */
     @Test
     void unstorableKeepsWindowValues() {

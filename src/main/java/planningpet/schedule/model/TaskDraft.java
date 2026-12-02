@@ -59,7 +59,9 @@ public record TaskDraft(Kind kind, String title, Category category, LocalDate da
                 timeOnly ? on : first, timeOnly ? null : due, put ? time.startTime : null,
                 pick(durationMinutes, opened.durationMinutes, latest.durationMinutes), pick(memo, opened.memo, latest.memo),
                 repeat, repeatEnd, put && time.nextDay, !timeOnly && put && due != null ? on : null, latest.today, editing, timeOnly);
-        return out.validate().isEmpty() ? out : this;
+        // 수정 창은 기간 할 일의 시각을 보지 않는다. 최신 값 그대로 둔 시각도 검사하지 않는다.
+        boolean keeps = !timeOnly && due != null && time == latest;
+        return out.validate().stream().allMatch(e -> keeps && e.field().equals("시작 시각")) ? out : this;
     }
 
     private static <T> T pick(T mine, T opened, T latest) {

@@ -16,6 +16,7 @@ import java.awt.event.FocusListener;
 import java.awt.event.KeyEvent;
 import java.time.DayOfWeek;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JComponent;
@@ -40,6 +41,7 @@ import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
+import planningpet.schedule.model.Tasks;
 
 /** 일정 입력 창의 몸과 저장, 삭제 단추. 번호는 docs/porting/task-dialog.md S4l 2절. 지금은 11-16 10:00이고 창은 띄우지 않는다. */
 @ExtendWith(ThemeOn.class)
@@ -113,6 +115,19 @@ class TaskDialogTest {
         dialog.form.memo.setText("초안");
         dialog.save.doClick(0);
         assertEquals(List.of("보고서", d(20), "초안"), List.of(t.getTitle(), t.getDate(), t.getMemo()));
+    }
+
+    /** 23:00, 600분으로 놓인 기간 할 일도 다른 앱이 바꾼 제목이 남는다(D-131). */
+    @Test
+    void keepsTitleOfLatePlacedPeriod() {
+        Tasks.Spec spec = task("과제", d(17)).at("23:00").minutes(600).period(d(16), d(20));
+        Task t = spec.task();
+        TaskDialog dialog = open(t, t);
+        data.getBook().update(t, task("보고서", d(16)).minutes(600).period(d(16), d(20)).draft(), EditScope.ONLY_THIS);
+        dialog.form.memo.setText("초안");
+        dialog.save.doClick(0);
+        assertEquals(List.of("보고서", "초안", d(17), LocalTime.of(23, 0), 600, 1),
+                List.of(t.getTitle(), t.getMemo(), t.getDate(), t.getStartTime(), t.getDurationMinutes(), closed));
     }
 
     /** 창 몸을 좋은 크기에 놓은 뒤 t.panel 좌표로 부품 자리를 돌려준다. */
