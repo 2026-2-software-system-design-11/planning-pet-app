@@ -143,7 +143,7 @@ class ImagesTest {
             assertTrue(edge(im, 0, false) && edge(im, im.getHeight() - 1, false), i.label() + " 위와 아래 끝");
         }
         assertEquals("461x279", size(Images.item(ItemId.SOFA)));
-        assertEquals("98x82", size(Images.item(ItemId.WOOD_BED)));
+        assertEquals("640x531", size(Images.item(ItemId.WOOD_BED)));
     }
 
     /** 쇼핑백은 자르지 않고 읽는다. */
