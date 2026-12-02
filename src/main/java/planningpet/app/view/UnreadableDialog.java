@@ -31,9 +31,14 @@ public final class UnreadableDialog {
 
     /** 창 내용. 위에서 아래로 05의 글줄, 파일 위치, 파일 자리 칸이고 버튼은 확인 하나다. */
     public static JOptionPane pane(Reason reason, Path file) {
+        return pane(List.of(KEPT, cause(reason), next(reason), CLOSING, WHERE), file, JOptionPane.ERROR_MESSAGE);
+    }
+
+    /** 글줄 아래에 파일 자리 칸을 두고 확인 버튼 하나인 창 내용. 이미 켜져 있는지 확인하지 못함 창(LockDialog)도 쓴다. */
+    static JOptionPane pane(List<String> texts, Path file, int type) {
         List<Object> lines = new ArrayList<>();
         int width = 0;
-        for (String line : List.of(KEPT, cause(reason), next(reason), CLOSING, WHERE)) {
+        for (String line : texts) {
             JLabel label = new JLabel(line);
             width = Math.max(width, label.getPreferredSize().width);
             lines.add(label);
@@ -45,7 +50,7 @@ public final class UnreadableDialog {
         where.setWrapStyleWord(false);
         where.setSize(width, Short.MAX_VALUE); // 폭을 주면 줄을 바꾼 높이가 바라는 크기가 된다.
         lines.add(where);
-        return new JOptionPane(lines.toArray(), JOptionPane.ERROR_MESSAGE, JOptionPane.DEFAULT_OPTION, null, new Object[] {OK}, OK);
+        return new JOptionPane(lines.toArray(), type, JOptionPane.DEFAULT_OPTION, null, new Object[] {OK}, OK);
     }
 
     /** 원인 글. */
