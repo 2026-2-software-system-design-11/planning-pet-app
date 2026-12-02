@@ -109,9 +109,13 @@ public final class AppController {
         }
     }
 
-    /** D-106: 이 변경이 새 말을 하지 않았고 말풍선이 보는 날의 목록이 바뀌었으면 그날 수를 다시 센다. 다시 쓴 말은 새 말이 아니다. */
+    /**
+     * D-106: 이 변경이 새 말을 하지 않았고 말풍선이 보는 날의 목록이 바뀌었거나 넣었다고 한 일이 없어지거나 바뀌었으면(D-136) 그날 수를
+     * 다시 센다. 다시 쓴 말은 새 말이 아니다.
+     */
     private void recount(int newLines, LocalDate day, String list) {
-        if (saidAtHome || bubble.getNewLines() != newLines || list.equals(talk.listKey(day))) {
+        boolean gone = bubble.addedGone(data.getBook());
+        if (saidAtHome || bubble.getNewLines() != newLines || !gone && list.equals(talk.listKey(day))) {
             return;
         }
         Supplier<String> how = bubble.getRecount() != null ? bubble.getRecount() : talk.dayLine(day);
