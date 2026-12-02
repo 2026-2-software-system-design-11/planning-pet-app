@@ -471,6 +471,28 @@ class MainScreenTest {
         assertEquals("[ ] B / [ ] E", rows(m.rows).replace("기간 안에 할 일 / ", ""));
     }
 
+    /** 06 T-LIST-12: 그날 할 일이 있는데 거르기에 맞는 것이 없으면 거르기의 글이고, 원래 없으면 지금 글이다(S310, S325). */
+    @Test
+    void tList12EmptyTexts() {
+        period("C", 10, 23);
+        task("D", 11, 14, null, 30, false);
+        MainScreen m = screen();
+        data.changed();
+        filter(m, "마감 임박");
+        assertEquals("마감이 가까운 할 일이 없어요", rows(m.rows));
+        filter(m, "미완료");
+        check(m, "C");
+        check(m, "D");
+        assertTrue(rows(m.rows).contains("[x] D"), rows(m.rows));
+        m.rows.settle();
+        assertEquals("남은 할 일이 없어요", rows(m.rows));
+        m.showDay(LocalDate.of(2026, 11, 24));
+        for (String name : List.of("전체", "미완료", "마감 임박")) {
+            filter(m, name);
+            assertEquals("아직 일정이 없어요. 작은 계획을 추가해 보세요.", rows(m.rows));
+        }
+    }
+
     /** 운영체제마다 픽셀이 다른 글을 빼려고 배치한 뒤 라벨과 버튼의 글을 비우고 줄 제목 칸을 감추고 달력 칸 글을 뺀다. */
     private static void noText(MainScreen m) {
         Snap.layOut(m, 804, 554);
