@@ -21,7 +21,7 @@
 |---|---|---|
 | 일정 | `planningpet.schedule` | 2~7번(`TaskDraft`, `TaskBook`), 14번(`DefaultDates`), 17번(`Reminders`), 18번(`AutoPlacer`), 19번(`TimetableLayout`), 26번(`CalendarCell`), 32번(`Typed`), 33번(`ScheduleParser`, `Parsed`) |
 | 보상 | `planningpet.reward` | 8~11번(`Rewards`, `Level`), 13번(`DailyProgress`, 성취도 막대는 게임 요소다. D-04, D-22) |
-| 펫 | `planningpet.pet` | 16번(`PetTalk`, 글자 규칙은 공통), 20번의 놓기(`Room`), 27번(`Bond`), 28번과 30번(`PetController`, 장신구 표 `Wardrobe`, 자세 `Poses`), 34번(펫 그림 `PetRigArt`) |
+| 펫 | `planningpet.pet` | 16번(`PetTalk`, 글자 규칙은 공통), 20번의 놓기(`Room`), 27번(`Bond`), 28번과 30번(`PetController`, 장신구 표 `Wardrobe`, 자세 `Poses`), 34번(펫 그림 `PetRigArt`), 35번(표정 `PetFace`) |
 | 상점 | `planningpet.shop` | 20번의 사기, 만족도, 찾기(`Shop`) |
 | 통계 | `planningpet.stats` | 29번(`Stats`) |
 | 홈 | `planningpet.home` | 메인 화면과 그 달력에서 날짜 고르기(UC-09). 여러 도메인을 모아 보인다 |
@@ -918,7 +918,7 @@
 
 - **쓰는 곳**: 05 "펫 그림이 나오는 곳"의 모든 곳. 앱 로고와 아이콘은 옛 도형 그림(`PetArt`)이다. 옛 도형 그림과 그 테스트는 지우면 PR 한도를 넘어 이번에는 그대로 두고 따로 지운다.
 - **입력**: 종류, 모습 단계(D-20의 1, 2, 3. 1보다 작으면 1, 3보다 크면 3), 자세(D-50), 입은 장신구(null은 안 입음), 움직임 시각 t(초, 움직임 줄이기이면 0), 고른 뒤 지난 초 since(튀기, 고르지 않았으면 큰 값), 발 가운데 x와 바닥 ground, 상자 한 변 size(캔버스 512)
-- **하는 일**: 그 종류와 단계의 리그를 처음 한 번 읽어 두고, 자세와 t로 파츠마다 움직임을 정해 z 차례로 겹쳐 그린다. 표정은 자세가 고르고 그리는 안쪽은 표정을 받는다(#742). 장신구는 장신구 그림(`wear.json`, D-125)의 층을 부모 파츠에 붙여 그 변환을 따르게 한다. 부르는 쪽의 그래픽 상태(변환, 잘라 내기, 색)는 바꾸지 않는다.
+- **하는 일**: 그 종류와 단계의 리그를 처음 한 번 읽어 두고, 자세와 t로 파츠마다 움직임을 정해 z 차례로 겹쳐 그린다. 표정은 상황 표정(35번, D-127)이 있으면 그것이고 없으면 자세가 고르며, 자세의 움직임은 그대로다. 장신구는 장신구 그림(`wear.json`, D-125)의 층을 부모 파츠에 붙여 그 변환을 따르게 한다. 부르는 쪽의 그래픽 상태(변환, 잘라 내기, 색)는 바꾸지 않는다.
 - **같이 두는 것**: `double heightRatio(PetKind, int stage, Pose)`(t=0 그림의 위 끝이 바닥에서 상자의 몇 배인지), `double sitScale(PetKind, int stage, double sit)`(앉은 높이가 상자의 sit배가 되게 곱하는 수, 고르기와 데려오기 창), `double cardScale(PetKind, int stage)`(홈 카드에서 상자에 곱하는 수, D-93), `BufferedImage face(PetKind, int stage, Collection<WearId>)`, `void drawFace(...)`
 
 | 검사 | 처음 상태 | 하는 것 | 결과 |
@@ -945,6 +945,25 @@
 | T-RIG-31 (`T-RIG-31 높이 비율`) | 고양이와 강아지 각 단계, 자세 다섯 | `heightRatio` | t=0으로 그린 파츠(Z, 음표, 밥그릇 빼고)의 반 넘게 칠한 위 끝을 상자로 나눈 값이다. 앉기는 6절 값(고양이 0.57, 0.74, 0.81, 강아지 0.51, 0.65, 0.80)과 0.01 안이고 밥 먹기는 앉기보다 낮다 |
 | T-RIG-32 (`D-93, D-124 홈 카드 높이`) | 고양이와 강아지 각 단계 | 홈 카드의 앉은 그림 높이 | 상자의 고양이 0.83, 0.85, 0.88배, 강아지 0.72, 0.75, 0.77배이고 1단계도 칸의 3분의 2를 넘는다 |
 | T-RIG-33 (`D-120, D-124 얼굴`) | 강아지 3단계 기본 목걸이와 안 입음 | `face` | 96x96이고, 기본 목걸이면 목 둘레의 반다나 색이 보이며 안 입으면 없다 |
+
+## 35. `String PetFace.pick(PetFace.Cue cue)`
+
+펫 표정(D-127)을 고른다. 펫 model의 순수 함수이고 상황 값만 받는다. 시각과 지난 초는 부르는 쪽(`PetMood`, 펫 view)이 앱 시계(`AppData.now()`)와 움직임 시계(`Motion`)로 센다. 그리는 쪽은 34번이 이 이름의 표정을 자세의 움직임 위에 얹는다.
+
+- **입력** `Cue`: 이 펫의 레벨이 오른 말이 홈 말풍선에 있는가, 걱정할 때인가(아래 `worry`), 마우스를 올려 따라보는 중인가, 앱 시각, 오늘 할 일을 다 끝냈는가(아래 `allDone`)
+- **하는 일**: 차례 목록(반짝 눈 `level_up`, 걱정 `worry`, 졸림 `sleep`, 편안 `relaxed_all_done`, 궁금 `curious_gaze`)에서 조건이 맞는 첫 이름을 낸다. 졸림은 앱 시각 0시부터 4시 전까지다. 맞는 것이 없으면 null이고 자세의 얼굴이다. 차례는 이 목록 한 곳에만 둔다.
+- **같이 두는 것**: `boolean overdue(Task, LocalDate today)`(걱정할 일: 날짜가 오늘 전인 끝내지 않은 보통 할 일 `TASK`, 기간 할 일이 아니고 지난 반복 사본(D-69)이 아닌 것, 또는 마감이 지난 기간 할 일 `pastDue`), `boolean worry(double sinceBriefing, List<Task>, LocalDate today)`(브리핑 뒤 3초 안이고 걱정할 일이 있음), `boolean allDone(TaskBook, LocalDate today)`(13번 `DailyProgress`가 하나 이상이고 모두 끝냄), `double talkSeconds(String line)`(글자당 0.08초, 1초에서 3초 사이), `boolean mouthOpen(double sinceLine, String line, boolean reduced)`(그 길이 안에서 0.25초마다 talk_o와 얼굴의 입을 오가고 talk_o부터, 움직임 줄이기이면 그 길이 내내 talk_o)
+
+| 검사 | 처음 상태 | 하는 것 | 결과 |
+|---|---|---|---|
+| T-FACE-1 (`D-127 겹칠 때 차례`) | 없음 | 반짝 눈과 걱정, 걱정과 2시, 2시와 다 끝냄, 다 끝냄과 궁금, 궁금만, 아무것도 없음 | `level_up`, `worry`, `sleep`, `relaxed_all_done`, `curious_gaze`, null |
+| T-FACE-2 (`D-127 졸린 시각`) | 없음 | 23:59, 0:00, 3:59, 4:00 | null, `sleep`, `sleep`, null |
+| T-FACE-3 (`D-127 걱정할 일`) | 오늘 11-18 | 11-17 보통 할 일, 마감 11-17 기간 할 일, 11-17 반복 사본, 11-17에 끝낸 할 일, 11-17로 시각을 정한 마감 11-20 기간 할 일(못 끝낸 계획), 11-17 고정 일정, 11-18 할 일 | 앞의 둘만 참 |
+| T-FACE-4 (`D-127 걱정 3초`) | 11-17 보통 할 일 하나 | 브리핑 뒤 0초, 2.9초, 3초, 그 일을 끝낸 뒤 0초 | 참, 참, 거짓, 거짓 |
+| T-FACE-5 (`D-127 다 끝냄`) | 오늘 할 일 둘 | 둘 다 끝냄, 하나만 끝냄, 오늘 할 일 없음 | 참, 거짓, 거짓 |
+| T-FACE-6 (`D-127 말 길이의 입`) | 없음 | 5자, 20자, 50자 말의 길이와 20자 말의 0, 0.3, 0.5, 1.7초 입, 움직임 줄이기의 0.3초 | 1, 1.6, 3초. 열림, 닫힘, 열림, 닫힘. 움직임 줄이기는 열림 |
+| T-FACE-7 (`D-127 반짝 눈은 말이 있는 동안`) | 레벨 3 직전 고양이와 강아지, 할 일 | 고양이로 끝내 레벨이 오름, 그 말이 있는 동안, 새 말 | 고양이만 `level_up`, 새 말이면 끝 |
+| T-FACE-8 (`D-127 자세는 그대로 얼굴만`) | 강아지 3단계 밥 먹기 | 걱정 얼굴과 입 움직임으로 t=0.35 | 머리는 22 내려가고 눈은 sad, 입은 talk_o다. 상황 표정이 없으면 지금처럼 smile_closed와 talk_o를 오간다 |
 
 ## 검사하지 않는 것
 
