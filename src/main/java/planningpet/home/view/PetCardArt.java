@@ -18,6 +18,7 @@ import planningpet.common.view.Icons;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.pet.model.PetState;
+import planningpet.pet.view.PetMood;
 import planningpet.pet.view.PetRigArt;
 import planningpet.reward.model.Level;
 
@@ -111,7 +112,8 @@ final class PetCardArt {
         g.setColor(withAlpha(Theme.INK, 22));
         g.fill(new Ellipse2D.Double(cx - size * 0.28, ground - size / 24.0, size * 0.56, size / 12.0));
         int stage = Level.of(p.getExp()).getStage();
-        PetRigArt.drawAt(g, p.getKind(), stage, p.getPose(), p.getWear().values(), t, 99, cx, ground, size * PetRigArt.cardScale(p.getKind(), stage));
+        PetRigArt.drawAt(g, p.getKind(), stage, p.getPose(), p.getWear().values(), t, 99, cx, ground, size * PetRigArt.cardScale(p.getKind(), stage),
+                PetMood.face(p.getKind(), false), PetMood.talk()); // 상황 표정과 홈 말풍선의 입(D-127)
     }
 
     static Color mix(Color a, Color b, double k) {

@@ -44,6 +44,7 @@ import planningpet.pet.model.Bubble;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.PetTalk;
 import planningpet.pet.model.Situation;
+import planningpet.pet.view.PetMood;
 import planningpet.pet.view.PetRigArt;
 import planningpet.reward.controller.RewardController;
 import planningpet.reward.model.Level;
@@ -429,7 +430,8 @@ public final class ScheduleScreen extends JPanel {
             if (tilt() != 0) {
                 body.rotate(Math.toRadians(tilt()), cx, ground); // 발 가운데를 기준으로 점 쪽(오른쪽)으로 기운다.
             }
-            PetRigArt.drawAt(body, p.getKind(), stage, p.getPose(), p.getWear().values(), breath.t(), 99, cx, ground, box);
+            PetRigArt.drawAt(body, p.getKind(), stage, p.getPose(), p.getWear().values(), breath.t(), 99, cx, ground, box,
+                    PetMood.face(p.getKind(), false), PetMood.talk()); // 상황 표정과 말풍선의 입(D-127)
             body.dispose();
             // 생각 점 셋: 머리 끝 top의 오른쪽 위에 칸 좌표로(기울기와 상관없이) 커지며 2 떠오른다.
             double top = ground - box * PetRigArt.heightRatio(p.getKind(), stage, p.getPose());

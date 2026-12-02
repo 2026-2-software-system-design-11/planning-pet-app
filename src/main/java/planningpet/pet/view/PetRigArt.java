@@ -29,9 +29,15 @@ public final class PetRigArt {
      */
     public static void drawAt(Graphics2D g, PetKind kind, int stage, Pose pose, Collection<WearId> wear, double t, double since,
             double x, double ground, double size) {
+        drawAt(g, kind, stage, pose, wear, t, since, x, ground, size, null, false);
+    }
+
+    /** 상황 표정 face(06 35번, null이면 자세의 얼굴)와 입 talk(talk_o)를 얹어 그린다(D-127). */
+    public static void drawAt(Graphics2D g, PetKind kind, int stage, Pose pose, Collection<WearId> wear, double t, double since,
+            double x, double ground, double size, String face, boolean talk) {
         PetRig rig = PetRig.of(kind, stage);
         double pop = since < 0.35 ? 0.9 + 0.1 * PetPaintBase.easeOutBack(since / 0.35) : 1.0;
-        PetRigPaint.paint(g, rig, PetRigWear.dress(PetMoves.look(rig, pose, t, true), rig, wear), x, ground, size * pop);
+        PetRigPaint.paint(g, rig, PetRigWear.dress(PetMoves.look(rig, pose, face, talk, t, true), rig, wear), x, ground, size * pop);
     }
 
     /**

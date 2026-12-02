@@ -74,6 +74,7 @@ import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.view.AdoptDialog;
 import planningpet.pet.view.CharacterDialog;
+import planningpet.pet.view.PetMood;
 import planningpet.pet.view.PetScreen;
 import planningpet.pet.view.PickDialog;
 import planningpet.reward.controller.RewardController;
@@ -211,6 +212,7 @@ class MainStartTest {
         }
         UIManager.put("swing.boldMetal", null);
         Press.use(null); // Main이 넘긴 앱의 Motion을 다음 검사에 남기지 않는다
+        PetMood.use(null); // 펫 표정의 상황(D-127)도 남기지 않는다
     }
 
     /** 고양이 "나비", lastOpenDay 11-15, 연속 5일, 일정 tasks. */
