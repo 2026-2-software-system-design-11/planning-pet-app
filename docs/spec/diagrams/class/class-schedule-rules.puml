@@ -18,7 +18,7 @@ package planningpet.schedule.controller {
     + placeAt(task : Task, day : LocalDate, minute : int, ask : Predicate<Overlap>, chooseScope : Supplier<EditScope>) : String
     + undoPlace() : String
     + delete(task : Task, scope : DeleteScope) : void
-    + applyPlacement(p : Placement) : boolean
+    + applyPlacement(p : Placement) : Applied
     + clearSamples(confirm : Predicate<String>) : int
   }
 }
@@ -34,6 +34,8 @@ package planningpet.schedule.model {
   }
   class AutoPlacer {
     {static} + place(book : TaskBook, weekStart : LocalDate, now : LocalDateTime) : Placement
+    {static} + fits(p : Placement, book : TaskBook, now : LocalDateTime) : boolean
+    {static} + gone(p : Placement, book : TaskBook, now : LocalDateTime) : Set<Gone>
     {static} + reason(task : Task, book : TaskBook, weekStart : LocalDate, now : LocalDateTime) : String
   }
   class TimetableLayout {
@@ -72,6 +74,7 @@ AutoPlaceDialog ..> AutoPlacer
 TaskController --> "1" TaskBook
 TaskController --> "1" planningpet.app.controller.AppController
 TaskController ..> TaskDraft
+TaskController ..> AutoPlacer
 TaskController ..> planningpet.pet.model.PetTalk
 TaskDialog ..> TaskDraft
 TimeEditor ..> DefaultDates
