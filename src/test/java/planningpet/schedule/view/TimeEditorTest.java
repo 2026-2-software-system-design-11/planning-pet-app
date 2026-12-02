@@ -587,6 +587,11 @@ class TimeEditorTest {
         e.minutes.setValue(60);
         Dimension before = e.panel.getPreferredSize();
         data.getBook().update(data.getBook().getTasks().get(0), task("빨래", d(19)).minutes(60).draft(), EditScope.ONLY_THIS);
+        e.askOverlap = o -> true;
+        store.failing = true;
+        save(e, 960, 60);
+        store.failing = false;
+        e.askOverlap = o -> !calls.add(o.question());
         assertFalse(e.askedDay.isVisible());
         save(e, 960, 60);
         assertEquals(List.of(true, "11/19(목)"), List.of(e.askedDay.isVisible(), e.askedDay.getText()));
@@ -600,6 +605,34 @@ class TimeEditorTest {
         assertEquals(List.of("11/19(목) 16:00~17:00 '스터디'와 60분 겹쳐요. 그래도 넣을까요?", "11/19(목) 17:00~18:00 '운동'과 60분 겹쳐요. 그래도 넣을까요?",
                 "17:00~18:00 '회의'와 60분 겹쳐요. 그래도 넣을까요?"), calls.stream().filter(c -> !c.equals("다시 맞춤")).toList());
         assertEquals(List.of("11/18(수)", "다시 맞춤"), List.of(e.askedDay.getText(), calls.get(calls.size() - 1)));
+    }
+
+    /** 취소한 창에서 "밤 4시"로 옮긴 날을 다시 취소하고 넣어도 물은 날의 다음 날 그대로다. */
+    @Test
+    void askedDayThenNextNight() {
+        app("2026-11-17T10:00", task("빨래", d(18)).task(), task("스터디", d(19)).at("16:00").task(), task("새벽", d(20)).at("04:00").task());
+        TimeEditor e = wired("빨래", d(18), d(18));
+        e.askOverlap = o -> false;
+        data.getBook().update(data.getBook().getTasks().get(0), task("빨래", d(19)).draft(), EditScope.ONLY_THIS);
+        save(e, 960, 30);
+        assertTrue(type(e.start, "밤 4시"));
+        e.save.doClick(0);
+        assertEquals("11/20(금)", e.askedDay.getText());
+        e.askOverlap = o -> true;
+        e.save.doClick(0);
+        assertEquals("빨래 20 04:00 30", times().get(0));
+    }
+
+    /** 걸리는 시간만 고친 창은 다른 앱이 옮긴 기간 할 일의 놓인 날로 묻지 않는다(S355). */
+    @Test
+    void minutesOnlyKeepsQuietForPeriod() {
+        app("2026-11-17T10:00", report(d(17), "16:00"), task("스터디", d(18)).at("16:00").task());
+        TimeEditor e = wired("보고서", d(17), d(17));
+        data.getBook().placeAt(data.getBook().getTasks().get(0), d(18), 960, EditScope.ONLY_THIS);
+        e.askOverlap = o -> !calls.add(o.question());
+        e.minutes.setValue(45);
+        e.save.doClick(0);
+        assertEquals(List.of(List.of("닫음"), "보고서 18 16:00 45"), List.of(calls, times().get(0)));
     }
 
     private static int y(JComponent c) {

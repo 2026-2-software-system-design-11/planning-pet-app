@@ -388,7 +388,7 @@ class TwoRunsTest {
         assertEquals(List.of(), questions(() -> {
             toPeriod.run();
             a.tasks.placeAt(a.task("가"), d(18), 960, o -> true, () -> null);
-        }, task("가", d(19)), false));
+        }, task("가", d(17)), false));
         assertEquals(List.of(one, one), List.of(questions(toPeriod, at, false), questions(toPeriod, at, true)));
         assertEquals(List.of(one, List.of()), List.of(questions(delete, at, false), questions(delete, at, true)));
         assertEquals(List.of(one, List.of()), List.of(questions(done, at, false), questions(done, at, true)));
