@@ -104,7 +104,30 @@ public final class TaskController {
         if (scope == null) {
             return false;
         }
-        return app.change(UPDATE, () -> book.save(task, opened, draft, scope));
+        String asked = question(overlap);
+        while (true) {
+            Overlap[] other = new Overlap[1];
+            String answered = asked;
+            boolean saved = app.change(UPDATE, () -> {
+                Overlap now = book.overlap(task, opened, draft);
+                if (now == null || now.question().equals(answered)) {
+                    book.save(task, opened, draft, scope);
+                } else {
+                    other[0] = now; // 묻는 사이 자리가 또 달라졌다.
+                }
+            });
+            if (other[0] == null || !saved) {
+                return saved;
+            }
+            if (!ask.test(other[0])) {
+                return false;
+            }
+            asked = question(other[0]);
+        }
+    }
+
+    private static String question(Overlap o) {
+        return o == null ? null : o.question();
     }
 
     /**

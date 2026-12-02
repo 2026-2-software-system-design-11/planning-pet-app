@@ -340,6 +340,18 @@ class TwoRunsTest {
         assertEquals("가 기타 19 16:00 60 ", plans().get(0));
     }
 
+    /** 묻는 사이 다른 앱이 또 옮겨 다른 겹침이 생기면 저장하지 않고 다시 묻는다. */
+    @Test
+    void E_TWO_8_asksAgainWhenMovedWhileAsking() throws IOException {
+        List<String> asked = new ArrayList<>();
+        moved(19);
+        a.tasks.add(task("면접", d(20)).at("16:00").draft(), o -> true);
+        assertFalse(saveAt16(asked, () -> asked.size() == 1 && window(a, task("가", d(19)).minutes(60), task("가", d(20)).minutes(60))));
+        assertEquals("가 기타 20 null 60 ", plans().get(0));
+        assertEquals(List.of("11/19(목) 16:00~17:00 '스터디'와 60분 겹쳐요. 그래도 넣을까요?",
+                "11/20(금) 16:00~16:30 '면접'과 30분 겹쳐요. 그래도 넣을까요?"), asked);
+    }
+
     @Test
     void T_TWO_8_attendOnce() throws IOException {
         start(0);
