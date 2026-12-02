@@ -1,6 +1,6 @@
 # 단위 S6. 자동 배치 결과 창
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S6(자동 배치 결과 창)이다. 07의 `AutoPlaceDialog`와 `TaskController.applyPlacement`([class-schedule-rules](../diagrams/class-schedule-rules.puml))를 옮긴다. 기준은 05 "자동 배치 결과 창", 06 18번, 19번 T-TT-9, D-43, D-65, D-67, D-76, D-89, D-94, 07 [seq-uc11](../diagrams/seq-uc11.puml), 프로토타입 `schedule/view/AutoPlaceDialog`(111줄), `Planner.earliest`, `Planner.UNPLACED_HINT`, `TaskController.applyPlacement`, `takePlaced`, `ScheduleScreen.refresh`의 놓인 블록 갈래다. 쪽 안내는 [README.md의 일정관리 절](../../README.md#일정관리)이다. 자동 배치 안을 만드는 `AutoPlacer`는 M12([auto-place.md](auto-place.md)), 놓인 블록 보이기 `ScheduleScreen.showPlaced`는 S5d([schedule.md](schedule.md))가 옮겼다.
+[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S6(자동 배치 결과 창)이다. 07의 `AutoPlaceDialog`와 `TaskController.applyPlacement`([class-schedule-rules](../diagrams/class-schedule-rules.puml))를 옮긴다. 기준은 05 "자동 배치 결과 창", 06 18번, 19번 T-TT-9, D-43, D-65, D-67, D-76, D-89, D-94, 07 [seq-uc11](../spec/diagrams/seq/seq-uc11.puml), 프로토타입 `schedule/view/AutoPlaceDialog`(111줄), `Planner.earliest`, `Planner.UNPLACED_HINT`, `TaskController.applyPlacement`, `takePlaced`, `ScheduleScreen.refresh`의 놓인 블록 갈래다. 쪽 안내는 [README.md의 일정관리 절](../../README.md#일정관리)이다. 자동 배치 안을 만드는 `AutoPlacer`는 M12([auto-place.md](auto-place.md)), 놓인 블록 보이기 `ScheduleScreen.showPlaced`는 S5d([schedule.md](schedule.md))가 옮겼다.
 
 S5와 함께 나눈 계획의 S6 짐작은 405줄이었다. 쓰기 전에 다시 짐작하니 열린 선택 O2, O5의 고침까지 약 454줄이라 둘로 나눴다(계획의 "넘칠 때"대로 O5를 먼저 뗐다).
 

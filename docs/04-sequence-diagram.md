@@ -220,10 +220,10 @@
 
 ## 다시 그리기
 
-원본은 [diagrams/](diagrams/) 아래 `seq-*.puml`이고 공통 꾸밈은 `seq-common.iuml`이다. PlantUML로 그린다.
+원본은 [diagrams/seq/](/docs/spec/diagrams/seq/) 아래 `seq-*.puml`이고 공통 꾸밈은 `seq-common.iuml`이다. PlantUML로 그린다.
 
 ```sh
-cd docs/diagrams && plantuml -tpng seq-*.puml
+cd docs/spec/diagrams/seq && plantuml -tpng seq-*.puml
 ```
 
 한글 글꼴은 07과 같이 `Apple SD Gothic Neo`로 정해 두었다. macOS가 아니면 `seq-common.iuml`의 `skinparam defaultFontName`을 그 컴퓨터에 있는 한글 글꼴로 바꿔서 그린다.

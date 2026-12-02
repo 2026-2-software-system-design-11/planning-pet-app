@@ -1,6 +1,6 @@
 # 단위 S5. 일정관리
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S5(일정관리)다. 07의 `ScheduleScreen`, `TimetablePanel`, `TimeEditor`([class-schedule-rules](../diagrams/class-schedule-rules.puml))와 `TaskController.clearTime`([class-schedule](../diagrams/class-schedule.puml))을 옮기고, 일정관리 목록이 쓰는 `TaskRows`의 몫(S3이 남긴 [task-rows.md](task-rows.md)의 S5 몫)을 더한다. 기준은 05 "일정관리"와 "시각 고치기 창", 06 4번의 시각 고치기 창, 7번, 19번, 07 [seq-uc05](../diagrams/seq-uc05.puml), [seq-uc10](../diagrams/seq-uc10.puml), 프로토타입 `schedule/view/ScheduleScreen`(204줄), `TimetablePanel`(369줄), `TimeEditor`(168줄), `SecondLine`(85줄), `TaskRows`의 일정관리 목록 갈래, `TimePill.icon`, `schedule/controller/TaskController`의 `editTime`, `saveTime`, `clearTime`이다. 쪽 안내는 [README.md의 일정관리 절](../../README.md#일정관리)이다.
+[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S5(일정관리)다. 07의 `ScheduleScreen`, `TimetablePanel`, `TimeEditor`([class-schedule-rules](../diagrams/class-schedule-rules.puml))와 `TaskController.clearTime`([class-schedule](../diagrams/class-schedule.puml))을 옮기고, 일정관리 목록이 쓰는 `TaskRows`의 몫(S3이 남긴 [task-rows.md](task-rows.md)의 S5 몫)을 더한다. 기준은 05 "일정관리"와 "시각 고치기 창", 06 4번의 시각 고치기 창, 7번, 19번, 07 [seq-uc05](../spec/diagrams/seq/seq-uc05.puml), [seq-uc10](../spec/diagrams/seq/seq-uc10.puml), 프로토타입 `schedule/view/ScheduleScreen`(204줄), `TimetablePanel`(369줄), `TimeEditor`(168줄), `SecondLine`(85줄), `TaskRows`의 일정관리 목록 갈래, `TimePill.icon`, `schedule/controller/TaskController`의 `editTime`, `saveTime`, `clearTime`이다. 쪽 안내는 [README.md의 일정관리 절](../../README.md#일정관리)이다.
 
 일정관리 화면 몫은 프로토타입 약 830줄이고 테스트까지 짐작하면 S6 자동 배치 결과 창(`docs/porting/auto-place-dialog.md`)과 합쳐 약 2,730줄이라 일곱으로 나눴다. S5a를 옮기다 줄 수가 한도를 넘어 줄의 갈래를 S5a2로 떼어 여덟이 되었고, S5c도 한도를 넘어 시간표 누르기, 메모 고침, 처음 보이는 자리를 S5c2로 떼어 아홉이 되었다. S5d도 한도를 넘어 목록의 06 줄 화면 몫 테스트를 S5d2로 떼어 열이 되었다. S6은 이 화면의 "자동 배치" 단추와 놓인 블록 보이기에 기대어 함께 나눴다. 서로 기대지 않는 몫(S5a, S5b, S5e)을 앞에 두고, `TaskController`(#507)에 기대는 몫은 S5f와 S6에 모았다.
 
@@ -380,7 +380,7 @@ S5d가 PR 크기(500줄) 때문에 넘긴 일정관리 오른쪽 목록의 06 �
 
 ## S5f. 시각 고치기 창 띄우기와 잇기, 시각 빼기
 
-S5e가 만든 `TimeEditor`를 앱 창 위에 띄우고, 저장을 `TaskController.update`에, 시각 빼기를 새 `TaskController.clearTime`에 잇고, `Main.open`이 홈 알약과 일정관리 목록 줄에 여는 함수를 넣는다(#556). S5e에서 PR 크기 때문에 넘어온 창 자리 `spot`(T-EDIT-45, E-TED-9)도 옮긴다. 기준은 05 "시각 고치기 창", D-42, D-72, D-87, D-94, D-99, D-102, 07 [seq-uc05](../diagrams/seq-uc05.puml)와 프로토타입 `TimeEditor.open`, `spot`, `TaskController.editTime`, `saveTime`, `clearTime`이다.
+S5e가 만든 `TimeEditor`를 앱 창 위에 띄우고, 저장을 `TaskController.update`에, 시각 빼기를 새 `TaskController.clearTime`에 잇고, `Main.open`이 홈 알약과 일정관리 목록 줄에 여는 함수를 넣는다(#556). S5e에서 PR 크기 때문에 넘어온 창 자리 `spot`(T-EDIT-45, E-TED-9)도 옮긴다. 기준은 05 "시각 고치기 창", D-42, D-72, D-87, D-94, D-99, D-102, 07 [seq-uc05](../spec/diagrams/seq/seq-uc05.puml)와 프로토타입 `TimeEditor.open`, `spot`, `TaskController.editTime`, `saveTime`, `clearTime`이다.
 
 이 몫이 옮기지 않는 것:
 
@@ -423,7 +423,7 @@ S5e가 만든 `TimeEditor`를 앱 창 위에 띄우고, 저장을 `TaskControlle
 
 ## S5g. 일정관리에서 넣기
 
-일정관리의 "일정 추가"가 홈과 같은 길로 일정 입력 창을 열고, 거기서 넣은 일의 `ADDED`를 홈 말풍선에만 다시 쓴 말로 남긴다(#692). S5f(#556)에서 PR 크기 때문에 넘어온 몫이다. 기준은 05 일정관리 "펫", D-39, D-90, D-94, D-106, 06 16번 다시 세기 3과 T-TALK-23, 07 [seq-uc03](../diagrams/seq-uc03.puml), 프로토타입 `TaskController.save`의 `fromHome()` 갈래와 `Store.sayAtHome`, `AppController.change`다.
+일정관리의 "일정 추가"가 홈과 같은 길로 일정 입력 창을 열고, 거기서 넣은 일의 `ADDED`를 홈 말풍선에만 다시 쓴 말로 남긴다(#692). S5f(#556)에서 PR 크기 때문에 넘어온 몫이다. 기준은 05 일정관리 "펫", D-39, D-90, D-94, D-106, 06 16번 다시 세기 3과 T-TALK-23, 07 [seq-uc03](../spec/diagrams/seq/seq-uc03.puml), 프로토타입 `TaskController.save`의 `fromHome()` 갈래와 `Store.sayAtHome`, `AppController.change`다.
 
 07을 고친 것과 07 안에서 정한 것:
 

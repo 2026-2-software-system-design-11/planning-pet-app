@@ -6,7 +6,7 @@
 
 PR 하나의 크기 한도(1절) 때문에 둘로 나눠 옮긴다. 창이 보일 때의 브리핑, 날 바뀜, 30초 타이머는 #389, 출석 controller `RewardController.attend`와 E-ATT-1~4는 #393이다.
 
-02와 07이 다른 점: UC-01 4a는 연속 접속 저장에 실패해도 "5의 브리핑은 그대로 보인다"고 적었고, 07 [seq-uc01](../diagrams/seq-uc01.puml)은 브리핑을 `change`의 edit 안에 그렸다. `change`는 저장에 실패하면 말풍선도 되돌리므로([store.md](store.md), [pet-talk.md](pet-talk.md)) 그림대로면 브리핑이 사라진다. 02 UC-01 4a를 따른다.
+02와 07이 다른 점: UC-01 4a는 연속 접속 저장에 실패해도 "5의 브리핑은 그대로 보인다"고 적었고, 07 [seq-uc01](../spec/diagrams/seq/seq-uc01.puml)은 브리핑을 `change`의 edit 안에 그렸다. `change`는 저장에 실패하면 말풍선도 되돌리므로([store.md](store.md), [pet-talk.md](pet-talk.md)) 그림대로면 브리핑이 사라진다. 02 UC-01 4a를 따른다.
 
 07 안에서 정한 것과 그 까닭:
 

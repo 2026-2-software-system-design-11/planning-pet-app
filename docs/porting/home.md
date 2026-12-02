@@ -32,7 +32,7 @@
 
 ## S3a. 할 일 끝내기와 체크 풀기 controller
 
-07의 `RewardController`(07 [class-reward](../diagrams/class-reward.puml)) 가운데 `complete(task)`와 `uncomplete(task)`를 `planningpet.reward.controller`에 둔다. 기준은 06 8번, 9번, 13번, 16번의 `COMPLETED`, `UNCOMPLETED`와 그 순서 규칙, 22번과 검사 줄 T-SAVE-1, T-SAVE-5, T-TALK-7, T-TALK-8, 02 UC-07, UC-08, 07 [seq-uc07](../diagrams/seq-uc07.puml), [seq-uc08](../diagrams/seq-uc08.puml), D-36, D-48, D-106, 프로토타입 `schedule/controller/TaskController.check`다.
+07의 `RewardController`(07 [class-reward](../diagrams/class-reward.puml)) 가운데 `complete(task)`와 `uncomplete(task)`를 `planningpet.reward.controller`에 둔다. 기준은 06 8번, 9번, 13번, 16번의 `COMPLETED`, `UNCOMPLETED`와 그 순서 규칙, 22번과 검사 줄 T-SAVE-1, T-SAVE-5, T-TALK-7, T-TALK-8, 02 UC-07, UC-08, 07 [seq-uc07](../spec/diagrams/seq/seq-uc07.puml), [seq-uc08](../spec/diagrams/seq/seq-uc08.puml), D-36, D-48, D-106, 프로토타입 `schedule/controller/TaskController.check`다.
 
 이 단위가 옮기지 않는 것:
 
@@ -78,7 +78,7 @@
 
 ## S3b. 홈 달력에서 날 고르기 controller
 
-07의 `HomeController`(07 [class-home-settings](../diagrams/class-home-settings.puml))의 `pick(date)`를 `planningpet.home.controller`에 둔다. 기준은 06 읽는 법(펫 말만 바꾸는 동작은 22번을 거치지 않는다), 06 16번의 `OTHER_DATE`, `USUAL`, 다시 세기와 검사 줄 T-TALK-9, T-TALK-26, 02 UC-09, 07 [seq-uc09](../diagrams/seq-uc09.puml), D-94, D-106, 프로토타입 `home/controller/HomeController.selectDay`다.
+07의 `HomeController`(07 [class-home-settings](../diagrams/class-home-settings.puml))의 `pick(date)`를 `planningpet.home.controller`에 둔다. 기준은 06 읽는 법(펫 말만 바꾸는 동작은 22번을 거치지 않는다), 06 16번의 `OTHER_DATE`, `USUAL`, 다시 세기와 검사 줄 T-TALK-9, T-TALK-26, 02 UC-09, 07 [seq-uc09](../spec/diagrams/seq/seq-uc09.puml), D-94, D-106, 프로토타입 `home/controller/HomeController.selectDay`다.
 
 이 단위가 옮기지 않는 것:
 
@@ -307,12 +307,12 @@
 
 ## S3h. 홈 달력 누르기와 고른 날 잇기
 
-`CalendarPanel`(S3f, S3g)의 날짜 칸과 "오늘" 버튼을 누르면 그날을 고르고 `HomeController.pick`(S3b)을 부른다. 고른 날을 `AppController.setHomeDay`로 앱에 잇고, 데이터 변경 알림을 받아 다시 그리며, 앱 날짜가 바뀌었을 때 옛 오늘을 고르고 있었으면 새 오늘로 옮긴다. 기준은 05 홈 "달력"과 입력 항목 2, 3, D-60, D-106, 06 16번 다시 세기, 23번과 검사 줄 T-DAYW-4, 02 UC-09, 07 [seq-uc09](../diagrams/seq-uc09.puml), [pet-talk.md](pet-talk.md), [app-window.md](app-window.md)와 프로토타입 `CalendarPanel`, `MainScreen.select`, `Main.create`의 `homeDay`, `DayWatcher.tick`이다.
+`CalendarPanel`(S3f, S3g)의 날짜 칸과 "오늘" 버튼을 누르면 그날을 고르고 `HomeController.pick`(S3b)을 부른다. 고른 날을 `AppController.setHomeDay`로 앱에 잇고, 데이터 변경 알림을 받아 다시 그리며, 앱 날짜가 바뀌었을 때 옛 오늘을 고르고 있었으면 새 오늘로 옮긴다. 기준은 05 홈 "달력"과 입력 항목 2, 3, D-60, D-106, 06 16번 다시 세기, 23번과 검사 줄 T-DAYW-4, 02 UC-09, 07 [seq-uc09](../spec/diagrams/seq/seq-uc09.puml), [pet-talk.md](pet-talk.md), [app-window.md](app-window.md)와 프로토타입 `CalendarPanel`, `MainScreen.select`, `Main.create`의 `homeDay`, `DayWatcher.tick`이다.
 
 이 단위가 옮기지 않는 것:
 
 - 패널을 홈 화면에 놓는 일, 할 일 목록이 고른 날의 목록이 되는 일(UC-09 2), 일정 추가의 기본 날짜(06 14번)는 `MainScreen`(다음 이슈들)이다.
-- 알림을 누르면 그 할 일의 날짜를 고르는 일(07 [seq-uc13](../diagrams/seq-uc13.puml))은 S11이다.
+- 알림을 누르면 그 할 일의 날짜를 고르는 일(07 [seq-uc13](../spec/diagrams/seq/seq-uc13.puml))은 S11이다.
 
 07 안에서 정한 것과 그 까닭:
 
@@ -701,7 +701,7 @@
 이 단위가 옮기지 않는 것:
 
 - S3ad(#497), S3ac(#496)의 몫(위 표). 그때까지 홈 화면은 앱 창에 붙지 않고, 검사가 데이터 변경 알림에 `refresh`를 건다.
-- 빠른 추가 칸의 Enter와 "추가"가 할 일을 넣는 일은 C4(1절 표의 빠른 추가)다. 07 [seq-uc04](../diagrams/seq-uc04.puml)는 `MainScreen`이 `DefaultDates.forAdd`와 `TaskController.add`를 부르는 것으로 그렸고, 프로토타입의 `TaskController.quickAdd`는 07에 없다. C4a(#700)가 그대로 옮겼다([quick-add.md](quick-add.md)).
+- 빠른 추가 칸의 Enter와 "추가"가 할 일을 넣는 일은 C4(1절 표의 빠른 추가)다. 07 [seq-uc04](../spec/diagrams/seq/seq-uc04.puml)는 `MainScreen`이 `DefaultDates.forAdd`와 `TaskController.add`를 부르는 것으로 그렸고, 프로토타입의 `TaskController.quickAdd`는 07에 없다. C4a(#700)가 그대로 옮겼다([quick-add.md](quick-add.md)).
 - "일정 추가"가 여는 일정 입력 창과 목록 줄의 수정, 삭제는 S4, 시각 고치기 창은 S5, "예시 지우기"의 확인과 지우기와 남은 예시 세기(`samples()`)는 C5, 펫 카드가 여는 캐릭터 창은 S8이다. 그 함수를 받는 필드는 S3ac다.
 - 프로토타입의 `selectDate`(QA 코드가 부르는 날 고르기)는 07에 없어 옮기지 않는다(S3p의 `click()`과 같다). 검사는 달력 날짜 칸에 누름을 보낸다.
 
