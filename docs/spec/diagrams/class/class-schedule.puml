@@ -70,7 +70,7 @@ package planningpet.schedule.model {
     + save(task : Task, opened : TaskDraft, draft : TaskDraft, scope : EditScope) : void
     + update(task : Task, draft : TaskDraft, scope : EditScope) : void
     + clearTime(task : Task, scope : EditScope) : void
-    + placeAt(task : Task, day : LocalDate, start : int, scope : EditScope) : void
+    + placeAt(task : Task, day : LocalDate, start : int, scope : EditScope) : Task
     + keep(task : Task, scope : EditScope) : void
     + undoPlace() : void
     + dropRange(task : Task, today : LocalDate) : List<LocalDate>
