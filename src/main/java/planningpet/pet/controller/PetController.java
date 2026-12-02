@@ -59,12 +59,16 @@ public final class PetController {
     /**
      * UC-20(D-48). 그 종류가 없으면 펫을 만들어 넣고 고르며, 새 펫이 ADOPTED를 메인과 나의 방 말풍선에 말한다(D-56, D-62). 이미 있으면
      * 아무것도 하지 않고 false다. 저장에 실패해 되돌렸으면 데려오지 않았으므로 false다(06 30번 출력).
+     * 저장하는 사이 다른 실행이 그 종류를 데려왔으면 이름, 경험치, 고른 펫을 바꾸지 않고 true다(06 22번).
      */
     public boolean adopt(PetKind kind, String name) {
         if (data.pet(kind) != null) {
             return false;
         }
         app.change("펫 데려오기", () -> {
+            if (data.pet(kind) != null) {
+                return;
+            }
             PetState pet = new PetState(kind, nameOf(kind, name));
             data.addPet(pet);
             data.setActiveKind(kind);

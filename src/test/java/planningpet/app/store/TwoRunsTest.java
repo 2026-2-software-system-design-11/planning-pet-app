@@ -211,6 +211,20 @@ class TwoRunsTest {
         assertEquals(List.of(), saved.getBook().getTasks());
     }
 
+    /** A가 먼저 데려와 키운 강아지의 이름과 경험치, A가 다시 고른 고양이가 그대로다. */
+    @Test
+    void T_TWO_10_adoptedPetStays() throws IOException {
+        start(0, todo("가"));
+        a.pets.adopt(PetKind.DOG, "초코");
+        a.reward.complete(a.task("가"));
+        a.pets.select(PetKind.CAT);
+        assertTrue(b.pets.adopt(PetKind.DOG, "보리"));
+        AppData saved = new Run().data;
+        assertEquals(List.of("나비", "초코"), saved.getPets().stream().map(PetState::getName).toList());
+        assertEquals(10, saved.pet(PetKind.DOG).getExp());
+        assertEquals(PetKind.CAT, saved.getActiveKind());
+    }
+
     @Test
     void T_TWO_8_attendOnce() throws IOException {
         start(0);
