@@ -9,7 +9,7 @@
 | 03 | [유스케이스 다이어그램](spec/03-usecase-diagram.md) | USECASE DIAGRAM |
 | 04 | [시퀀스 다이어그램](04-sequence-diagram.md) | SEQUENCE DIAGRAM |
 | 05 | [화면 설계](spec/05-ui-design.md) | USER INTERFACE DESIGNS |
-| 06 | [함수 명세와 검사 표](06-functions.md) | FUNCTION SPECIFICATION |
+| 06 | [함수 명세와 검사 표](spec/06-functions.md) | FUNCTION SPECIFICATION |
 | 07 | [클래스 다이어그램](07-class-diagram.md) | 개인과제 CP4 |
 | - | [페르소나](personas.md) | 양식에 없음. 사용자 열 명과 고정 데이터(D-37) |
 | - | [유저플로우](user-flows.md) | 양식에 없음. 페르소나별 흐름 35개, 06 커버리지 |
