@@ -184,14 +184,19 @@ public final class SqliteDataStore implements DataStore {
         return DriverManager.getConnection("jdbc:sqlite:" + file);
     }
 
-    /** 첫 문장에서 쓰기 잠금을 잡는 트랜잭션으로 연다(IMMEDIATE). 먼저 읽고 잠금을 올리면 두 실행이 서로 막아 바로 실패한다. */
+    /** 쓰기 잠금을 잡은 트랜잭션으로 연다(IMMEDIATE). 먼저 읽고 잠금을 올리면 두 실행이 서로 막아 바로 실패한다. */
     private Connection openToWrite() throws SQLException {
         SQLiteConfig config = new SQLiteConfig();
         config.setTransactionMode(SQLiteConfig.TransactionMode.IMMEDIATE);
         config.setBusyTimeout(waitMillis);
         Connection db = config.createConnection("jdbc:sqlite:" + folder.resolve(FILE));
-        db.setAutoCommit(false);
-        return db;
+        try {
+            db.setAutoCommit(false);
+            return db;
+        } catch (SQLException e) { // 잠금을 못 잡았다.
+            db.close();
+            throw e;
+        }
     }
 
     /** 읽기 전용으로 연다. 저장 도중 꺼져 저널이 남았으면 sqlite가 되돌리도록 읽고 쓰기로 다시 연다(06 21번). */

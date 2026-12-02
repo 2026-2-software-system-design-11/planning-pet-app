@@ -11,7 +11,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import com.sun.management.UnixOperatingSystemMXBean;
 import java.io.IOException;
+import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -508,6 +510,25 @@ class SqliteDataStoreTest {
     static final class Loader {
         public static void main(String[] args) {
             System.out.println(new SqliteDataStore(Path.of(args[0]), CLOCK).load().reason());
+        }
+    }
+
+    /** 잠금을 못 잡은 저장이 파일을 열어 둔 채 두지 않는다. 열린 파일 수를 알려 주는 운영체제에서만 본다. */
+    @Test
+    void E_STORE_25_lockFailureClosesFile() throws Exception {
+        store().save(Filled.data(CLOCK));
+        assumeTrue(ManagementFactory.getOperatingSystemMXBean() instanceof UnixOperatingSystemMXBean);
+        UnixOperatingSystemMXBean os = (UnixOperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
+        SqliteDataStore b = store();
+        b.waitMillis = 1;
+        AppData data = b.load().data();
+        try (Connection held = DriverManager.getConnection("jdbc:sqlite:" + file())) {
+            held.createStatement().execute("BEGIN IMMEDIATE");
+            long before = os.getOpenFileDescriptorCount();
+            for (int i = 0; i < 50; i++) {
+                assertThrows(IOException.class, () -> b.change(data, () -> fail("잠금을 못 잡았는데 바꿨다")));
+            }
+            assertTrue(os.getOpenFileDescriptorCount() < before + 25);
         }
     }
 
