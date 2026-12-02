@@ -37,8 +37,18 @@ public final class Schema {
         }
 
         String delete() {
-            List<String> where = columns.subList(0, keys).stream().map(c -> c + " = ?").toList();
-            return "DELETE FROM " + name + (keys == 0 ? "" : " WHERE " + String.join(" AND ", where));
+            return "DELETE FROM " + name + where();
+        }
+
+        /** set 열만 고친다. */
+        String update(List<String> set) {
+            return "UPDATE " + name + " SET " + String.join(" = ?, ", set) + " = ?" + where();
+        }
+
+        /** 기본 키가 같은 행. 기본 키가 없는 app 표는 한 행이라 조건이 없다. */
+        private String where() {
+            List<String> same = columns.subList(0, keys).stream().map(c -> c + " = ?").toList();
+            return keys == 0 ? "" : " WHERE " + String.join(" AND ", same);
         }
     }
 

@@ -17,6 +17,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -25,6 +26,9 @@ import planningpet.app.model.Filled;
 import planningpet.app.model.LoadResult;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
+import planningpet.pet.model.Pose;
+import planningpet.pet.model.Slot;
+import planningpet.pet.model.WearId;
 import planningpet.schedule.model.Category;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
@@ -204,6 +208,83 @@ class SqliteDataStoreTest {
         Files.writeString(copyV1(), "옛 사본");
         assertEquals(LoadResult.Status.LOADED, store().load().status());
         assertEquals("옛 사본", Files.readString(copyV1()));
+    }
+
+    /** 같은 파일을 읽은 두 저장소(두 실행). 뒤에 자세만 저장한 쪽이 먼저 저장한 경험치를 덮지 않는다(#713). */
+    @Test
+    void E_STORE_13_otherRunsExpStays() throws IOException {
+        store().save(Filled.data(CLOCK));
+        SqliteDataStore a = store();
+        SqliteDataStore b = store();
+        AppData first = a.load().data();
+        AppData second = b.load().data();
+        int exp = first.activePet().getExp() + 10;
+        Pose pose = Pose.values()[(second.activePet().getPose().ordinal() + 1) % Pose.values().length];
+        first.setPoints(first.getPoints() + 10);
+        first.activePet().setExp(exp);
+        a.save(first);
+        second.activePet().setPose(pose);
+        b.save(second);
+        assertEquals(1, b.written());
+        AppData back = reload();
+        assertEquals(first.getPoints(), back.getPoints());
+        assertEquals(exp, back.activePet().getExp());
+        assertEquals(pose, back.activePet().getPose());
+    }
+
+    /** 다른 실행이 지운 행을 바꿔 저장하면 그 행을 모든 값으로 다시 넣는다. */
+    @Test
+    void E_STORE_14_rowDeletedByOtherRun() throws Exception {
+        store().save(Filled.data(CLOCK));
+        SqliteDataStore b = store();
+        AppData data = b.load().data();
+        sql("DELETE FROM pet WHERE kind = 'CAT'");
+        sql("DELETE FROM task WHERE id = 'a'");
+        data.pet(PetKind.CAT).setName("다시");
+        data.getBook().clearTime(data.getBook().getTasks().get(0), EditScope.ONLY_THIS);
+        b.save(data);
+        assertEquals(Filled.values(data), Filled.values(reload()));
+    }
+
+    /** 한 행의 여러 칸과, 키가 둘인 장신구 표의 한 칸이 모두 고쳐지고 다른 칸의 장신구는 그대로다. */
+    @Test
+    void E_STORE_15_allChangedColumnsOfARow() throws IOException {
+        SqliteDataStore store = store();
+        AppData data = Filled.data(CLOCK);
+        store.save(data);
+        PetState cat = data.pet(PetKind.CAT);
+        cat.setName("까망");
+        cat.setExp(200);
+        cat.setPose(Pose.SIT);
+        cat.setWear(Map.of(Slot.NECK, WearId.STAR_NECKLACE, Slot.HAT, WearId.BERET));
+        data.setPoints(70);
+        data.setStreak(4);
+        store.save(data);
+        assertEquals(3, store.written());
+        assertEquals(Filled.values(data), Filled.values(reload()));
+    }
+
+    /** 두 실행이 한 기간 할 일의 기간을 나눠 고쳐도 첫날과 마감이 섞이지 않는다. 뒤에 저장한 쪽의 값이다. */
+    @Test
+    void E_STORE_16_periodOfTwoRunsDoesNotMix() throws IOException {
+        AppData data = new AppData(CLOCK);
+        data.getBook().add(period(data.today(), data.today().plusDays(4)));
+        store().save(data);
+        SqliteDataStore a = store();
+        SqliteDataStore b = store();
+        AppData first = a.load().data();
+        AppData second = b.load().data();
+        first.getBook().update(first.getBook().getTasks().get(0), period(data.today(), null), EditScope.ONLY_THIS);
+        a.save(first);
+        second.getBook().update(second.getBook().getTasks().get(0), period(data.today(), data.today().plusDays(7)), EditScope.ONLY_THIS);
+        b.save(second);
+        assertEquals(Filled.values(second.getBook().getTasks().get(0)), Filled.values(reload().getBook().getTasks().get(0)));
+    }
+
+    /** day부터 due까지 하는 할 일. due가 null이면 그날 할 일이다. */
+    private static TaskDraft period(LocalDate day, LocalDate due) {
+        return new TaskDraft(Kind.TASK, "과제", Category.OTHER, day, due, null, 30, "", null, null, false, null,
+                day, false);
     }
 
     /** 모든 값을 채운 데이터를 형식 1 파일(app 표에 reduce_motion이 없음)로 저장하고 그 바이트를 돌려준다. */
