@@ -88,7 +88,7 @@ package planningpet.schedule.model {
     + untimedOfWeek(weekStart : LocalDate) : List<WeekRow>
     + timeText(task : Task) : String
     + dueText(task : Task) : String
-    + dayText(task : Task) : String
+    + dayText(task : Task, picked : LocalDate) : String
     + periodNote(today : LocalDate) : String
     + rewardHistory() : List<Task>
   }

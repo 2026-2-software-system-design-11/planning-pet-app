@@ -573,6 +573,30 @@ class MainScreenTest {
                 faces.stream().map(f -> String.join("|", List.of(f.split("[|]")).subList(0, 2))).toList());
     }
 
+    /** 06 T-LIST-14: 오늘이 아닌 날을 고르면 오늘 일의 시각 알약에도 날이 보이고 오늘로 돌아오면 없다(D-142). 다른 글은 그대로다. */
+    @Test
+    void tList14OtherDayShowsToday() {
+        period("통계 과제", 14, 16, LocalTime.of(10, 0));
+        LocalDate today = LocalDate.of(2026, 11, 14);
+        tasks.add(new Task("id1", 2, Kind.TASK, "밤 공부", today, LocalTime.of(0, 30), 30, "", true, Category.OTHER, null, null,
+                LocalDate.of(2026, 11, 16), today, false, null, 0, 0, null, null));
+        period("보고서", 15, 16, LocalTime.of(14, 0));
+        period("놓친 계획", 13, 16, LocalTime.of(9, 0));
+        period("독후감", 10, 16);
+        MainScreen m = screen();
+        data.changed();
+        filter(m, "마감 임박");
+        for (int day : new int[] {14, 21, 13, 14}) {
+            m.showDay(LocalDate.of(2026, 11, day));
+            List<String> faces = List.of(m.rows.getComponents()).stream().map(c -> face((Container) c)).toList();
+            boolean now = day == 14;
+            assertEquals(List.of("통계 과제|" + (now ? "10:00~10:30" : "11/14 10:00"),
+                    "밤 공부|" + (now ? "00:30~01:00(다음 날)" : "11/14 00:30(다음 날)"), "놓친 계획|시각 정하기", "독후감|시각 정하기",
+                    "보고서|11/15 14:00"), faces.stream().map(f -> String.join("|", List.of(f.split("[|]")).subList(0, 2))).toList());
+            assertEquals("놓친 계획|시각 정하기|30분|~11/16까지 13일에 하려던 일|", faces.get(2));
+        }
+    }
+
     /** 06 T-LIST-13: 다른 날을 고른 채 체크하면 바로 저장되고 1.5초 머문 뒤 빠지며 그 사이에 풀 수 있다(S360, S367). */
     @Test
     void tList13CheckStays() {

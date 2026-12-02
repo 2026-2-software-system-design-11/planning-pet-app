@@ -221,9 +221,9 @@ public final class TaskRows extends JPanel implements Scrollable {
         groups(plan);
         LocalDate today = data.today();
         tasks.stream().filter(t -> !down(t)).forEach(t -> {
-            String elsewhere = data.getBook().dayText(t);
-            String time = !t.timedOnListDay(today) ? "" : elsewhere != null ? elsewhere : data.getBook().timeText(t);
-            add(row(t, time, null, t.listDay(today), elsewhere == null || t.timed() ? data.getBook().dueText(t) : elsewhere));
+            String text = data.getBook().dayText(t, plan.date());
+            String time = !t.timedOnListDay(today) ? "" : text != null ? text : data.getBook().timeText(t);
+            add(row(t, time, null, t.listDay(today), text == null || t.timed() ? data.getBook().dueText(t) : text));
         });
         if (getComponentCount() == 0) {
             add(empty(none));
