@@ -75,6 +75,8 @@ public final class AutoPlaceDialog {
     private final AppData data;
     private final LocalDate weekStart;
     private Placement placement;
+    /** 표가 바뀌면 창 크기를 다시 맞춘다. 창을 만들면 그 창을 맞춘다. */
+    private Runnable refit = () -> { };
     /** 창 닫기. 창을 만들면 그 창을 닫는다. */
     Runnable close = () -> { };
 
@@ -115,6 +117,7 @@ public final class AutoPlaceDialog {
                 close.run();
             } else {
                 show(next, data.now());
+                refit.run();
             }
         });
         panel.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
@@ -275,12 +278,15 @@ public final class AutoPlaceDialog {
         JDialog d = AppIcon.on(new JDialog(SwingUtilities.getWindowAncestor(root), "자동 배치 결과", Dialog.ModalityType.APPLICATION_MODAL));
         d.setContentPane(panel);
         close = d::dispose;
-        d.pack();
-        GraphicsConfiguration gc = d.getGraphicsConfiguration();
-        Insets screen = Toolkit.getDefaultToolkit().getScreenInsets(gc);
-        Insets frame = d.getInsets();
-        fit(gc.getBounds().height - screen.top - screen.bottom - frame.top - frame.bottom);
-        d.pack();
+        refit = () -> {
+            d.pack();
+            GraphicsConfiguration gc = d.getGraphicsConfiguration();
+            Insets screen = Toolkit.getDefaultToolkit().getScreenInsets(gc);
+            Insets frame = d.getInsets();
+            fit(gc.getBounds().height - screen.top - screen.bottom - frame.top - frame.bottom);
+            d.pack();
+        };
+        refit.run();
         d.setLocationRelativeTo(root);
         return d;
     }
