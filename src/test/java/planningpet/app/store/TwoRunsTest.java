@@ -405,6 +405,15 @@ class TwoRunsTest {
         assertEquals(List.of("가 기타 18 20:00 30 초안", "가 기타 19 20:00 30 초안", "가 기타 20 20:00 30 초안"), plans());
     }
 
+    /** 다른 앱이 시각을 같게 둔 채 걸리는 시간을 저장해도 04:00의 "밤 4시"는 다음 날로 옮긴다(D-98). */
+    @Test
+    void E_TWO_6_nightMovesSameTime() throws IOException {
+        start(0, copy(18).at("04:00").id("가").task(), copy(19).at("04:00").id("가19").task());
+        window(a, copy(18).at("04:00"), copy(18).at("04:00").minutes(60));
+        save(b, b.task("가"), copy(18).at("04:00"), copy(19).at("04:00"), true, EditScope.THIS_AND_AFTER);
+        assertEquals(List.of("가 기타 19 04:00 60 ", "가 기타 20 04:00 60 "), plans());
+    }
+
     @Test
     void T_TWO_20_periodAndTimeTogether() throws IOException {
         Tasks.Spec period = plan().period(d(18), d(22));
