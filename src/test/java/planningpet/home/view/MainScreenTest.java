@@ -397,6 +397,46 @@ class MainScreenTest {
         assertEquals("[ ] 마감 / [ ] 보고서", rows(m.rows));
     }
 
+    /** 머무는 동안 거르기를 오가도 그 거르기에 든 줄은 체크하기 전 자리에 있다(T-LIST-11). */
+    @Test
+    void tList11SwitchFilterWhileSettling() {
+        base();
+        period("마감", 10, 14);
+        period("기간", 10, 20);
+        MainScreen m = screen();
+        data.changed();
+        check(m, "토익 공부");
+        check(m, "기간");
+        filter(m, "마감 임박");
+        assertEquals("[ ] 마감 / 기간 안에 할 일 / [x] 기간", rows(m.rows));
+        check(m, "마감");
+        String due = "[x] 마감 / 기간 안에 할 일 / [x] 기간";
+        assertEquals(due, rows(m.rows));
+        filter(m, "미완료");
+        assertEquals("[x] 마감 / [ ] 보고서 / 시각 없는 할 일 / [x] 토익 공부 / 기간 안에 할 일 / [x] 기간", rows(m.rows));
+        filter(m, "마감 임박");
+        assertEquals(due, rows(m.rows));
+        filter(m, "미완료");
+        m.rows.settle();
+        assertEquals("[ ] 보고서", rows(m.rows));
+        filter(m, "전체");
+        assertEquals("[ ] 보고서 / 끝낸 일 4개 / [x] 토익 공부 / [x] 빨래 / [x] 마감 / [x] 기간", rows(m.rows));
+    }
+
+    /** 다른 날을 보며 끝낸 기간 할 일은 거르기를 켜도 그 목록에서 바로 빠진다(D-66). */
+    @Test
+    void tList11OtherDayPeriodLeaves() {
+        for (String name : List.of("미완료", "마감 임박")) {
+            tasks.clear();
+            period("기간", 10, 20);
+            MainScreen m = screen();
+            m.showDay(LocalDate.of(2026, 11, 18));
+            filter(m, name);
+            check(m, "기간");
+            assertFalse(rows(m.rows).contains("기간"), name + " " + rows(m.rows));
+        }
+    }
+
     /** 운영체제마다 픽셀이 다른 글을 빼려고 배치한 뒤 라벨과 버튼의 글을 비우고 줄 제목 칸을 감추고 달력 칸 글을 뺀다. */
     private static void noText(MainScreen m) {
         Snap.layOut(m, 804, 554);
