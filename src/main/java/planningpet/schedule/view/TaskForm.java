@@ -487,10 +487,9 @@ final class TaskForm {
                 how == null ? null : Ui.dateOf(repeatEnd), s != null && s >= Task.DAY, placed, today(), editing);
     }
 
-    /** 다른 앱이 바꾼 날짜를 보인다(S304). 고친 시작 시각과 마감은 새 날짜를 따라가지 않는다. */
+    /** 다른 앱이 바꾼 날짜를 보인다(S304). 시작 시각은 새 날짜를 따라가지 않는다. */
     void follow(LocalDate day) {
         startTouched |= timed.isSelected();
-        dueTouched |= period.isSelected();
         Ui.setDate(date, day);
     }
 

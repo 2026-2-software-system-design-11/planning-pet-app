@@ -126,7 +126,7 @@ public final class TaskController {
         }
     }
 
-    /** 저장하지 않고 남은 창이 보일 날(06 3번, S304). */
+    /** 겹침 물음에서 취소한 창이 보일 날(06 3번, S304). 물을 때 부른다. */
     public LocalDate savedDay(Task task, TaskDraft opened, TaskDraft draft) {
         return data.getBook().savedDay(task, opened, draft);
     }

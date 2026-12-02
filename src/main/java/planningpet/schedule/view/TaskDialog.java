@@ -164,9 +164,15 @@ public final class TaskDialog {
         if (editing == null) {
             return tasks.add(draft, ask);
         }
-        boolean saved = tasks.update(editing, opened, draft, ask, scope);
-        LocalDate day = tasks.savedDay(editing, opened, draft);
-        if (!saved && !day.equals(draft.date())) {
+        LocalDate[] canceled = new LocalDate[1]; // 취소한 물음의 날
+        boolean saved = tasks.update(editing, opened, draft, o -> {
+            LocalDate day = tasks.savedDay(editing, opened, draft);
+            boolean insert = ask.test(o);
+            canceled[0] = insert ? null : day;
+            return insert;
+        }, scope);
+        LocalDate day = canceled[0];
+        if (day != null && !day.equals(draft.date()) && draft.on(day).validate().isEmpty()) {
             opened = opened.on(day);
             form.follow(day);
         }
