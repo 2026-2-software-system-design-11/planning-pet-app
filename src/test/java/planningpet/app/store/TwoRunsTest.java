@@ -27,7 +27,9 @@ import org.junit.jupiter.api.io.TempDir;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
+import planningpet.app.model.DataStore;
 import planningpet.app.model.Examples;
+import planningpet.app.model.LoadResult;
 import planningpet.pet.controller.PetController;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
@@ -732,6 +734,58 @@ class TwoRunsTest {
         assertEquals(List.of(List.of("가 18 09:00", "다 18 11:00"), List.of("회의 12:00")), List.of(text(first.next()), timed()));
         assertTrue(b.tasks.applyPlacement(first.next()).saved());
         assertEquals(List.of("가 09:00", "다 11:00", "회의 12:00"), timed());
+    }
+
+    /** B가 p를 적용하면 첫 확인을 마치고 저장의 잠금을 잡기 바로 앞에 A가 other를 한다. */
+    private TaskController.Applied applyWith(Placement p, Runnable other) {
+        DataStore late = new DataStore() {
+            @Override
+            public LoadResult load() {
+                return b.store.load();
+            }
+
+            @Override
+            public boolean refresh(AppData data) {
+                return b.store.refresh(data);
+            }
+
+            @Override
+            public void change(AppData data, Runnable edit) throws IOException {
+                other.run();
+                b.store.change(data, edit);
+            }
+
+            @Override
+            public void save(AppData data) throws IOException {
+                b.store.save(data);
+            }
+        };
+        return new TaskController(b.data, new AppController(b.data, late, errors::add)).applyPlacement(p);
+    }
+
+    /** 첫 확인과 저장 사이에 다른 앱이 바꿔도 저장하지 않고 다시 계산한다(D-139). 겹치는 일을 넣거나 지우거나 모두 지운 때. */
+    @Test
+    void T_TWO_44_changedBeforeLock() throws IOException {
+        TaskController.Applied done = applyWith(plan3(), () -> assertTrue(
+                a.tasks.add(task("회의", d(18)).kind(Kind.FIXED).at("12:00").minutes(60).draft(), o -> true)));
+        assertEquals(Arrays.asList(false, List.of("가 18 09:00", "나 18 11:00", "다 18 13:00"), List.of("회의 12:00")),
+                Arrays.asList(done.saved(), text(done.next()), timed()));
+        done = applyWith(plan3(), () -> a.tasks.delete(a.task("나"), DeleteScope.ONLY_THIS));
+        assertEquals(Arrays.asList(false, List.of("가 18 09:00", "다 18 11:00"), List.of()), Arrays.asList(done.saved(), text(done.next()), timed()));
+        done = applyWith(plan3(), () -> List.of("가", "나", "다").forEach(id -> a.tasks.delete(a.task(id), DeleteScope.ONLY_THIS)));
+        assertEquals(Arrays.asList(false, null, Set.of(Gone.DELETED)), Arrays.asList(done.saved(), done.next(), done.gone()));
+    }
+
+    /** 적용은 먼저 새로 읽는다. 다른 앱이 바꾼 뒤 쓰기 잠금이 잡혀 있어도 저장 실패 없이 새 표다(D-139). */
+    @Test
+    void T_TWO_45_readsBeforeSaving() throws Exception {
+        Placement p = plan3();
+        a.tasks.delete(a.task("나"), DeleteScope.ONLY_THIS);
+        b.store.waitMillis = 50;
+        try (Connection held = DriverManager.getConnection("jdbc:sqlite:" + folder.resolve(SqliteDataStore.FILE))) {
+            held.createStatement().execute("BEGIN IMMEDIATE");
+            assertEquals(List.of("가 18 09:00", "다 18 11:00"), text(b.tasks.applyPlacement(p).next()));
+        }
     }
 
     /** 걸리는 시간이 바뀌면 다시 계산하고(T-TWO-34), 제목만 바뀌거나 새 일이 생기면 그대로 넣는다(T-TWO-37, 38). */
