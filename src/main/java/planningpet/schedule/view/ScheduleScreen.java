@@ -61,6 +61,7 @@ import planningpet.schedule.model.TimetableLayout;
 public final class ScheduleScreen extends JPanel {
     private static final String WEEK = "월화수목금토일";
     private final AppData data;
+    private final AppController app;
     private final Clock clock;
     /** 펫 말(AppController.getBubble()). 보이는 중에 새 말이 생겼는지 본다. */
     private final Bubble talk;
@@ -87,6 +88,9 @@ public final class ScheduleScreen extends JPanel {
     /** 보이는 주의 첫날(06 데이터 절의 한 주, D-91). */
     private LocalDate start;
     private boolean wasShown;
+    /** 마지막으로 그린 앱 날짜와, 그 뒤 창을 닫고 아직 열지 않았는지(D-132). */
+    private LocalDate day;
+    private boolean closed;
     /** 주를 옮겨 처음 보이는 자리로 내려야 한다(D-89). */
     private boolean scrollPending;
     /** 목록 줄의 연필, 휴지통, 시계 단추와 시간표 블록의 두 번 누르기, 메뉴. 창은 S4와 S5f가 넣는다. */
@@ -125,9 +129,11 @@ public final class ScheduleScreen extends JPanel {
         super(new BorderLayout(8, 8));
         this.data = data;
         this.clock = clock;
+        this.app = app;
         this.talk = app.getBubble();
         this.words = new PetTalk(data);
         setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 12));
+        day = data.today();
         start = thisWeekStart();
         table = new TimetablePanel(data, reward, t -> onEdit.accept(t), t -> onDelete.accept(t));
         untimed = new TaskRows(data, reward, t -> onEdit.accept(t), t -> onDelete.accept(t), (t, day, at) -> onTime.open(t, day, at));
@@ -337,6 +343,7 @@ public final class ScheduleScreen extends JPanel {
     public void refresh() {
         // D-91: 한 주 시작을 바꾸면 보던 주의 첫날이 든 새 주로 바꾼다.
         start = Rules.weekStart(start, data.getWeekStart());
+        followDay();
         table.monday = start;
         boolean thisWeek = start.equals(thisWeekStart());
         today.setEnabled(!thisWeek);
@@ -401,6 +408,29 @@ public final class ScheduleScreen extends JPanel {
         table.repaint();
         pet.repaint();
         header.revalidate();
+    }
+
+    /** 창을 닫았다(D-132). Main이 닫기 버튼에 잇는다. */
+    public void windowClosed() {
+        closed = true;
+    }
+
+    /**
+     * 앱 날짜가 바뀌었고 보던 주가 옛 이번 주였거나 창을 닫아 두었으면 새 이번 주로 옮긴다(06 23번, D-132). 사람이 옮긴 것이 아니라
+     * 말풍선은 주를 옮긴 것으로 보지 않는다.
+     */
+    private void followDay() {
+        LocalDate now = data.today();
+        LocalDate week = thisWeekStart();
+        if (!now.equals(day) && !start.equals(week) && (closed || start.equals(Rules.weekStart(day, data.getWeekStart())))) {
+            start = week;
+            table.note.close();
+            scrollPending = true;
+        }
+        day = now;
+        if (app.isWindowVisible()) {
+            closed = false;
+        }
     }
 
     /** 지금 시각선을 now로 옮긴다. 30초 확인(Tray)이 부르고, 분이 그대로면 다시 그리지 않는다(06 19번). */
