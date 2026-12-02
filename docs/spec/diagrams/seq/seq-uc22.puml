@@ -42,7 +42,7 @@ note right of CharacterDialog : 5a 고른 펫의 레벨보다 높은 레벨에�
 note right of CharacterDialog : 큰 그림에 입혀 보이고 카드에 체크 배지.\n저장하지 않는다. 5b 입혀 본 카드를 다시 누르면 벗겨 본다.\n6a 저장된 것과 같으면 "꾸미기 적용"이 흐리다
 alt 기본 흐름
   사용자 -> CharacterDialog : "꾸미기 적용" 누르기
-  CharacterDialog -> PetController : applyWear(kind, chosen)
+  CharacterDialog -> PetController : applyWear(kind, worn, chosen)
   PetController -> AppController : change(what, edit)
   AppController -> PetController : edit()
   PetController -> Level : of(exp)
@@ -50,14 +50,14 @@ alt 기본 흐름
     PetController -> Wardrobe : opensAt(wear)
     PetController -> Wardrobe : slotOf(wear)
   end
-  note right of PetController : 열리지 않은 것과 칸이 맞지 않는 것을 빼고\n그 펫의 wear를 바꾼다
+  note right of PetController : 열리지 않은 것과 칸이 맞지 않는 것을 빼고\n그 펫의 wear에서 바꾼 칸만 바꾼다
   ref over PetController, AppController : 저장과 되돌리기. 8a 저장 실패면 장신구를 되돌린다
   note right of CharacterDialog : 나의 방의 펫도 그 장신구를 입는다
 else 6b 입혀 본 것이 저장된 것과 다른데 펫을 바꾸거나 창을 닫는다
   사용자 -> CharacterDialog : 다른 펫 탭, 큰 그림 양옆 화살표, 닫기나 Esc 누르기
   note right of CharacterDialog : 창 "꾸미기" "입혀 본 장신구를 적용할까요?"\n"적용", "버리기", "취소"
   alt 적용
-    CharacterDialog -> PetController : applyWear(kind, chosen)
+    CharacterDialog -> PetController : applyWear(kind, worn, chosen)
     note right of PetController : 위 기본 흐름의 applyWear와 같다. 저장하면\n펫을 바꾸거나(UC-21) 창을 닫고, 실패하면 캐릭터 창은 그대로
   else 버리기
     note right of CharacterDialog : 저장된 장신구로 돌아가\n펫을 바꾸거나(UC-21) 창을 닫는다
