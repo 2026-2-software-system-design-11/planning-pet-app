@@ -21,6 +21,7 @@ S11a만으로는 앱이 S11a의 클래스를 부르지 않았다(창 닫기는 �
 - **`dueReminders(now)`는 `Reminders.due(book, now, sent)`를 부른다.** `sent`는 `AppController`의 필드이고 저장하지 않는다(04 UC-13, 06 17번). 그래서 앱을 다시 켜면 아직 시작 전인 일정을 다시 알린다(E-NTF-9, D-24 "실행 중에만 기억").
 - **`SingleInstance(folder, onSignal)`는 데이터 폴더의 `planningpet.lock`을 잠근다(07 실행 모드).** 폴더가 없으면 만든다. 잡으면 `127.0.0.1`의 빈 포트에서 기다리는 데몬 스레드를 두고 그 포트를 파일에 적고 true다. 연결이 하나 올 때마다 `onSignal`을 부른다. 못 잡으면 파일의 포트로 연결 하나를 보내고 false다. 연결 자체가 신호라 주고받는 글은 없다.
 - **잠금은 파일 끝 너머 한 바이트에 건다.** Windows는 잠근 영역을 다른 프로세스가 읽지 못해서, 파일 전체를 잠그면 두 번째 앱이 포트를 읽지 못한다. 포트는 파일 앞쪽에 적고 잠금은 `Long.MAX_VALUE - 1`의 한 바이트에 건다. 같은 JVM 안의 두 번째 잠금은 `OverlappingFileLockException`이라 이것도 못 잡은 것으로 본다(T-ONE-2 검사가 이 길을 쓴다).
+- **잠금 파일을 열거나 잠글 때의 입출력 예외만 다시 한다(#776, D-129).** 잠금을 잡은 뒤 포트를 열거나 적지 못한 것은 첫 실행임을 이미 안다. 같은 JVM에서 다시 잠그면 다른 실행으로 잘못 보므로 다시 하지 않는다. Windows의 Java는 읽기 전용이나 권한 없음을 `AccessDeniedException`으로, 다른 프로그램이 나누지 않고 잡은 것을 그 위의 `FileSystemException`으로 낸다(JDK 21 `WindowsException`). 창의 까닭은 이 종류로만 가른다. 예외 글은 운영체제 언어라 보지 않는다.
 - **`Main`의 신호는 그때 떠 있는 창을 앞으로 가져온다(S11b #524).** `Main`이 데이터를 읽기 전에 `acquire`를 부르고 false면 종료 코드 0으로 끝낸다. 신호는 Swing 스레드에서 지금 창(첫 실행의 반려동물 고르기 창이나 메인 창)을 보이고 앞으로 가져온다. 메인 창이면 이어서 15번 `onWindowShown`을 부른다(02 UC-01 1a, seq-uc01). 고르기 창이면 아직 펫이 없어 15번을 부르지 않는다.
 - **T-ONE-3은 실행 JAR 대신 테스트 클래스 경로의 작은 자식 JVM을 쓴다.** 07 실행 모드는 다른 프로세스 검사가 실행 JAR를 쓴다고 적었지만, 실행 JAR는 창을 띄운다. 자식 JVM은 `SingleInstance`만 잡고 기다리며 창을 띄우지 않는다. 검사는 자식을 `destroyForcibly`(Linux와 macOS에서 `kill -9`와 같은 SIGKILL)로 끝내고, 검사가 실패해도 `finally`에서 자식을 끝낸다. 잠금 파일은 `@TempDir` 폴더에 있어 검사가 끝나면 지워진다.
 
@@ -51,7 +52,7 @@ S11b(#524)와 S11c(#537)에서 07 안에서 정한 것과 그 까닭(창 닫기,
 
 ## 2. 입력의 경계와 결과
 
-프로토타입 결과는 모두 "없음"이다. 06에 검사 줄이 없는 경계는 `E-CLOSE`(T-WIN은 06, frame.md의 E-WIN과 겹치지 않게), `E-NTF`(reminders.md의 E-NTF-7에 이어), `E-ONE` 번호다. 따로 적지 않으면 지금은 11-16(월) 14:50이고 할 일은 11-16 15:00 "통계 과제"다. "본 구현" 칸의 결과는 `AppControllerCloseTest`, `AppControllerReminderTest`, `SingleInstanceTest`가 번호 이름의 테스트로 확인한다. E-MAIN-20, E-ONE-5, E-TRAY-8은 S11b(#524)의 `MainStartTest`가, E-TRAY-2~5와 E-TRAY-7은 `TrayTest`가(E-TRAY-3의 달은 `MainScreenTest`가) 확인한다. S11c(#537)에서는 E-MAIN-21~24를 `MainStartTest`가, E-TRAY-6을 `TrayTest`가, E-CLOSE-4~6을 `AppWindowTest`가 확인한다.
+프로토타입 결과는 모두 "없음"이다. 06에 검사 줄이 없는 경계는 `E-CLOSE`(T-WIN은 06, frame.md의 E-WIN과 겹치지 않게), `E-NTF`(reminders.md의 E-NTF-7에 이어), `E-ONE` 번호다. 따로 적지 않으면 지금은 11-16(월) 14:50이고 할 일은 11-16 15:00 "통계 과제"다. "본 구현" 칸의 결과는 `AppControllerCloseTest`, `AppControllerReminderTest`, `SingleInstanceTest`가 번호 이름의 테스트로 확인한다. #776의 E-ONE-7은 `LockDialogTest`, E-MAIN-38은 `MainStartTest`다. E-MAIN-20, E-ONE-5, E-TRAY-8은 S11b(#524)의 `MainStartTest`가, E-TRAY-2~5와 E-TRAY-7은 `TrayTest`가(E-TRAY-3의 달은 `MainScreenTest`가) 확인한다. S11c(#537)에서는 E-MAIN-21~24를 `MainStartTest`가, E-TRAY-6을 `TrayTest`가, E-CLOSE-4~6을 `AppWindowTest`가 확인한다.
 
 | 번호 | 입력과 경계 | 넣은 값 | 프로토타입 결과 | 본 구현 |
 |---|---|---|---|---|
@@ -69,13 +70,20 @@ S11b(#524)와 S11c(#537)에서 07 안에서 정한 것과 그 까닭(창 닫기,
 | E-ONE-1 | 데이터 폴더 없음 | 없는 폴더 아래의 폴더 | 없음 | 폴더를 만들고 true |
 | E-ONE-2 | 두 번 신호 | A가 잡은 뒤 B와 C가 차례로 `acquire` | 없음 | B와 C 모두 false, A의 `onSignal` 2번 |
 | E-ONE-3 | 포트를 읽을 수 없음 | A가 잡은 잠금 파일의 포트를 "abc"로 바꾼 뒤 B가 `acquire` | 없음 | B는 예외 없이 false, A의 `onSignal` 없음. A가 잠그고 포트를 적기 전의 짧은 틈과 같은 결과다 |
-| E-ONE-4 | 잠금 파일을 만들 수 없음 | 데이터 폴더 자리에 같은 이름의 파일 | 없음 | true(실행을 잇고 이어지는 읽기와 저장의 창이 알린다). 06 24번이 정하지 않음, 페르소나 투표 전 잠정. 안내 창을 띄우고 끝내는 길과 함께 투표에 올렸다 |
+| T-ONE-4 | 다시 하다 잡음(#776) | 데이터 폴더 자리의 파일을 세 번째 다시 하기 앞에서 지움 | 없음 | true, `failure` null, 포트가 있다. 다시 하기 3번 |
+| T-ONE-5 | 다시 하다 다른 실행을 봄(#776) | T-ONE-4에서 파일을 지우고 바로 A가 잡음 | 없음 | false, A의 `onSignal` 1번. 다시 하기 3번 |
+| T-ONE-6 | 끝내 확인하지 못함(#776) | 데이터 폴더 자리에 파일이 계속 있음 | 없음 | 다시 하기 10번 뒤 true, `failure`는 `FileAlreadyExistsException` |
+| T-ONE-7 | 이미 실행 중이면 바로(#776) | A가 잡은 폴더에서 B가 `acquire` | 없음 | 다시 하기 0번에 false |
+| E-ONE-4 | 잠금 파일이 읽기 전용(#776) | `planningpet.lock`을 읽기 전용으로 둠 | 없음 | true, `failure`는 `AccessDeniedException`. #776 전에는 확인하지 못해도 말없이 켰다(잠정). 페르소나 q52 S214에서 정했다(D-129) |
+| E-ONE-6 | 실제 기다림(#776) | T-ONE-6을 기다림을 바꾸지 않고 | 없음 | 0.9초 이상 |
+| E-ONE-7 | 확인하지 못함 창의 글(#776) | `AccessDeniedException`, `FileSystemException`, `IOException` | 없음 | 05의 까닭 표. 앞의 것은 쓸 권한이 없음, 뒤의 둘은 그 밖. 경고 그림, 확인 버튼 하나 |
 | E-ONE-5 | 고르기 창 중 두 번째 실행 | 첫 실행 고르기 창이 떠 있을 때 신호 | 없음 | S11b(#524). 고르기 창을 앞으로 가져오고 15번은 부르지 않는다 |
 | E-MAIN-20 | 메인 창 뒤 신호 | E-MAIN-11의 데이터로 메인 창을 연 뒤 신호 | 없음 | S11b(#524). 창을 앞으로 가져오고 15번 `USUAL`(오늘 이미 열었다). 저장 없이 알림 1번, 연속 6일 그대로 |
 | E-MAIN-21 | `--autostart` | E-MAIN-11의 데이터, 트레이를 단 채 | 없음 | S11c(#537). 부른 차례 Cmd+Q, 트레이, 메인 창, 타이머. 저장 없음, 5일, `lastOpenDay` 11-15 그대로. 그 뒤 트레이의 열기면 앞으로, 저장, 6일(T-BRF-3) |
 | E-MAIN-22 | `--autostart`, 트레이 없음 | E-MAIN-21에서 트레이를 달지 못함 | 없음 | S11c(#537). 부른 차례 Cmd+Q, 트레이, 메인 창, 앞으로, 저장, 타이머. 6일(잠정, 07 안에서 정한 것) |
 | E-MAIN-23 | 트레이 없는 창 닫기 | E-MAIN-11 뒤 메인 창의 닫기 버튼 | 없음 | S11c(#537). 끝내기 0(T-WIN-3) |
 | E-MAIN-24 | Cmd+Q | E-MAIN-11 뒤 Cmd+Q | 없음 | S11c(#537). 끝내기 0 |
+| E-MAIN-38 | 확인하지 못한 채 켜기(#776) | `failure`가 있음. 보통 실행과 `--autostart`(트레이를 단 채). 이어서 `failure` 없이 | 없음 | 확인 못함 창이 먼저이고 그 뒤는 보통 실행, E-MAIN-21과 같다. `failure`가 없으면 창이 없다 |
 | E-TRAY-2 | 30초 확인의 알림 | 14:50에 확인, 이어서 14:50:30 | 없음 | 운영체제 알림 "플래닝펫", "통계 과제 10분 뒤 시작" 1번. 다음에는 없음(T-NTF-1, T-NTF-6) |
 | E-TRAY-3 | 알림 누르기 | 달력에서 12-02를 고르고 일정관리를 보는 중에 E-TRAY-2의 알림, 사건 | 없음 | 창 앞으로 1번, 지금 화면 "홈", 고른 날 11-16, 15번(`lastOpenDay` 11-16). 달력은 고른 날의 달로 옮긴다(`MainScreenTest`가 12-02를 고르면 "2026년 12월"과 그 날 목록) |
 | E-TRAY-4 | 다음 날 시작 일의 알림 | 11-16 할 일 다음 날 00:30(D-77), 11-17을 고름, 11-17 00:20에 확인, 사건 | 없음 | "10분 뒤 시작" 알림, 고른 날 11-16(할 일의 `date`) |
@@ -92,5 +100,6 @@ S11b(#524)와 S11c(#537)에서 07 안에서 정한 것과 그 까닭(창 닫기,
 창이나 운영체제의 트레이를 띄워야 해서 검사하지 않고 코드를 읽어 확인한 줄이다. 이 줄은 받은 함수를 부르기만 한다.
 
 - `Tray.install`: `SystemTray.isSupported()`, `menu()`의 차례대로 `MenuItem`을 단 `PopupMenu`, `AppIcon.image(64)`의 `TrayIcon`(#714 전에는 `AppWindow.icon()`), 아이콘의 사건을 알림 누르기에 잇기, `SystemTray.add`, 알림을 `TrayIcon.displayMessage`로 바꾸기. #714부터 알림 종류는 `MessageType.NONE`이다(D-121).
+- #776에서: `Swing.unchecked`(`LockDialog.show`)와 `Main.main`이 `failure`를 `start`에 넘기는 줄. Windows에서 예외의 종류와 창이 다른 창에 가리지 않는지는 손 확인 M-34.
 - `Main`의 `Swing`: `tray`는 `install`, `front`는 내려 둔 창을 펴서 보이고 앞으로, `timer`는 `Tray.start`.
 - S11c(#537)에서: `AppWindow.frame`의 `DO_NOTHING_ON_CLOSE`와 닫기 사건에 받은 함수 잇기, `Swing`의 `main`(창 만들기), `hide`(창 숨기기)와 `quitKey`(`Desktop.setQuitHandler`), `Main.main`이 인자에서 `--autostart`를 읽어 `start`에 넘기기. 이 컴퓨터에 실제 Cmd+Q 처리기를 다는 검사는 두지 않았다.
