@@ -234,6 +234,8 @@ class TaskBookListTest {
         assertEquals(want, book.dueSoon().stream().map(Task::getTitle).toList());
         tasks.forEach(t -> t.finish(today, 0, 0, null));
         assertEquals(want, book.dueSoon().stream().map(Task::getTitle).toList());
+        today = day(11, 19);
+        assertEquals("9 나흘 뒤", book.dueSoon().size() + " " + book.dueSoon().getLast().getTitle()); // 04:00 뒤
     }
 
     private String dayText(LocalDate from, LocalDate due, LocalDate date, Integer minute) {

@@ -48,6 +48,7 @@ import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.model.Category;
+import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
@@ -517,6 +518,93 @@ class MainScreenTest {
         }
         filter(m, "마감 임박");
         assertEquals("마감이 가까운 할 일이 없어요", rows(m.rows));
+    }
+
+    /** T-LIST-13의 네 일과 빨래. 오늘이 11-14라 날마다 나흘 이르다. */
+    private MainScreen dueScreen() {
+        period("과제", 10, 17);
+        period("보고서", 15, 16, LocalTime.of(14, 0));
+        period("발표 자료", 15, 16);
+        period("독후감", 10, 16);
+        task("빨래", 11, 14, null, 30, false);
+        MainScreen m = screen();
+        data.changed();
+        filter(m, "마감 임박");
+        return m;
+    }
+
+    /** 줄의 글자를 놓인 순서로. HTML은 글만 남긴다. */
+    private static String face(Container row) {
+        StringBuilder b = new StringBuilder();
+        for (Component c : row.getComponents()) {
+            String text = c instanceof JLabel l ? l.getText() : c instanceof AbstractButton k ? k.getText() : null;
+            if (text != null && !text.isEmpty()) {
+                b.append(text.replaceAll("<[^>]*>", "")).append("|");
+            } else if (c instanceof Container k) {
+                b.append(face(k));
+            }
+        }
+        return b.toString();
+    }
+
+    /** 06 T-LIST-13: 고른 날과 관계없이 마감이 가까운 것부터이고 오늘 목록에 없는 일은 정한 날과 시각이나 기간을 보인다(D-140). */
+    @Test
+    void tList13AnyDay() {
+        MainScreen m = dueScreen();
+        for (int day : new int[] {14, 15, 21}) {
+            m.showDay(LocalDate.of(2026, 11, day));
+            assertEquals("마감 임박 4 [ ] 독후감 / [ ] 보고서 / [ ] 발표 자료 / [ ] 과제", pill(m, "마감 임박").getText() + " " + rows(m.rows));
+            assertEquals(List.of("독후감|시각 정하기|30분|~11/16까지|", "보고서|11/15 14:00|30분|~11/16까지|",
+                    "발표 자료|시각 정하기|30분|11/15~11/16|", "과제|시각 정하기|30분|~11/17까지|"),
+                    List.of(m.rows.getComponents()).stream().map(c -> face((Container) c)).toList());
+        }
+    }
+
+    /** 06 T-LIST-13: 다른 날을 고른 채 체크하면 바로 저장되고 1.5초 머문 뒤 빠지며 그 사이에 풀 수 있다(S360, S367). */
+    @Test
+    void tList13CheckStays() {
+        MainScreen m = dueScreen();
+        m.showDay(LocalDate.of(2026, 11, 21));
+        String open = rows(m.rows);
+        check(m, "보고서");
+        assertEquals("마감 임박 3 " + open.replace("[ ] 보고서", "[x] 보고서"), pill(m, "마감 임박").getText() + " " + rows(m.rows));
+        assertEquals(LocalDate.of(2026, 11, 14), tasks.get(1).getDoneDay());
+        check(m, "보고서");
+        assertEquals("마감 임박 4 " + open, pill(m, "마감 임박").getText() + " " + rows(m.rows));
+        check(m, "보고서");
+        m.rows.settle();
+        assertEquals(open.replace(" / [ ] 보고서", ""), rows(m.rows));
+        m.showDay(LocalDate.of(2026, 11, 14));
+        filter(m, "전체");
+        assertTrue(rows(m.rows).endsWith("끝낸 일 1개 / [x] 보고서"), rows(m.rows));
+    }
+
+    /** "마감 임박"에서 날을 옮기고 체크한 줄도 "전체"로 돌아가면 그날 목록의 체크하기 전 자리에 머문다. 지워진 일은 다시 그릴 때 빠진다. */
+    @Test
+    void tList13BackToAllAndDeleted() {
+        MainScreen m = dueScreen();
+        m.showDay(LocalDate.of(2026, 11, 21));
+        m.showDay(LocalDate.of(2026, 11, 14));
+        check(m, "과제");
+        filter(m, "전체");
+        assertEquals("시각 없는 할 일 / [ ] 빨래 / 기간 안에 할 일 / [x] 과제 / [ ] 독후감", rows(m.rows));
+        filter(m, "마감 임박");
+        data.getBook().delete(tasks.get(1), DeleteScope.ONLY_THIS);
+        data.changed();
+        assertEquals("마감 임박 2 [ ] 독후감 / [ ] 발표 자료 / [x] 과제", pill(m, "마감 임박").getText() + " " + rows(m.rows));
+    }
+
+    /** 06 T-LIST-13: 시각 알약은 줄의 날(오늘 목록에 있으면 오늘, 아니면 정한 날이나 기간 첫날)로 연다. */
+    @Test
+    void tList13TimePillDay() {
+        MainScreen m = dueScreen();
+        m.showDay(LocalDate.of(2026, 11, 21));
+        List<String> opened = new ArrayList<>();
+        m.onTime = (t, day, at) -> opened.add(t.getTitle() + " " + day.getDayOfMonth());
+        for (Component row : m.rows.getComponents()) {
+            ((AbstractButton) ((Container) ((Container) row).getComponent(2)).getComponent(0)).doClick();
+        }
+        assertEquals(List.of("독후감 14", "보고서 15", "발표 자료 15", "과제 14"), opened);
     }
 
     /** 06 T-SAVE-7: 저장 실패 창이 뜰 때 뒤 목록은 체크하기 전 모습이다(D-135, S317). */

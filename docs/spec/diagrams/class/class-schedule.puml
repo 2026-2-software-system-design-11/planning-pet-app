@@ -24,6 +24,8 @@ package planningpet.schedule.model {
     - rewardPet : PetKind
     + missed(today : LocalDate) : boolean
     + dueSoon(today : LocalDate) : boolean
+    + listDay(today : LocalDate) : LocalDate
+    + timedOnListDay(today : LocalDate) : boolean
     + pastCopy(today : LocalDate) : boolean
     + countDay() : LocalDate
     + startMinute() : int
