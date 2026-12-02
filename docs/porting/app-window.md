@@ -1,8 +1,8 @@
 # 단위 S1. 창이 보일 때와 날 바뀜
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S1이다. 07의 `AppController.onWindowShown`과 `DayWatcher`를 `planningpet.app.controller`에, 30초 타이머 `Tray`를 `planningpet.app.view`에, `RewardController.attend`를 `planningpet.reward.controller`에 둔다. 기준은 06 11번, 15번, 23번과 그 검사 줄, 02 UC-01, UC-02, D-21, D-23, 프로토타입 `app/controller/AppController.windowShown`, `DayWatcher`, `reward/controller/RewardController`다.
+[본 구현으로 옮기기](README.md) 1절 표의 단위 S1이다. 07의 `AppController.onWindowShown`과 `DayWatcher`를 `planningpet.app.controller`에, 30초 타이머 `Tray`를 `planningpet.app.view`에, `RewardController.attend`를 `planningpet.reward.controller`에 둔다. 기준은 06 11번, 15번, 23번과 그 검사 줄, 02 UC-01, UC-02, D-21, D-23, 프로토타입 `app/controller/AppController.windowShown`, `DayWatcher`, `reward/controller/RewardController`다.
 
-창 틀은 S1b~S1d, `Main` 잇기(읽기, 못 읽음 창, 첫 실행 갈래, 창과 타이머 잇기)는 S2가 한다(porting.md 1절 "창 틀은 부품 다음이다"). 그래서 이 단위가 끝나도 앱 창은 단위 0의 빈 창이고, 여기 옮긴 것은 S1d와 S2(#434, [main.md](main.md))가 잇는다.
+창 틀은 S1b~S1d, `Main` 잇기(읽기, 못 읽음 창, 첫 실행 갈래, 창과 타이머 잇기)는 S2가 한다(porting/README.md 1절 "창 틀은 부품 다음이다"). 그래서 이 단위가 끝나도 앱 창은 단위 0의 빈 창이고, 여기 옮긴 것은 S1d와 S2(#434, [main.md](main.md))가 잇는다.
 
 PR 하나의 크기 한도(1절) 때문에 둘로 나눠 옮긴다. 창이 보일 때의 브리핑, 날 바뀜, 30초 타이머는 #389, 출석 controller `RewardController.attend`와 E-ATT-1~4는 #393이다.
 

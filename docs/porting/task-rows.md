@@ -1,6 +1,6 @@
 # 단위 S3. 할 일 목록 줄 TaskRows
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S3(홈 목록) 가운데 목록 줄 `TaskRows`다. 07의 `TaskRows`([class-schedule-rules](../spec/diagrams/class/class-schedule-rules.puml))를 `planningpet.schedule.view`에 두고, 홈 할 일 목록이 쓰는 몫(`showPlan`)만 옮긴다. 1절 표는 `TaskRows`를 S5에서 S3로 당겼다(#441). 홈 목록의 다른 S3 몫은 [home.md](home.md)에 있다. 기준은 05 홈 "할 일 목록"과 입력 항목 4, 7, 8, 06 6번, 8번, 9번, 07 [seq-uc07](../spec/diagrams/seq/seq-uc07.puml), [seq-uc08](../spec/diagrams/seq/seq-uc08.puml), 프로토타입 `schedule/view/TaskRows`(650줄)와 그것이 쓰는 `RoundCheck`, `TimePill`이다.
+[본 구현으로 옮기기](README.md) 1절 표의 단위 S3(홈 목록) 가운데 목록 줄 `TaskRows`다. 07의 `TaskRows`([class-schedule-rules](../spec/diagrams/class/class-schedule-rules.puml))를 `planningpet.schedule.view`에 두고, 홈 할 일 목록이 쓰는 몫(`showPlan`)만 옮긴다. 1절 표는 `TaskRows`를 S5에서 S3로 당겼다(#441). 홈 목록의 다른 S3 몫은 [home.md](home.md)에 있다. 기준은 05 홈 "할 일 목록"과 입력 항목 4, 7, 8, 06 6번, 8번, 9번, 07 [seq-uc07](../spec/diagrams/seq/seq-uc07.puml), [seq-uc08](../spec/diagrams/seq/seq-uc08.puml), 프로토타입 `schedule/view/TaskRows`(650줄)와 그것이 쓰는 `RoundCheck`, `TimePill`이다.
 
 이 단위가 옮기지 않는 것:
 
@@ -28,7 +28,7 @@
 - **줄이 쓰는 부품은 프로토타입 이름 그대로 `schedule.view`의 패키지 안 클래스로 둔다.** 07은 `TaskRows`만 그렸고(07 "view 클래스는 이름만 그렸다"), 둥근 체크 `RoundCheck`와 시각 알약 `TimePill`은 목록 줄과 S5의 시간표 블록만 쓴다. 홈 달력의 `DayCell`과 같은 꼴이다([home.md](home.md) S3e).
 - **아이콘은 프로토타입 `Kind`의 차례대로 더한다.** 프로토타입은 `TRASH`, `CLOCK`이 `PENCIL` 뒤 여러 종 다음에 있고 본 구현은 그 사이 종을 아직 옮기지 않아, 지금 끝인 `PENCIL` 뒤에 `TRASH`, `CLOCK` 순으로 둔다([icons.md](icons.md), [home.md](home.md) S3c와 같은 꼴).
 - **수정, 삭제, 시각 단추는 누름을 받는 함수로 받는다.** 프로토타입은 `TaskController`의 `edit`, `delete`, `editTime`을 부르지만 그 controller와 그것이 여는 창은 S4, S5다. `PetCard`가 `Runnable`을, `CalendarPanel`이 `Consumer<LocalDate>`를 받는 것과 같은 꼴이다.
-- **제목 줄이기는 `Ui.fit`을 쓴다.** 프로토타입 `TaskRows`에는 `PetCardArt.fit`과 같은 몸의 `fit`이 따로 있다. S3d(#450)가 그것을 `Ui.fit`으로 옮기며 코드 포인트로 자르게 고쳤으므로(porting.md 4절 S3d 줄) 따로 옮기지 않는다.
+- **제목 줄이기는 `Ui.fit`을 쓴다.** 프로토타입 `TaskRows`에는 `PetCardArt.fit`과 같은 몸의 `fit`이 따로 있다. S3d(#450)가 그것을 `Ui.fit`으로 옮기며 코드 포인트로 자르게 고쳤으므로(porting/README.md 4절 S3d 줄) 따로 옮기지 않는다.
 
 ## S3r. 둥근 체크와 휴지통, 시계 아이콘
 
@@ -115,7 +115,7 @@
 - **`TitleLabel`은 프로토타입처럼 `TaskRows` 안의 클래스이고, `TaskRows`가 이 단위에서 생긴다.** 프로토타입 검사가 `TaskRows.TitleLabel`의 `shown()`을 읽고(T-LIST-9), 07의 `TaskRows`가 목록 줄을 맡는다. `TaskRows`의 생성자와 줄은 S3u부터 채운다.
 - **HTML 글(`getText`)은 `TitleLabel`이 할 일에서 만든다.** 프로토타입은 줄(`row`)이 만들어 넘긴다. 홈 목록에서는 날짜가 없어 할 일 하나로 정해지므로 받는 값을 할 일 하나로 줄인다. 글은 프로토타입과 같다.
 - **줄이기는 `Ui.fit`이다.** 프로토타입 `TaskRows`의 따로 된 `fit`은 옮기지 않는다(위 "07 안에서 정한 것"). 둘은 UTF-16 단위와 코드 포인트만 다르다(S3d E-FIT-4).
-- **(#502) 줄일 폭과 취소선 폭은 그리는 글꼴 자신의 글자로 잰다(`Ui.fit`의 글꼴 꼴, `Ui.width`).** JDK는 `FontMetrics`를 글꼴 이름, 모양, 크기가 같으면 나눠 쓴다. Linux에서는 이모지 없는 HTML 라벨(달력 날짜 칸 같은 것)이 대체 글꼴 붙은 합성 글꼴로 그 자리를 먼저 잡아, 제목 칸이 Pretendard에 없는 글자를 그 글꼴의 폭으로 재고 Pretendard로 그렸다. CI(Linux)에서 E-TITLE-9의 49가 "가나…"였다. 프로토타입과 일부러 다름(porting.md 4절). 이 맥의 결과는 그대로다.
+- **(#502) 줄일 폭과 취소선 폭은 그리는 글꼴 자신의 글자로 잰다(`Ui.fit`의 글꼴 꼴, `Ui.width`).** JDK는 `FontMetrics`를 글꼴 이름, 모양, 크기가 같으면 나눠 쓴다. Linux에서는 이모지 없는 HTML 라벨(달력 날짜 칸 같은 것)이 대체 글꼴 붙은 합성 글꼴로 그 자리를 먼저 잡아, 제목 칸이 Pretendard에 없는 글자를 그 글꼴의 폭으로 재고 Pretendard로 그렸다. CI(Linux)에서 E-TITLE-9의 49가 "가나…"였다. 프로토타입과 일부러 다름(porting/README.md 4절). 이 맥의 결과는 그대로다.
 
 ### 1. 화면에서 따라 할 단계
 
@@ -139,8 +139,8 @@
 | E-TITLE-6 | HTML 글자 | 제목 `<b>A&B</b>` | 글은 `Ui.esc`로 바꿔 `<html>&lt;b&gt;A&amp;B&lt;/b&gt;</html>`이고 그림은 제목 그대로다 | 같음 |
 | E-TITLE-7 | 좁은 칸과 배치 전 | 긴 제목을 20x24, 0x24에, 메모 있는 긴 제목을 10x24에, 한 자 "가"를 5x24에, 배치 전(폭 0) | 한 자가 남으면 폭을 넘어도 멈춰 "졸…", "가…"이고 칸 밖은 잘린다. 메모는 그 뒤 x 28에 그려 잘린다. 배치 전 `shown()`은 "토…" | 같음 |
 | E-TITLE-8 | 칸 높이 | 끝낸 "토익 공부"를 200x40, 200x10에 | 바탕선 25와 10, 취소선 y 20과 5 | 같음 |
-| E-TITLE-10 | (#502) 같은 이름과 크기의 HTML 라벨을 먼저 잼 | HTML 라벨 "가나다라"를 `Theme.font(15)`로 먼저 재고(다른 검사가 쓰지 않는 크기), "가나😀다라" 제목 칸을 `Theme.font(15)`로 52x24, 53x24에 | 제목 칸의 `FontMetrics`가 HTML 라벨이 만든 것(`FontUIResource`)이다. 이 맥에서는 52가 "가나…", 53이 "가나😀…"다. Linux에서는 그 글꼴이 합성 글꼴이라 폭이 달라진다(돌리지 않음, E-TITLE-9의 CI 결과) | 프로토타입과 일부러 다름(porting.md 4절). 그리는 글꼴 자신의 글자로 재어 어디서나 52는 "가나…", 53은 "가나😀…"다 |
-| E-TITLE-9 | 자르는 자리의 이모지(U+1F600) | "😀공부"를 5x24와 30x24에, "가나😀다라"를 48x24와 49x24에 | 5는 이모지의 앞 반쪽(짝 없는 U+D83D, 깨진 글자)과 "…"다. 30은 "😀…", 48은 "가나…", 49는 "가나😀…"다(Pretendard에서 앞 반쪽과 이모지의 폭이 같아 가운데 이모지는 반쪽으로 남지 않는다) | 프로토타입과 일부러 다름(06 읽는 법, #450, porting.md 4절). `Ui.fit`이 코드 포인트로 잘라 5에서 "😀…"다. 30, 48, 49는 같음. Pretendard에 이모지 글자가 없어 앞 반쪽과 이모지가 같은 빈 상자로 그려져, 이 맥에서 5의 그림은 프로토타입과 픽셀이 같다 |
+| E-TITLE-10 | (#502) 같은 이름과 크기의 HTML 라벨을 먼저 잼 | HTML 라벨 "가나다라"를 `Theme.font(15)`로 먼저 재고(다른 검사가 쓰지 않는 크기), "가나😀다라" 제목 칸을 `Theme.font(15)`로 52x24, 53x24에 | 제목 칸의 `FontMetrics`가 HTML 라벨이 만든 것(`FontUIResource`)이다. 이 맥에서는 52가 "가나…", 53이 "가나😀…"다. Linux에서는 그 글꼴이 합성 글꼴이라 폭이 달라진다(돌리지 않음, E-TITLE-9의 CI 결과) | 프로토타입과 일부러 다름(porting/README.md 4절). 그리는 글꼴 자신의 글자로 재어 어디서나 52는 "가나…", 53은 "가나😀…"다 |
+| E-TITLE-9 | 자르는 자리의 이모지(U+1F600) | "😀공부"를 5x24와 30x24에, "가나😀다라"를 48x24와 49x24에 | 5는 이모지의 앞 반쪽(짝 없는 U+D83D, 깨진 글자)과 "…"다. 30은 "😀…", 48은 "가나…", 49는 "가나😀…"다(Pretendard에서 앞 반쪽과 이모지의 폭이 같아 가운데 이모지는 반쪽으로 남지 않는다) | 프로토타입과 일부러 다름(06 읽는 법, #450, porting/README.md 4절). `Ui.fit`이 코드 포인트로 잘라 5에서 "😀…"다. 30, 48, 49는 같음. Pretendard에 이모지 글자가 없어 앞 반쪽과 이모지가 같은 빈 상자로 그려져, 이 맥에서 5의 그림은 프로토타입과 픽셀이 같다 |
 
 ## S3u. 둘째 줄 표시와 "고정" 꼬리표
 
@@ -286,7 +286,7 @@
 | E-MEMO-1 | 메모 없음 | 메모 "", "   " | 툴팁 `null`. 줄과 제목 칸 모두 없다 | 같음 |
 | E-MEMO-2 | 짧은 메모 | "단어 50개", 줄바꿈과 HTML 글자가 든 "첫 줄\n둘째 &lt;b&gt;A&amp;B&lt;/b&gt;" | `<html><div style='width:280px'>단어 50개</div></html>`. 줄바꿈은 `<br>`, 글자는 `Ui.esc`로 바꾼다. 줄과 제목 칸에 같은 툴팁이다 | 같음 |
 | E-MEMO-3 | 200자 | "가" 200자, 201자 | 200자는 그대로, 201자는 앞 200자 뒤에 "…" | 같음 |
-| E-MEMO-4 | 자르는 자리의 이모지(U+1F600) | "가" 199자와 이모지와 "나"(201자), 이모지 100개, 101개, 201개 | UTF-16 단위로 200에서 자른다. 첫째는 "가" 199자와 이모지의 앞 반쪽(짝 없는 U+D83D, 깨진 글자)과 "…", 100개는 그대로, 101개와 201개는 100개와 "…"(101자인데 줄인다) | 프로토타입과 일부러 다름(06 읽는 법, porting.md 4절). 코드 포인트로 200에서 잘라 첫째는 "가" 199자와 이모지와 "…", 100개와 101개는 그대로, 201개는 200개와 "…"다 |
+| E-MEMO-4 | 자르는 자리의 이모지(U+1F600) | "가" 199자와 이모지와 "나"(201자), 이모지 100개, 101개, 201개 | UTF-16 단위로 200에서 자른다. 첫째는 "가" 199자와 이모지의 앞 반쪽(짝 없는 U+D83D, 깨진 글자)과 "…", 100개는 그대로, 101개와 201개는 100개와 "…"(101자인데 줄인다) | 프로토타입과 일부러 다름(06 읽는 법, porting/README.md 4절). 코드 포인트로 200에서 잘라 첫째는 "가" 199자와 이모지와 "…", 100개와 101개는 그대로, 201개는 200개와 "…"다 |
 
 ## S3w. 그날 목록 showPlan
 
