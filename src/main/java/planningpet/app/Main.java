@@ -22,6 +22,7 @@ import planningpet.app.model.DataStore;
 import planningpet.app.model.Examples;
 import planningpet.app.model.LoadResult;
 import planningpet.app.model.LoadResult.Reason;
+import planningpet.app.store.ErrorLog;
 import planningpet.app.store.SqliteDataStore;
 import planningpet.app.view.AppWindow;
 import planningpet.app.view.Tray;
@@ -230,6 +231,7 @@ public final class Main {
      * settings.md S10b). 설정은 이 컴퓨터의 운영체제 등록을 읽는다. 트레이를 먼저 달아야 창 닫기가 트레이 지원을 안다.
      */
     private static void open(AppData data, AppController app, Path folder, Clock clock, Shell shell, boolean autostart, Motion motion) {
+        data.onError(new ErrorLog(folder, clock, SettingsScreen.VERSION)::record); // 오류를 낸 화면만 옛 값이다(D-128)
         AppWindow window = new AppWindow(data, app, motion); // 움직임 시계는 앱에 하나(D-122)
         Press.use(window.motion()); // 누름 반응(#720)도 같은 시계를 쓴다
         PetMood.use(new PetMood(data, app.getBubble(), window.motion())); // 펫 표정의 상황(D-127). 첫 브리핑보다 먼저 건다

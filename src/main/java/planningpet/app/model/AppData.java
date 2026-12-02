@@ -11,6 +11,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import planningpet.common.model.AppDay;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
@@ -43,6 +44,8 @@ public final class AppData {
     private final Map<String, SampleLook> sampleLooks = new LinkedHashMap<>();
     private DayOfWeek weekStart = DayOfWeek.MONDAY;
     private final List<Runnable> listeners = new ArrayList<>();
+    /** 알림을 받는 곳이 낸 오류를 받는다. 넣지 않으면 그대로 던져 화면 하나만 세운 검사가 놓치지 않는다(07 오류 기록). */
+    private Consumer<Throwable> errors;
 
     /** 06 데이터 절의 처음 값인 앱 데이터. 시계는 Main이 컴퓨터 시계를, 검사가 고정 시계를 넘긴다(07 실행 모드). */
     public AppData(Clock clock) {
@@ -182,8 +185,22 @@ public final class AppData {
         listeners.add(listener);
     }
 
-    /** 데이터 변경 알림. 넣은 순서대로 부른다. */
+    /** 알림을 받는 곳이 낸 오류를 넘길 곳을 넣는다(D-128). */
+    public void onError(Consumer<Throwable> errors) {
+        this.errors = errors;
+    }
+
+    /** 데이터 변경 알림. 넣은 순서대로 부른다. 하나가 오류를 내도 나머지를 부른다(D-128). */
     public void changed() {
-        listeners.forEach(Runnable::run);
+        for (Runnable listener : List.copyOf(listeners)) {
+            try {
+                listener.run();
+            } catch (RuntimeException | Error e) {
+                if (errors == null) {
+                    throw e;
+                }
+                errors.accept(e);
+            }
+        }
     }
 }
