@@ -510,6 +510,37 @@ class TwoRunsTest {
     }
 
     @Test
+    void T_TWO_30_dropAsksAgain() throws IOException {
+        List<String> asked = new ArrayList<>();
+        longer();
+        assertNull(drop(16, asked, () -> asked.size() == 1 && window(a, plan().minutes(120), plan().minutes(90))));
+        assertEquals(List.of("17:00~18:00 '스터디'와 60분 겹쳐요. 그래도 넣을까요?",
+                "17:00~18:00 '스터디'와 30분 겹쳐요. 그래도 넣을까요?"), asked);
+        assertEquals("가 기타 18 null 90 ", plans().get(0));
+    }
+
+    /** 겹침에 답하는 사이 놓을 수 없는 날이 되면 바꾸지 않고 까닭 글이고, 끝나거나 지워지면 글 없이 그대로다. */
+    @Test
+    void E_TWO_12_dropStopsWhileAsking() throws IOException {
+        longer();
+        assertEquals("11/20부터 11/22까지 놓을 수 있어요", drop(16, new ArrayList<>(),
+                () -> window(a, plan().minutes(120), task("가", d(20)).period(d(20), d(22)).minutes(120))));
+        assertEquals("가 기타 20 null 120 ~22", plans().get(0));
+        longer();
+        assertNull(drop(16, new ArrayList<>(), () -> {
+            a.reward.complete(a.task("가"));
+            return true;
+        }));
+        assertEquals("가 기타 18 null 120  끝", plans().get(0));
+        longer();
+        assertNull(drop(16, new ArrayList<>(), () -> {
+            a.tasks.delete(a.task("가"), DeleteScope.ONLY_THIS);
+            return true;
+        }));
+        assertEquals(List.of("스터디 기타 18 17:00 60 "), plans());
+    }
+
+    @Test
     void T_TWO_11_wearOfBoth() throws IOException {
         AppData first = Apps.data(NOW);
         first.pet(PetKind.CAT).setExp(1600);
