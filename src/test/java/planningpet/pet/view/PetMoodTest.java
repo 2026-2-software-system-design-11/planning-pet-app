@@ -92,7 +92,7 @@ class PetMoodTest {
         now[0] = (long) (sec * 1e9);
         BufferedImage im = new BufferedImage(300, 300, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = im.createGraphics();
-        PetFlash.draw(g, data.activePet(), 0, 150, 280, 200, s -> s == 1 ? 1 : PetRigArt.sitScale(PetKind.CAT, s, 0.57));
+        PetFlash.draw(g, data.activePet(), 0, 150, 280, 200, s -> s == 1 ? 1 : PetRigArt.sitScale(PetKind.CAT, s, 0.57), null);
         g.dispose();
         return IntStream.range(0, 300 * 300).filter(i -> dark(im.getRGB(i % 300, i / 300))).findFirst().orElse(0) / 300;
     }

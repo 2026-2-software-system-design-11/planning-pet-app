@@ -21,9 +21,11 @@ public final class PetFlash {
 
     /**
      * 펫 p를 (x, ground)에 상자 box x scale(단계)로 그린다. 반짝임 중이면 옛 단계 그림이 반짝 눈으로 `STANDARD` 곡선을 따라 1.12배까지
-     * 커지고 뒤에 흰 빛이, 둘레에 별 넷이 반짝인다. 아니면 상황 표정과 입이다.
+     * 커지고 뒤에 흰 빛이, 둘레에 별 넷이 반짝인다. 아니면 상황 표정과 입이다. gaze가 있으면 그쪽을 따라본다(null은 안 봄).
      */
-    public static void draw(Graphics2D g, PetState p, double t, double x, double ground, double box, IntToDoubleFunction scale) {
+    public static void draw(Graphics2D g, PetState p, double t, double x, double ground, double box, IntToDoubleFunction scale,
+            PetGaze gaze) {
+        boolean look = gaze != null && gaze.on();
         double f = PetMood.flash(p.getKind());
         int stage = f >= 0 ? PetMood.flashFrom() : Level.of(p.getExp()).getStage();
         double size = box * scale.applyAsDouble(stage) * (f >= 0 ? 1 + (Motion.STAGE_FLASH_GROW - 1) * Motion.standard(f) : 1);
@@ -39,7 +41,7 @@ public final class PetFlash {
             lg.dispose();
         }
         PetRigArt.drawAt(g, p.getKind(), stage, p.getPose(), p.getWear().values(), t, 99, x, ground, size,
-                f >= 0 ? PetFace.LEVEL_UP : PetMood.face(p.getKind(), false), PetMood.talk());
+                f >= 0 ? PetFace.LEVEL_UP : PetMood.face(p.getKind(), look), PetMood.talk(), look ? gaze.x() : 0, look ? gaze.y() : 0);
         double[][] at = {{-0.35, 0}, {0.35, -0.04}, {-0.45, 0.55}, {0.45, 0.62}}; // 머리 끝 왼쪽 위, 오른쪽 위, 몸 양옆(그린 높이의 배)
         for (int i = 0; f >= 0 && i < at.length; i++) {
             double q = Math.max(0, Math.min(1, (f * Motion.STAGE_FLASH - 150 * i) / (Motion.STAGE_FLASH - 450)));

@@ -9,6 +9,7 @@ import java.awt.Dimension;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
+import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.time.Clock;
@@ -24,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import planningpet.app.model.AppData;
 import planningpet.common.view.Input;
 import planningpet.common.view.Motion;
+import planningpet.common.view.PressClock;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.pet.model.Bubble;
@@ -363,5 +365,21 @@ class PetCardTest {
         assertEquals(List.of("오늘 끝낸 일 1 / 2", 0.5, 2), List.of(c.doneText(), c.doneBar.ratio(), c.doneBar.segments()));
         assertCovered("today-change", c, 360, 240);
         assertEquals(new Rectangle(143, 89, 202, lineH + 10), c.bubbleBox);
+    }
+
+    /** T-FACE-12: 홈 펫 카드는 펫 그림 위에서만 마우스 쪽을 따라보고, 나가면 300ms에 제자리다. */
+    @Test
+    void tFace12CardGaze() {
+        try (PressClock clock = new PressClock()) {
+            AppData data = data(PetKind.CAT, 0);
+            PetCard c = card(data, new Bubble());
+            Snap.layOut(c, 330, 168);
+            Rectangle box = PetCardArt.petBox(data.activePet(), PetCardArt.avatarRect(new Rectangle(1, 1, 328, 164)));
+            Input.mouse(c, MouseEvent.MOUSE_MOVED, box.x + box.width - 2, box.y + box.height / 3);
+            assertTrue(c.gaze.on() && c.gaze.x() > 0 && c.gaze.y() < 0);
+            Input.mouse(c, MouseEvent.MOUSE_MOVED, 300, 20);
+            clock.at(300);
+            assertFalse(c.gaze.on());
+        }
     }
 }

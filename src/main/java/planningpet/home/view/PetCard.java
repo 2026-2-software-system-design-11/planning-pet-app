@@ -31,6 +31,8 @@ import planningpet.common.view.Motion;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.pet.model.Bubble;
+import planningpet.pet.model.PetState;
+import planningpet.pet.view.PetGaze;
 import planningpet.reward.model.DailyProgress;
 import planningpet.reward.model.Level;
 
@@ -50,6 +52,8 @@ public final class PetCard extends JComponent {
         return new Rectangle(tile.x, tile.y, tile.width + 2, tile.height + 2);
     });
 
+    /** 펫 따라보기. */
+    final PetGaze gaze = new PetGaze();
     Rectangle bubbleBox;
     boolean bubbleCut;
     private boolean over;
@@ -66,7 +70,7 @@ public final class PetCard extends JComponent {
         setToolTipText("");
         getAccessibleContext().setAccessibleName("펫 카드. 누르면 캐릭터 창이 열려요");
         Press.watchMouse(this);
-        addMouseListener(new MouseAdapter() {
+        MouseAdapter mouse = new MouseAdapter() {
             @Override
             public void mouseEntered(MouseEvent e) {
                 over = true;
@@ -77,7 +81,21 @@ public final class PetCard extends JComponent {
             public void mouseExited(MouseEvent e) {
                 over = false;
                 down = false;
+                gaze.leave(PetCard.this::repaint);
                 repaint();
+            }
+
+            /** 펫 그림 위면 마우스 쪽을 따라보고, 나가면 제자리로 온다(D-127 (8)). */
+            @Override
+            public void mouseMoved(MouseEvent e) {
+                Rectangle tile = PetCardArt.avatarRect(frame());
+                PetState p = data.activePet();
+                if (PetCardArt.petBox(p, tile).contains(e.getPoint())) {
+                    gaze.at(PetCardArt.head(p, tile), e.getPoint(), PetCardArt.petBox(p, tile).width / 0.8);
+                    repaint();
+                } else {
+                    gaze.leave(PetCard.this::repaint);
+                }
             }
 
             @Override
@@ -96,7 +114,9 @@ public final class PetCard extends JComponent {
                     open.run();
                 }
             }
-        });
+        };
+        addMouseListener(mouse);
+        addMouseMotionListener(mouse);
         addFocusListener(new FocusAdapter() {
             @Override
             public void focusGained(FocusEvent e) {
@@ -244,7 +264,7 @@ public final class PetCard extends JComponent {
         g.setPaint(new GradientPaint(0, f.y, Theme.CARD_TOP, 0, f.y + f.height, Theme.CARD_BOTTOM));
         g.fill(new RoundRectangle2D.Double(f.x, f.y, f.width, f.height, r, r));
         Rectangle tile = PetCardArt.avatarRect(f);
-        PetCardArt.avatar(g, data.activePet(), tile, breath.t());
+        PetCardArt.avatar(g, data.activePet(), tile, breath.t(), gaze);
         info(g, f);
         boolean[] cut = {false};
         int bubbleTop = f.y + 12 + 76;
