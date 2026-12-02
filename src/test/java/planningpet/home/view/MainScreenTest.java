@@ -560,6 +560,19 @@ class MainScreenTest {
         }
     }
 
+    /** 06 T-LIST-13: 못 끝낸 계획(D-67)은 오늘 줄이고 시각 알약에 지난 시각이 없다. 오늘로 정한 것은 시각이 있다. */
+    @Test
+    void tList13MissedPlanHasNoTime() {
+        period("놓친 계획", 13, 17, LocalTime.of(10, 0));
+        period("오늘 계획", 14, 17, LocalTime.of(10, 0));
+        MainScreen m = screen();
+        data.changed();
+        filter(m, "마감 임박");
+        List<String> faces = List.of(m.rows.getComponents()).stream().map(c -> face((Container) c)).toList();
+        assertEquals(List.of("오늘 계획|10:00~10:30", "놓친 계획|시각 정하기"),
+                faces.stream().map(f -> String.join("|", List.of(f.split("[|]")).subList(0, 2))).toList());
+    }
+
     /** 06 T-LIST-13: 다른 날을 고른 채 체크하면 바로 저장되고 1.5초 머문 뒤 빠지며 그 사이에 풀 수 있다(S360, S367). */
     @Test
     void tList13CheckStays() {

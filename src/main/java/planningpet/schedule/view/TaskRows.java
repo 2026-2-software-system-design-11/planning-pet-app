@@ -180,13 +180,12 @@ public final class TaskRows extends JPanel implements Scrollable {
     }
 
     /**
-     * 묶음 이름("due", "timed", "untimed", "period", "done")이 keep에 드는 묶음만 보인다. 머무는 줄은 체크하기 전 묶음의 줄로 보고
-     * 거르므로 거르기를 켜도 1.5초 머문다(D-88, D-94). 그날 일정이 있는데 남은 줄이 없으면 none을 보인다(D-133).
+     * "끝낸 일" 묶음("done")은 keep에 들 때만 보인다. 머무는 줄은 체크하기 전 묶음의 줄이므로 거르기를 켜도 1.5초 머문다(D-88,
+     * D-94). 그날 일정이 있는데 남은 줄이 없으면 none을 보인다(D-133).
      */
     public void showPlan(DayPlan plan, Predicate<String> keep, String none) {
         removeAll();
         Map<String, List<Task>> groups = groups(plan);
-        groups.replaceAll((name, l) -> keep.test(name) ? l : List.of());
         groups.get("due").forEach(t -> add(row(t, "", null, plan.date())));
         groups.get("timed").forEach(t -> add(row(t, data.getBook().timeText(t), null, plan.date())));
         group("시각 없는 할 일", groups.get("untimed"), plan.date());
