@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
@@ -348,13 +349,18 @@ public final class MainScreen extends JPanel {
         calendar.pick(date);
     }
 
-    /** 지금 거르기에서 보이는 묶음(TaskRows.showPlan의 이름)인가. */
-    private boolean kept(String group) {
+    /** 지금 거르기에서 보이는 줄인가. group은 TaskRows.showPlan의 묶음 이름이다(D-133). */
+    private boolean kept(String group, Task task) {
         return switch (filter) {
             case ALL -> true;
             case OPEN -> !group.equals("done");
-            case DUE -> group.equals("due") || group.equals("period"); // 오늘 마감과 기간 내 미완료 할 일
+            case DUE -> !group.equals("done") && task.dueSoon(data.today());
         };
+    }
+
+    /** 그날 일정이 있는데 지금 거르기에 맞는 것이 없을 때의 글(D-133). */
+    private String none() {
+        return filter == Filter.DUE ? "마감이 가까운 할 일이 없어요" : "남은 할 일이 없어요";
     }
 
     private static String formatDuration(int minutes) {
@@ -385,8 +391,8 @@ public final class MainScreen extends JPanel {
         int doneCount = (int) allTasks.stream().filter(Task::isDone).count();
         int remainCount = totalCount - doneCount;
         int remainMinutes = allTasks.stream().filter(t -> !t.isDone()).mapToInt(Task::getDurationMinutes).sum();
-        int dueCount = (int) (full.dueToday().stream().filter(t -> !t.isDone()).count()
-                + full.period().stream().filter(t -> !t.isDone()).count());
+        long dueCount = Stream.concat(allTasks.stream(), full.period().stream())
+                .filter(t -> !t.isDone() && t.dueSoon(data.today())).count();
 
         summaryRemain.setText("남은 할 일 " + remainCount + "건");
         summaryTime.setText("·  " + formatDuration(remainMinutes));
@@ -398,7 +404,7 @@ public final class MainScreen extends JPanel {
         filterOpen.setText("미완료 " + (remainCount + (int) full.period().stream().filter(t -> !t.isDone()).count()));
         filterDue.setText("마감 임박 " + dueCount);
 
-        rows.showPlan(full, this::kept);
+        rows.showPlan(full, this::kept, none());
         boolean shown = samples.getAsBoolean();
         sampleBar.setVisible(shown);
         sampleButton.setVisible(shown);

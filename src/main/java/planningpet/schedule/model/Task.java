@@ -193,6 +193,11 @@ public final class Task {
         return leftPlan(today) && !dueDate.isBefore(today);
     }
 
+    /** 마감이 오늘부터 사흘 안인 기간 할 일인가(D-133, 06 6번의 거르기). 끝냈는지는 보지 않는다. */
+    public boolean dueSoon(LocalDate today) {
+        return period() && !dueDate.isBefore(today) && !dueDate.isAfter(today.plusDays(3));
+    }
+
     /** 시각을 정한 날이 지났고 마감보다도 앞인 끝내지 않은 기간 할 일. 마감이 지나도 정한 날로 돌아가지 않는다. */
     private boolean leftPlan(LocalDate today) {
         return period() && !done && timed() && date.isBefore(today) && date.isBefore(dueDate);
