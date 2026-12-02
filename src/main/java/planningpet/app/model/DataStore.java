@@ -8,6 +8,14 @@ public interface DataStore {
     LoadResult load();
 
     /**
+     * 다른 실행이 저장한 최신 값을 data에 넣는다(06 21번). 값이 달라졌으면 참이고, 읽지 못하면 그대로 두고 거짓이다. 기본은 다른 실행이 없는
+     * 저장소의 것이다.
+     */
+    default boolean refresh(AppData data) {
+        return false;
+    }
+
+    /**
      * 앱의 저장(06 22번, D-130). 다른 실행이 먼저 저장한 값을 data에 넣고 edit를 적용해 쓴다. 쓰지 못하면 IOException이고, 그때와 edit가
      * 예외를 던질 때 data는 edit 전 값이다. 기본은 다른 실행이 없는 저장소의 것이다.
      */

@@ -119,6 +119,25 @@ public final class SqliteDataStore implements DataStore {
         return LoadResult.loaded(Rows.read(db, clock));
     }
 
+    @Override
+    public boolean refresh(AppData data) {
+        Path file = folder.resolve(FILE);
+        if (!Files.exists(file)) {
+            return false;
+        }
+        try (Connection db = openToRead(file)) {
+            db.setAutoCommit(false); // 읽는 동안 다른 실행이 저장해도 한 때의 값이다(06 21번).
+            AppData latest = current(db);
+            if (latest == null || Rows.of(latest).equals(Rows.of(data))) {
+                return false;
+            }
+            data.restore(latest);
+            return true;
+        } catch (SQLException | IOException e) {
+            return false; // 저장할 때 같은 까닭으로 실패하면 그때 알린다.
+        }
+    }
+
     /** 쓰기 잠금을 잡고 최신 값을 data에 넣은 위에 edit를 적용해 달라진 행만 트랜잭션 하나로 쓴다(D-130). */
     @Override
     public void change(AppData data, Runnable edit) throws IOException {
@@ -158,7 +177,7 @@ public final class SqliteDataStore implements DataStore {
         }
     }
 
-    /** 잠금을 잡은 파일의 값. 파일이 없었거나 표가 없으면(형식 번호 0) null이다. 형식 번호가 이 앱의 것이 아니면 쓰지 않는다(07). */
+    /** 연 트랜잭션이 보는 파일의 값. 파일이 없었거나 표가 없으면(형식 번호 0) null이다. 형식 번호가 이 앱의 것이 아니면 쓰지 않는다(07). */
     private AppData current(Connection db) throws IOException, SQLException {
         int version = version(db);
         if (version != 0 && version != steps.size() + 1) {

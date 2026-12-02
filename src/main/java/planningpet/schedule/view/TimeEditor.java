@@ -61,6 +61,8 @@ public final class TimeEditor {
     final JSpinner start = new JSpinner(new SpinnerListModel(Times.values()));
     /** 다음 날 새벽 값이면 칸 옆에 실제 날과 시각 "(토 01:30)"(D-77). */
     final JLabel realTime = new JLabel();
+    /** 겹침 물음에서 취소한 뒤 시각 칸 위에 보이는 물은 날 "11/19(목)"(05, S357). */
+    final JLabel askedDay = new JLabel();
     final JSpinner minutes;
     /** 두 칸에 쳐 넣은 글을 읽어 칸 묶음 바로 아래에 따로 글을 보인다(D-98). */
     final TypedField typedStart;
@@ -75,7 +77,7 @@ public final class TimeEditor {
     /** 창을 연 목록의 날. 시각 없는 기간 할 일에 시각을 정하면 날짜가 이 날로 옮겨진다(D-65). */
     final LocalDate day;
     /** 실제 시각 글의 날. 시간표에 놓인 일은 그 날짜, 아니면 창을 연 날이다. "밤 4시"로 읽으면 저장 값은 그 다음 날이다(D-98). */
-    private final LocalDate base;
+    private LocalDate base;
     /** 저장을 눌러 빨간 글을 채운 적이 있는지. */
     private boolean checked;
     private final Task task;
@@ -136,6 +138,8 @@ public final class TimeEditor {
         JPanel minutesRow = Ui.flow(new JLabel("걸리는 시간"), minutes, new JLabel("분"));
         typedMinutes.wrap = () -> folds(typedMinutes) ? minutesRow.getPreferredSize().width : 0;
         row.add(column(minutesRow, typedMinutes.notice), BorderLayout.CENTER);
+        askedDay.setVisible(false);
+        row.add(askedDay, BorderLayout.NORTH);
         fields.add(row, BorderLayout.CENTER);
         panel.add(fields, BorderLayout.NORTH);
         panel.add(error, BorderLayout.CENTER);
@@ -214,6 +218,15 @@ public final class TimeEditor {
         }
     }
 
+    /** 다른 앱이 바꾼 날짜와 그 실제 시각을 보인다(S304, S357). "밤 4시"로 옮긴 날은 옮기기 전 날에서 다시 센다. */
+    private void follow(LocalDate to) {
+        base = to.minusDays(typedStart.days(start.getValue()));
+        realTime.setText(Times.real(base, Times.minuteOf(start.getValue())));
+        askedDay.setText(Times.day(to));
+        askedDay.setVisible(true);
+        relayout.run();
+    }
+
     /** 시각 빼기 단추. 반복 사본이 아니면 묻지 않고 ONLY_THIS다. 범위 물음에서 취소하면 아무것도 하지 않고 창이 남는다(D-72). */
     private void clear() {
         EditScope scope = task.getSeriesId() == null ? EditScope.ONLY_THIS : askClear.apply(task);
@@ -228,8 +241,19 @@ public final class TimeEditor {
      */
     public static TimeEditor of(Task task, LocalDate day, LocalDateTime now, TaskController tasks) {
         TimeEditor[] e = new TimeEditor[1];
-        e[0] = new TimeEditor(task, day, now, (t, d) -> tasks.update(t, e[0].opened, d, o -> e[0].askOverlap.test(o),
-                () -> e[0].askScope.apply(t)), tasks::clearTime);
+        e[0] = new TimeEditor(task, day, now, (t, d) -> {
+            LocalDate[] canceled = new LocalDate[1]; // 취소한 물음의 날
+            boolean saved = tasks.update(t, e[0].opened, d, o -> {
+                LocalDate in = tasks.savedDay(t, e[0].opened, d);
+                boolean insert = e[0].askOverlap.test(o);
+                canceled[0] = insert ? null : in;
+                return insert;
+            }, () -> e[0].askScope.apply(t));
+            if (canceled[0] != null && (e[0].askedDay.isVisible() || !canceled[0].equals(d.date()))) {
+                e[0].follow(canceled[0]);
+            }
+            return saved;
+        }, tasks::clearTime);
         return e[0];
     }
 

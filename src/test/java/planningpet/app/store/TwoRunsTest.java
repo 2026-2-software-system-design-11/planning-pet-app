@@ -1,12 +1,14 @@
 package planningpet.app.store;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -15,6 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -288,6 +291,130 @@ class TwoRunsTest {
         assertEquals(List.of("나비", "초코"), saved.getPets().stream().map(PetState::getName).toList());
         assertEquals(10, saved.pet(PetKind.DOG).getExp());
         assertEquals(PetKind.CAT, saved.getActiveKind());
+    }
+
+    /** 새로 읽으면 다른 앱의 일이 보이고 말풍선의 수를 다시 센다. 달라진 것이 없거나 쓰기 잠금이 걸려 있어도 그대로다. */
+    @Test
+    void E_TWO_7_refresh() throws Exception {
+        start(0, todo("가"));
+        b.app.onWindowShown();
+        int[] heard = {0};
+        b.data.onChange(() -> heard[0]++);
+        b.app.refresh();
+        assertEquals(0, heard[0]);
+        a.tasks.add(task("나", d(16)).draft(), o -> true);
+        try (Connection held = DriverManager.getConnection("jdbc:sqlite:" + folder.resolve(SqliteDataStore.FILE))) {
+            held.createStatement().execute("BEGIN IMMEDIATE");
+            b.app.refresh();
+        }
+        assertEquals(List.of(1, 2, "오늘 할 일 2개 남았어."),
+                List.of(heard[0], b.data.getBook().getTasks().size(), b.app.getBubble().getLine()));
+    }
+
+    /** 시각 없는 60분 "가"(11-18)의 시각 고치기 창을 B가 연 사이 A가 날짜를 11-19로 바꾼다. "스터디"는 day 16:00, 60분이다. */
+    private void moved(int day) throws IOException {
+        start(0, plan().minutes(60).task(), task("스터디", d(day)).kind(Kind.FIXED).at("16:00").minutes(60).task());
+        window(a, plan().minutes(60), task("가", d(19)).minutes(60));
+    }
+
+    /** B가 16:00을 저장한다. 물음은 asked에 적고 answer를 하고 나서 그 결과로 답한다. */
+    private boolean saveAt16(List<String> asked, BooleanSupplier answer) {
+        return b.tasks.update(b.task("가"), draft(plan().minutes(60), true), draft(plan().minutes(60).at("16:00"), true),
+                o -> asked.add(o.question()) && answer.getAsBoolean(), () -> EditScope.ONLY_THIS);
+    }
+
+    @Test
+    void T_TWO_25_asksOverlapWhereItGoes() throws IOException {
+        List<String> asked = new ArrayList<>();
+        moved(19);
+        assertFalse(saveAt16(asked, () -> false));
+        assertEquals("가 기타 19 null 60 ", plans().get(0));
+        assertTrue(saveAt16(asked, () -> true));
+        assertEquals("가 기타 19 16:00 60 ", plans().get(0));
+        String question = "11/19(목) 16:00~17:00 '스터디'와 60분 겹쳐요. 그래도 넣을까요?";
+        assertEquals(List.of(question, question), asked);
+    }
+
+    @Test
+    void T_TWO_26_noAskForOldPlace() throws IOException {
+        List<String> asked = new ArrayList<>();
+        moved(18);
+        assertTrue(saveAt16(asked, () -> false));
+        assertEquals(List.of(), asked);
+        assertEquals("가 기타 19 16:00 60 ", plans().get(0));
+    }
+
+    /** 묻는 사이 다른 앱이 또 옮겨 다른 겹침이 생기면 저장하지 않고 다시 묻는다. */
+    @Test
+    void E_TWO_8_asksAgainWhenMovedWhileAsking() throws IOException {
+        List<String> asked = new ArrayList<>();
+        moved(19);
+        a.tasks.add(task("면접", d(20)).at("16:00").draft(), o -> true);
+        assertFalse(saveAt16(asked, () -> asked.size() == 1 && window(a, task("가", d(19)).minutes(60), task("가", d(20)).minutes(60))));
+        assertEquals("가 기타 20 null 60 ", plans().get(0));
+        assertEquals(List.of("11/19(목) 16:00~17:00 '스터디'와 60분 겹쳐요. 그래도 넣을까요?",
+                "11/20(금) 16:00~16:30 '면접'과 30분 겹쳐요. 그래도 넣을까요?"), asked);
+    }
+
+    /** "가"(11-18, 시각 없음, 30분)와 11-18 16:00 "스터디"가 있는 두 앱에서 A가 one을 하고 B의 창이 wrote를 저장할 때의 물음. */
+    private List<String> questions(Runnable one, Tasks.Spec wrote, boolean timeOnly) throws IOException {
+        List<String> asked = new ArrayList<>();
+        start(0, plan().task(), task("스터디", d(18)).kind(Kind.FIXED).at("16:00").minutes(60).task());
+        Task held = b.task("가");
+        one.run();
+        b.tasks.update(held, draft(plan(), timeOnly), draft(wrote, timeOnly), o -> asked.add(o.question()), () -> EditScope.ONLY_THIS);
+        return asked;
+    }
+
+    /** 창이 자리를 바꾸지 않았으면 다른 앱이 정한 시각, 날짜, 걸리는 시간으로 묻지 않는다(S355). */
+    @Test
+    void T_TWO_40_noAskForOtherPlace() throws IOException {
+        Tasks.Spec title = task("보고서", d(18));
+        assertEquals(List.of(), questions(() -> window(a, plan(), plan().at("16:00")), title, false));
+        assertEquals("보고서 기타 18 16:00 30 ", plans().get(0));
+        assertEquals(List.of(), questions(() -> window(a, plan(), plan().at("16:00")), plan().minutes(45), false));
+        assertEquals("가 기타 18 16:00 45 ", plans().get(0));
+    }
+
+    /** 물을 자리: 놓인 기간 할 일과 시각 고치기 창의 지운 일, 끝낸 일은 묻지 않고, 나머지는 합친 날과 걸리는 시간으로 묻는다. */
+    @Test
+    void E_TWO_13_whichPlaceAsks() throws IOException {
+        Tasks.Spec period = task("가", d(17)).period(d(17), d(22));
+        Tasks.Spec at = plan().at("16:00");
+        Runnable toPeriod = () -> window(a, plan(), period);
+        Runnable delete = () -> a.tasks.delete(a.task("가"), DeleteScope.ONLY_THIS);
+        Runnable done = () -> a.reward.complete(a.task("가"));
+        List<String> one = List.of("16:00~17:00 '스터디'와 30분 겹쳐요. 그래도 넣을까요?");
+        assertEquals(List.of(), questions(() -> {
+            toPeriod.run();
+            a.tasks.placeAt(a.task("가"), d(18), 960, o -> true, () -> null);
+        }, task("가", d(19)), false));
+        assertEquals(List.of(one, one), List.of(questions(toPeriod, at, false), questions(toPeriod, at, true)));
+        assertEquals(List.of(one, List.of()), List.of(questions(delete, at, false), questions(delete, at, true)));
+        assertEquals(List.of(one, List.of()), List.of(questions(done, at, false), questions(done, at, true)));
+        assertEquals(List.of("16:00~17:00 '스터디'와 60분 겹쳐요. 그래도 넣을까요?"),
+                questions(() -> window(a, plan(), plan().minutes(120)), plan().at("15:00"), true));
+    }
+
+    /** 앞날 밤의 일이 창이 보이는 날의 일이면 날짜를 붙이지 않는다. */
+    @Test
+    void E_TWO_14_nightOfShownDay() throws IOException {
+        List<String> asked = new ArrayList<>();
+        start(0, plan().task(), task("알바", d(18)).kind(Kind.FIXED).at("23:00").minutes(120).task());
+        window(a, plan(), task("가", d(19)));
+        b.tasks.update(b.task("가"), draft(plan(), true), draft(plan().at("00:30"), true), o -> asked.add(o.question()), () -> EditScope.ONLY_THIS);
+        assertEquals(List.of("23:00~01:00(다음 날) '알바'와 30분 겹쳐요. 그래도 넣을까요?"), asked);
+    }
+
+    /** 새로 읽지 못하면 알리지도 바꾸지도 않는다. */
+    @Test
+    void E_TWO_15_refreshUnreadable() throws IOException {
+        start(0, todo("가"));
+        int[] heard = {0};
+        b.data.onChange(() -> heard[0]++);
+        Files.write(folder.resolve(SqliteDataStore.FILE), new byte[4096]);
+        b.app.refresh();
+        assertEquals(List.of(0, 1, List.of()), List.of(heard[0], b.data.getBook().getTasks().size(), errors));
     }
 
     @Test

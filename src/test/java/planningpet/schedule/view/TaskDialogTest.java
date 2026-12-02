@@ -42,6 +42,7 @@ import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
+import planningpet.schedule.model.TaskDraft;
 import planningpet.schedule.model.Tasks;
 
 /** 일정 입력 창의 몸과 저장, 삭제 단추. 번호는 docs/porting/task-dialog.md S4l 2절. 지금은 11-16 10:00이고 창은 띄우지 않는다. */
@@ -143,6 +144,89 @@ class TaskDialogTest {
             dialog.save.doClick(0);
             assertEquals(Arrays.asList(d(16), null, false), Arrays.asList(t.getDate(), t.getStartTime(), t.period()));
         }
+    }
+
+    /** 합친 자리의 겹침에서 취소하면 창이 합친 날을 보이고 고친 시각은 그대로다. 이어서 넣으면 그날에 들어간다(S304). */
+    @Test
+    void cancelShowsMergedDay() {
+        Task t = task("과제", d(17)).task();
+        TaskDialog dialog = open(t, t, task("스터디", d(18)).at("16:00").task());
+        dialog.form.timed.doClick(0);
+        dialog.form.start.setValue("16:00");
+        data.getBook().update(t, task("과제", d(18)).draft(), EditScope.ONLY_THIS);
+        dialog.save.doClick(0);
+        assertEquals(List.of(d(18), "16:00", 0), List.of(Ui.dateOf(dialog.form.date), dialog.form.start.getValue(), closed));
+        insert = true;
+        dialog.save.doClick(0);
+        assertEquals(List.of(d(18), LocalTime.of(16, 0), 1), List.of(t.getDate(), t.getStartTime(), closed));
+        assertEquals(List.of("11/18(수) 16:00~16:30 '스터디'와 30분 겹쳐요. 그래도 넣을까요?",
+                "16:00~16:30 '스터디'와 30분 겹쳐요. 그래도 넣을까요?"), asked);
+    }
+
+    /** 저장에 실패하면 창의 날을 옮기지 않는다. 다른 앱이 기간을, 기간을 끄고 날을, 놓인 날을 옮겼어도 다시 저장하면 두 앱의 칸이 모두 들어간다. */
+    @Test
+    void failedSaveKeepsWindowDay() {
+        Tasks.Spec period = task("과제", d(16)).period(d(16), d(20));
+        Tasks.Spec placed = task("과제", d(17)).at("16:00").period(d(16), d(20));
+        Tasks.Spec[][] cases = {{period, task("과제", d(25)).period(d(25), d(30))}, {period, task("과제", d(25)).at("16:00")},
+            {placed, task("과제", d(19)).at("16:00").period(d(18), d(20))}};
+        List<String> saved = new ArrayList<>();
+        for (Tasks.Spec[] c : cases) {
+            Task t = c[0].task();
+            TaskDialog dialog = open(t, t, task("스터디", d(25)).at("16:00").task());
+            dialog.form.title.setText("보고서");
+            Task other = c[1].task();
+            data.getBook().update(t, TaskDraft.of(other, d(16)), EditScope.ONLY_THIS);
+            store.failing = true;
+            dialog.save.doClick(0);
+            assertEquals(d(16), Ui.dateOf(dialog.form.date));
+            store.failing = false;
+            dialog.save.doClick(0);
+            saved.add(t.getTitle() + " " + t.getDate().getDayOfMonth() + " " + t.getStartTime() + " " + t.getStartDay() + " " + t.getDueDate());
+        }
+        assertEquals(List.of("보고서 25 null 2026-11-25 2026-11-30", "보고서 25 16:00 null null", "보고서 19 16:00 2026-11-18 2026-11-20"), saved);
+        assertEquals(List.of(List.of(), 3), List.of(asked, closed));
+    }
+
+    /** 다른 앱이 기간을 정한 일은 물은 날이 창의 날이라 취소해도 옮기지 않고, 다시 저장하면 그날로 다시 묻는다(S297, S304). */
+    @Test
+    void cancelKeepsAskedDayOfPeriod() {
+        Task t = task("과제", d(18)).task();
+        TaskDialog dialog = open(t, t, task("스터디", d(18)).at("16:00").task());
+        dialog.form.timed.doClick(0);
+        dialog.form.start.setValue("16:00");
+        data.getBook().update(t, task("과제", d(17)).period(d(17), d(20)).draft(), EditScope.ONLY_THIS);
+        dialog.save.doClick(0);
+        assertEquals(d(18), Ui.dateOf(dialog.form.date));
+        insert = true;
+        dialog.save.doClick(0);
+        assertEquals(List.of(d(18), LocalTime.of(16, 0), d(17), 2), List.of(t.getDate(), t.getStartTime(), t.getStartDay(), asked.size()));
+    }
+
+    /** 범위 물음에서 취소하면 다른 앱이 옮긴 날로 창을 옮기지 않는다. */
+    @Test
+    void scopeCancelKeepsWindowDay() {
+        Task t = weekly(11, 23);
+        TaskDialog dialog = dialog(t);
+        dialog.form.title.setText("보강");
+        data.getBook().update(t, task("대학수학", d(24)).kind(Kind.FIXED).at("10:30").minutes(75).draft(), EditScope.ONLY_THIS);
+        scope = null;
+        dialog.save.doClick(0);
+        assertEquals(List.of(d(23), List.of("범위")), List.of(Ui.dateOf(dialog.form.date), asked));
+    }
+
+    /** 취소한 창은 고치지 않은 처음 시각도 그대로 두고, 다른 앱이 날짜를 또 바꾸면 그 날짜가 들어간다. */
+    @Test
+    void cancelKeepsStartAndFollowsAgain() {
+        Task t = task("과제", d(16)).task();
+        TaskDialog dialog = open(t, t, task("스터디", d(18)).at("10:00").task());
+        dialog.form.timed.doClick(0);
+        data.getBook().update(t, task("과제", d(18)).draft(), EditScope.ONLY_THIS);
+        dialog.save.doClick(0);
+        assertEquals(List.of(d(18), "10:00"), List.of(Ui.dateOf(dialog.form.date), dialog.form.start.getValue()));
+        data.getBook().update(t, task("과제", d(20)).draft(), EditScope.ONLY_THIS);
+        dialog.save.doClick(0);
+        assertEquals(List.of(d(20), LocalTime.of(10, 0)), List.of(t.getDate(), t.getStartTime()));
     }
 
     /** 창 몸을 좋은 크기에 놓은 뒤 t.panel 좌표로 부품 자리를 돌려준다. */
