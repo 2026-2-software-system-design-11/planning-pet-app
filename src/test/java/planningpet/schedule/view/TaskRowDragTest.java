@@ -37,6 +37,7 @@ import planningpet.common.view.PressClock;
 import planningpet.common.view.Snap;
 import planningpet.common.view.ThemeOn;
 import planningpet.reward.controller.RewardController;
+import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Task;
 
@@ -149,6 +150,61 @@ class TaskRowDragTest {
             }
             assertEquals(List.of("P 2026-11-16 848", "P 2026-11-21 848", "P 2026-11-18 848"), got);
             assertEquals(List.of("false 3000", "false 3000", "true 5000"), notes);
+        });
+    }
+
+    /** 놓는 사이 그 일이 끝나 뒤 사본만 놓였으면 손을 놓은 자리 옆에 되돌리기가 있는 글 상자다(06 22번, S344). */
+    @Test
+    void eDrag5LeftOutDay() throws Exception {
+        edt(() -> {
+            open("2026-11-17T10:00", task("과제", d(17)).task());
+            screen.onPlace = (t, day, minute) -> {
+                data.getBook().delete(t, DeleteScope.ONLY_THIS);
+                return "11/20 14:00~14:30에 놓았어요";
+            };
+            drag(title(0), at(19));
+            move(title(0), MOUSE_RELEASED, at(19));
+            assertEquals(List.of(true, true, at(19).y + 12), List.of(screen.table.note.isVisible(), screen.table.note.undo.isVisible(),
+                    screen.table.note.getY()));
+        });
+    }
+
+    /** 놓는 사이 다른 앱이 시각을 정해 끝낸 일의 블록으로 굴러가지 않고 손을 놓은 자리 옆에 글 상자가 뜬다(S340). */
+    @Test
+    void eDrag7DoneDay() throws Exception {
+        edt(() -> {
+            open("2026-11-17T10:00", task("과제", d(17)).task());
+            screen.onPlace = (t, day, minute) -> {
+                data.getBook().placeAt(t, d(17), 540, EditScope.ONLY_THIS);
+                new RewardController(data, new AppController(data, new MemoryStore(), e -> { })).complete(t);
+                screen.refresh();
+                return "11/20 14:00~14:30에 놓았어요";
+            };
+            JComponent held = title(0);
+            drag(held, at(19));
+            move(held, MOUSE_RELEASED, at(19));
+            assertEquals(List.of(at(19).y + 12, 572), List.of(screen.table.note.getY(), screen.scroll.getViewport().getViewPosition().y));
+        });
+    }
+
+    /** 놓는 사이 다른 앱 때문에 놓을 수 없는 날이 되어 목록이 다시 그려져도 되돌리기 없는 까닭 글이고, 상자는 새 줄 자리로 돌아간다. */
+    @Test
+    void eDrag6ReturnsToNewRow() throws Exception {
+        edt(() -> {
+            open("2026-11-17T10:00", task("과제", d(18)).task(), task("빨래", d(19)).task());
+            screen.onPlace = (t, day, minute) -> {
+                data.getBook().update(t, task("과제", d(20)).period(d(20), d(22)).draft(), EditScope.ONLY_THIS);
+                screen.refresh();
+                return "까닭";
+            };
+            JComponent held = title(0);
+            drag(held, at(18));
+            move(held, MOUSE_RELEASED, at(18));
+            assertEquals(List.of(true, false, 1), List.of(screen.table.note.isVisible(), screen.table.note.undo.isVisible(), returning()));
+            DragReturn r = (DragReturn) root.getLayeredPane().getComponentsInLayer(JLayeredPane.DRAG_LAYER)[0];
+            Point p = SwingUtilities.convertPoint(screen.table, at(18), root.getLayeredPane());
+            assertEquals(SwingUtilities.convertRectangle(screen.untimed, row(1).getBounds(), root.getLayeredPane()), r.to);
+            assertEquals(List.of(p.x, p.y), List.of((int) r.from.getCenterX(), (int) r.from.getCenterY()));
         });
     }
 
