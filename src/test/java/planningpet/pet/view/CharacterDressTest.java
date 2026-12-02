@@ -193,6 +193,23 @@ class CharacterDressTest {
         assertEquals(1, asked.size());
     }
 
+    /** 다른 앱이 벗긴 목걸이를 적용과 나가기가 되살리지 않는다(D-131). */
+    @Test
+    void eLeave9OtherAppsTakenOffStays() {
+        CharacterScreen s = screen(130);
+        slot(s, Slot.HAT);
+        card(s, 0).doClick(0);
+        data.activePet().setWear(Map.of());
+        s.apply.doClick(0);
+        assertEquals(Map.of(Slot.HAT, WearId.STRAW_HAT), data.activePet().getWear());
+        data.activePet().setWear(Map.of(Slot.NECK, WearId.BASIC_NECKLACE));
+        s.opened(true);
+        card(s, 0).doClick(0);
+        data.activePet().setWear(Map.of());
+        assertTrue(s.confirmLeave());
+        assertEquals(Map.of(Slot.HAT, WearId.STRAW_HAT), data.activePet().getWear());
+    }
+
     @Test
     void eLeave3ApplyFailsStays() {
         CharacterScreen s = screen(130);
