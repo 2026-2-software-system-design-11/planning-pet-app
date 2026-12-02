@@ -719,6 +719,28 @@ class TaskControllerTest {
         assertEquals(Arrays.asList(19, null, 30), at(p));
     }
 
+    /** 이후 반복 모두로 놓은 뒤 11-20을 고치고(edited) done 번째를 끝낸 되돌리기의 글(S330, S346, S349). 남은 날이 없거나 하나면 글이 없다. */
+    private String undoText(boolean edited, int done) {
+        Task[] week = runWeek(false);
+        tasks.placeAt(week[2], d(18), 7 * 60, answer(true), scope(EditScope.THIS_AND_AFTER));
+        if (edited) {
+            write(week[4], task("운동", d(20)).at("08:00"));
+        }
+        if (done >= 0) {
+            new RewardController(data, app).complete(week[done]);
+        }
+        return tasks.undoPlace();
+    }
+
+    @Test
+    void tEdit57And58UndoTexts() {
+        assertEquals(Arrays.asList(null, "바꾼 날은 그대로 두고 되돌렸어요", "끝낸 날은 그대로 두고 되돌렸어요", "끝낸 날은 그대로 두고 되돌렸어요",
+                "바꾸거나 끝낸 날은 그대로 두고 되돌렸어요"),
+                Arrays.asList(undoText(false, -1), undoText(true, -1), undoText(false, 2), undoText(false, 4), undoText(true, 3)));
+        placed();
+        assertNull(tasks.undoPlace());
+    }
+
     /** 저장에 실패하면 놓기는 null, 되돌리기는 놓은 자리 그대로이고 실패 창 이름은 O8 잠정이다(drag.md C2b E-PLACE-4). */
     @Test
     void ePlace4SaveFails() {

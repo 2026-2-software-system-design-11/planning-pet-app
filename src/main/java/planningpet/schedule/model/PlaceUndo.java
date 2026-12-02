@@ -2,14 +2,18 @@ package planningpet.schedule.model;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import planningpet.common.model.Words;
 
 /** 끌어 놓기의 되돌리기(06 4번, D-138). 놓을 날마다 놓기 전 값과 놓은 값을 적고, 놓은 값 그대로인 날만 놓기 전으로 돌린다. */
 final class PlaceUndo {
     private final List<Day> days;
 
     /** 날짜와 시작. */
-    private record Spot(LocalDate date, LocalTime start, boolean nextDay) {
+    record Spot(LocalDate date, LocalTime start, boolean nextDay) {
         static Spot of(Task t) {
             return new Spot(t.getDate(), t.getStartTime(), t.isNextDay());
         }
@@ -20,6 +24,8 @@ final class PlaceUndo {
         final Spot before;
         final int minutes;
         Spot after;
+        /** 이 앱이 마지막으로 둔 값. 다른 앱이 바꾼 날과 가린다(S345). */
+        Spot mine;
         int placedMinutes;
 
         Day(Task t) {
@@ -39,18 +45,49 @@ final class PlaceUndo {
         for (Day d : days) {
             Task t = book.find(d.id);
             d.after = Spot.of(t);
+            d.mine = d.after;
             d.placedMinutes = t.getDurationMinutes();
         }
     }
 
-    /** 묻지 않고 돌린다. 포인트, 경험치, 끝냄은 바꾸지 않는다. */
-    void undo(TaskBook book) {
+    /** 날마다 지금 값. 지워진 날은 없다. */
+    Map<String, Spot> now(TaskBook book) {
+        Map<String, Spot> out = new HashMap<>();
+        days.stream().map(d -> book.find(d.id)).filter(Objects::nonNull).forEach(t -> out.put(t.getId(), Spot.of(t)));
+        return out;
+    }
+
+    /** 이 앱의 변경이 before에서 after로 바꾼 날의 값을 적는다. */
+    void own(Map<String, Spot> before, Map<String, Spot> after) {
+        days.stream().filter(d -> !Objects.equals(before.get(d.id), after.get(d.id))).forEach(d -> d.mine = after.get(d.id));
+    }
+
+    /** 묻지 않고 돌린다. 포인트, 경험치, 끝냄은 바꾸지 않는다. 남은 날을 알리는 글(06 4번), 없으면 null을 돌려준다. */
+    String undo(TaskBook book) {
+        boolean back = false;
+        boolean done = false;
+        boolean own = false;
+        boolean other = false;
         for (Day d : days) {
             Task t = book.find(d.id);
             if (t != null && stays(d, t)) {
                 back(d, t, book);
+                back = true;
+            } else if (t != null) {
+                done |= t.isDone();
+                own |= !t.isDone() && Spot.of(t).equals(d.mine);
+                other |= !t.isDone() && !Spot.of(t).equals(d.mine);
             }
         }
+        if (days.size() == 1 && other) {
+            Task t = book.find(days.get(0).id);
+            Spot after = days.get(0).after;
+            String at = t.timed() ? Task.hhmm(t.startMinute()) + (t.isNextDay() ? "(다음 날)" : "") : "";
+            return !t.timed() || t.getStartTime().equals(after.start()) && t.isNextDay() == after.nextDay() ? null
+                    : "그 사이 다른 창에서 " + at + Words.josa(at, "으로", "로") + " 바꿔서 되돌리지 않았어요";
+        }
+        String left = done ? own || other ? "바꾸거나 끝낸 날은" : "끝낸 날은" : own ? "바꾼 날은" : other ? "다른 창에서 바꾼 날은" : null;
+        return back && left != null ? left + " 그대로 두고 되돌렸어요" : null;
     }
 
     /** 지금 돌릴 날이 있는가. */

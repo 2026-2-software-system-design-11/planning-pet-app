@@ -222,9 +222,10 @@ public final class TaskController {
         return new Drop(task, true, null, start, live == null || task.isDone() ? null : book.overlap(at, task));
     }
 
-    /** UC-05, 06 4번 끌어 놓기의 되돌리기(D-99). 묻지 않고 change 하나로 placeAt 전 값으로 돌린다(TaskBook.keep). 펫은 말하지 않는다. */
-    public void undoPlace() {
-        app.change(UNDO_PLACE, () -> data.getBook().undoPlace());
+    /** UC-05, 06 4번 끌어 놓기의 되돌리기(D-99). 묻지 않고 change 하나로 놓은 날을 돌리고 남은 날의 글을 돌려준다(D-138). 없거나 저장에 실패하면 null이다. 펫은 말하지 않는다. */
+    public String undoPlace() {
+        String[] text = new String[1];
+        return app.change(UNDO_PLACE, () -> text[0] = data.getBook().undoPlace()) ? text[0] : null;
     }
 
     private static String md(LocalDate d) {

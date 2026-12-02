@@ -353,11 +353,17 @@ public final class TaskBook {
     /** edit를 하고, 저장한 뒤에 부를 것을 돌려준다(07). 놓기였으면 그 되돌리기로 바꾸고, 돌릴 날이 edit 때문에 없어졌으면 버린다(D-138). */
     public Runnable watchUndo(Runnable edit) {
         boolean had = undo.any(this);
+        PlaceUndo old = undo;
+        Map<String, PlaceUndo.Spot> before = old.now(this);
         placing = null;
         edit.run();
+        Map<String, PlaceUndo.Spot> after = old.now(this);
         PlaceUndo next = placing != null ? placing : had && !undo.any(this) ? new PlaceUndo(List.of()) : undo;
         placing = null;
-        return () -> undo = next;
+        return () -> {
+            undo = next;
+            old.own(before, after);
+        };
     }
 
     /** 되돌릴 놓기가 있는가. 다른 앱의 변경으로는 없어지지 않는다. */
@@ -365,10 +371,11 @@ public final class TaskBook {
         return !undo.isEmpty();
     }
 
-    /** 06 4번 끌어 놓기의 되돌리기(D-138). 저장한 뒤에는 돌릴 날이 없다. */
-    public void undoPlace() {
-        undo.undo(this);
+    /** 06 4번 끌어 놓기의 되돌리기(D-138). 남은 날을 알리는 글, 없으면 null을 돌려준다. 저장한 뒤에는 돌릴 날이 없다. */
+    public String undoPlace() {
+        String text = undo.undo(this);
         placing = new PlaceUndo(List.of());
+        return text;
     }
 
     /**
