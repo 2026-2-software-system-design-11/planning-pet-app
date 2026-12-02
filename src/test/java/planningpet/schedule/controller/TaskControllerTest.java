@@ -678,7 +678,7 @@ class TaskControllerTest {
         assertTrue(app.change("수정", () -> data.getBook().update(t, wrote.draft(), EditScope.ONLY_THIS)));
     }
 
-    /** 되돌리기는 놓은 것만 돌린다(S321). 시각을 고친 일과 끝낸 일은 그대로다(S322, S329). */
+    /** 되돌리기는 놓은 것만 돌린다(S321). 시각을 고친 일과 끝낸 일은 그대로이고 체크를 풀어도 돌아오지 않는다(S322, S329, S334). */
     @Test
     void tEdit54To56UndoOnlyPlaced() {
         Task hw = placed();
@@ -687,6 +687,7 @@ class TaskControllerTest {
         assertEquals(Arrays.asList(17, null, 90), at(hw));
         hw = placed();
         new RewardController(data, app).complete(hw);
+        new RewardController(data, app).uncomplete(hw);
         tasks.undoPlace();
         assertEquals(Arrays.asList(19, LocalTime.of(14, 0), 30), at(hw));
         hw = placed();

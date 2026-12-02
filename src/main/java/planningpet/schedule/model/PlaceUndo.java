@@ -53,6 +53,15 @@ final class PlaceUndo {
         }
     }
 
+    /** 지금 돌릴 날이 있는가. */
+    boolean any(TaskBook book) {
+        return days.stream().anyMatch(d -> book.find(d.id) instanceof Task t && stays(d, t));
+    }
+
+    boolean isEmpty() {
+        return days.isEmpty();
+    }
+
     /** 끝내지 않았고 날짜와 시작이 놓은 값 그대로인가. */
     private static boolean stays(Day d, Task t) {
         return !t.isDone() && Spot.of(t).equals(d.after);

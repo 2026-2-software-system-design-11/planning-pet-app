@@ -93,6 +93,8 @@ public final class ScheduleScreen extends JPanel {
     private boolean closed;
     /** 주를 옮겨 처음 보이는 자리로 내려야 한다(D-89). */
     private boolean scrollPending;
+    /** 지난번에 그릴 때 되돌릴 놓기가 있었는가(D-138). */
+    private boolean undoable;
     /** 목록 줄의 연필, 휴지통, 시계 단추와 시간표 블록의 두 번 누르기, 메뉴. 창은 S4와 S5f가 넣는다. */
     public Consumer<Task> onEdit = t -> { };
     public Consumer<Task> onDelete = t -> { };
@@ -341,6 +343,11 @@ public final class ScheduleScreen extends JPanel {
 
     /** 기간 글, 요일 머리, "오늘"과 "자동 배치" 단추, 오른쪽 목록, 시간표를 보이는 주로 다시 그린다. */
     public void refresh() {
+        boolean can = data.getBook().canUndoPlace();
+        if (undoable && !can && table.note.undo.isVisible()) {
+            table.note.close(); // 이 앱의 변경으로 되돌릴 날이 없어졌다(D-138).
+        }
+        undoable = can;
         // D-91: 한 주 시작을 바꾸면 보던 주의 첫날이 든 새 주로 바꾼다.
         start = Rules.weekStart(start, data.getWeekStart());
         followDay();
