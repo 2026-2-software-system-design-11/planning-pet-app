@@ -1,6 +1,7 @@
 package planningpet.app.store;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -20,6 +21,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -346,6 +348,46 @@ class SqliteDataStoreTest {
         sql("PRAGMA user_version = " + (Schema.VERSION + 1));
         assertThrows(IOException.class, () -> b.change(data, () -> fail("새 형식의 파일을 바꿨다")));
         assertEquals("1", value("SELECT points FROM app"));
+    }
+
+    /** 다른 실행이 저장하는 동안 읽어도 포인트와 경험치가 저장 하나의 값이다. */
+    @Test
+    void E_STORE_18_loadDuringOtherRunsSaves() throws Exception {
+        store().save(Filled.data(CLOCK));
+        SqliteDataStore a = store();
+        AppData first = a.load().data();
+        a.change(first, () -> equal(first, 1));
+        CompletableFuture<Void> saves = CompletableFuture.runAsync(() -> {
+            for (int i = 2; i <= 300; i++) {
+                int n = i;
+                assertDoesNotThrow(() -> a.change(first, () -> equal(first, n)));
+            }
+        });
+        while (!saves.isDone()) {
+            AppData read = reload();
+            assertEquals(read.getPoints(), read.pet(PetKind.CAT).getExp());
+        }
+        saves.join();
+    }
+
+    private static void equal(AppData data, int n) {
+        data.setPoints(n);
+        data.pet(PetKind.CAT).setExp(n);
+    }
+
+    /** 형식 번호를 본 뒤 잠금을 기다리는 사이 다른 실행이 형식을 올렸으면 다시 올리지 않고 읽는다. */
+    @Test
+    void E_STORE_19_upgradedByOtherRunWhileWaiting() throws Exception {
+        v1File();
+        try (Connection held = DriverManager.getConnection("jdbc:sqlite:" + file())) {
+            held.createStatement().execute("BEGIN IMMEDIATE");
+            CompletableFuture<LoadResult> b = CompletableFuture.supplyAsync(() -> store().load());
+            Thread.sleep(500); // b가 번호를 보고 잠금을 기다릴 동안
+            assertFalse(b.isDone());
+            Schema.upgrade(held, 1, Schema.STEPS);
+            held.createStatement().execute("COMMIT");
+            assertEquals(LoadResult.Status.LOADED, b.get().status());
+        }
     }
 
     /** day부터 due까지 하는 할 일. due가 null이면 그날 할 일이다. */
