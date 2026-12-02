@@ -741,6 +741,34 @@ class TaskControllerTest {
         assertNull(tasks.undoPlace());
     }
 
+    /** 돌리면 끝이 다음 날 04:00을 넘는 날은 그대로 두고 알린다(S384). 끝이 04:00이면 돌린다. */
+    @Test
+    void tEdit61UndoPastDayEnd() {
+        List<Object> seen = new ArrayList<>();
+        for (int minutes : new int[] {480, 360}) {
+            Task[] week = runWeek(false);
+            write(week[5], task("운동", d(21)).at("22:00"));
+            tasks.placeAt(week[2], d(18), 14 * 60, answer(true), scope(EditScope.THIS_AND_AFTER));
+            write(week[5], task("운동", d(21)).at("14:00").minutes(minutes));
+            seen.add(tasks.undoPlace());
+            seen.add(at(week[5]));
+            seen.add(week[4].timed());
+        }
+        assertEquals(Arrays.asList("바꾼 날은 그대로 두고 되돌렸어요", List.of(21, LocalTime.of(14, 0), 480), false,
+                null, List.of(21, LocalTime.of(22, 0), 360), false), seen);
+    }
+
+    /** 하나뿐인 날이 04:00을 넘으면 그대로 두고 까닭을 알린다(S385). */
+    @Test
+    void tEdit62UndoOnlyDayPastDayEnd() {
+        Task hw = task("과제", d(17)).at("22:00").task();
+        open("2026-11-17T10:00", hw);
+        tasks.placeAt(hw, d(19), 14 * 60, answer(true), scope(null));
+        write(hw, task("과제", d(19)).at("14:00").minutes(480));
+        assertTrue(data.getBook().canUndoPlace());
+        assertEquals(List.of("끝이 다음 날 04:00을 넘어 되돌리지 않았어요", List.of(19, LocalTime.of(14, 0), 480)), List.of(tasks.undoPlace(), at(hw)));
+    }
+
     /** 저장에 실패하면 놓기는 null, 되돌리기는 놓은 자리 그대로이고 실패 창 이름은 O8 잠정이다(drag.md C2b E-PLACE-4). */
     @Test
     void ePlace4SaveFails() {
