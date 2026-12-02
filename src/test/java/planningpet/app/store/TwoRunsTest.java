@@ -171,7 +171,7 @@ class TwoRunsTest {
         Task held = b.task("가");
         a.reward.complete(a.task("가"));
         a.tasks.delete(a.task("가"), DeleteScope.ONLY_THIS);
-        assertTrue(b.tasks.update(held, edited("고침"), o -> true, () -> null));
+        assertTrue(b.tasks.update(held, edited("가"), edited("고침"), o -> true, () -> null));
         assertSame(held, b.task("가"));
         assertEquals("고침", new Run().task("가").getTitle());
         assertEquals("10P 10 1 [가]", saved());
@@ -190,7 +190,7 @@ class TwoRunsTest {
         Task old = a.task("가");
         a.reward.uncomplete(old);
         a.tasks.delete(old, DeleteScope.ONLY_THIS);
-        assertTrue(b.tasks.update(held, edited("고침"), o -> true, () -> null));
+        assertTrue(b.tasks.update(held, edited("가"), edited("고침"), o -> true, () -> null));
         assertEquals("고침", new Run().task("가").getTitle());
         assertEquals("20P 0 0 []", saved());
         a.tasks.delete(old, DeleteScope.ONLY_THIS);

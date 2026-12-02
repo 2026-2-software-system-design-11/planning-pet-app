@@ -25,6 +25,16 @@ public record TaskDraft(Kind kind, String title, Category category, LocalDate da
                 today, editing, false);
     }
 
+    /**
+     * 저장해 둔 일의 값(D-131). 수정 창처럼 기간 할 일의 날짜는 첫날, placed는 정해 둔 날이고, 시작 시각은 정해 둔 그대로다. 끝낸 일과 마감이
+     * 지난 일은 앱의 오늘 now를 검사하지 않는다(D-99).
+     */
+    public static TaskDraft of(Task t, LocalDate now) {
+        return new TaskDraft(t.getKind(), t.getTitle(), t.getCategory(), t.period() ? t.getStartDay() : t.getDate(),
+                t.getDueDate(), t.getStartTime(), t.getDurationMinutes(), t.getMemo(), null, null, t.isNextDay(),
+                t.period() && t.timed() ? t.getDate() : null, t.isDone() || t.pastDue(now) ? null : now, true);
+    }
+
     /** 앱 하루의 시작 분(D-77). 시각이 없으면 null. */
     public Integer startMinute() {
         return startTime == null ? null : (nextDay ? Task.DAY : 0) + startTime.getHour() * 60 + startTime.getMinute();

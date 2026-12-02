@@ -255,7 +255,7 @@ class TaskControllerTest {
     @Test
     void T_EDIT_8_dialogDateAndTitleAfter() {
         weekly();
-        assertTrue(tasks.update(at(d(30)), task("대학수학 보강", d(12, 1)).kind(Kind.FIXED).at("10:30").minutes(75).draft(),
+        assertTrue(update(at(d(30)), task("대학수학 보강", d(12, 1)).kind(Kind.FIXED).at("10:30").minutes(75).draft(),
                 answer(true), scope(EditScope.THIS_AND_AFTER)));
         assertEquals(List.of(d(16), d(23), d(12, 1), d(12, 7), d(12, 14), d(12, 21), d(12, 28)), dates());
         assertEquals(List.of("대학수학", "대학수학", "대학수학 보강", "대학수학 보강", "대학수학 보강", "대학수학 보강", "대학수학 보강"),
@@ -267,7 +267,7 @@ class TaskControllerTest {
     @Test
     void T_EDIT_43_dialogKeepsDoneCopy() {
         english();
-        assertTrue(tasks.update(at(d(17)), task("영어 단어 복습", d(17)).at("21:00").memo("30개").draft(), answer(true),
+        assertTrue(update(at(d(17)), task("영어 단어 복습", d(17)).at("21:00").memo("30개").draft(), answer(true),
                 scope(EditScope.THIS_AND_AFTER)));
         String a = "영어 단어";
         String b = "영어 단어 복습";
@@ -280,7 +280,7 @@ class TaskControllerTest {
     @Test
     void T_OVL_4_editSkipsSelf() {
         open(task("보고서", d(16)).at("10:00").task());
-        assertTrue(tasks.update(at(d(16)), task("보고서", d(16)).at("10:15").draft(), answer(false), scope(null)));
+        assertTrue(update(at(d(16)), task("보고서", d(16)).at("10:15").draft(), answer(false), scope(null)));
         assertEquals(List.of(), asked);
         assertEquals("10:15", at(d(16)).getStartTime().toString());
     }
@@ -314,10 +314,15 @@ class TaskControllerTest {
         assertEquals(List.of(List.of(done), List.of(done)), List.of(data.getBook().getDeletedRewarded(), data.getBook().rewardHistory()));
     }
 
+    /** 저장해 둔 값으로 연 창의 저장. */
+    private boolean update(Task t, TaskDraft v, Predicate<Overlap> ask, Supplier<EditScope> scope) {
+        return tasks.update(t, TaskDraft.of(t, data.today()), v, ask, scope);
+    }
+
     @Test
     void E_TCTL_5_notCopyNoScope() {
         open(task("과제", d(16)).task());
-        assertTrue(tasks.update(at(d(16)), task("보고서", d(16)).draft(), answer(true), scope(null)));
+        assertTrue(update(at(d(16)), task("보고서", d(16)).draft(), answer(true), scope(null)));
         assertEquals(List.of(), asked);
         assertEquals("보고서", at(d(16)).getTitle());
     }
@@ -328,16 +333,16 @@ class TaskControllerTest {
         data.getBook().add(task("면접", d(30)).at("11:00").minutes(60).draft());
         TaskDraft same = task("대학수학", d(30)).kind(Kind.FIXED).at("10:30").minutes(75).draft();
         String question = "11:00~12:00 '면접'과 45분 겹쳐요. 그래도 넣을까요?";
-        assertFalse(tasks.update(at(d(30)), same, answer(false), scope(EditScope.ONLY_THIS)));
+        assertFalse(update(at(d(30)), same, answer(false), scope(EditScope.ONLY_THIS)));
         assertEquals(List.of(question), asked);
-        assertTrue(tasks.update(at(d(30)), same, answer(true), scope(EditScope.ONLY_THIS)));
+        assertTrue(update(at(d(30)), same, answer(true), scope(EditScope.ONLY_THIS)));
         assertEquals(List.of(question, question, "범위"), asked);
     }
 
     @Test
     void E_TCTL_7_scopeCancelChangesNothing() {
         weekly();
-        assertFalse(tasks.update(at(d(30)), task("보강", d(30)).kind(Kind.FIXED).at("10:30").minutes(75).draft(), answer(true),
+        assertFalse(update(at(d(30)), task("보강", d(30)).kind(Kind.FIXED).at("10:30").minutes(75).draft(), answer(true),
                 scope(null)));
         assertEquals("대학수학", at(d(30)).getTitle());
         assertEquals(List.of(0, 0), List.of(store.saves, heard));
@@ -346,7 +351,7 @@ class TaskControllerTest {
     @Test
     void E_TCTL_8_invalidUpdateChangesNothing() {
         open(task("과제", d(16)).task());
-        assertFalse(tasks.update(at(d(16)), task("", d(16)).draft(), answer(true), scope(EditScope.ONLY_THIS)));
+        assertFalse(update(at(d(16)), task("", d(16)).draft(), answer(true), scope(EditScope.ONLY_THIS)));
         assertEquals(List.of(), asked);
         assertEquals("과제", at(d(16)).getTitle());
         assertEquals(List.of(0, 0), List.of(store.saves, heard));
@@ -357,7 +362,7 @@ class TaskControllerTest {
     void E_TCTL_9_updateSaveFails() {
         open(task("과제", d(16)).task());
         store.failing = true;
-        assertFalse(tasks.update(at(d(16)), task("보고서", d(16)).draft(), answer(true), scope(null)));
+        assertFalse(update(at(d(16)), task("보고서", d(16)).draft(), answer(true), scope(null)));
         assertEquals("과제", at(d(16)).getTitle());
         assertEquals(List.of("일정 수정 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
     }
@@ -590,7 +595,7 @@ class TaskControllerTest {
     @Test
     void tEx4EditedSampleStays() {
         samples();
-        tasks.update(titled("자소서 초안"), task("내 자소서 진짜 초안", d(18)).at("14:00").minutes(90).memo("2번 문항부터")
+        update(titled("자소서 초안"), task("내 자소서 진짜 초안", d(18)).at("14:00").minutes(90).memo("2번 문항부터")
                 .category(Category.PROJECT).draft(), answer(true), scope(null));
         assertEquals(20, tasks.clearSamples(sure(true)));
         assertEquals(List.of("예시 일정 20개를 지울까요? 새로 넣은 일정은 그대로 남아요. 고친 예시 1개는 남아요."), asked);

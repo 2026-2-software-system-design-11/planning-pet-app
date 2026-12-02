@@ -79,6 +79,8 @@ public final class TimeEditor {
     /** 저장을 눌러 빨간 글을 채운 적이 있는지. */
     private boolean checked;
     private final Task task;
+    /** 창을 열 때의 값. 시간표에 없는 일은 시각 없음이고 마감이 있으면 기간 할 일이다(D-131). */
+    private final TaskDraft opened;
     /**
      * 저장 함수. 할 일과 창 값을 받아 창을 닫아도 되면 참이다. 겹침이나 범위 물음에서 취소하면 거짓이다. S5f가 TaskController.update를
      * 넣고, 저장에 실패하면 거짓을 돌려 창을 남긴다(O1, 05, 06이 정하지 않음, 페르소나 투표 전 잠정).
@@ -110,6 +112,7 @@ public final class TimeEditor {
         base = placed ? task.getDate() : day;
         realTime.setText(Times.real(base, from));
         minutes = Ui.minutes(task.getDurationMinutes());
+        opened = draft(task.period() ? day : task.getDate(), task.getDueDate(), placed ? from : null);
         typedMinutes = new TypedField(minutes, Typed::minutes, m -> m, () -> relayout.run());
         typedStart = new TypedField(start, x -> Typed.start(x, base, task.period() ? task.getDueDate() : null), Times::value,
                 () -> relayout.run());
@@ -172,17 +175,20 @@ public final class TimeEditor {
     }
 
     /**
-     * 창 값(timeOnly). 날짜는 옮겨 갈 날이라 기간 할 일은 창을 연 날, 그 밖은 그 일의 날짜다. 시작 칸 값이 "밤 4시"로 읽은 값이면
+     * 창 값(timeOnly). 날짜는 옮겨 갈 날이라 기간 할 일은 창을 연 날, 그 밖은 창을 열 때의 그 일의 날짜다. 시작 칸 값이 "밤 4시"로 읽은 값이면
      * 실제 시각 글의 날에서 옮길 날 수만큼 뒤다(D-98). 마감 칸은 비운다(task-edit.md "07 안에서 정한 것"). 제목, 유형, 메모는 그 일의
      * 값이고 update의 timeOnly 길은 쓰지 않는다.
      */
     TaskDraft draft() {
         int s = Times.minuteOf(start.getValue());
         int days = typedStart.days(start.getValue());
-        LocalDate date = days > 0 ? base.plusDays(days) : task.period() ? day : task.getDate();
-        return new TaskDraft(task.getKind(), task.getTitle(), task.getCategory(), date, null,
-                LocalTime.of(s % Task.DAY / 60, s % 60), (int) minutes.getValue(), task.getMemo(), null, null, s >= Task.DAY,
-                null, null, true, true);
+        return draft(days > 0 ? base.plusDays(days) : opened.date(), null, s);
+    }
+
+    private TaskDraft draft(LocalDate date, LocalDate due, Integer s) {
+        return new TaskDraft(task.getKind(), task.getTitle(), task.getCategory(), date, due,
+                s == null ? null : LocalTime.of(s % Task.DAY / 60, s % 60), (int) minutes.getValue(), task.getMemo(), null,
+                null, s != null && s >= Task.DAY, null, null, true, true);
     }
 
     /** 저장 단추. 친 채 저장이면 막고, 검사에 걸리면 창 아래 문장만 채우고, 통과하면 저장 함수가 참일 때 닫는다. */
@@ -222,8 +228,8 @@ public final class TimeEditor {
      */
     public static TimeEditor of(Task task, LocalDate day, LocalDateTime now, TaskController tasks) {
         TimeEditor[] e = new TimeEditor[1];
-        e[0] = new TimeEditor(task, day, now, (t, d) -> tasks.update(t, d, o -> e[0].askOverlap.test(o), () -> e[0].askScope.apply(t)),
-                tasks::clearTime);
+        e[0] = new TimeEditor(task, day, now, (t, d) -> tasks.update(t, e[0].opened, d, o -> e[0].askOverlap.test(o),
+                () -> e[0].askScope.apply(t)), tasks::clearTime);
         return e[0];
     }
 
