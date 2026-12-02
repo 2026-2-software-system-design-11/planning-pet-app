@@ -11,6 +11,7 @@ import java.util.function.IntToDoubleFunction;
 import planningpet.common.view.Motion;
 import planningpet.common.view.Theme;
 import planningpet.pet.model.PetFace;
+import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.reward.model.Level;
 
@@ -21,14 +22,14 @@ public final class PetFlash {
 
     /**
      * 펫 p를 (x, ground)에 상자 box x scale(단계)로 그린다. 반짝임 중이면 옛 단계 그림이 반짝 눈으로 `STANDARD` 곡선을 따라 1.12배까지
-     * 커지고 뒤에 흰 빛이, 둘레에 별 넷이 반짝인다. 아니면 상황 표정과 입이다. gaze가 있으면 그쪽을 따라본다(null은 안 봄).
+     * 커지고 뒤에 흰 빛이, 둘레에 별 넷이 반짝이며, 끝나면 새 단계 그림이 200ms에 제 크기로 돌아온다. 아니면 상황 표정과 입이다. gaze가 있으면 그쪽을 따라본다(null은 안 봄).
      */
     public static void draw(Graphics2D g, PetState p, double t, double x, double ground, double box, IntToDoubleFunction scale,
             PetGaze gaze) {
         boolean look = gaze != null && gaze.on();
         double f = PetMood.flash(p.getKind());
         int stage = f >= 0 ? PetMood.flashFrom() : Level.of(p.getExp()).getStage();
-        double size = box * scale.applyAsDouble(stage) * (f >= 0 ? 1 + (Motion.STAGE_FLASH_GROW - 1) * Motion.standard(f) : 1);
+        double size = box * scale.applyAsDouble(stage) * grow(p.getKind());
         double top = ground - size * PetRigArt.heightRatio(p.getKind(), stage, p.getPose());
         double glow = f >= 0 ? Math.sin(Math.PI * f) : 0;
         if (glow > 0) {
@@ -48,6 +49,12 @@ public final class PetFlash {
             double q = Math.max(0, Math.min(1, (f * Motion.STAGE_FLASH - 150 * i) / (Motion.STAGE_FLASH - 450)));
             star(g, x + at[i][0] * size, top + at[i][1] * (ground - top), box * 0.09 * Math.sin(Math.PI * q));
         }
+    }
+
+    /** 펫 kind의 배율: 반짝임 동안 1에서 1.12로 커지고, 뒤 200ms에 새 단계 그림이 1.12에서 1로 돌아온다. 둘 다 `STANDARD` 곡선이다. */
+    static double grow(PetKind kind) {
+        double f = PetMood.flash(kind), s = PetMood.settle(kind);
+        return 1 + (Motion.STAGE_FLASH_GROW - 1) * (f >= 0 ? Motion.standard(f) : s >= 0 ? 1 - Motion.standard(s) : 0);
     }
 
     /** 가운데 (cx, cy), 반지름 r의 `SPARK` 색 네 갈래 별. */

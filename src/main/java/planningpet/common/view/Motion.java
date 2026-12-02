@@ -31,8 +31,8 @@ public final class Motion {
     public static final int THINK = 480, THINK_TILT = 140, THINK_DOT_START = 60, THINK_DOT_GAP = 100, THINK_DOT_GROW = 120;
     /** 고르기 창과 데려오기 창의 튀기(`PetRigArt.drawAt`의 since). */
     public static final int POP = 350;
-    /** 펫 단계 반짝임의 길이와 가장 큰 배율(D-127). */
-    public static final int STAGE_FLASH = 1000;
+    /** 펫 단계 반짝임의 길이, 그 뒤 새 단계 그림이 제 크기로 돌아오는 길이, 가장 큰 배율(D-127). */
+    public static final int STAGE_FLASH = 1000, STAGE_SETTLE = 200;
     public static final double STAGE_FLASH_GROW = 1.12;
     /** 펫 따라보기(D-127): 나간 뒤 돌아오는 길이, 눈과 눈동자의 가로 세로 거리, 머리 각도(도)와 가로 세로 거리(캔버스 512 기준). */
     public static final int GAZE_BACK = 300;
@@ -105,6 +105,15 @@ public final class Motion {
             anims.add(a);
             schedule();
         }
+    }
+
+    /** ms 동안 보이는 되풀이 움직임의 칸(펫 칸)을 지나가는 움직임처럼 매 틱 다시 그린다. 펫 단계 반짝임(D-127)이 쓴다. */
+    public void rush(int ms) {
+        long end = now() + ms * 1_000_000L;
+        play(t -> {
+            loops.values().stream().filter(l -> l.visible().getAsBoolean()).forEach(l -> l.c().repaint(l.dirty().get()));
+            return t < end;
+        });
     }
 
     /** 되풀이 움직임(숨쉬기)을 건다. c가 창에 붙어 보이고 창이 최소화되지 않았을 때만 AMBIENT마다 c.repaint(dirty.get())를 부른다. */
