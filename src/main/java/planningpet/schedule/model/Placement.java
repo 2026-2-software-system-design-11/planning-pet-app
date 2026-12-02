@@ -5,9 +5,19 @@ import java.time.LocalTime;
 import java.util.List;
 
 /** 06 18번 출력: 놓은 할 일과 놓지 못한 할 일(대상 순서대로). 저장하지 않는다. */
-public record Placement(List<Placed> placed, List<Task> unplaced) {
+public record Placement(List<Placed> placed, List<Task> unplaced, LocalDate weekStart) {
     /** 놓은 할 일과 놓은 날, 시작 시각. 기간 할 일은 적용하면 날짜가 day로 바뀐다(D-65). */
-    public record Placed(Task task, LocalDate day, LocalTime start) {
+    public record Placed(Task task, LocalDate day, LocalTime start, Was was) {
+        Placed(Task task, LocalDate day, LocalTime start) {
+            this(task, day, start, Was.of(task));
+        }
+    }
+
+    /** 안을 만들 때의 값(D-139). 최신 값을 읽으면 할 일 객체의 값이 바뀌므로 따로 든다. */
+    public record Was(LocalDate date, LocalTime start, boolean nextDay, int minutes) {
+        static Was of(Task t) {
+            return new Was(t.getDate(), t.getStartTime(), t.isNextDay(), t.getDurationMinutes());
+        }
     }
 
     public Placement {

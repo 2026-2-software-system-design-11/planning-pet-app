@@ -28,7 +28,24 @@ public final class AutoPlacer {
                     .findFirst()
                     .ifPresentOrElse(placed::add, () -> unplaced.add(t));
         }
-        return new Placement(placed, unplaced);
+        return new Placement(placed, unplaced, weekStart);
+    }
+
+    /** 06 18번 적용할 때 다시 보기(D-139). 안의 줄이 최신 값 book과 지금 now로 모두 그대로 놓을 수 있는가. */
+    public static boolean fits(Placement p, TaskBook book, LocalDateTime now) {
+        return p.placed().stream().allMatch(x -> fits(x, p.weekStart(), book, now));
+    }
+
+    private static boolean fits(Placement.Placed x, LocalDate weekStart, TaskBook book, LocalDateTime now) {
+        LocalDate today = AppDay.of(now);
+        Task t = book.find(x.task().getId());
+        if (t == null || t.isDone() || !Placement.Was.of(t).equals(x.was()) || !days(t, weekStart, today).contains(x.day())
+                || x.day().atTime(x.start()).isBefore(earliest(now))) {
+            return false;
+        }
+        int from = x.start().getHour() * 60 + x.start().getMinute();
+        return book.getTasks().stream().noneMatch(o -> o.onTimetable(today) && o.getDate().equals(x.day())
+                && from < o.endMinute() && o.startMinute() < from + t.getDurationMinutes());
     }
 
     /**
