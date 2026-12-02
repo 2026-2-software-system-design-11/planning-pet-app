@@ -49,7 +49,7 @@ class ThemeTest {
 
     @Test
     void eTheme1ColorsMatchDesignSystemTable() throws IOException, ReflectiveOperationException {
-        String doc = Files.readString(Path.of("docs/design-system.md"));
+        String doc = Files.readString(Path.of("docs/ux/design-system.md"));
         List<String> table = new ArrayList<>();
         List<String> code = new ArrayList<>();
         for (String line : section(doc, "2. 색").lines().filter(l -> l.startsWith("| `")).toList()) {
@@ -66,7 +66,7 @@ class ThemeTest {
 
     @Test
     void eTheme2ShapesMatchDesignSystemSection4() throws IOException {
-        String shapes = section(Files.readString(Path.of("docs/design-system.md")), "4. 모양과 간격");
+        String shapes = section(Files.readString(Path.of("docs/ux/design-system.md")), "4. 모양과 간격");
         assertEquals(List.of(Theme.CARD_RADIUS, 2 * Theme.BUTTON_RADIUS, Theme.IMAGE_RADIUS, Theme.BUBBLE_RADIUS, Theme.GAP),
                 List.of(number(shapes, "\\| 카드 \\| 모서리 (\\d+)"), number(shapes, "모서리는 높이, (\\d+)까지"),
                         number(shapes, "\\| 그림 자르기 \\| 모서리 (\\d+)"), number(shapes, "\\| 말풍선 \\|[^|]*모서리 (\\d+)"),

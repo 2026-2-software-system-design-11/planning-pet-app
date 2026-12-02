@@ -914,7 +914,7 @@
 
 ## 34. `void PetRigArt.drawAt(Graphics2D g, PetKind kind, int stage, Pose pose, Collection<WearId> wear, double t, double since, double x, double ground, double size)`
 
-펫 그림(D-124)을 그린다. 그림 파일과 움직임 값은 [디자인 시스템](../design-system.md) 6절 "펫 그림"과 11절 "펫 파츠 움직임"이다. 07은 펫 그림을 입구 `PetRigArt` 상자 하나로 그리고, 그 안을 리그 한 벌(`PetRig`, 파츠와 표정과 장신구 자리), 파츠를 겹쳐 그리기(`PetRigPaint`), 자세와 시각에서 파츠 움직임 만들기(`PetMoves`), 장신구 붙이기(`PetRigWear`)로 나눈다. 읽기, 겹치기, 움직임, 장신구가 따로 바뀌기 때문이다.
+펫 그림(D-124)을 그린다. 그림 파일과 움직임 값은 [디자인 시스템](../ux/design-system.md) 6절 "펫 그림"과 11절 "펫 파츠 움직임"이다. 07은 펫 그림을 입구 `PetRigArt` 상자 하나로 그리고, 그 안을 리그 한 벌(`PetRig`, 파츠와 표정과 장신구 자리), 파츠를 겹쳐 그리기(`PetRigPaint`), 자세와 시각에서 파츠 움직임 만들기(`PetMoves`), 장신구 붙이기(`PetRigWear`)로 나눈다. 읽기, 겹치기, 움직임, 장신구가 따로 바뀌기 때문이다.
 
 - **쓰는 곳**: 05 "펫 그림이 나오는 곳"의 모든 곳. 앱 로고와 아이콘은 옛 도형 그림(`PetArt`)이다. 옛 도형 그림과 그 테스트는 지우면 PR 한도를 넘어 이번에는 그대로 두고 따로 지운다.
 - **입력**: 종류, 모습 단계(D-20의 1, 2, 3. 1보다 작으면 1, 3보다 크면 3), 자세(D-50), 입은 장신구(null은 안 입음), 움직임 시각 t(초, 움직임 줄이기이면 0), 고른 뒤 지난 초 since(튀기, 고르지 않았으면 큰 값), 발 가운데 x와 바닥 ground, 상자 한 변 size(캔버스 512)

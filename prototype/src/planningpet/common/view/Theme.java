@@ -11,7 +11,7 @@ import javax.swing.UIManager;
 import javax.swing.plaf.ColorUIResource;
 import javax.swing.plaf.FontUIResource;
 
-/** 디자인 시스템(docs/design-system.md)의 값. 이름은 문서의 이름과 같다. */
+/** 디자인 시스템(docs/ux/design-system.md)의 값. 이름은 문서의 이름과 같다. */
 public final class Theme {
     /** 글자. 예시(2026-11-23 나의 방)의 진남색. 순흑을 쓰지 않는다. */
     public static final Color INK = new Color(0x1B2238);
