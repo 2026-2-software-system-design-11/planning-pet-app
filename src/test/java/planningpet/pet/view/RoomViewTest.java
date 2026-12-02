@@ -1,6 +1,7 @@
 package planningpet.pet.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -14,12 +15,14 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.Map;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import planningpet.app.model.AppData;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
 import planningpet.common.view.Input;
+import planningpet.common.view.PressClock;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.pet.controller.PetController;
@@ -368,5 +371,22 @@ class RoomViewTest {
         BufferedImage dog = Snap.paint(room, 512, 674);
         assertEquals(Theme.CARD_TOP.getRGB(), dog.getRGB(500, 479));
         assertTrue(dog.getRGB(505, 479) != Theme.CARD_TOP.getRGB(), "말풍선 오른쪽 밖");
+    }
+
+    /** T-FACE-13: 방은 마우스 아래의 펫만 따라보고, 누른 펫은 말 길이(1초) 동안 입을 움직인다. */
+    @Test
+    void tFace13RoomGazeAndTalk() {
+        try (PressClock clock = new PressClock()) {
+            data.addPet(new PetState(PetKind.DOG, "바둑이"));
+            room.setSize(768, 512);
+            int at = IntStream.range(0, 768 * 512).filter(i -> room.petAt(i % 768, i / 768) == PetKind.DOG).findFirst().orElse(0);
+            Input.mouse(room, MouseEvent.MOUSE_MOVED, at % 768 + 20, at / 768 + 10);
+            assertTrue(room.gazes.get(PetKind.DOG).on());
+            assertFalse(room.gazes.get(PetKind.CAT).on());
+            room.pat(PetKind.CAT);
+            assertTrue(room.talking());
+            clock.at(1000);
+            assertFalse(room.talking());
+        }
     }
 }
