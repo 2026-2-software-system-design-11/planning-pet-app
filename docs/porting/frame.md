@@ -1,6 +1,6 @@
 # 단위 S1d. 창 틀
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S1d다. 07의 `AppWindow`를 `planningpet.app.view`에 둔다. 06에 창 틀의 검사 줄은 없고, 기준은 [05 화면 설계](../spec/05-ui-design.md) "창 구조", D-47, D-58, [디자인 시스템](../ux/design-system.md) 10절, 프로토타입 `app/view/App`과 `app/Main`의 `create`, `appIcon`이다. 창 틀이 쓰는 부품(`Theme`, `Card`, `RoundButtonUI`, `Icons`, `StatCard`, `Backdrop`)은 S1b, S1c가 옮겼다([theme.md](theme.md), [icons.md](icons.md)).
+[본 구현으로 옮기기](README.md) 1절 표의 단위 S1d다. 07의 `AppWindow`를 `planningpet.app.view`에 둔다. 06에 창 틀의 검사 줄은 없고, 기준은 [05 화면 설계](../spec/05-ui-design.md) "창 구조", D-47, D-58, [디자인 시스템](../ux/design-system.md) 10절, 프로토타입 `app/view/App`과 `app/Main`의 `create`, `appIcon`이다. 창 틀이 쓰는 부품(`Theme`, `Card`, `RoundButtonUI`, `Icons`, `StatCard`, `Backdrop`)은 S1b, S1c가 옮겼다([theme.md](theme.md), [icons.md](icons.md)).
 
 PR 하나의 크기 한도(1절) 때문에 둘로 나눠 옮긴다. 이 기록(단위 전체의 경계)과 창 틀 바탕(사이드바, 본문 판, 화면 머리 줄의 공통 오른쪽 카드, 알림 받아 다시 그리기, 출석 단추, 창 만들기와 제목 줄 아이콘)은 #392, 화면 넣기와 바꾸기, 화면마다 다른 오른쪽 카드(D-47), 부제 줄이기는 #404다.
 
@@ -8,7 +8,7 @@ PR 하나의 크기 한도(1절) 때문에 둘로 나눠 옮긴다. 이 기록(�
 
 - **`AppWindow`는 `JFrame`을 물려받지 않는다.** 검사는 `java.awt.headless=true`로 돌고(D-108), 그때 `JFrame`을 만들면 `HeadlessException`이다. 그래서 `AppWindow`는 창 내용(창 바탕 `Backdrop`과 그 안)을 만들어 갖고, 창은 `frame(내용)`이 만든다. 프로토타입도 창 내용(`App`)과 창(`Main`)을 나눴다. 창 제목, 발자국 아이콘, 최소 크기 1000x680은 `frame`이 단다(05 창 구조, D-47, [build.md](build.md)가 이 단위로 넘긴 제목 줄 아이콘).
 - **(#714) 창 아이콘은 `common.view`의 `AppIcon` 한 곳에서 정한다.** 창을 만드는 곳이 app, pet, schedule, shop, settings의 view에 흩어져 있고, 이 가운데 app 밖의 view는 `app.view`를 쓰지 않아 `common.view`에 둔다. 창마다 아이콘을 단다. Windows는 주인 창의 아이콘을 물려받지만, 크기를 못 바꾸는 대화 창(`JOptionPane`)은 물려받은 아이콘을 제목 줄에 보이지 않고, 주인 없이 뜬 창은 Java 기본 아이콘이다(JDK 21 `AwtDialog::GetEffectiveIcon`). 큰 크기와 Dock, macOS 알림의 펫 얼굴(D-115, D-121)은 `PetArt`로 그리므로 `pet.view`의 `PetIcon`에 두고, `Main`이 그리는 함수를 `AppIcon.install`에 넘긴다(`common.view`가 `pet.view`를 쓰지 않게). #755부터 이 자리의 그림은 수채화풍 그림 파일(`images/ui/app-icon-{32,48,64,512}.png`, D-126)이고 `AppIcon`이 읽는다. 넘긴 함수(`PetIcon::draw`)는 그림 파일이 없을 때만 그린다. Windows는 목록에서 제목 줄에 작은 크기(배율 100%에서 16), 작업 표시줄과 Alt+Tab에 큰 크기(32)를 고른다(JDK 21 `WWindowPeer.updateIconImages`, 같은 크기가 있으면 그것을 쓰는 `SunToolkit.getScaledIconImage`).
-- **`Main`은 이 단위가 끝나도 단위 0의 빈 창을 띄운다.** `Main` 잇기(읽기, 못 읽음 창, 첫 실행 갈래)는 S2다(porting.md 1절). 데이터를 읽지 않고 빈 `AppData`로 창 틀을 띄우면 첫 저장이 실제 데이터 파일을 덮을 수 있다. 빈 창도 `frame`으로 만들어 제목 줄 아이콘은 지금부터 보인다. S2(#434)가 읽은 데이터로 창 틀을 띄운다([main.md](main.md)).
+- **`Main`은 이 단위가 끝나도 단위 0의 빈 창을 띄운다.** `Main` 잇기(읽기, 못 읽음 창, 첫 실행 갈래)는 S2다(porting/README.md 1절). 데이터를 읽지 않고 빈 `AppData`로 창 틀을 띄우면 첫 저장이 실제 데이터 파일을 덮을 수 있다. 빈 창도 `frame`으로 만들어 제목 줄 아이콘은 지금부터 보인다. S2(#434)가 읽은 데이터로 창 틀을 띄운다([main.md](main.md)).
 - **로고 고양이 얼굴은 높이 64의 빈 자리만 둔다.** 얼굴을 그리는 `PetArt`는 S2a(#407, [pet-art.md](pet-art.md))가 옮긴다. 자리를 먼저 두어 S2a에서 메뉴 자리가 바뀌지 않고, 프로토타입 기준 그림(얼굴만 빈 자리로 바꿔 그림)과 픽셀로 맞출 수 있다. #407이 얼굴을 그리고 창 틀 기준 그림을 얼굴이 든 프로토타입 그림으로 바꿨다.
 - **`Theme.install`과 `Theme.clear`는 `Main`이 건다(S2, #434의 [main.md](main.md)).** 프로토타입은 `Main`이 부품을 만들기 전에 `install`을, 화면을 다 넣은 뒤 `clear`를 창 바탕에 걸고 다시 그릴 때마다 또 건다. 화면을 넣는 곳이 `Main`이라 순서가 같도록 `Main`에 둔다. 이 단위의 검사는 프로토타입 `Main.create`처럼 `install` 뒤에 만들고 `clear`를 건 뒤 그린다.
 - **"screen이 null이면 흐린 메뉴" 갈래는 옮기지 않는다.** 통계를 흐린 메뉴로 두던 D-05의 갈래다. D-47이 통계를 열어 프로토타입 `Main`도 이 갈래를 부르지 않는다. 메뉴 다섯이 모두 화면을 가진다(05 창 구조).

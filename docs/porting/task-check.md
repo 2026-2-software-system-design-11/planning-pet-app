@@ -1,6 +1,6 @@
 # 단위 M2b. 일정 입력 검사
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 M2b다. 07의 `TaskDraft.validate()`와 그 결과 `FieldError`를 `planningpet.schedule.model`에 둔다. 기준은 06 2번 가운데 반복 칸이 아닌 검사 줄, 프로토타입 `schedule/model`의 `TaskDraft`, `TaskCheck`다. 반복 칸 검사(T-VAL-11~13, 15, 16, 18)는 M3다.
+[본 구현으로 옮기기](README.md) 1절 표의 단위 M2b다. 07의 `TaskDraft.validate()`와 그 결과 `FieldError`를 `planningpet.schedule.model`에 둔다. 기준은 06 2번 가운데 반복 칸이 아닌 검사 줄, 프로토타입 `schedule/model`의 `TaskDraft`, `TaskCheck`다. 반복 칸 검사(T-VAL-11~13, 15, 16, 18)는 M3다.
 
 07 안에서 정한 것과 그 까닭:
 

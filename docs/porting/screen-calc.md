@@ -1,6 +1,6 @@
 # 단위 M11. 화면이 쓰는 일정 계산
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 M11이다. 07의 `DefaultDates`, `TimetableLayout`, `CalendarCell`을 `planningpet.schedule.model`에 둔다. 기준은 06 14번, 19번, 26번과 그 검사 줄, 프로토타입 `schedule/model`의 `DefaultDates`, `Planner.top`, `Planner.columns`, `TaskBook.cellPreview`다.
+[본 구현으로 옮기기](README.md) 1절 표의 단위 M11이다. 07의 `DefaultDates`, `TimetableLayout`, `CalendarCell`을 `planningpet.schedule.model`에 둔다. 기준은 06 14번, 19번, 26번과 그 검사 줄, 프로토타입 `schedule/model`의 `DefaultDates`, `Planner.top`, `Planner.columns`, `TaskBook.cellPreview`다.
 
 PR 하나의 크기 한도(1절) 때문에 셋으로 나눠 옮긴다. 일정 입력 창과 시각 고치기 창의 기본값(06 14번 `DefaultDates`)은 #371, 시간표의 열 나누기와 처음 보이는 자리(19번 `TimetableLayout`)는 #372, 달력 칸의 일의 수와 마감 표시(26번 `CalendarCell`)는 #373이다. 이 값을 그리는 화면은 S3 홈 목록, S4 일정 입력 창, S5 일정관리가 옮긴다.
 

@@ -1,6 +1,6 @@
 # 단위 M2a. 일정 값
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 M2a다. 07의 `Task`와 값 목록 `Kind`, `Category`를 `planningpet.schedule.model`에, `PetKind`를 `planningpet.pet.model`에 둔다. 기준은 06 데이터 절의 `Task` 값과 그 절이 정한 규칙(앱 하루의 시각, 세는 날, 못 끝낸 계획, 지난 반복 사본), 프로토타입 `schedule/model/Task`다. 같은 절의 "보이는 날"(`Task.shownOn`)은 그 규칙으로 그날 일정을 고르는 M5 그날 목록과 주의 목록 단위가 옮긴다. 이 단위의 크기 한도(porting.md 1절) 때문이다. 입력 검사(`TaskDraft.validate`, 06 2번)는 M2b 단위(`docs/porting/task-check.md`)다.
+[본 구현으로 옮기기](README.md) 1절 표의 단위 M2a다. 07의 `Task`와 값 목록 `Kind`, `Category`를 `planningpet.schedule.model`에, `PetKind`를 `planningpet.pet.model`에 둔다. 기준은 06 데이터 절의 `Task` 값과 그 절이 정한 규칙(앱 하루의 시각, 세는 날, 못 끝낸 계획, 지난 반복 사본), 프로토타입 `schedule/model/Task`다. 같은 절의 "보이는 날"(`Task.shownOn`)은 그 규칙으로 그날 일정을 고르는 M5 그날 목록과 주의 목록 단위가 옮긴다. 이 단위의 크기 한도(porting/README.md 1절) 때문이다. 입력 검사(`TaskDraft.validate`, 06 2번)는 M2b 단위(`docs/porting/task-check.md`)다.
 
 07 안에서 정한 것과 그 까닭:
 

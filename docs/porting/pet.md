@@ -1,6 +1,6 @@
 # 단위 M14. 펫
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 M14다. 07의 `Bond`, `Wardrobe`, `PetState.pat`을 `planningpet.pet.model`에 둔다. 기준은 06 27번과 그 검사 줄, 06 28번이 쓰는 장신구 표(D-51), 06 16번의 `PETTED`, D-19, D-49, D-80, 프로토타입 `pet/model`의 `Bond`, `Wardrobe`, `PetState.pat`이다. 06 28번 `PetController.applyWear`와 그 검사 줄 T-WEAR-1, T-WEAR-3은 1절 표대로 S8 캐릭터 창이 옮긴다. T-WEAR-2(새 펫의 기본 목걸이)는 M7이 옮겼다([app-data.md](app-data.md)).
+[본 구현으로 옮기기](README.md) 1절 표의 단위 M14다. 07의 `Bond`, `Wardrobe`, `PetState.pat`을 `planningpet.pet.model`에 둔다. 기준은 06 27번과 그 검사 줄, 06 28번이 쓰는 장신구 표(D-51), 06 16번의 `PETTED`, D-19, D-49, D-80, 프로토타입 `pet/model`의 `Bond`, `Wardrobe`, `PetState.pat`이다. 06 28번 `PetController.applyWear`와 그 검사 줄 T-WEAR-1, T-WEAR-3은 1절 표대로 S8 캐릭터 창이 옮긴다. T-WEAR-2(새 펫의 기본 목걸이)는 M7이 옮겼다([app-data.md](app-data.md)).
 
 07 안에서 정한 것과 그 까닭:
 

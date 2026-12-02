@@ -1,6 +1,6 @@
 # 단위 C2. 끌어 놓기와 되돌리기
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 C2(끌어 놓기와 되돌리기)다. 07의 `TaskBook.placeAt`, `dropRange`, `dropStart`([class-schedule](../spec/diagrams/class/class-schedule.puml))와 `TaskController.placeAt`, `undoPlace`([class-schedule-rules](../spec/diagrams/class/class-schedule-rules.puml))를 옮기고, 일정관리 목록 줄과 시간표의 끌기 몫을 더한다. 기준은 05 일정관리 "끌어 놓기", 06 4번의 끌어 놓기와 T-EDIT-17~T-EDIT-28, 40, 50~53, D-42, D-87, D-99, 07 [seq-uc05-drag](../spec/diagrams/seq/seq-uc05-drag.puml), 프로토타입 `schedule/model/TaskBook`의 `dropStart`, `dropRange`, `keep`, `placeAt`, `schedule/controller/TaskController`의 `Drop`, `blocked`, `drop`, `schedule/view`의 `DropNote`(86줄), `DragReturn`(75줄), `DragCursors`(57줄), `TimetablePanel`과 `TaskRows`의 끌기 줄이다. 쪽 안내는 [README.md의 일정관리 절](../../README.md#일정관리)이다.
+[본 구현으로 옮기기](README.md) 1절 표의 단위 C2(끌어 놓기와 되돌리기)다. 07의 `TaskBook.placeAt`, `dropRange`, `dropStart`([class-schedule](../spec/diagrams/class/class-schedule.puml))와 `TaskController.placeAt`, `undoPlace`([class-schedule-rules](../spec/diagrams/class/class-schedule-rules.puml))를 옮기고, 일정관리 목록 줄과 시간표의 끌기 몫을 더한다. 기준은 05 일정관리 "끌어 놓기", 06 4번의 끌어 놓기와 T-EDIT-17~T-EDIT-28, 40, 50~53, D-42, D-87, D-99, 07 [seq-uc05-drag](../spec/diagrams/seq/seq-uc05-drag.puml), 프로토타입 `schedule/model/TaskBook`의 `dropStart`, `dropRange`, `keep`, `placeAt`, `schedule/controller/TaskController`의 `Drop`, `blocked`, `drop`, `schedule/view`의 `DropNote`(86줄), `DragReturn`(75줄), `DragCursors`(57줄), `TimetablePanel`과 `TaskRows`의 끌기 줄이다. 쪽 안내는 [README.md의 일정관리 절](../../README.md#일정관리)이다.
 
 C2는 05 일정관리 안의 일이라 일정관리 쪽 안내를 잇는다. 프로토타입 몫은 약 535줄이고 테스트까지 짐작하면 약 1,860줄이라 여섯으로 나눴다. C2f를 옮기다 줄 수가 한도에 닿아 테스트 둘과 두 줄 흐림 고침을 C2f2(#667)로 떼어 일곱이 되었다. `TaskController`(#507)에 기대는 몫은 C2b 하나에 모아 맨 뒤에 둔다.
 
@@ -16,7 +16,7 @@ C2는 05 일정관리 안의 일이라 일정관리 쪽 안내를 잇는다. 프
 
 이 단위가 옮기지 않는 것:
 
-- 시각 고치기 창으로 시각 정하기는 S5e, S5f([schedule.md](schedule.md))다. 끌어 놓기는 그 핵심 길에 더한 짧은 길이다(porting.md 1절 "편의 기능은 끝이다").
+- 시각 고치기 창으로 시각 정하기는 S5e, S5f([schedule.md](schedule.md))다. 끌어 놓기는 그 핵심 길에 더한 짧은 길이다(porting/README.md 1절 "편의 기능은 끝이다").
 - 겹침 묻기 `TaskBook.overlap`은 M4([task-add.md](task-add.md)), 뒤 사본 고르기 `laterCopies`는 M6([task-edit.md](task-edit.md))이 옮겼다. C2b는 놓을 날과 시각으로 만든 `TaskDraft`를 `overlap`에 넘긴다.
 - 끌기를 키보드로 하는 길은 프로토타입과 05에 없다. 같은 결과는 시각 단추와 시각 고치기 창으로 낸다.
 

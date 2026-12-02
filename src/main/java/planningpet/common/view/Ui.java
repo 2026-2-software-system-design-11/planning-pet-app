@@ -80,7 +80,7 @@ public final class Ui {
 
     /**
      * 칸에 max자를 넘게 써지지 않게 한다(붙여 넣으면 max자에서 자른다). 글자는 06 읽는 법대로 코드 포인트로 세어
-     * 이모지 하나가 한 자이고 반쪽만 들어가지 않는다. 프로토타입과 일부러 다름(UTF-16 단위로 셌다, docs/porting.md 4절).
+     * 이모지 하나가 한 자이고 반쪽만 들어가지 않는다. 프로토타입과 일부러 다름(UTF-16 단위로 셌다, docs/porting/README.md 4절).
      */
     public static void limit(JTextComponent c, int max) {
         ((AbstractDocument) c.getDocument()).setDocumentFilter(new DocumentFilter() {
@@ -99,7 +99,7 @@ public final class Ui {
     /**
      * max 폭에 들어가게 끝을 "…"로 줄인다. 끝에서 한 자씩 빼며 앞뒤 공백을 지운 글과 "…"가 들어가면 멈추고, 한 자가 남으면 폭을 넘어도
      * 멈춘다(docs/porting/home.md S3d). 글자는 06 읽는 법대로 코드 포인트로 세어 이모지가 반쪽으로 잘리지 않는다. 프로토타입과 일부러
-     * 다름(UTF-16 단위로 잘랐다, docs/porting.md 4절).
+     * 다름(UTF-16 단위로 잘랐다, docs/porting/README.md 4절).
      */
     public static String fit(String s, FontMetrics fm, int max) {
         return fit(s, fm::stringWidth, max);
@@ -107,7 +107,7 @@ public final class Ui {
 
     /**
      * fit과 같고 폭을 그리는 글꼴 자신의 글자로 잰다. JDK는 FontMetrics를 이름, 모양, 크기가 같은 글꼴끼리 나눠 써서, Linux에서 HTML 라벨의
-     * 대체 글꼴 붙은 합성 글꼴이 먼저 재어지면 Pretendard에 없는 글자의 폭이 그리는 것과 달라진다(docs/porting.md 4절, #502).
+     * 대체 글꼴 붙은 합성 글꼴이 먼저 재어지면 Pretendard에 없는 글자의 폭이 그리는 것과 달라진다(docs/porting/README.md 4절, #502).
      */
     public static String fit(String s, Font font, FontRenderContext frc, int max) {
         return fit(s, t -> width(t, font, frc), max);
@@ -232,14 +232,14 @@ public final class Ui {
     /**
      * 날짜 칸(D-43). 화살표가 커서 자리(처음에는 연도) 대신 늘 하루씩 바꾸도록 DateEditor가 아닌 기본 편집기에 날짜 형식을 붙인다.
      * SpinnerDateModel의 기본 단위가 하루다. 형식에 맞지 않는 글은 칸을 벗어날 때 이전 값으로 돌아간다(05 일정 입력 창 3번).
-     * 요일 글은 05 그림대로 운영체제 로캘과 관계없이 한국어다. 프로토타입과 일부러 다름(운영체제 로캘을 따랐다, docs/porting.md 4절).
+     * 요일 글은 05 그림대로 운영체제 로캘과 관계없이 한국어다. 프로토타입과 일부러 다름(운영체제 로캘을 따랐다, docs/porting/README.md 4절).
      */
     public static void dayEditor(JSpinner s, String pattern) {
         JSpinner.DefaultEditor editor = new JSpinner.DefaultEditor(s);
         JFormattedTextField field = editor.getTextField();
         field.setEditable(true);
         // 날짜 자리만 엄격히 읽어 없는 날짜(11-31)를 다음 달로 굴려 받지 않고 형식 오류처럼 이전 값으로 돌아간다. 프로토타입과 일부러
-        // 다름(porting.md 4절). 친 요일은 프로토타입처럼 읽지 않아 "2026-11-20 (월)"도 11-20이다. parse는 날짜 뒤의 요일 글을 남겨 둔다.
+        // 다름(porting/README.md 4절). 친 요일은 프로토타입처럼 읽지 않아 "2026-11-20 (월)"도 11-20이다. parse는 날짜 뒤의 요일 글을 남겨 둔다.
         SimpleDateFormat day = new SimpleDateFormat(pattern.replace(" (E)", ""), Locale.KOREAN);
         day.setLenient(false);
         field.setFormatterFactory(new DefaultFormatterFactory(new DateFormatter(new SimpleDateFormat(pattern, Locale.KOREAN)) {

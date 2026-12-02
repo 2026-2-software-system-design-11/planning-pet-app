@@ -685,7 +685,7 @@ public final class TaskRows extends JPanel implements Scrollable {
             return null;
         }
         String memo = t.getMemo();
-        // 프로토타입과 일부러 다름: 프로토타입은 UTF-16 단위로 잘라 200번째 자리의 이모지를 반쪽으로 남겼다(porting.md 4절).
+        // 프로토타입과 일부러 다름: 프로토타입은 UTF-16 단위로 잘라 200번째 자리의 이모지를 반쪽으로 남겼다(porting/README.md 4절).
         String m = memo.codePointCount(0, memo.length()) > 200 ? memo.substring(0, memo.offsetByCodePoints(0, 200)) + "…" : memo;
         return "<html><div style='width:280px'>" + Ui.esc(m).replace("\n", "<br>") + "</div></html>";
     }

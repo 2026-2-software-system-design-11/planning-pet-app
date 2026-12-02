@@ -1,6 +1,6 @@
 # 단위 M13. 알림 고르기
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 M13이다. 07의 `Reminders`를 `planningpet.schedule.model`에 둔다. 기준은 06 17번과 그 검사 줄, D-24, D-77, [seq-uc13](../spec/diagrams/seq/seq-uc13.puml), 02 UC-13이다. 프로토타입에는 알림이 없어 비교 기준이 없고 06 검사 줄만 기준이다(porting.md 2절 6번). 30초 타이머, 운영체제 알림 띄우기, 알림을 누른 뒤 창과 달력, `AppController.dueReminders`와 그 `sent`는 S11 트레이 단위가 옮긴다.
+[본 구현으로 옮기기](README.md) 1절 표의 단위 M13이다. 07의 `Reminders`를 `planningpet.schedule.model`에 둔다. 기준은 06 17번과 그 검사 줄, D-24, D-77, [seq-uc13](../spec/diagrams/seq/seq-uc13.puml), 02 UC-13이다. 프로토타입에는 알림이 없어 비교 기준이 없고 06 검사 줄만 기준이다(porting/README.md 2절 6번). 30초 타이머, 운영체제 알림 띄우기, 알림을 누른 뒤 창과 달력, `AppController.dueReminders`와 그 `sent`는 S11 트레이 단위가 옮긴다.
 
 07 안에서 정한 것과 그 까닭:
 

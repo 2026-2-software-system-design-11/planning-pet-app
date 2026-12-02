@@ -1,6 +1,6 @@
 # 단위 S10. 설정
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S10이다. 설정(05 설정, UC-18)과 06 25번의 컴퓨터 켤 때 실행을 옮긴다. 기준은 05 설정과 그 그림 [ui-settings](../spec/diagrams/ui/ui-settings.puml), 06 25번(T-WIN-4~6), 06 데이터 절의 `calendarFixed`와 `weekStart`, 07 [class-home-settings](../spec/diagrams/class/class-home-settings.puml), D-29, D-86, D-91, D-114, 프로토타입 `settings/view/SettingsScreen`(83줄)과 `settings/controller/SettingsController`(30줄)다. 프로토타입에는 컴퓨터 켤 때 실행 코드가 없고 설정 화면의 체크박스가 늘 비활성이다. 그래서 `Autostart`와 `OsAutostart`는 비교 기준이 없고 06 25번과 아래 경계 줄이 기준이다(porting.md 2절 6번).
+[본 구현으로 옮기기](README.md) 1절 표의 단위 S10이다. 설정(05 설정, UC-18)과 06 25번의 컴퓨터 켤 때 실행을 옮긴다. 기준은 05 설정과 그 그림 [ui-settings](../spec/diagrams/ui/ui-settings.puml), 06 25번(T-WIN-4~6), 06 데이터 절의 `calendarFixed`와 `weekStart`, 07 [class-home-settings](../spec/diagrams/class/class-home-settings.puml), D-29, D-86, D-91, D-114, 프로토타입 `settings/view/SettingsScreen`(83줄)과 `settings/controller/SettingsController`(30줄)다. 프로토타입에는 컴퓨터 켤 때 실행 코드가 없고 설정 화면의 체크박스가 늘 비활성이다. 그래서 `Autostart`와 `OsAutostart`는 비교 기준이 없고 06 25번과 아래 경계 줄이 기준이다(porting/README.md 2절 6번).
 
 S10은 테스트를 더하면 약 740줄이라 PR 한도를 넘어 나눈다. S10a를 쓰다 실측이 한도를 넘어 Windows 등록과 `here()`를 S10b로 옮겼고, S10b를 쓰다 실측(테스트 준비 코드를 넣어 약 560줄)이 한도를 넘어 Windows 등록을 S10c로 옮겼다. 아래 Windows 줄과 E-AUTO-9~12는 S10c가 옮겼다.
 
@@ -59,7 +59,7 @@ S10은 테스트를 더하면 약 740줄이라 PR 한도를 넘어 나눈다. S1
 | E-SET-2 | 한 주 시작 | `setWeekStart(SUNDAY)`, `MONDAY` | 값이 그대로 바뀐다 | 같음. 저장 한 번씩 |
 | E-SET-3 | 저장 실패 | 늘 실패하는 저장소에서 `setWeekStart(SUNDAY)`, `setCalendarFixed(true)` | 없음(프로토타입은 저장하지 않는다) | `MONDAY`, false로 돌아가고 "한 주 시작 저장에 실패해서 바꾸기 전으로 돌렸어요.", "달력에 고정 일정 보이기 저장에 실패해서 바꾸기 전으로 돌렸어요." |
 | E-SET-4 | 등록 실패 | 거절하는 `Autostart`에서 `setAutostart(true)` | 없음 | 그 `IOException`이 화면으로 가고 데이터와 저장은 그대로 |
-| E-SET-5 | 월요일, 일요일 밖의 한 주 시작 | 화면 밖 길로 `setWeekStart(WEDNESDAY)`, `setWeekStart(null)` | 수요일이 저장된다. null은 저장된 뒤 홈 달력의 다시 그리기가 `NullPointerException` | 프로토타입과 일부러 다름(porting.md 4절): `IllegalArgumentException`, 값과 저장과 알림 그대로 |
+| E-SET-5 | 월요일, 일요일 밖의 한 주 시작 | 화면 밖 길로 `setWeekStart(WEDNESDAY)`, `setWeekStart(null)` | 수요일이 저장된다. null은 저장된 뒤 홈 달력의 다시 그리기가 `NullPointerException` | 프로토타입과 일부러 다름(porting/README.md 4절): `IllegalArgumentException`, 값과 저장과 알림 그대로 |
 
 ### 3. 검사하지 못한 것
 
@@ -111,12 +111,12 @@ S10a의 controller와 컴퓨터 켤 때 실행에 설정 화면(`SettingsScreen`
 | T-WIN-6 | 화면 몫. 실행 JAR나 Linux(`available()` false) | 화면을 엶 | 체크박스 비활성, 아래에 "설치 파일로 설치했을 때만 쓸 수 있어요"가 늘 보인다 | 같음. Linux 글은 잠정 2a |
 | E-SET-6 | 설치한 앱 | 화면을 엶 | 없음(안내가 늘 보인다) | 체크박스 아래 글이 없다(잠정 6) |
 | E-SET-7 | 운영체제가 거절 | 거절하는 `Autostart`에서 체크를 켬, 등록된 채 끔 | 없음 | 체크가 운영체제 상태(꺼짐, 켜짐)로 돌아가고 두 번 다 창 "컴퓨터 켤 때 실행을 바꾸지 못했어요"에 이유(잠정 3) |
-| E-SET-8 | 폴더 열기와 데이터 위치 | "폴더 열기" 누르기 | 단추가 늘 비활성이고 경로 글은 늘 "~/Library/Application Support/PlanningPet" | 프로토타입과 일부러 다름(05 설정 2번, porting.md 4절): 데이터 폴더의 전체 경로로 열고 경로 글도 전체 경로다(잠정 5) |
+| E-SET-8 | 폴더 열기와 데이터 위치 | "폴더 열기" 누르기 | 단추가 늘 비활성이고 경로 글은 늘 "~/Library/Application Support/PlanningPet" | 프로토타입과 일부러 다름(05 설정 2번, porting/README.md 4절): 데이터 폴더의 전체 경로로 열고 경로 글도 전체 경로다(잠정 5) |
 | E-SET-9 | 폴더를 열지 못함 | 여는 일이 `IOException`, `IllegalArgumentException` | 없음 | 두 번 다 창 "폴더를 열지 못했어요"에 "아래 경로를 복사해 파일 탐색기에서 열어 주세요."와 읽기만 하는 전체 경로 칸(잠정 4) |
 | E-SET-10 | 달력에 고정 일정 보이기 | 누르기, 저장 실패에서 다시 누르기 | 값 true, 알림 한 번. 저장하지 않는다 | 값 true, 저장 한 번. 실패면 체크가 켜진 채로 돌아가고 "달력에 고정 일정 보이기 저장에 실패해서 바꾸기 전으로 돌렸어요." |
 | E-SET-11 | 한 주 시작 | "일요일" 누르기, 다른 곳에서 월요일로 바꾼 알림, 저장 실패에서 "일요일" 누르기 | 일요일이 되고 알림 뒤 "월요일"이 골라진다 | 같음. 저장 한 번. 실패면 "월요일"로 돌아가고 "한 주 시작 저장에 실패해서 바꾸기 전으로 돌렸어요." |
 | E-SET-12 | 예시 일정 | 남은 예시 0, 3과 누르기 | 0이면 단추가 흐리고 "예시 일정이 없어요", 3이면 "예시 일정 3개가 남아 있어요"이고 누르면 `clearSamples` | 같음. 세기와 누름은 C5가 채우는 `samples`, `clearSamples`다 |
-| E-SET-13 | 줄과 버전 | 화면을 엶 | 시작, 데이터 위치와 "프로토타입은 아무것도 저장하지 않아요", 달력, 한 주 시작, 목록 누르기, 예시 일정, 버전 "0.1 프로토타입" | 목록 누르기 줄은 C3a가 넣었다([list-click.md](list-click.md) E-SET-17). 저장 안내를 빼고 버전은 "1.0.1"이다(R-a에서 0.1.0을 1.0.0으로 고침, #708, D-116에서 1.0.1로 올림). 프로토타입과 일부러 다름(본 구현은 저장한다, 05 설정 그림, porting.md 4절) |
+| E-SET-13 | 줄과 버전 | 화면을 엶 | 시작, 데이터 위치와 "프로토타입은 아무것도 저장하지 않아요", 달력, 한 주 시작, 목록 누르기, 예시 일정, 버전 "0.1 프로토타입" | 목록 누르기 줄은 C3a가 넣었다([list-click.md](list-click.md) E-SET-17). 저장 안내를 빼고 버전은 "1.0.1"이다(R-a에서 0.1.0을 1.0.0으로 고침, #708, D-116에서 1.0.1로 올림). 프로토타입과 일부러 다름(본 구현은 저장한다, 05 설정 그림, porting/README.md 4절) |
 | E-SET-14 | 앱 창에 붙이기 | 앱을 열고 한 주 시작을 일요일로 바꾼 알림 | `Main.create`가 "설정", "플래닝펫을 내게 맞게 바꿔요."로 붙인다 | 메뉴가 "홈", "설정"이고 부제가 같다. 알림 뒤 "일요일"이 골라지고 설정 화면 안 불투명 판은 0개다(`refresh` 뒤에 `Theme.clear`) |
 
 ### 3. 검사하지 못한 것
@@ -156,7 +156,7 @@ E-AUTO-9~12는 S10a 2절 표에 있고 `OsAutostartTest`가 확인한다. 아래
 - 실제 `reg` 프로세스와 레지스트리는 검사하지 않는다(S10a 3절). 검사는 명령을 적기만 하는 대역으로 돈다. 이 Mac에서는 실제 레지스트리와 컴퓨터 켤 때 실행을 건드리지 않았다.
 - `reg query` 한 번에 걸리는 시간은 재지 않았다. 이 컴퓨터에 Windows가 없어서다. 설정 화면을 열 때와 체크박스를 누른 뒤에는 EDT에서 `reg`를 돌려 끝날 때까지 기다리므로, 그 시간만큼 화면이 멈춘다. 설치 파일(R 단위)에서 Windows로 잰다. 길면 EDT 밖에서 읽는 길(SwingWorker)이 남아 있다.
 - `reg`의 출력을 `native.encoding`으로 읽은 글이 한국어 Windows에서 깨지지 않는지는 손으로 본다.
-- 작업 관리자의 시작 프로그램이나 Windows 설정의 시작 앱에서 끄면 Windows는 Run 키의 값을 지우지 않고 다른 키(`StartupApproved\Run`)에 꺼짐을 적는 것으로 안다. 그러면 `reg query`가 0이라 앱은 켜지지 않는데 체크는 켜진 채로 보인다. 이 Mac에서는 확인하지 못했다. 코드는 Run 키의 값만 본다. 설치 파일(R 단위)에서 Windows로 확인하고 맞으면 문제(porting.md 3절)로 고친다. macOS의 로그인 항목에서 끈 경우(S10a 1절 2단계)도 같이 본다.
+- 작업 관리자의 시작 프로그램이나 Windows 설정의 시작 앱에서 끄면 Windows는 Run 키의 값을 지우지 않고 다른 키(`StartupApproved\Run`)에 꺼짐을 적는 것으로 안다. 그러면 `reg query`가 0이라 앱은 켜지지 않는데 체크는 켜진 채로 보인다. 이 Mac에서는 확인하지 못했다. 코드는 Run 키의 값만 본다. 설치 파일(R 단위)에서 Windows로 확인하고 맞으면 문제(porting/README.md 3절)로 고친다. macOS의 로그인 항목에서 끈 경우(S10a 1절 2단계)도 같이 본다.
 
 ## 움직임 줄이기(#719)
 

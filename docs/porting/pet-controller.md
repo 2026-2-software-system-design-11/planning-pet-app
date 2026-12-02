@@ -1,6 +1,6 @@
 # 단위 S2k. 펫 만들기와 고르기 controller
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S2k다. 07의 `PetController`(06 30번) 가운데 `choose(kind, name)`, `adopt(kind, name)`, `select(kind)`를 `planningpet.pet.controller`에 둔다. 기준은 06 30번과 검사 줄 T-PET-1, T-PET-5, T-PET-6, 06 15번 T-BRF-6, 06 16번의 `FIRST_RUN`, `ADOPTED`, `SELECTED`와 T-TALK-13, 06 22번, 06 31번 T-EX-3, D-27, D-48, D-56, D-62, 02 UC-17, UC-20, UC-21, 07 [class-pet](../spec/diagrams/class/class-pet.puml), [seq-uc17](../spec/diagrams/seq/seq-uc17.puml), [seq-uc20](../spec/diagrams/seq/seq-uc20.puml), [seq-uc21](../spec/diagrams/seq/seq-uc21.puml), 프로토타입 `pet/controller/PetController`의 `choose`, `adopt`, `select`와 그것을 부르는 `pet/view/PickDialog.apply`다.
+[본 구현으로 옮기기](README.md) 1절 표의 단위 S2k다. 07의 `PetController`(06 30번) 가운데 `choose(kind, name)`, `adopt(kind, name)`, `select(kind)`를 `planningpet.pet.controller`에 둔다. 기준은 06 30번과 검사 줄 T-PET-1, T-PET-5, T-PET-6, 06 15번 T-BRF-6, 06 16번의 `FIRST_RUN`, `ADOPTED`, `SELECTED`와 T-TALK-13, 06 22번, 06 31번 T-EX-3, D-27, D-48, D-56, D-62, 02 UC-17, UC-20, UC-21, 07 [class-pet](../spec/diagrams/class/class-pet.puml), [seq-uc17](../spec/diagrams/seq/seq-uc17.puml), [seq-uc20](../spec/diagrams/seq/seq-uc20.puml), [seq-uc21](../spec/diagrams/seq/seq-uc21.puml), 프로토타입 `pet/controller/PetController`의 `choose`, `adopt`, `select`와 그것을 부르는 `pet/view/PickDialog.apply`다.
 
 이 단위가 옮기지 않는 것:
 
@@ -40,7 +40,7 @@
 | E-PET-8 | 앞뒤 공백 | 고양이를 "  콩  "으로 `choose` | "콩" | 같음 |
 | E-PET-9 | 10자와 11자 | "가나다라마바사아자차", "가나다라마바사아자차카"로 `choose` | 둘 다 "가나다라마바사아자차" | 같음 |
 | E-PET-10 | 자른 끝이 공백 | "가나다라마바사아자 차카"(11자)로 `choose` | "가나다라마바사아자 ". 공백을 먼저 지우고 자르므로(06 30번 순서) 끝 공백이 남는다. 화면의 이름 칸은 10자까지만 받는다(05 입력 항목 2) | 같음 |
-| E-PET-11 | 이모지 이름 | 이모지 10개, 이모지 11개, 한글 9자 뒤 이모지 하나로 `choose` | 이모지 5개, 이모지 5개, 한글 9자 뒤 이모지의 앞 반쪽(깨진 글자). UTF-16 단위로 자른다 | 프로토타입과 일부러 다름. 이모지 10개, 이모지 10개, 한글 9자와 이모지 하나. 글자 수는 코드 포인트로 센다(06 읽는 법, porting.md 4절 S2k 줄) |
+| E-PET-11 | 이모지 이름 | 이모지 10개, 이모지 11개, 한글 9자 뒤 이모지 하나로 `choose` | 이모지 5개, 이모지 5개, 한글 9자 뒤 이모지의 앞 반쪽(깨진 글자). UTF-16 단위로 자른다 | 프로토타입과 일부러 다름. 이모지 10개, 이모지 10개, 한글 9자와 이모지 하나. 글자 수는 코드 포인트로 센다(06 읽는 법, porting/README.md 4절 S2k 줄) |
 | E-PET-12 | 펫이 있는데 고르기(화면 밖 길) | 고양이 나비와 강아지 바둑이, 고른 펫 강아지. 고양이를 "콩"으로 `choose` | 펫은 고양이 "콩" 하나, 고른 펫 고양이 | 같음 |
 | E-PET-13 | 고르기 저장 실패 | 늘 실패하는 저장소. 강아지를 "바둑이"로 `choose` | 없음 | 펫 없음, 고른 펫 없음. 창 내용 "반려동물 고르기 저장에 실패해서 바꾸기 전으로 돌렸어요." |
 | T-PET-1 | 데려오기 | 고양이만. 강아지를 " "로 `adopt`, 이어서 강아지를 "x"로 `adopt` | true, false. 펫 2, 고른 펫 강아지, 이름 "바둑이", 새 펫의 값. 두 번째는 알림 없음 | 같음. 두 번째는 저장도 없음 |

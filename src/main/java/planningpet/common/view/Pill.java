@@ -94,7 +94,7 @@ public class Pill extends JToggleButton {
 
     /**
      * 그릴 첫 줄 글자. 알맞은 폭보다 좁아 첫 줄이 들어가지 않으면 글자 끝을 "…"로 줄이고 작은 글은 그대로 둔다(Ui.fit). 프로토타입과
-     * 일부러 다름(칸 밖으로 넘쳐 잘렸다, docs/porting.md 4절 S8e, 05, 06이 정하지 않음, 페르소나 투표 전 잠정).
+     * 일부러 다름(칸 밖으로 넘쳐 잘렸다, docs/porting/README.md 4절 S8e, 05, 06이 정하지 않음, 페르소나 투표 전 잠정).
      */
     String shown() {
         FontMetrics fm = getFontMetrics(getFont());

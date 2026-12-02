@@ -67,7 +67,7 @@ final class CharacterScreen extends JPanel {
     private final PetController pets;
     /**
      * 펫 탭 줄. 고양이, 강아지 차례이고 왼쪽 열 폭을 똑같이 나눈다(나의 방 펫 탭과 같은 꼴). 프로토타입과 일부러 다름: 프로토타입은
-     * FlowLayout(사이 10)이라 작은 창에서 둘째 탭이 둘째 줄로 넘어가 보이지 않았다(05 "펫마다 하나", docs/porting.md 4절 S8e).
+     * FlowLayout(사이 10)이라 작은 창에서 둘째 탭이 둘째 줄로 넘어가 보이지 않았다(05 "펫마다 하나", docs/porting/README.md 4절 S8e).
      * 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
      */
     final JPanel petTabs = new JPanel(new GridLayout(1, 0, 8, 0));
@@ -75,7 +75,7 @@ final class CharacterScreen extends JPanel {
     final JPanel poses = new JPanel(new GridLayout(1, Pose.values().length, 10, 0));
     /**
      * 방 그림의 넘치는 높이에서 위로 자르는 몫(디자인 시스템 6절). 프로토타입과 일부러 다름: 프로토타입 캐릭터 창은 가운데(0.5)를
-     * 기준으로 자른다(docs/porting.md 4절 S8c2).
+     * 기준으로 자른다(docs/porting/README.md 4절 S8c2).
      */
     static final double ROOM_TOP = 0.65;
     /** 아직 적용하지 않은 장신구(D-51). draftKind의 펫 것이다. */
@@ -99,7 +99,7 @@ final class CharacterScreen extends JPanel {
     final JButton rename = new JButton("이름 변경");
     /**
      * 이름 줄. 이름이 "이름 변경" 단추 앞까지 들어가지 않으면 끝을 "…"로 줄이고 툴팁에 전체 이름을 보인다(Ui.fit, 홈 펫 카드와 같은
-     * 꼴). 프로토타입과 일부러 다름: 프로토타입은 줄이지 않아 10자 안의 넓은 이름("WWWWWWWWWW")이 단추와 13 겹쳤다(docs/porting.md
+     * 꼴). 프로토타입과 일부러 다름: 프로토타입은 줄이지 않아 10자 안의 넓은 이름("WWWWWWWWWW")이 단추와 13 겹쳤다(docs/porting/README.md
      * 4절 S8f). 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
      */
     final JPanel nameLine = new JPanel(new BorderLayout()) {
