@@ -2,6 +2,8 @@ package planningpet.pet.model;
 
 import java.time.LocalDate;
 import java.util.function.Supplier;
+import planningpet.schedule.model.Task;
+import planningpet.schedule.model.TaskBook;
 
 /**
  * 펫 말풍선(07). 저장할 데이터가 아니라 AppData 밖에 둔다(06 읽는 법). 홈과 일정관리 view가 line을, 나의 방 view가 roomLine을
@@ -18,6 +20,15 @@ public final class Bubble {
     /** 나의 방 말풍선에 한 번 보일 말. 없으면 null이고 방은 하트를 그린다(D-56). */
     private String roomLine;
     private LocalDate countedDay;
+    /** 이 말이 넣었다고 한 일. 그 일이 없어지거나 바뀌면 말을 바꾼다(06 16번 다시 세기 3, D-136). 없으면 null이다. */
+    private Added added;
+
+    /** 넣었다고 말할 때의 제목과 날짜. 기간 할 일의 날짜는 첫날과 마감이고, 그 밖은 to가 null이다. 시각은 보지 않는다. */
+    private record Added(String id, String title, LocalDate from, LocalDate to) {
+        static Added of(Task t) {
+            return new Added(t.getId(), t.getTitle(), t.period() ? t.getStartDay() : t.getDate(), t.getDueDate());
+        }
+    }
 
     /** 새 말. 수를 세는 날을 지운다. */
     public void say(String line) {
@@ -25,11 +36,13 @@ public final class Bubble {
         newLines++;
         recountDay = null;
         recount = null;
+        added = null;
     }
 
     /** 다시 쓴 말. 새 말이 아니다(D-106). */
     public void retell(String line) {
         this.line = line;
+        added = null;
     }
 
     /** 지금 말이 day의 수를 세고, 그날 목록이 바뀌면 recount로 다시 만든다. */
@@ -41,6 +54,17 @@ public final class Bubble {
     /** 브리핑 없이 뒤늦게 센 날(D-134). 걱정 얼굴은 브리핑 뒤만이라 PetMood가 본다. */
     public void setCountedDay(LocalDate day) { countedDay = day; }
     public LocalDate getCountedDay() { return countedDay; }
+
+    /** 지금 말이 task를 넣었다고 한다. */
+    public void tellsAdded(Task task) {
+        added = Added.of(task);
+    }
+
+    /** 지금 말이 넣었다고 한 일이 book에 없거나 제목이나 날짜가 바뀌었는가. */
+    public boolean addedGone(TaskBook book) {
+        Task task = added == null ? null : book.find(added.id);
+        return added != null && (task == null || !added.equals(Added.of(task)));
+    }
 
     public void setRoomLine(String line) { roomLine = line; }
 
@@ -64,5 +88,6 @@ public final class Bubble {
         recount = from.recount;
         roomLine = from.roomLine;
         countedDay = from.countedDay;
+        added = from.added;
     }
 }
