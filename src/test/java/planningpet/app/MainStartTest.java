@@ -128,6 +128,8 @@ class MainStartTest {
     /** 이 검사가 화면의 오류를 일부러 내는지. */
     private boolean broken;
     private final Main.Shell shell = new Main.Shell() {
+        public void unchecked(IOException e, Path f) { calls.add("확인 못함 창 " + e.getMessage() + " " + f.getFileName()); }
+
         public void unreadable(Reason r, Path f) { calls.add("못 읽음 창 " + r + " " + f); }
 
         public void pick(PickDialog p, Runnable c) {
@@ -321,6 +323,21 @@ class MainStartTest {
         tray.menu().get("열기").run();
         assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "타이머", "앞으로", "저장"), calls);
         assertEquals(6, data.getStreak());
+    }
+
+    /** 이미 켜져 있는지 확인하지 못하면 창을 먼저 띄우고 그대로 켠다. --autostart도 같다(D-129). */
+    @Test
+    void eMain38UncheckedTellsThenOpens() {
+        trayOn = true;
+        for (boolean autostart : List.of(false, true)) {
+            calls.clear();
+            Main.start(new IOException("잠김"), store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, autostart);
+            assertEquals(autostart ? List.of("확인 못함 창 잠김 planningpet.lock", "Cmd+Q", "트레이", "메인 창", "타이머")
+                    : List.of("확인 못함 창 잠김 planningpet.lock", "Cmd+Q", "트레이", "메인 창", "앞으로", "저장", "타이머"), calls);
+        }
+        calls.clear();
+        Main.start(null, store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, true);
+        assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "타이머"), calls);
     }
 
     @Test

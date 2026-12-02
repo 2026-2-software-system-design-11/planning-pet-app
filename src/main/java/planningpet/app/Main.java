@@ -4,6 +4,7 @@ import java.awt.Component;
 import java.awt.Desktop;
 import java.awt.Frame;
 import java.awt.Window;
+import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -25,6 +26,7 @@ import planningpet.app.model.LoadResult.Reason;
 import planningpet.app.store.ErrorLog;
 import planningpet.app.store.SqliteDataStore;
 import planningpet.app.view.AppWindow;
+import planningpet.app.view.LockDialog;
 import planningpet.app.view.Tray;
 import planningpet.app.view.UnreadableDialog;
 import planningpet.common.view.AppIcon;
@@ -73,7 +75,8 @@ public final class Main {
             return;
         }
         Swing swing = new Swing();
-        if (!new SingleInstance(folder, () -> SwingUtilities.invokeLater(swing::signalled)).acquire()) {
+        SingleInstance one = new SingleInstance(folder, () -> SwingUtilities.invokeLater(swing::signalled));
+        if (!one.acquire()) {
             System.exit(0); // 06 24번: 실행 중인 앱에 신호를 보냈다.
             return;
         }
@@ -81,11 +84,14 @@ public final class Main {
         Theme.install(); // 부품을 만들기 전에 건다(프로토타입 Main).
         AppIcon.install(PetIcon::draw); // 창 아이콘의 큰 크기, Dock, macOS 알림 그림은 펫 얼굴 그림 파일, 없으면 PetIcon(D-121, D-126)
         Clock clock = Clock.systemDefaultZone();
-        SwingUtilities.invokeLater(() -> start(new SqliteDataStore(folder, clock), folder, clock, swing, autostart));
+        SwingUtilities.invokeLater(() -> start(one.failure(), new SqliteDataStore(folder, clock), folder, clock, swing, autostart));
     }
 
     /** 창을 띄우고 앱을 끝내는 일. 검사가 창 없이 바꿔 끼운다(docs/porting/main.md). */
     interface Shell {
+        /** 이미 켜져 있는지 확인하지 못함 창을 띄우고 확인이나 닫기를 누를 때까지 기다린다. */
+        void unchecked(IOException failure, Path file);
+
         /** 못 읽음 창을 띄우고 확인이나 닫기를 누를 때까지 기다린다. */
         void unreadable(Reason reason, Path file);
 
@@ -149,6 +155,7 @@ public final class Main {
         private JComponent root;
         private Runnable shown = () -> { };
 
+        public void unchecked(IOException failure, Path file) { LockDialog.show(null, failure, file); }
         public void unreadable(Reason reason, Path file) { UnreadableDialog.show(null, reason, file); }
         public void signal(Runnable shown) { this.shown = shown; }
 
@@ -198,6 +205,14 @@ public final class Main {
         public void autoPlace(AutoPlaceDialog autoPlace) { autoPlace.dialog(root).setVisible(true); }
         public void saveFailed(String text) { AppWindow.saveFailed(text); }
         public void exit(int code) { System.exit(code); }
+    }
+
+    /** 02 UC-01 1c. 이미 켜져 있는지 확인하지 못했으면 까닭을 알리는 창을 먼저 띄우고 켠다. --autostart도 같다(D-129). */
+    static void start(IOException failure, DataStore store, Path folder, Clock clock, Shell shell, boolean autostart) {
+        if (failure != null) {
+            shell.unchecked(failure, folder.resolve(SingleInstance.FILE));
+        }
+        start(store, folder, clock, shell, autostart);
     }
 
     /** UC-01. 06 21번 load의 결과로 갈린다. 창은 shell이 띄운다. autostart면 메인 창을 띄우지 않는다(07 실행 모드). */
