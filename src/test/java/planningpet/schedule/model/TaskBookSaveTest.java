@@ -24,10 +24,38 @@ class TaskBookSaveTest {
         return task("과제", d(day)).id("과제");
     }
 
+    /** day부터 22일까지의 기간 할 일. 놓은 날은 placed다. */
+    private static Tasks.Spec period(int day, int placed) {
+        return on(placed).period(d(day), d(22));
+    }
+
     @Test
     void untouchedFieldsFollowLatest() {
         assertEquals("과제 2장 20 10:00 60분", save(on(18), on(18).minutes(60), task("과제 2장", d(20)).id("과제").at("10:00")));
         assertEquals("과제 19 14:00 30분", save(on(18).at("09:00"), on(19).at("14:00"), on(20).at("10:00")));
+    }
+
+    /** S296: 다른 앱이 기간 할 일로 바꾼 일에 시각을 넣는다. S298: 그날이 기간 밖이면 넣지 않는다. */
+    @Test
+    void timeOntoPeriod() {
+        assertEquals("과제 18 16:00 30분 18~22", save(on(18), on(18).at("16:00"), period(18, 18)));
+        assertEquals("과제 20 null 30분 20~22", save(on(18), on(18).at("16:00"), period(20, 20)));
+        assertEquals("과제 21 10:00 30분 20~22", save(on(18), on(18).at("16:00"), period(20, 21).at("10:00")));
+    }
+
+    /** S297: 다른 앱이 시각을 정한 일에 기간을 켠다. 그날이 기간 밖이면 시각을 넣지 않는다. */
+    @Test
+    void periodOntoTime() {
+        assertEquals("과제 18 16:00 30분 18~22", save(on(18), period(18, 18), on(18).at("16:00")));
+        assertEquals("과제 20 null 30분 20~22", save(on(18), period(20, 20), on(18).at("16:00")));
+    }
+
+    /** 기간을 끈 창의 값은 놓은 시각을 빼고, 다른 앱이 놓은 자리는 시각을 건드리지 않은 창의 저장에 남는다. */
+    @Test
+    void placedPeriod() {
+        assertEquals("과제 18 null 30분", save(period(18, 18), on(18), period(18, 19).at("10:00")));
+        assertEquals("과제 18 null 30분 18~22", save(on(18).at("10:00"), on(18), period(18, 19).at("10:00")));
+        assertEquals("과제 19 10:00 60분 18~22", save(period(18, 18), period(18, 18).minutes(60), period(18, 19).at("10:00")));
     }
 
     /** #783: 합친 값을 저장할 수 없으면 창의 값이 모두 들어간다. */
