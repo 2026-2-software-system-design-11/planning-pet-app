@@ -1,6 +1,6 @@
 # 단위 S1d. 창 틀
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S1d다. 07의 `AppWindow`를 `planningpet.app.view`에 둔다. 06에 창 틀의 검사 줄은 없고, 기준은 [05 화면 설계](../05-ui-design.md) "창 구조", D-47, D-58, [디자인 시스템](../design-system.md) 10절, 프로토타입 `app/view/App`과 `app/Main`의 `create`, `appIcon`이다. 창 틀이 쓰는 부품(`Theme`, `Card`, `RoundButtonUI`, `Icons`, `StatCard`, `Backdrop`)은 S1b, S1c가 옮겼다([theme.md](theme.md), [icons.md](icons.md)).
+[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S1d다. 07의 `AppWindow`를 `planningpet.app.view`에 둔다. 06에 창 틀의 검사 줄은 없고, 기준은 [05 화면 설계](../spec/05-ui-design.md) "창 구조", D-47, D-58, [디자인 시스템](../design-system.md) 10절, 프로토타입 `app/view/App`과 `app/Main`의 `create`, `appIcon`이다. 창 틀이 쓰는 부품(`Theme`, `Card`, `RoundButtonUI`, `Icons`, `StatCard`, `Backdrop`)은 S1b, S1c가 옮겼다([theme.md](theme.md), [icons.md](icons.md)).
 
 PR 하나의 크기 한도(1절) 때문에 둘로 나눠 옮긴다. 이 기록(단위 전체의 경계)과 창 틀 바탕(사이드바, 본문 판, 화면 머리 줄의 공통 오른쪽 카드, 알림 받아 다시 그리기, 출석 단추, 창 만들기와 제목 줄 아이콘)은 #392, 화면 넣기와 바꾸기, 화면마다 다른 오른쪽 카드(D-47), 부제 줄이기는 #404다.
 

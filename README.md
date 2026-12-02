@@ -53,7 +53,7 @@ prototype/qa.sh      # 유저플로우를 창 없이 돌려 docs/qa/에 보고�
 
 ### 홈
 
-본 구현(`src/`)에서 홈 화면을 만드는 일을 한곳에서 보는 쪽 안내다. 화면 설계는 [05 메인](docs/05-ui-design.md), 옮기는 기록은 홈 화면과 달력과 펫 카드가 [docs/porting/home.md](docs/porting/home.md), 목록 줄이 [docs/porting/task-rows.md](docs/porting/task-rows.md), 빠른 추가(C4)가 [docs/porting/quick-add.md](docs/porting/quick-add.md)에 있다.
+본 구현(`src/`)에서 홈 화면을 만드는 일을 한곳에서 보는 쪽 안내다. 화면 설계는 [05 메인](docs/spec/05-ui-design.md), 옮기는 기록은 홈 화면과 달력과 펫 카드가 [docs/porting/home.md](docs/porting/home.md), 목록 줄이 [docs/porting/task-rows.md](docs/porting/task-rows.md), 빠른 추가(C4)가 [docs/porting/quick-add.md](docs/porting/quick-add.md)에 있다.
 
 #### 무엇인가
 
@@ -144,7 +144,7 @@ S3 31개의 실제 줄 합은 8,316줄이다(home.md 몫 20개 5,504줄, task-ro
 
 ### 캐릭터 창
 
-본 구현(`src/`)에서 캐릭터 창을 만드는 일을 한곳에서 보는 쪽 안내다. 화면 설계는 [05 캐릭터 창](docs/05-ui-design.md), 옮기는 기록은 [docs/porting/character.md](docs/porting/character.md)에 있다.
+본 구현(`src/`)에서 캐릭터 창을 만드는 일을 한곳에서 보는 쪽 안내다. 화면 설계는 [05 캐릭터 창](docs/spec/05-ui-design.md), 옮기는 기록은 [docs/porting/character.md](docs/porting/character.md)에 있다.
 
 #### 무엇인가
 
@@ -214,7 +214,7 @@ S3 31개의 실제 줄 합은 8,316줄이다(home.md 몫 20개 5,504줄, task-ro
 
 ### 나의 방
 
-본 구현(`src/`)에서 나의 방 화면을 만드는 일을 한곳에서 보는 쪽 안내다. 화면 설계는 [05 나의 방](docs/05-ui-design.md)과 그 아래 "구매 확인 창", "펫 데려오기 창", 옮기는 기록은 [docs/porting/room.md](docs/porting/room.md)에 있다.
+본 구현(`src/`)에서 나의 방 화면을 만드는 일을 한곳에서 보는 쪽 안내다. 화면 설계는 [05 나의 방](docs/spec/05-ui-design.md)과 그 아래 "구매 확인 창", "펫 데려오기 창", 옮기는 기록은 [docs/porting/room.md](docs/porting/room.md)에 있다.
 
 #### 무엇인가
 
@@ -301,7 +301,7 @@ S3 31개의 실제 줄 합은 8,316줄이다(home.md 몫 20개 5,504줄, task-ro
 
 ### 일정관리
 
-본 구현(`src/`)에서 일정관리 화면을 만드는 일을 한곳에서 보는 쪽 안내다. 화면 설계는 [05 일정관리](docs/05-ui-design.md)와 그 아래 "시각 고치기 창", "자동 배치 결과 창", 옮기는 기록은 [docs/porting/schedule.md](docs/porting/schedule.md)에 있다. 자동 배치 결과 창(S6)의 기록은 [docs/porting/auto-place-dialog.md](docs/porting/auto-place-dialog.md)에 있다. 끌어 놓기와 되돌리기(C2)의 기록은 [docs/porting/drag.md](docs/porting/drag.md)에 있다.
+본 구현(`src/`)에서 일정관리 화면을 만드는 일을 한곳에서 보는 쪽 안내다. 화면 설계는 [05 일정관리](docs/spec/05-ui-design.md)와 그 아래 "시각 고치기 창", "자동 배치 결과 창", 옮기는 기록은 [docs/porting/schedule.md](docs/porting/schedule.md)에 있다. 자동 배치 결과 창(S6)의 기록은 [docs/porting/auto-place-dialog.md](docs/porting/auto-place-dialog.md)에 있다. 끌어 놓기와 되돌리기(C2)의 기록은 [docs/porting/drag.md](docs/porting/drag.md)에 있다.
 
 #### 무엇인가
 
@@ -399,7 +399,7 @@ S5 일정관리와 S6 자동 배치 결과 창을 함께 일곱으로 나눴고,
 
 ### 통계
 
-본 구현(`src/`)에서 통계 화면을 만드는 일을 한곳에서 보는 쪽 안내다. 화면 설계는 [05 통계](docs/05-ui-design.md), 옮기는 기록은 [docs/porting/stats-screen.md](docs/porting/stats-screen.md)에 있다. 값을 세는 규칙은 M16([docs/porting/stats.md](docs/porting/stats.md))이 옮겼다.
+본 구현(`src/`)에서 통계 화면을 만드는 일을 한곳에서 보는 쪽 안내다. 화면 설계는 [05 통계](docs/spec/05-ui-design.md), 옮기는 기록은 [docs/porting/stats-screen.md](docs/porting/stats-screen.md)에 있다. 값을 세는 규칙은 M16([docs/porting/stats.md](docs/porting/stats.md))이 옮겼다.
 
 #### 무엇인가
 
