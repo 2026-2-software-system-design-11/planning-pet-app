@@ -8,6 +8,7 @@ import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -373,6 +374,47 @@ class TwoRunsTest {
         assertEquals("보고서 기타 18 16:00 30 ", plans().get(0));
         assertEquals(List.of(), questions(() -> window(a, plan(), plan().at("16:00")), plan().minutes(45), false));
         assertEquals("가 기타 18 16:00 45 ", plans().get(0));
+    }
+
+    /** 물을 자리: 놓인 기간 할 일과 시각 고치기 창의 지운 일, 끝낸 일은 묻지 않고, 나머지는 합친 날과 걸리는 시간으로 묻는다. */
+    @Test
+    void E_TWO_13_whichPlaceAsks() throws IOException {
+        Tasks.Spec period = task("가", d(17)).period(d(17), d(22));
+        Tasks.Spec at = plan().at("16:00");
+        Runnable toPeriod = () -> window(a, plan(), period);
+        Runnable delete = () -> a.tasks.delete(a.task("가"), DeleteScope.ONLY_THIS);
+        Runnable done = () -> a.reward.complete(a.task("가"));
+        List<String> one = List.of("16:00~17:00 '스터디'와 30분 겹쳐요. 그래도 넣을까요?");
+        assertEquals(List.of(), questions(() -> {
+            toPeriod.run();
+            a.tasks.placeAt(a.task("가"), d(18), 960, o -> true, () -> null);
+        }, task("가", d(19)), false));
+        assertEquals(List.of(one, one), List.of(questions(toPeriod, at, false), questions(toPeriod, at, true)));
+        assertEquals(List.of(one, List.of()), List.of(questions(delete, at, false), questions(delete, at, true)));
+        assertEquals(List.of(one, List.of()), List.of(questions(done, at, false), questions(done, at, true)));
+        assertEquals(List.of("16:00~17:00 '스터디'와 60분 겹쳐요. 그래도 넣을까요?"),
+                questions(() -> window(a, plan(), plan().minutes(120)), plan().at("15:00"), true));
+    }
+
+    /** 앞날 밤의 일이 창이 보이는 날의 일이면 날짜를 붙이지 않는다. */
+    @Test
+    void E_TWO_14_nightOfShownDay() throws IOException {
+        List<String> asked = new ArrayList<>();
+        start(0, plan().task(), task("알바", d(18)).kind(Kind.FIXED).at("23:00").minutes(120).task());
+        window(a, plan(), task("가", d(19)));
+        b.tasks.update(b.task("가"), draft(plan(), true), draft(plan().at("00:30"), true), o -> asked.add(o.question()), () -> EditScope.ONLY_THIS);
+        assertEquals(List.of("23:00~01:00(다음 날) '알바'와 30분 겹쳐요. 그래도 넣을까요?"), asked);
+    }
+
+    /** 새로 읽지 못하면 알리지도 바꾸지도 않는다. */
+    @Test
+    void E_TWO_15_refreshUnreadable() throws IOException {
+        start(0, todo("가"));
+        int[] heard = {0};
+        b.data.onChange(() -> heard[0]++);
+        Files.write(folder.resolve(SqliteDataStore.FILE), new byte[4096]);
+        b.app.refresh();
+        assertEquals(List.of(0, 1, List.of()), List.of(heard[0], b.data.getBook().getTasks().size(), errors));
     }
 
     @Test
