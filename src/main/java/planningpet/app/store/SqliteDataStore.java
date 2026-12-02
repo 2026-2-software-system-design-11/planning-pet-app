@@ -12,6 +12,7 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import org.sqlite.SQLiteConfig;
+import org.sqlite.SQLiteConnection;
 import org.sqlite.SQLiteErrorCode;
 import org.sqlite.SQLiteException;
 import planningpet.app.model.AppData;
@@ -28,9 +29,9 @@ public final class SqliteDataStore implements DataStore {
     private final Clock clock;
     /** 낮은 번호 파일을 옮기는 단계(Schema.STEPS). 이 앱의 형식 번호는 단계 수 + 1이다. */
     private final List<Schema.Step> steps;
-    /** 지난 저장(또는 읽기) 때의 값. save는 이것과 달라진 행만 쓴다. */
-    private AppData saved;
-    /** 지난 save가 쓰거나 지운 행 수. 검사가 본다. */
+    /** 다른 실행이 잡은 잠금을 기다리는 시간(D-130). 검사가 줄인다. */
+    int waitMillis = 3000;
+    /** 지난 저장이 쓰거나 지운 행 수. 검사가 본다. */
     private int written;
 
     public SqliteDataStore(Path folder, Clock clock) {
@@ -54,7 +55,9 @@ public final class SqliteDataStore implements DataStore {
         if (!Files.exists(file)) {
             return LoadResult.firstRun();
         }
+        int older;
         try (Connection db = openToRead(file)) {
+            db.setAutoCommit(false); // 읽는 동안 다른 실행이 저장해도 한 때의 값이다(06 21번).
             int version = version(db);
             if (version == 0) {
                 return hasTables(db) ? LoadResult.unreadable(Reason.NOT_DATA_FILE) : LoadResult.firstRun();
@@ -62,60 +65,96 @@ public final class SqliteDataStore implements DataStore {
             if (version > steps.size() + 1) {
                 return LoadResult.unreadable(Reason.NEWER_VERSION);
             }
-            return version < steps.size() + 1 ? upgrade(file, version) : read(db);
+            if (version == steps.size() + 1) {
+                return read(db);
+            }
+            older = version;
         } catch (SQLiteException e) {
             return LoadResult.unreadable(e.getResultCode() == SQLiteErrorCode.SQLITE_NOTADB ? Reason.NOT_DATA_FILE
                     : Reason.READ_ERROR);
         } catch (SQLException | RuntimeException e) {
             return LoadResult.unreadable(Reason.READ_ERROR);
         }
+        // 읽던 연결을 닫은 뒤에 옮긴다. 열려 있으면 그 읽기 잠금이 커밋을 막는다.
+        return upgrade(older);
     }
 
     /**
      * 낮은 번호 파일을 같은 폴더의 planningpet.v{번호}.db로 복사하고(그 이름이 있으면 덮어쓰지 않는다) 트랜잭션 하나로 옮긴 뒤 읽는다.
      * 옮기다 실패하면 sqlite가 되돌려 파일은 옮기기 전 그대로이고 UNREADABLE(UPGRADE_FAILED)이다(07).
      */
-    private LoadResult upgrade(Path file, int version) {
-        try {
-            Path copy = folder.resolve("planningpet.v" + version + ".db");
-            if (!Files.exists(copy)) {
-                Files.copy(file, copy);
-            }
-            try (Connection db = open(file)) {
-                db.setAutoCommit(false);
+    private LoadResult upgrade(int version) {
+        try (Connection db = openToWrite()) {
+            // 잠금을 기다리는 사이 다른 실행이 옮겼으면 읽기만 한다(07).
+            if (version(db) == version) {
+                Path copy = folder.resolve("planningpet.v" + version + ".db");
+                if (!Files.exists(copy)) {
+                    // 잠근 채 자바로 파일을 열면 닫을 때 잠금이 풀리므로(07) sqlite가 읽은 바이트를 쓴다.
+                    Files.write(copy, db.unwrap(SQLiteConnection.class).serialize("main"));
+                }
                 Schema.upgrade(db, version, steps);
                 db.commit();
-                return read(db);
             }
+            return read(db);
         } catch (IOException | SQLException | RuntimeException e) {
             return LoadResult.unreadable(Reason.UPGRADE_FAILED);
         }
     }
 
     private LoadResult read(Connection db) throws SQLException {
-        AppData data = Rows.read(db, clock);
-        saved = data.copy();
-        return LoadResult.loaded(data);
+        return LoadResult.loaded(Rows.read(db, clock));
     }
 
-    /** 지난 저장과 달라진 행만 트랜잭션 하나로 쓴다. 첫 저장은 표를 만드는 일도 같은 트랜잭션이다. */
+    /** 쓰기 잠금을 잡고 최신 값을 data에 넣은 위에 edit를 적용해 달라진 행만 트랜잭션 하나로 쓴다(D-130). */
+    @Override
+    public void change(AppData data, Runnable edit) throws IOException {
+        write(data, true, edit);
+    }
+
+    /** 파일과 다른 행만 트랜잭션 하나로 쓴다. 첫 저장은 표를 만드는 일도 같은 트랜잭션이다. */
     @Override
     public void save(AppData data) throws IOException {
-        try {
-            Files.createDirectories(folder);
-            try (Connection db = open(folder.resolve(FILE))) {
-                db.setAutoCommit(false);
-                if (version(db) == 0) {
-                    Schema.create(db);
-                }
-                int n = Rows.write(db, saved == null ? Map.of() : Rows.of(saved), Rows.of(data));
+        write(data, false, () -> { });
+    }
+
+    /** latest면 파일의 값을 data에 먼저 넣는다. 던지면 data는 edit 전 값이다. 커밋하지 않고 닫으면 sqlite가 되돌린다. */
+    private void write(AppData data, boolean latest, Runnable edit) throws IOException {
+        Files.createDirectories(folder);
+        try (Connection db = openToWrite()) {
+            AppData file = current(db);
+            if (file == null) {
+                Schema.create(db);
+            }
+            AppData before = latest && file != null ? file : data.copy();
+            data.restore(before);
+            boolean committed = false;
+            try {
+                edit.run();
+                int n = Rows.write(db, file == null ? Map.of() : Rows.of(file), Rows.of(data));
                 db.commit();
                 written = n;
+                committed = true;
+            } finally {
+                if (!committed) {
+                    data.restore(before);
+                }
             }
         } catch (SQLException e) {
             throw new IOException(e);
         }
-        saved = data.copy();
+    }
+
+    /** 잠금을 잡은 파일의 값. 파일이 없었거나 표가 없으면(형식 번호 0) null이다. 형식 번호가 이 앱의 것이 아니면 쓰지 않는다(07). */
+    private AppData current(Connection db) throws IOException, SQLException {
+        int version = version(db);
+        if (version != 0 && version != steps.size() + 1) {
+            throw new IOException("켠 동안 파일의 형식 번호가 " + version + "로 바뀌었다");
+        }
+        try {
+            return version == 0 ? null : Rows.read(db, clock);
+        } catch (RuntimeException e) {
+            throw new IOException(e);
+        }
     }
 
     int written() {
@@ -124,6 +163,16 @@ public final class SqliteDataStore implements DataStore {
 
     private static Connection open(Path file) throws SQLException {
         return DriverManager.getConnection("jdbc:sqlite:" + file);
+    }
+
+    /** 첫 문장에서 쓰기 잠금을 잡는 트랜잭션으로 연다(IMMEDIATE). 먼저 읽고 잠금을 올리면 두 실행이 서로 막아 바로 실패한다. */
+    private Connection openToWrite() throws SQLException {
+        SQLiteConfig config = new SQLiteConfig();
+        config.setTransactionMode(SQLiteConfig.TransactionMode.IMMEDIATE);
+        config.setBusyTimeout(waitMillis);
+        Connection db = config.createConnection("jdbc:sqlite:" + folder.resolve(FILE));
+        db.setAutoCommit(false);
+        return db;
     }
 
     /** 읽기 전용으로 연다. 저장 도중 꺼져 저널이 남았으면 sqlite가 되돌리도록 읽고 쓰기로 다시 연다(06 21번). */

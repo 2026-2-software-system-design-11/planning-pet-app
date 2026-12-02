@@ -49,8 +49,9 @@ package planningpet.app.controller {
 package planningpet.app.store {
   class SqliteDataStore {
     - folder : Path
-    - saved : AppData
+    - clock : Clock
     + load() : LoadResult
+    + change(data : AppData, edit : Runnable) : void
     + save(data : AppData) : void
   }
   class Schema {
@@ -99,6 +100,7 @@ package planningpet.app.model {
   }
   interface DataStore <<interface>> {
     + load() : LoadResult
+    + change(data : AppData, edit : Runnable) : void
     + save(data : AppData) : void
   }
   class Visits {

@@ -1,10 +1,13 @@
 package planningpet.app.store;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -18,6 +21,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -220,11 +224,11 @@ class SqliteDataStoreTest {
         AppData second = b.load().data();
         int exp = first.activePet().getExp() + 10;
         Pose pose = Pose.values()[(second.activePet().getPose().ordinal() + 1) % Pose.values().length];
-        first.setPoints(first.getPoints() + 10);
-        first.activePet().setExp(exp);
-        a.save(first);
-        second.activePet().setPose(pose);
-        b.save(second);
+        a.change(first, () -> {
+            first.setPoints(first.getPoints() + 10);
+            first.activePet().setExp(exp);
+        });
+        b.change(second, () -> second.activePet().setPose(pose));
         assertEquals(1, b.written());
         AppData back = reload();
         assertEquals(first.getPoints(), back.getPoints());
@@ -232,17 +236,16 @@ class SqliteDataStoreTest {
         assertEquals(pose, back.activePet().getPose());
     }
 
-    /** 다른 실행이 지운 행을 바꿔 저장하면 그 행을 모든 값으로 다시 넣는다. */
+    /** 다른 실행이 지운 행은 다음 저장에서 되살아나지 않는다(D-130). */
     @Test
     void E_STORE_14_rowDeletedByOtherRun() throws Exception {
         store().save(Filled.data(CLOCK));
         SqliteDataStore b = store();
         AppData data = b.load().data();
-        sql("DELETE FROM pet WHERE kind = 'CAT'");
         sql("DELETE FROM task WHERE id = 'a'");
-        data.pet(PetKind.CAT).setName("다시");
-        data.getBook().clearTime(data.getBook().getTasks().get(0), EditScope.ONLY_THIS);
-        b.save(data);
+        b.change(data, () -> data.pet(PetKind.CAT).setName("다시"));
+        assertEquals(1, b.written());
+        assertEquals(List.of("b"), reload().getBook().getTasks().stream().map(Task::getId).toList());
         assertEquals(Filled.values(data), Filled.values(reload()));
     }
 
@@ -274,11 +277,117 @@ class SqliteDataStoreTest {
         SqliteDataStore b = store();
         AppData first = a.load().data();
         AppData second = b.load().data();
-        first.getBook().update(first.getBook().getTasks().get(0), period(data.today(), null), EditScope.ONLY_THIS);
-        a.save(first);
-        second.getBook().update(second.getBook().getTasks().get(0), period(data.today(), data.today().plusDays(7)), EditScope.ONLY_THIS);
-        b.save(second);
+        a.change(first, () -> first.getBook().update(first.getBook().getTasks().get(0), period(data.today(), null), EditScope.ONLY_THIS));
+        b.change(second, () -> second.getBook().update(second.getBook().getTasks().get(0),
+                period(data.today(), data.today().plusDays(7)), EditScope.ONLY_THIS));
         assertEquals(Filled.values(second.getBook().getTasks().get(0)), Filled.values(reload().getBook().getTasks().get(0)));
+    }
+
+    /** 다른 실행이 저장한 값이 들어온 위에 바꾸고, 잡아 둔 일정과 펫은 그대로 목록의 것이다. */
+    @Test
+    void T_STORE_8_changeOnTopOfOtherRun() throws IOException {
+        store().save(Filled.data(CLOCK));
+        SqliteDataStore b = store();
+        AppData second = b.load().data();
+        Task task = second.getBook().getTasks().get(0);
+        PetState cat = second.pet(PetKind.CAT);
+        SqliteDataStore a = store();
+        AppData first = a.load().data();
+        a.change(first, () -> {
+            first.setPoints(first.getPoints() + 10);
+            first.pet(PetKind.CAT).setExp(130);
+            first.getBook().clearTime(first.getBook().getTasks().get(0), EditScope.ONLY_THIS);
+        });
+        b.change(second, () -> {
+            assertEquals(-10, second.getPoints());
+            second.setPoints(second.getPoints() + 10);
+            add(second, "B", "");
+        });
+        assertEquals(0, second.getPoints());
+        assertEquals(List.of("E사 지원서", "알바", "B"), second.getBook().getTasks().stream().map(Task::getTitle).toList());
+        assertSame(task, second.getBook().getTasks().get(0));
+        assertSame(cat, second.pet(PetKind.CAT));
+        assertFalse(task.timed());
+        assertEquals(130, cat.getExp());
+        assertEquals(Filled.values(second), Filled.values(reload()));
+    }
+
+    /** 쓰기 잠금을 못 잡으면 edit를 부르지 않는다. edit가 예외를 던지면 다른 실행의 값만 남는다. */
+    @Test
+    void T_STORE_9_lockedFile() throws Exception {
+        store().save(Filled.data(CLOCK));
+        SqliteDataStore b = store();
+        b.waitMillis = 50;
+        AppData data = b.load().data();
+        List<Object> before = Filled.values(data);
+        try (Connection held = DriverManager.getConnection("jdbc:sqlite:" + file())) {
+            held.createStatement().execute("BEGIN IMMEDIATE");
+            held.createStatement().execute("UPDATE app SET points = 7");
+            assertThrows(IOException.class, () -> b.change(data, () -> fail("잠금을 못 잡았는데 바꿨다")));
+            assertEquals(before, Filled.values(data));
+            held.createStatement().execute("COMMIT");
+        }
+        assertThrows(IllegalStateException.class, () -> b.change(data, () -> {
+            data.setPoints(50);
+            throw new IllegalStateException("변경 오류");
+        }));
+        assertEquals(7, data.getPoints());
+        b.change(data, () -> data.setPoints(data.getPoints() + 1));
+        assertEquals(8, reload().getPoints());
+    }
+
+    /** 켠 동안 파일이 없어지면 가진 값을 모두 쓰고, 파일의 형식 번호가 달라지면 쓰지 않는다. */
+    @Test
+    void E_STORE_17_fileGoneOrNewer() throws Exception {
+        SqliteDataStore b = store();
+        AppData data = Filled.data(CLOCK);
+        b.save(data);
+        Files.delete(file());
+        b.change(data, () -> data.setPoints(1));
+        assertEquals(Filled.values(data), Filled.values(reload()));
+        sql("PRAGMA user_version = " + (Schema.VERSION + 1));
+        assertThrows(IOException.class, () -> b.change(data, () -> fail("새 형식의 파일을 바꿨다")));
+        assertEquals("1", value("SELECT points FROM app"));
+    }
+
+    /** 다른 실행이 저장하는 동안 읽어도 포인트와 경험치가 저장 하나의 값이다. */
+    @Test
+    void E_STORE_18_loadDuringOtherRunsSaves() throws Exception {
+        store().save(Filled.data(CLOCK));
+        SqliteDataStore a = store();
+        AppData first = a.load().data();
+        a.change(first, () -> equal(first, 1));
+        CompletableFuture<Void> saves = CompletableFuture.runAsync(() -> {
+            for (int i = 2; i <= 300; i++) {
+                int n = i;
+                assertDoesNotThrow(() -> a.change(first, () -> equal(first, n)));
+            }
+        });
+        while (!saves.isDone()) {
+            AppData read = reload();
+            assertEquals(read.getPoints(), read.pet(PetKind.CAT).getExp());
+        }
+        saves.join();
+    }
+
+    private static void equal(AppData data, int n) {
+        data.setPoints(n);
+        data.pet(PetKind.CAT).setExp(n);
+    }
+
+    /** 형식 번호를 본 뒤 잠금을 기다리는 사이 다른 실행이 형식을 올렸으면 다시 올리지 않고 읽는다. */
+    @Test
+    void E_STORE_19_upgradedByOtherRunWhileWaiting() throws Exception {
+        v1File();
+        try (Connection held = DriverManager.getConnection("jdbc:sqlite:" + file())) {
+            held.createStatement().execute("BEGIN IMMEDIATE");
+            CompletableFuture<LoadResult> b = CompletableFuture.supplyAsync(() -> store().load());
+            Thread.sleep(500); // b가 번호를 보고 잠금을 기다릴 동안
+            assertFalse(b.isDone());
+            Schema.upgrade(held, 1, Schema.STEPS);
+            held.createStatement().execute("COMMIT");
+            assertEquals(LoadResult.Status.LOADED, b.get().status());
+        }
     }
 
     /** day부터 due까지 하는 할 일. due가 null이면 그날 할 일이다. */
