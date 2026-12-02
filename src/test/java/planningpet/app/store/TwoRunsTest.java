@@ -788,6 +788,45 @@ class TwoRunsTest {
         }
     }
 
+    /** 다음 주를 보던 창은 다음 주로 다시 계산한다. 이번 주의 일은 새 표에 없다. */
+    @Test
+    void T_TWO_46_nextWeekStays() throws IOException {
+        start(0, task("이번", d(18)).task(), task("가", d(25)).task(), task("나", d(25)).seq(2).task());
+        Placement p = AutoPlacer.place(b.data.getBook(), d(23), b.data.now());
+        assertEquals(List.of("가 25 09:00", "나 25 09:30"), text(p));
+        a.tasks.delete(a.task("가"), DeleteScope.ONLY_THIS);
+        Placement next = b.tasks.applyPlacement(p).next();
+        assertEquals(List.of(List.of("나 25 09:00"), d(23)), List.of(text(next), next.weekStart()));
+    }
+
+    /** 논문은 11-17과 11-18에 자리가 없어 11-19에 놓인다. 다른 앱이 마감을 11-18로 줄이면 저장하지 않고 놓지 못한 일이 된다. */
+    @Test
+    void T_TWO_47_dueBeforePlacedDay() throws IOException {
+        start(0, task("논문", d(17)).period(d(17), d(21)).minutes(600).task(), task("막1", d(17)).kind(Kind.FIXED).at("09:00").minutes(720).task(),
+                task("막2", d(18)).kind(Kind.FIXED).at("09:00").minutes(720).task());
+        Placement p = AutoPlacer.place(b.data.getBook(), d(16), b.data.now());
+        assertEquals(List.of("논문 19 09:00"), text(p));
+        assertTrue(save(a, a.task("논문"), task("논문", d(17)).period(d(17), d(21)).minutes(600),
+                task("논문", d(17)).period(d(17), d(18)).minutes(600), false, EditScope.ONLY_THIS));
+        TaskController.Applied done = b.tasks.applyPlacement(p);
+        assertEquals(List.of(false, List.of(), 1, List.of("막1 09:00", "막2 09:00")),
+                List.of(done.saved(), text(done.next()), done.next().unplaced().size(), timed()));
+    }
+
+    /** 기간의 시작 날짜만 바뀌고 놓을 날은 그대로인 때도 표를 다시 보이고, 다시 적용하면 들어간다. */
+    @Test
+    void T_TWO_48_startDayOnly() throws IOException {
+        Tasks.Spec opened = task("논문", d(14)).period(d(14), d(20));
+        start(0, opened.task());
+        Placement p = AutoPlacer.place(b.data.getBook(), d(16), b.data.now());
+        assertEquals(List.of("논문 16 10:00"), text(p));
+        assertTrue(save(a, a.task("논문"), opened, task("논문", d(15)).period(d(15), d(20)), false, EditScope.ONLY_THIS));
+        TaskController.Applied done = b.tasks.applyPlacement(p);
+        assertEquals(List.of(false, List.of("논문 16 10:00"), List.of()), List.of(done.saved(), text(done.next()), timed()));
+        assertTrue(b.tasks.applyPlacement(done.next()).saved());
+        assertEquals(List.of("논문 10:00"), timed());
+    }
+
     /** 걸리는 시간이 바뀌면 다시 계산하고(T-TWO-34), 제목만 바뀌거나 새 일이 생기면 그대로 넣는다(T-TWO-37, 38). */
     @Test
     void T_TWO_34_37_38_whatCounts() throws IOException {
