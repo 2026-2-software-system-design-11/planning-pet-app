@@ -35,10 +35,12 @@ import planningpet.pet.model.Slot;
 import planningpet.pet.model.WearId;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
+import planningpet.schedule.model.AutoPlacer;
 import planningpet.schedule.model.Category;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Kind;
+import planningpet.schedule.model.Placement;
 import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
@@ -650,6 +652,48 @@ class TwoRunsTest {
             assertEquals(List.of("가 기타 18 null 30 ", "가 기타 19 21:00 30 ", "가 기타 20 " + (mine ? "22:00" : null) + " 30 "), plans());
         }
         assertEquals(List.of("다른 창에서 바꾼 날은 그대로 두고 되돌렸어요", "바꾼 날은 그대로 두고 되돌렸어요"), texts);
+    }
+
+    /** 가 120분, 나 60분, 다 30분이 11-18에 시각 없이 있고 B가 자동 배치 창의 안을 잡는다. */
+    private Placement plan3() throws IOException {
+        start(0, task("가", d(18)).minutes(120).task(), task("나", d(18)).minutes(60).task(), task("다", d(18)).task());
+        return AutoPlacer.place(b.data.getBook(), d(16), b.data.now());
+    }
+
+    /** 안을 "가 18 09:00"처럼. 안이 없으면 null. */
+    private static List<String> text(Placement p) {
+        return p == null ? null : p.placed().stream().map(x -> x.task().getTitle() + " " + x.day().getDayOfMonth() + " " + x.start()).toList();
+    }
+
+    /** 새로 읽은 시각 있는 일의 제목과 시작. */
+    private List<String> timed() throws IOException {
+        return new Run().data.getBook().getTasks().stream().filter(Task::timed).map(t -> t.getTitle() + " " + t.getStartTime()).sorted().toList();
+    }
+
+    @Test
+    void T_TWO_33_staleTable() throws IOException {
+        Placement p = plan3();
+        assertEquals(List.of("가 18 09:00", "나 18 11:00", "다 18 12:00"), text(p));
+        a.tasks.delete(a.task("나"), DeleteScope.ONLY_THIS);
+        assertTrue(a.tasks.add(task("회의", d(18)).kind(Kind.FIXED).at("12:00").minutes(60).draft(), o -> true));
+        TaskController.Applied first = b.tasks.applyPlacement(p);
+        assertEquals(List.of(List.of("가 18 09:00", "다 18 11:00"), List.of("회의 12:00")), List.of(text(first.next()), timed()));
+        assertTrue(b.tasks.applyPlacement(first.next()).saved());
+        assertEquals(List.of("가 09:00", "다 11:00", "회의 12:00"), timed());
+    }
+
+    /** 걸리는 시간이 바뀌면 다시 계산하고(T-TWO-34), 제목만 바뀌거나 새 일이 생기면 그대로 넣는다(T-TWO-37, 38). */
+    @Test
+    void T_TWO_34_37_38_whatCounts() throws IOException {
+        Placement p = plan3();
+        assertTrue(save(a, a.task("나"), task("나", d(18)).minutes(60), task("나", d(18)).minutes(120), false, EditScope.ONLY_THIS));
+        assertEquals(List.of("가 18 09:00", "나 18 11:00", "다 18 13:00"), text(b.tasks.applyPlacement(p).next()));
+        assertEquals(List.of(), timed());
+        p = plan3();
+        assertTrue(save(a, a.task("나"), task("나", d(18)).minutes(60), task("나2", d(18)).minutes(60), false, EditScope.ONLY_THIS));
+        assertTrue(a.tasks.add(task("라", d(18)).draft(), o -> true));
+        assertTrue(b.tasks.applyPlacement(p).saved());
+        assertEquals(List.of("가 09:00", "나2 11:00", "다 12:00"), timed());
     }
 
     @Test
