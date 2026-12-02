@@ -355,6 +355,26 @@ class TwoRunsTest {
                 "11/20(금) 16:00~16:30 '면접'과 30분 겹쳐요. 그래도 넣을까요?"), asked);
     }
 
+    /** "가"(11-18, 시각 없음, 30분)와 11-18 16:00 "스터디"가 있는 두 앱에서 A가 one을 하고 B의 창이 wrote를 저장할 때의 물음. */
+    private List<String> questions(Runnable one, Tasks.Spec wrote, boolean timeOnly) throws IOException {
+        List<String> asked = new ArrayList<>();
+        start(0, plan().task(), task("스터디", d(18)).kind(Kind.FIXED).at("16:00").minutes(60).task());
+        Task held = b.task("가");
+        one.run();
+        b.tasks.update(held, draft(plan(), timeOnly), draft(wrote, timeOnly), o -> asked.add(o.question()), () -> EditScope.ONLY_THIS);
+        return asked;
+    }
+
+    /** 창이 자리를 바꾸지 않았으면 다른 앱이 정한 시각, 날짜, 걸리는 시간으로 묻지 않는다(S355). */
+    @Test
+    void T_TWO_40_noAskForOtherPlace() throws IOException {
+        Tasks.Spec title = task("보고서", d(18));
+        assertEquals(List.of(), questions(() -> window(a, plan(), plan().at("16:00")), title, false));
+        assertEquals("보고서 기타 18 16:00 30 ", plans().get(0));
+        assertEquals(List.of(), questions(() -> window(a, plan(), plan().at("16:00")), plan().minutes(45), false));
+        assertEquals("가 기타 18 16:00 45 ", plans().get(0));
+    }
+
     @Test
     void T_TWO_11_wearOfBoth() throws IOException {
         AppData first = Apps.data(NOW);

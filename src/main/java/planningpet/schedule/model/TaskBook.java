@@ -128,6 +128,10 @@ public final class TaskBook {
             return null;
         }
         LocalDate day = period ? merged.placed() : merged.date();
+        boolean shown = day.equals(draft.date()) && start.equals(draft.startMinute()) && merged.durationMinutes() == draft.durationMinutes();
+        if (!shown && !draft.moves(opened)) {
+            return null; // 다른 앱이 바꾼 자리다(S355).
+        }
         Overlap o = overlapOn(day, start, merged.durationMinutes(), live);
         return o == null || day.equals(draft.date()) ? o
                 : new Overlap(o.other(), o.minutes(), o.other().getDate().equals(draft.date()));
