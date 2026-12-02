@@ -330,12 +330,15 @@ class MainScreenTest {
     }
 
     private static void filter(MainScreen m, String name) {
+        pill(m, name).doClick();
+    }
+
+    private static JToggleButton pill(MainScreen m, String name) {
         ArrayDeque<Component> left = new ArrayDeque<>(List.of(m));
         while (!left.isEmpty()) {
             Component c = left.pop();
             if (c instanceof JToggleButton b && b.getText().startsWith(name)) {
-                b.doClick();
-                return;
+                return b;
             }
             if (c instanceof Container k) {
                 left.addAll(List.of(k.getComponents()));
@@ -369,8 +372,12 @@ class MainScreenTest {
     }
 
     private void period(String title, int day, int due) {
+        period(title, day, due, null);
+    }
+
+    private void period(String title, int day, int due, LocalTime at) {
         LocalDate d = LocalDate.of(2026, 11, day);
-        tasks.add(new Task("id" + tasks.size(), tasks.size() + 1, Kind.TASK, title, d, null, 30, "", false, Category.OTHER, null, null,
+        tasks.add(new Task("id" + tasks.size(), tasks.size() + 1, Kind.TASK, title, d, at, 30, "", false, Category.OTHER, null, null,
                 LocalDate.of(2026, 11, due), d, false, null, 0, 0, null, null));
     }
 
@@ -379,7 +386,7 @@ class MainScreenTest {
     void tList11CheckedRowStaysUnderFilter() {
         base();
         period("마감", 10, 14);
-        period("기간", 10, 20);
+        period("기간", 10, 17);
         MainScreen m = screen();
         data.changed();
         filter(m, "미완료");
@@ -402,7 +409,7 @@ class MainScreenTest {
     void tList11SwitchFilterWhileSettling() {
         base();
         period("마감", 10, 14);
-        period("기간", 10, 20);
+        period("기간", 10, 17);
         MainScreen m = screen();
         data.changed();
         check(m, "토익 공부");
@@ -428,12 +435,85 @@ class MainScreenTest {
     void tList11OtherDayPeriodLeaves() {
         for (String name : List.of("미완료", "마감 임박")) {
             tasks.clear();
-            period("기간", 10, 20);
+            period("기간", 10, 17);
             MainScreen m = screen();
-            m.showDay(LocalDate.of(2026, 11, 18));
+            m.showDay(LocalDate.of(2026, 11, 16));
             filter(m, name);
             check(m, "기간");
             assertFalse(rows(m.rows).contains("기간"), name + " " + rows(m.rows));
+        }
+    }
+
+    private static List<String> filterTexts(MainScreen m) {
+        return List.of("전체", "미완료", "마감 임박").stream().map(n -> pill(m, n).getText()).toList();
+    }
+
+    /** 06 T-LIST-12: "마감 임박"은 마감이 오늘부터 사흘 안인 것이고 시각을 정한 것도 든다(D-133, S312). 다른 날을 골라도 오늘부터다. */
+    @Test
+    void tList12DueSoon() {
+        period("A", 14, 14, LocalTime.of(16, 0));
+        period("B", 10, 16);
+        period("C", 10, 23);
+        period("E", 10, 17);
+        period("F", 10, 18);
+        period("지남", 10, 13);
+        task("D", 11, 14, null, 30, false);
+        MainScreen m = screen();
+        data.changed();
+        assertEquals(List.of("전체 6", "미완료 6", "마감 임박 3"), filterTexts(m));
+        filter(m, "마감 임박");
+        assertEquals("[ ] A / 기간 안에 할 일 / [ ] B / [ ] E", rows(m.rows));
+        m.showDay(LocalDate.of(2026, 11, 16));
+        assertEquals("[ ] B / 기간 안에 할 일 / [ ] E", rows(m.rows));
+        m.showDay(LocalDate.of(2026, 11, 18));
+        assertEquals("마감 임박 0 마감이 가까운 할 일이 없어요", pill(m, "마감 임박").getText() + " " + rows(m.rows));
+        m.showDay(LocalDate.of(2026, 11, 13));
+        assertEquals("[ ] B / [ ] E", rows(m.rows).replace("기간 안에 할 일 / ", ""));
+    }
+
+    /** "마감 임박"을 누르고 마감이 가까운 기간 할 일 둘 가운데 하나를 끝내 내려보낸 홈 화면. */
+    private MainScreen dueOneDone() {
+        period("B", 10, 16);
+        period("E", 10, 17);
+        MainScreen m = screen();
+        data.changed();
+        filter(m, "마감 임박");
+        check(m, "E");
+        m.rows.settle();
+        return m;
+    }
+
+    /** 06 T-LIST-12: "마감 임박"의 수는 끝낸 일을 세지 않는다. */
+    @Test
+    void tList12CountSkipsDone() {
+        assertEquals("마감 임박 1", pill(dueOneDone(), "마감 임박").getText());
+    }
+
+    /** 06 T-LIST-12: "마감 임박"의 목록은 끝낸 일을 보이지 않는다. */
+    @Test
+    void tList12RowsSkipDone() {
+        assertEquals("기간 안에 할 일 / [ ] B", rows(dueOneDone().rows));
+    }
+
+    /** 06 T-LIST-12: 그날 할 일이 있는데 거르기에 맞는 것이 없으면 거르기의 글이고, 원래 없으면 지금 글이다(S310, S325). */
+    @Test
+    void tList12EmptyTexts() {
+        period("C", 10, 23);
+        task("D", 11, 14, null, 30, false);
+        MainScreen m = screen();
+        data.changed();
+        filter(m, "마감 임박");
+        assertEquals("마감이 가까운 할 일이 없어요", rows(m.rows));
+        filter(m, "미완료");
+        check(m, "C");
+        check(m, "D");
+        assertTrue(rows(m.rows).contains("[x] D"), rows(m.rows));
+        m.rows.settle();
+        assertEquals("남은 할 일이 없어요", rows(m.rows));
+        m.showDay(LocalDate.of(2026, 11, 24));
+        for (String name : List.of("전체", "미완료", "마감 임박")) {
+            filter(m, name);
+            assertEquals("아직 일정이 없어요. 작은 계획을 추가해 보세요.", rows(m.rows));
         }
     }
 
