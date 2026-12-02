@@ -330,12 +330,15 @@ class MainScreenTest {
     }
 
     private static void filter(MainScreen m, String name) {
+        pill(m, name).doClick();
+    }
+
+    private static JToggleButton pill(MainScreen m, String name) {
         ArrayDeque<Component> left = new ArrayDeque<>(List.of(m));
         while (!left.isEmpty()) {
             Component c = left.pop();
             if (c instanceof JToggleButton b && b.getText().startsWith(name)) {
-                b.doClick();
-                return;
+                return b;
             }
             if (c instanceof Container k) {
                 left.addAll(List.of(k.getComponents()));
@@ -369,8 +372,12 @@ class MainScreenTest {
     }
 
     private void period(String title, int day, int due) {
+        period(title, day, due, null);
+    }
+
+    private void period(String title, int day, int due, LocalTime at) {
         LocalDate d = LocalDate.of(2026, 11, day);
-        tasks.add(new Task("id" + tasks.size(), tasks.size() + 1, Kind.TASK, title, d, null, 30, "", false, Category.OTHER, null, null,
+        tasks.add(new Task("id" + tasks.size(), tasks.size() + 1, Kind.TASK, title, d, at, 30, "", false, Category.OTHER, null, null,
                 LocalDate.of(2026, 11, due), d, false, null, 0, 0, null, null));
     }
 
@@ -379,7 +386,7 @@ class MainScreenTest {
     void tList11CheckedRowStaysUnderFilter() {
         base();
         period("마감", 10, 14);
-        period("기간", 10, 20);
+        period("기간", 10, 17);
         MainScreen m = screen();
         data.changed();
         filter(m, "미완료");
@@ -402,7 +409,7 @@ class MainScreenTest {
     void tList11SwitchFilterWhileSettling() {
         base();
         period("마감", 10, 14);
-        period("기간", 10, 20);
+        period("기간", 10, 17);
         MainScreen m = screen();
         data.changed();
         check(m, "토익 공부");
@@ -428,9 +435,9 @@ class MainScreenTest {
     void tList11OtherDayPeriodLeaves() {
         for (String name : List.of("미완료", "마감 임박")) {
             tasks.clear();
-            period("기간", 10, 20);
+            period("기간", 10, 17);
             MainScreen m = screen();
-            m.showDay(LocalDate.of(2026, 11, 18));
+            m.showDay(LocalDate.of(2026, 11, 16));
             filter(m, name);
             check(m, "기간");
             assertFalse(rows(m.rows).contains("기간"), name + " " + rows(m.rows));
