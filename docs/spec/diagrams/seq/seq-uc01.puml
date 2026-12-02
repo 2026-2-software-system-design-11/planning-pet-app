@@ -40,7 +40,7 @@ end
 note right of Main : 창과 트레이를 만들어 잇는다
 alt 1b --autostart
   note right of Tray : 창을 띄우지 않고 트레이로 시작
-  note right of Main : 1c 창. 트레이를 달고\n30초 타이머를 켠 뒤 뜬다
+  note right of Main : 1c 창(첫 실행이 아니면).\n트레이를 달고 30초 타이머를 켠 뒤 뜬다
   사용자 -> Tray : 트레이 아이콘을 누르고 "열기" 누르기
   Tray -> AppController : onWindowShown()
 else 기본 흐름
