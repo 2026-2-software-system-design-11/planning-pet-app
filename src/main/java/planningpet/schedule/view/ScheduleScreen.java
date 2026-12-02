@@ -374,8 +374,7 @@ public final class ScheduleScreen extends JPanel {
         untimedHead.setText("시각 없는 할 일 (" + rowsList.size() + ")");
         untimed.show(rowsList);
         LocalDateTime now = LocalDateTime.now(clock);
-        int nm = now.getHour() * 60 + now.getMinute();
-        table.nowMinute = now.getHour() < 4 ? nm + 24 * 60 : nm;
+        table.nowMinute = dayMinute(now);
         int targets = AutoPlacer.place(data.getBook(), start, now).count();
         autoPlace.setEnabled(targets > 0);
         boolean visible = shown.getAsBoolean();
@@ -402,6 +401,21 @@ public final class ScheduleScreen extends JPanel {
         table.repaint();
         pet.repaint();
         header.revalidate();
+    }
+
+    /** 지금 시각선을 now로 옮긴다. 30초 확인(Tray)이 부르고, 분이 그대로면 다시 그리지 않는다(06 19번). */
+    public void tickNow(LocalDateTime now) {
+        int minute = dayMinute(now);
+        if (minute != table.nowMinute) {
+            table.nowMinute = minute;
+            table.repaint();
+        }
+    }
+
+    /** now의 앱 하루의 분(D-77). */
+    private static int dayMinute(LocalDateTime now) {
+        int minute = now.getHour() * 60 + now.getMinute();
+        return now.getHour() < 4 ? minute + 24 * 60 : minute;
     }
 
     /** 말풍선 아래 펫(프로토타입 PetView): 고른 펫을 저장된 자세와 장신구, 모습 단계 크기(D-50)로 80x60 칸 가운데에 앉힌다. */

@@ -92,6 +92,7 @@ import planningpet.schedule.view.ScheduleScreen;
 import planningpet.schedule.view.TaskDialog;
 import planningpet.schedule.view.TaskRows;
 import planningpet.schedule.view.TimeEditor;
+import planningpet.schedule.view.TimetablePanel;
 import planningpet.settings.view.SettingsScreen;
 import planningpet.stats.model.Rate;
 import planningpet.stats.view.StatsScreen;
@@ -740,6 +741,16 @@ class MainStartTest {
         }
         assertEquals(List.of("11/18 지원서 ~11/20까지 56 true", "11/18 발표 오늘 마감 56 true", "11/19 토익 ~10/20까지 56 true",
                 "11/20 지원서 마감 56 true"), got);
+    }
+
+    /** 30초 확인이 일정관리의 지금 시각선을 옮긴다(docs/porting/tray.md E-MAIN-40). */
+    @Test
+    void eMain40TickMovesNowLine() {
+        Main.start(store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, false);
+        try (Input.Dirty d = Input.dirty()) {
+            tray.onTick.accept(LocalDateTime.of(2026, 11, 16, 13, 37));
+            assertEquals(List.of(parts(root, TimetablePanel.class).get(0)), d.who());
+        }
     }
 
     /** 앱 창 안에서 보이는지(카드 넘기기로 숨긴 화면과 머리 오른쪽 카드는 조상이 보이지 않는다). */

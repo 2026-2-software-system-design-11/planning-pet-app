@@ -18,6 +18,7 @@ import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -92,6 +93,37 @@ class ScheduleScreenTest {
     /** 요일 머리 글. */
     private List<String> header() {
         return Arrays.stream(screen.header.getComponents()).map(c -> ((JLabel) c).getText()).toList();
+    }
+
+    /** day번째 날 칸 가운데에서 빨간 지금 시각선의 세로 자리. */
+    private List<Integer> nowLine(int day) {
+        BufferedImage img = Snap.paint(screen.table);
+        int width = (screen.table.getWidth() - TimetablePanel.GUTTER) / 7;
+        int x = TimetablePanel.GUTTER + day * width + width / 2;
+        return IntStream.range(0, img.getHeight()).filter(y -> img.getRGB(x, y) == Theme.DANGER.getRGB()).boxed().toList();
+    }
+
+    /** 06 T-TT-10: 지금 시각선은 확인할 때마다 지금으로 옮기고 분이 그대로면 다시 그리지 않는다. 처음 보이는 자리는 그대로다(#804). */
+    @Test
+    void tTt10NowLineFollowsNow() {
+        open("2026-11-18T10:07");
+        int top = screen.scroll.getViewport().getViewPosition().y;
+        assertEquals(List.of(607 * 44 / 60), nowLine(2));
+        try (Input.Dirty d = Input.dirty()) {
+            screen.tickNow(LocalDateTime.parse("2026-11-18T10:07:59"));
+            assertEquals(List.of(), d.who());
+            screen.tickNow(LocalDateTime.parse("2026-11-18T13:37"));
+            assertEquals(List.of(screen.table), d.who());
+            screen.tickNow(LocalDateTime.parse("2026-11-18T13:37:30"));
+            assertEquals(List.of(screen.table), d.who());
+        }
+        assertEquals(List.of(817 * 44 / 60), nowLine(2));
+        screen.tickNow(LocalDateTime.parse("2026-11-19T01:30"));
+        assertEquals(List.of(1530 * 44 / 60), nowLine(2));
+        assertEquals(top, screen.scroll.getViewport().getViewPosition().y);
+        screen.move(d(23));
+        screen.tickNow(LocalDateTime.parse("2026-11-18T13:38"));
+        assertEquals(List.of(), IntStream.range(0, 7).boxed().flatMap(i -> nowLine(i).stream()).toList());
     }
 
     @Test
