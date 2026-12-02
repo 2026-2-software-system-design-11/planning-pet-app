@@ -12,6 +12,7 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Insets;
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseEvent;
@@ -129,6 +130,50 @@ class ScheduleScreenTest {
         screen.move(d(23));
         screen.tickNow(LocalDateTime.parse("2026-11-18T13:38"));
         assertEquals(List.of(), IntStream.range(0, 7).boxed().flatMap(i -> nowLine(i).stream()).toList());
+    }
+
+    /** T-DAYW-6: 보던 이번 주는 날이 바뀌면 새 이번 주이고 맨 위가 지금 한 시간 앞이다. 주가 그대로인 날 바뀜은 자리를 옮기지 않는다(D-132). */
+    @Test
+    void tDayw6ShownWeekFollows() {
+        for (DayOfWeek first : List.of(DayOfWeek.MONDAY, DayOfWeek.SUNDAY)) {
+            for (boolean closed : new boolean[] {false, true}) {
+                Apps.Moving clock = new Apps.Moving("2026-11-20T21:00");
+                open(clock);
+                data.setWeekStart(first);
+                app.onWindowShown();
+                screen.scroll.getViewport().setViewPosition(new Point(0, 100));
+                if (closed) {
+                    screen.windowClosed();
+                }
+                clock.now = LocalDateTime.parse("2026-11-21T04:00:10");
+                data.changed();
+                assertEquals(100, screen.scroll.getViewport().getViewPosition().y);
+                screen.table.note.open("놓음", () -> { }, 10, 10, 200, new Rectangle(10, 10, 50, 40));
+                clock.now = LocalDateTime.parse("2026-11-23T04:00:10");
+                data.changed();
+                assertEquals(first == DayOfWeek.MONDAY ? d(23) : d(22), screen.weekStart());
+                assertEquals(3 * TimetablePanel.HOUR, screen.scroll.getViewport().getViewPosition().y);
+                assertFalse(screen.table.note.isVisible());
+            }
+        }
+    }
+
+    /** T-DAYW-7: 다른 주로 옮겨 두고 닫으면 같은 날 열 때는 그 주, 날이 바뀐 뒤 열 때는 이번 주다. 닫지 않았으면 그대로다(D-132). */
+    @Test
+    void tDayw7OtherWeekAfterClose() {
+        Apps.Moving clock = new Apps.Moving("2026-11-18T10:00");
+        open(clock);
+        screen.move(d(30));
+        screen.windowClosed();
+        app.onWindowShown();
+        assertEquals(d(30), screen.weekStart());
+        clock.now = LocalDateTime.parse("2026-11-19T10:00");
+        data.changed();
+        assertEquals(d(30), screen.weekStart());
+        screen.windowClosed();
+        clock.now = LocalDateTime.parse("2026-11-20T10:00");
+        app.onWindowShown();
+        assertEquals(d(16), screen.weekStart());
     }
 
     @Test
