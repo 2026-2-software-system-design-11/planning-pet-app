@@ -13,6 +13,7 @@ import java.sql.DriverManager;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -23,6 +24,8 @@ import planningpet.app.model.Apps;
 import planningpet.pet.controller.PetController;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
+import planningpet.pet.model.Slot;
+import planningpet.pet.model.WearId;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.Category;
@@ -285,6 +288,32 @@ class TwoRunsTest {
         assertEquals(List.of("나비", "초코"), saved.getPets().stream().map(PetState::getName).toList());
         assertEquals(10, saved.pet(PetKind.DOG).getExp());
         assertEquals(PetKind.CAT, saved.getActiveKind());
+    }
+
+    @Test
+    void T_TWO_11_wearOfBoth() throws IOException {
+        AppData first = Apps.data(NOW);
+        first.pet(PetKind.CAT).setExp(1600);
+        start(first);
+        Map<Slot, WearId> worn = Map.of(Slot.NECK, WearId.BASIC_NECKLACE);
+        a.pets.applyWear(PetKind.CAT, worn, Map.of(Slot.NECK, WearId.BASIC_NECKLACE, Slot.HAT, WearId.CROWN));
+        b.pets.applyWear(PetKind.CAT, worn, Map.of(Slot.NECK, WearId.BASIC_NECKLACE, Slot.ACCESSORY, WearId.GLASSES));
+        assertEquals(Map.of(Slot.NECK, WearId.BASIC_NECKLACE, Slot.ACCESSORY, WearId.GLASSES, Slot.HAT, WearId.CROWN),
+                new Run().data.pet(PetKind.CAT).getWear());
+    }
+
+    /** A가 체크를 취소해 레벨이 3에서 2로 내려가면 B가 입혀 보던 리본 목걸이는 들어가지 않는다(S306). */
+    @Test
+    void T_TWO_24_lockedWearKeepsSaved() throws IOException {
+        AppData first = Apps.data(NOW, todo("가"));
+        first.pet(PetKind.CAT).setExp(120);
+        start(first);
+        a.reward.complete(a.task("가"));
+        b = new Run();
+        a.reward.uncomplete(a.task("가"));
+        Map<Slot, WearId> worn = Map.of(Slot.NECK, WearId.BASIC_NECKLACE);
+        b.pets.applyWear(PetKind.CAT, worn, Map.of(Slot.NECK, WearId.RIBBON_NECKLACE));
+        assertEquals(worn, new Run().data.pet(PetKind.CAT).getWear());
     }
 
     @Test
