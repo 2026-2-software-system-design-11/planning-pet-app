@@ -271,6 +271,7 @@ C2f(#641)에서 PR 크기 때문에 뗀 몫이다. `TaskRowDragTest`에 T-EDIT-1
 
 - **`placeAt`은 놓을 수 없는 날을 다시 본다.** 목록 줄은 되돌리기를 붙일지 정하려고 시간표의 `blocked`로 먼저 보지만(C2f), 07 seq-uc05-drag 1f대로 까닭 글은 `placeAt`이 돌려준다. 둘 다 앱의 오늘과 `dropRange`를 쓴다. 차례는 프로토타입 `drop`과 같다(마감이 지난 일, 놓을 수 없는 날, 끝낸 일과 겹침, 범위).
 - **한 날만 보는 겹침은 놓을 날과 시작으로 만든 반복 없는 `TaskDraft`를 `overlap(draft, task)`에 넘긴다.** S5e `TimeEditor.draft()`와 같은 꼴이고, 07 본문 "겹침 결과"가 C2에 맡긴 것이다. 마감을 비워 기간 할 일도 시각으로 잰다. 프로토타입 `overlap(day, start, minutes, t)`와 같은 결과다.
+- **놓을 날, 당긴 시작, 겹침은 묻기 전과 `change` 안에서 최신 값으로 두 번 본다(#785, D-132).** 묻기와 다시 묻기는 `update`와 같은 `change`를 쓴다. 앱이 둘인 줄은 06 22번 T-TWO-12, T-TWO-27부터 T-TWO-30과 [store.md](store.md) E-TWO-12다.
 - **`keep`은 `change` 안에서 `placeAt` 바로 전에 부르고, 이후 반복 모두면 끝내지 않은 뒤 사본만 적는다.** 프로토타입은 끝낸 사본까지 적었으나 `placeAt`이 끝낸 사본을 바꾸지 않아 돌린 결과는 같다. 놓기 전 값은 함수(`unplace`)로 들고, 처음은 아무것도 하지 않는다.
 - **저장에 실패하면 `placeAt`은 null이다.** S4 O1에서 `change`가 거짓을 돌려주므로 글 상자 없이 저장 실패 창만 보인다. 목록 줄은 null이면 돌아가는 상자도 띄우지 않는다(C2f E-DRAG-3).
 - **테스트는 이미 있는 `TaskControllerTest`에 더했다.** 앱을 여는 `open`, 겹침과 범위의 답 `answer`, `scope`를 그대로 쓰려는 것이라 계획의 새 `TaskControllerDropTest`는 두지 않았다.

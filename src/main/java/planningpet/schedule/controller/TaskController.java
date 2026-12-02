@@ -165,24 +165,35 @@ public final class TaskController {
      * 마감이 지난 기간 할 일은 글 없이 null, 놓을 수 없는 날이면 바꾸지 않고 까닭 글이다. 끝낸 일이면 null이고, 겹치면 ask, 반복
      * 사본이면 chooseScope에 이 차례로 묻고 취소면 null이다. 놓으면 놓은 자리 옆 글(당겼으면 당긴 까닭)이고, 저장에 실패해
      * 되돌렸으면 null이라 글 상자 없이 저장 실패 창만 보인다(S4 O1). 펫은 말하지 않는다(프로토타입 drop).
+     * 묻기 전과 변경 안에서 최신 값으로 본다(D-132). 다른 실행이 지운 일이면 null이다.
      */
-    public String placeAt(Task task, LocalDate day, int minute, Predicate<Overlap> ask, Supplier<EditScope> chooseScope) {
+    public String placeAt(Task held, LocalDate day, int minute, Predicate<Overlap> ask, Supplier<EditScope> chooseScope) {
+        app.refresh();
         TaskBook book = data.getBook();
-        Drop at = drop(task, day, minute);
-        if (!at.can() || task.isDone() || at.overlap() != null && !ask.test(at.overlap())) {
-            return at.why();
+        if (book.find(held.getId()) == null) {
+            return null;
         }
-        EditScope scope = task.getSeriesId() == null ? EditScope.ONLY_THIS : chooseScope.get();
-        int start = at.start();
-        if (scope == null || !app.change(PLACE, () -> {
-            book.keep(task, scope);
-            book.placeAt(task, day, start, scope);
+        Drop[] at = {drop(held, day, minute)};
+        Overlap overlap = at[0].overlap();
+        if (!at[0].can() || at[0].task().isDone() || overlap != null && !ask.test(overlap)) {
+            return at[0].why();
+        }
+        EditScope scope = at[0].task().getSeriesId() == null ? EditScope.ONLY_THIS : chooseScope.get();
+        Task[] placed = new Task[1];
+        if (scope == null || !change(PLACE, overlap, ask, () -> (at[0] = drop(held, day, minute)).overlap(), () -> {
+            Task task = at[0].task();
+            if (at[0].can() && !task.isDone() && book.find(task.getId()) == task) {
+                book.keep(task, scope);
+                book.placeAt(task, day, at[0].start(), scope);
+                placed[0] = task;
+            }
         })) {
             return null;
         }
-        return Math.max(0, minute) / 30 * 30 > start
+        int start = at[0].start();
+        return placed[0] == null ? at[0].why() : Math.max(0, minute) / 30 * 30 > start
                 ? "다음 날 04:00까지 끝나야 해서 " + Task.hhmm(start) + (start >= Task.DAY ? "(다음 날)" : "") + "에 놓았어요"
-                : md(day) + " " + book.timeText(task) + "에 놓았어요";
+                : md(placed[0].getDate()) + " " + book.timeText(placed[0]) + "에 놓았어요";
     }
 
     /** 최신 값의 일(지워졌으면 잡아 둔 일), 놓을 수 있는가와 없는 까닭 글(없으면 null), 놓을 시작, 겹침. */

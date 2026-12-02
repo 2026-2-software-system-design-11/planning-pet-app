@@ -2,6 +2,7 @@ package planningpet.app.store;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.schedule.model.Tasks.d;
@@ -18,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -453,6 +455,58 @@ class TwoRunsTest {
         assertFalse("예시를 지웠어. 수업부터 넣어 볼까?".equals(b.app.getBubble().getLine()));
         assertEquals(0, clearWhile(() -> Examples.samples(a.data).forEach(t -> a.tasks.delete(t, DeleteScope.ONLY_THIS))));
         assertEquals(21, new Run().data.getSampleIds().size());
+    }
+
+    /** B가 held를 day 일 hour시에 끌어 놓는다. 물음은 asked에 적고 answer를 하고 나서 그 결과로 답한다. */
+    private String drop(Task held, int day, int hour, List<String> asked, BooleanSupplier answer, Supplier<EditScope> scope) {
+        return b.tasks.placeAt(held, d(day), hour * 60, o -> asked.add(o.question()) && answer.getAsBoolean(), scope);
+    }
+
+    private String drop(int hour, List<String> asked, BooleanSupplier answer) {
+        return drop(b.task("가"), 18, hour, asked, answer, () -> EditScope.ONLY_THIS);
+    }
+
+    @Test
+    void T_TWO_12_dropPullsByLatest() throws IOException {
+        start(0, plan().task());
+        window(a, plan(), plan().minutes(480));
+        assertEquals("다음 날 04:00까지 끝나야 해서 20:00에 놓았어요", drop(22, new ArrayList<>(), () -> true));
+        assertEquals(List.of("가 기타 18 20:00 480 "), plans());
+    }
+
+    @Test
+    void T_TWO_27_dropKeepsDeletedAndDone() throws IOException {
+        start(0, plan().task());
+        a.tasks.delete(a.task("가"), DeleteScope.ONLY_THIS);
+        assertNull(drop(15, new ArrayList<>(), () -> true));
+        assertEquals(List.of(), plans());
+        start(0, plan().task());
+        a.reward.complete(a.task("가"));
+        assertNull(drop(15, new ArrayList<>(), () -> true));
+        assertEquals(List.of("가 기타 18 null 30  끝"), plans());
+    }
+
+    @Test
+    void T_TWO_28_dropOutOfNewPeriod() throws IOException {
+        start(0, plan().task());
+        window(a, plan(), task("가", d(20)).period(d(20), d(22)));
+        assertEquals("11/20부터 11/22까지 놓을 수 있어요", drop(15, new ArrayList<>(), () -> true));
+        assertEquals(List.of("가 기타 20 null 30 ~22"), plans());
+    }
+
+    /** 60분 "가"를 A가 120분으로 바꾼다. "스터디"는 17:00, 60분이다. */
+    private void longer() throws IOException {
+        start(0, plan().minutes(60).task(), task("스터디", d(18)).kind(Kind.FIXED).at("17:00").minutes(60).task());
+        window(a, plan().minutes(60), plan().minutes(120));
+    }
+
+    @Test
+    void T_TWO_29_dropAsksByLatest() throws IOException {
+        List<String> asked = new ArrayList<>();
+        longer();
+        assertNull(drop(16, asked, () -> false));
+        assertEquals(List.of("17:00~18:00 '스터디'와 60분 겹쳐요. 그래도 넣을까요?"), asked);
+        assertEquals("가 기타 18 null 120 ", plans().get(0));
     }
 
     @Test
