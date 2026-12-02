@@ -42,6 +42,7 @@ import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DeleteScope;
+import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Placement.Gone;
 import planningpet.schedule.model.Task;
@@ -84,12 +85,81 @@ class AutoPlaceDialogTest {
         Task a = task("A", d(18)).minutes(60).task();
         String[] at = {"2026-11-18T10:07"};
         AutoPlaceDialog w = moving(at, a, task("수업", d(18)).kind(Kind.FIXED).at("09:00").minutes(120).task());
+        long[] t = clock(w);
         at[0] = "2026-11-18T13:37";
         w.apply.doClick();
         assertEquals(List.of(List.of(), 0, false, List.of(List.of("A", "11월 18일", "13:40 ~ 14:40", "60분")), "11월 18일 13:40부터 11월 22일" + TAIL),
                 List.of(calls, store.saves, a.timed(), rows(w), w.head.getText()));
+        after(w, t, 1500);
         w.apply.doClick();
         assertEquals(List.of(List.of(List.of(a), "닫음"), 1, "13:40"), List.of(calls, store.saves, a.getStartTime().toString()));
+    }
+
+    /** w의 새 표를 재는 시계(나노초). 새 표가 보이기 전에 바꿔 넣는다. */
+    private static long[] clock(AutoPlaceDialog w) {
+        long[] t = {0};
+        w.nanos = () -> t[0];
+        return t;
+    }
+
+    /** 시계가 millis 흐른 뒤 창의 타이머가 부르는 일을 한다. */
+    private static void after(AutoPlaceDialog w, long[] t, int millis) {
+        t[0] += millis * 1_000_000L;
+        w.listen();
+    }
+
+    /** 13:57에 자소서 초안 120분과 통계 과제 60분의 창을 연다. 적용을 누르기 전에 자소서 초안이 60분으로 바뀐다. */
+    private AutoPlaceDialog changed(long[][] t) {
+        calls.clear();
+        Task essay = task("자소서 초안", d(18)).minutes(120).task();
+        AutoPlaceDialog w = moving(new String[] {"2026-11-18T13:57"}, essay, task("통계 과제", d(18)).seq(2).minutes(60).task());
+        t[0] = clock(w);
+        minutes(essay, 60);
+        w.apply.doClick();
+        return w;
+    }
+
+    private void minutes(Task t, int minutes) {
+        data.getBook().update(t, task(t.getTitle(), t.getDate()).minutes(minutes).draft(), EditScope.ONLY_THIS);
+    }
+
+    /** 06 T-AUTO-28: 새 표가 보인 뒤 1초까지 적용이 흐리고 듣지 않으며 그 뒤에는 새 표대로 넣는다(S387, S391, S392, S394, S396). */
+    @Test
+    void tAuto28HoldsAfterNewTable() {
+        long[][] t = {null};
+        AutoPlaceDialog w = changed(t);
+        List<List<Object>> rows = rows(w);
+        assertEquals(List.of("14:00 ~ 15:00", "15:00 ~ 16:00"), rows.stream().map(r -> r.get(2)).toList());
+        List<Object> seen = new ArrayList<>();
+        for (int wait : new int[] {0, 300, 300, 400}) {
+            after(w, t[0], wait);
+            seen.add(w.apply.isEnabled());
+            w.apply.doClick();
+        }
+        assertEquals(List.of(List.of(false, false, false, false), List.of(), 0, rows), List.of(seen, calls, store.saves, rows(w)));
+        after(w, t[0], 500);
+        assertEquals(List.of(true, false), List.of(w.apply.isEnabled(), w.hold.isRunning()));
+        w.apply.doClick();
+        assertEquals(List.of(1, "닫음"), List.of(store.saves, calls.get(1)));
+        AutoPlaceDialog closing = changed(t);
+        after(closing, t[0], 300);
+        closing.cancel.doClick();
+        closing.hold.stop();
+        assertEquals(List.of("닫음"), calls);
+    }
+
+    /** 06 T-AUTO-29: 또 새 표가 보이면 1초를 다시 센다. 처음 연 창의 적용은 바로 듣는다. */
+    @Test
+    void tAuto29CountsAgain() {
+        long[][] t = {null};
+        AutoPlaceDialog w = changed(t);
+        after(w, t[0], 1500);
+        minutes(data.getBook().getTasks().get(1), 30);
+        w.apply.doClick();
+        after(w, t[0], 900);
+        assertFalse(w.apply.isEnabled());
+        after(w, t[0], 200);
+        assertEquals(List.of(true, 0, true), List.of(w.apply.isEnabled(), store.saves, moving(new String[] {"2026-11-18T13:57"}, task("빨래", d(18)).task()).apply.isEnabled()));
     }
 
     /** 06 T-AUTO-19: 지나지 않은 자리면 바로 들어간다. */
