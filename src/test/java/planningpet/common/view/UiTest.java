@@ -252,6 +252,15 @@ class UiTest {
     }
 
     @Test
+    void eLine6KeepsEmojiWholeWhenCuttingLongWords() {
+        String text = "가" + SMILE + "나다";
+        String wrapped = wrap(text, 20, Color.BLACK);
+        assertEquals(BLACK + "가<br>" + SMILE + "<br>나다" + END, wrapped);
+        assertFalse(wrapped.contains("\uD83D<br>"));
+        assertEquals(BLACK + "가<br>" + SMILE + "<br>나<br>다" + END, wrap(text, -5, Color.BLACK));
+    }
+
+    @Test
     void eLine4KeepsBrackets() {
         assertEquals(BLACK + "끝<br>03:35(다음 날)이<br>맞아요" + END, wrap("끝 03:35(다음 날)이 맞아요", 130, Color.BLACK));
         assertEquals(BLACK + "끝 03:35(다음<br>날)이 맞아요" + END, wrap("끝 03:35(다음 날)이 맞아요", 100, Color.BLACK));
