@@ -7,6 +7,24 @@ public interface DataStore {
     /** 읽은 데이터, 첫 실행(파일 없음), 읽을 수 없음(이유와 함께) 가운데 하나. */
     LoadResult load();
 
-    /** 바뀐 값을 트랜잭션 하나로 쓴다. 쓰지 못하면 IOException이다. */
+    /**
+     * 앱의 저장(06 22번, D-130). 다른 실행이 먼저 저장한 값을 data에 넣고 edit를 적용해 쓴다. 쓰지 못하면 IOException이고, 그때와 edit가
+     * 예외를 던질 때 data는 edit 전 값이다. 기본은 다른 실행이 없는 저장소의 것이다.
+     */
+    default void change(AppData data, Runnable edit) throws IOException {
+        AppData before = data.copy();
+        boolean saved = false;
+        try {
+            edit.run();
+            save(data);
+            saved = true;
+        } finally {
+            if (!saved) {
+                data.restore(before);
+            }
+        }
+    }
+
+    /** 저장소를 data와 같게 만든다. 쓰지 못하면 IOException이다. */
     void save(AppData data) throws IOException;
 }
