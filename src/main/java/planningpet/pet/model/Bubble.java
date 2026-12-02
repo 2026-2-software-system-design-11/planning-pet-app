@@ -17,6 +17,7 @@ public final class Bubble {
     private Supplier<String> recount;
     /** 나의 방 말풍선에 한 번 보일 말. 없으면 null이고 방은 하트를 그린다(D-56). */
     private String roomLine;
+    private LocalDate countedDay;
 
     /** 새 말. 수를 세는 날을 지운다. */
     public void say(String line) {
@@ -36,6 +37,10 @@ public final class Bubble {
         recountDay = day;
         this.recount = recount;
     }
+
+    /** 브리핑 없이 뒤늦게 센 날(D-134). 걱정 얼굴은 브리핑 뒤만이라 PetMood가 본다. */
+    public void setCountedDay(LocalDate day) { countedDay = day; }
+    public LocalDate getCountedDay() { return countedDay; }
 
     public void setRoomLine(String line) { roomLine = line; }
 
@@ -58,5 +63,6 @@ public final class Bubble {
         recountDay = from.recountDay;
         recount = from.recount;
         roomLine = from.roomLine;
+        countedDay = from.countedDay;
     }
 }

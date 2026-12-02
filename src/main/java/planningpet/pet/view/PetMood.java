@@ -110,7 +110,9 @@ public final class PetMood {
         }
         if (!Objects.equals(opened, data.getLastOpenDay())) {
             opened = data.getLastOpenDay();
-            briefAt = motion.now();
+            if (!Objects.equals(opened, bubble.getCountedDay())) { // 다음 저장이 뒤늦게 센 날은 브리핑이 아니다(D-134)
+                briefAt = motion.now();
+            }
         }
         if (bubble.getNewLines() != lines) {
             lines = bubble.getNewLines();
