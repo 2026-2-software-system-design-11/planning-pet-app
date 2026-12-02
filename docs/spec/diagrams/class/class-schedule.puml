@@ -82,9 +82,11 @@ package planningpet.schedule.model {
     + dropStart(minute : int, durationMinutes : int) : int
     + delete(task : Task, scope : DeleteScope) : void
     + dayPlan(date : LocalDate) : DayPlan
+    + dueSoon() : List<Task>
     + untimedOfWeek(weekStart : LocalDate) : List<WeekRow>
     + timeText(task : Task) : String
     + dueText(task : Task) : String
+    + dayText(task : Task) : String
     + periodNote(today : LocalDate) : String
     + rewardHistory() : List<Task>
   }

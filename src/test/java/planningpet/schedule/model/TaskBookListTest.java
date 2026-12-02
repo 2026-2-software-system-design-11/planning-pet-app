@@ -207,6 +207,22 @@ class TaskBookListTest {
                 time(23 * 60, 60), time(Task.DAY + 235, 5)));
     }
 
+    private String dayText(LocalDate from, LocalDate due, LocalDate date, Integer minute) {
+        return new TaskBook(tasks, () -> 0, () -> today).dayText(plan(from, due, date, minute));
+    }
+
+    @Test
+    void E_LIST_13_dayText() {
+        LocalDate due = day(11, 20);
+        LocalDate from = day(11, 17);
+        assertEquals(Arrays.asList("11/19 14:00", "11/19 00:30(다음 날)", null, null, "11/19~11/20", null),
+                Arrays.asList(dayText(from, due, day(11, 19), 840), dayText(from, due, day(11, 19), Task.DAY + 30),
+                        dayText(from, due, today, 840), dayText(from, due, from, 540), dayText(day(11, 19), due, day(11, 19), null),
+                        dayText(from, due, from, null)));
+        today = day(12, 30);
+        assertEquals("12/31~1/2", dayText(day(12, 31), LocalDate.of(2027, 1, 2), day(12, 31), null));
+    }
+
     /** 오늘(today)을 넘긴 periodNote. */
     private String note() {
         return new TaskBook(tasks, () -> 0, () -> today).periodNote(today);

@@ -526,6 +526,25 @@ public final class TaskBook {
         return due == null ? null : "~" + due.getMonthValue() + "/" + due.getDayOfMonth() + "까지";
     }
 
+    /**
+     * 06 6번. 오늘 목록에 없는 기간 할 일의 글. 시각을 정했으면 "11/19 14:00", 아니면 기간 "11/19~11/20"이다. 오늘 목록에 있으면
+     * null(D-140).
+     */
+    public String dayText(Task task) {
+        if (!task.getDate().isAfter(today.get())) {
+            return null;
+        }
+        String from = md(task.getDate());
+        if (!task.timed()) {
+            return from + "~" + md(task.getDueDate());
+        }
+        return from + " " + Task.hhmm(task.startMinute()) + (task.startMinute() >= Task.DAY ? "(다음 날)" : "");
+    }
+
+    private static String md(LocalDate d) {
+        return d.getMonthValue() + "/" + d.getDayOfMonth();
+    }
+
     /** 앱 하루의 분 start부터 end까지의 시각 글(timeText의 꼴). 겹침 물음 글(Overlap)과 끄는 상자 글(C2d)도 쓴다. */
     public static String span(int start, int end) {
         if (start >= Task.DAY) {
