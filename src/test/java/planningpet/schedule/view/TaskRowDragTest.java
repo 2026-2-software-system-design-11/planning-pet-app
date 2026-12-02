@@ -169,6 +169,24 @@ class TaskRowDragTest {
         });
     }
 
+    /** 놓는 사이 다른 앱이 시각을 정해 끝낸 일의 블록으로 굴러가지 않고 손을 놓은 자리 옆에 글 상자가 뜬다(S340). */
+    @Test
+    void eDrag7DoneDay() throws Exception {
+        edt(() -> {
+            open("2026-11-17T10:00", task("과제", d(17)).task());
+            screen.onPlace = (t, day, minute) -> {
+                data.getBook().placeAt(t, d(17), 540, EditScope.ONLY_THIS);
+                new RewardController(data, new AppController(data, new MemoryStore(), e -> { })).complete(t);
+                screen.refresh();
+                return "11/20 14:00~14:30에 놓았어요";
+            };
+            JComponent held = title(0);
+            drag(held, at(19));
+            move(held, MOUSE_RELEASED, at(19));
+            assertEquals(List.of(at(19).y + 12, 572), List.of(screen.table.note.getY(), screen.scroll.getViewport().getViewPosition().y));
+        });
+    }
+
     /** 놓는 사이 다른 앱 때문에 놓을 수 없는 날이 되어 목록이 다시 그려져도 되돌리기 없는 까닭 글이고, 상자는 새 줄 자리로 돌아간다. */
     @Test
     void eDrag6ReturnsToNewRow() throws Exception {

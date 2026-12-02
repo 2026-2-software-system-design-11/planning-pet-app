@@ -15,6 +15,7 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -538,6 +539,34 @@ class TwoRunsTest {
             return true;
         }));
         assertEquals(List.of("스터디 기타 18 17:00 60 "), plans());
+    }
+
+    /** A가 one을 한 뒤 B가 day 일 15시에 놓은 글, 물음, 알림 수. 11-18 15:00에 "스터디"가 있다. */
+    private List<Object> dropAfter(Task first, Runnable one, int day) throws IOException {
+        List<String> asked = new ArrayList<>();
+        int[] heard = {0};
+        start(0, first, task("스터디", d(18)).kind(Kind.FIXED).at("15:00").minutes(60).task());
+        one.run();
+        Task held = b.task("가");
+        b.data.onChange(() -> heard[0]++);
+        String text = drop(held, day, 15, asked, () -> false, () -> EditScope.ONLY_THIS);
+        return Arrays.asList(text, asked, heard[0]);
+    }
+
+    /** 놓기 전에 새로 읽는다: 없어진 겹침, 지운 일과 끝낸 일의 겹침은 묻지 않고, 기간을 끈 일은 놓인다. 지운 일은 지난 날에 놓아도 글이 없다. */
+    @Test
+    void E_TWO_16_dropReadsFirst() throws IOException {
+        Runnable delete = () -> a.tasks.delete(a.task("가"), DeleteScope.ONLY_THIS);
+        Runnable done = () -> a.reward.complete(a.task("가"));
+        assertEquals(Arrays.asList("11/18 15:00~15:30에 놓았어요", List.of(), 2),
+                dropAfter(plan().task(), () -> a.tasks.delete(a.task("스터디"), DeleteScope.ONLY_THIS), 18));
+        assertEquals(Arrays.asList(null, List.of(), 1), dropAfter(plan().task(), delete, 18));
+        assertEquals(Arrays.asList(null, List.of(), 1), dropAfter(plan().task(), done, 18));
+        assertEquals(Arrays.asList(null, List.of(), 1), dropAfter(plan().task(), delete, 15));
+        assertEquals(Arrays.asList("지난 날에는 놓을 수 없어요", List.of(), 1), dropAfter(plan().task(), done, 15));
+        Tasks.Spec period = task("가", d(20)).period(d(20), d(22));
+        assertEquals(Arrays.asList("11/19 15:00~15:30에 놓았어요", List.of(), 2),
+                dropAfter(period.task(), () -> window(a, period, task("가", d(20))), 19));
     }
 
     /** 시각 없는 매일 사본 셋(11-18부터). B가 둘째를 11-19 20:00에 놓아 범위를 묻는 사이 A가 one을 하고 B가 scope를 고른다. */

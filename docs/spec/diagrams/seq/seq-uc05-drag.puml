@@ -19,7 +19,7 @@ else 끌린다
   else 1c 시간표 칸에 놓는다
     TaskRows -> TaskController : placeAt(task, day, minute, ask, chooseScope)
     TaskController -> AppController : refresh()
-    note right of AppController : 다른 앱이 지웠거나 끝냈으면\n글 없이 끝난다(06 22번)
+    note right of AppController : 다른 앱이 지웠으면 글 없이 끝난다.\n끝냈으면 1f의 까닭 글만 띄운다(06 22번)
     alt 1f 지난 날이나 기간 할 일의 기간 밖이다
       note right of TaskRows : 놓지 않고 줄은 목록에 남는다.\n놓은 자리 옆에 까닭 글
     else 놓을 수 있다
