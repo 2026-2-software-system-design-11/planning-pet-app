@@ -652,6 +652,20 @@ class TwoRunsTest {
         assertEquals(List.of(), plans());
     }
 
+    /** 다른 앱이 날짜만 옮긴 일은 옮긴 날에 두고 글이 없다(S258, 글은 정하지 않음). 반복의 모든 날을 다른 앱이 바꾸면 돌린 날이 없어 "되돌렸어요"가 없다. */
+    @Test
+    void E_TWO_18_undoLeavesMovedDayAndAll() throws IOException {
+        assertNull(undoAfter(() -> window(b, plan().at("15:00"), task("가", d(19)).at("15:00"))));
+        assertEquals(List.of("가 기타 19 15:00 30 "), plans());
+        start(0, untimed(18).id("가18").task(), untimed(19).id("가19").task());
+        a.tasks.placeAt(a.task("가18"), d(18), 1200, o -> true, () -> EditScope.THIS_AND_AFTER);
+        for (int day : new int[] {18, 19}) {
+            assertTrue(save(b, b.task("가" + day), task("가", d(day)).at("20:00"), task("가", d(day)).at("21:00"), true, EditScope.ONLY_THIS));
+        }
+        assertNull(a.tasks.undoPlace());
+        assertEquals(List.of("가 기타 18 21:00 30 ", "가 기타 19 21:00 30 "), plans());
+    }
+
     @Test
     void T_TWO_32_undoLeavesOtherDay() throws IOException {
         List<String> texts = new ArrayList<>();
