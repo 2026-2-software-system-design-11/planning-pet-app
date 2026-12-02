@@ -26,9 +26,11 @@ import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.Category;
 import planningpet.schedule.model.DeleteScope;
+import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
+import planningpet.schedule.model.Tasks;
 import planningpet.shop.controller.ShopController;
 import planningpet.shop.model.BuyResult;
 import planningpet.shop.model.ItemId;
@@ -289,5 +291,63 @@ class TwoRunsTest {
         a.reward.attend();
         b.reward.attend();
         assertEquals("20P 0 0 []", saved());
+    }
+
+    /** 창을 함께 연 할 일. 11-18, 시각 없음, 30분. */
+    private static Tasks.Spec plan() {
+        return task("가", d(18));
+    }
+
+    /** opened로 연 창에서 wrote를 써 저장한다. 고른 범위는 scope이고 timeOnly면 시각 고치기 창이다. */
+    private static boolean save(Run r, Task held, Tasks.Spec opened, Tasks.Spec wrote, boolean timeOnly, EditScope scope) {
+        return r.tasks.update(held, draft(opened, timeOnly), draft(wrote, timeOnly), o -> true, () -> scope);
+    }
+
+    private static boolean window(Run r, Tasks.Spec opened, Tasks.Spec wrote) {
+        return save(r, r.task("가"), opened, wrote, false, EditScope.ONLY_THIS);
+    }
+
+    private static boolean editor(Run r, Tasks.Spec opened, Tasks.Spec wrote) {
+        return save(r, r.task("가"), opened, wrote, true, EditScope.ONLY_THIS);
+    }
+
+    private static TaskDraft draft(Tasks.Spec spec, boolean timeOnly) {
+        TaskDraft v = TaskDraft.of(spec.task(), d(16));
+        return !timeOnly ? v : new TaskDraft(v.kind(), v.title(), v.category(), v.date(), null, v.startTime(), v.durationMinutes(),
+                v.memo(), null, null, v.nextDay(), null, null, true, true);
+    }
+
+    /** 새로 읽은 일의 제목, 유형, 날짜, 시작, 걸리는 시간, 메모, 마감, 끝냄. */
+    private List<String> plans() {
+        return new Run().data.getBook().getTasks().stream().map(t -> t.getTitle() + " " + t.getCategory().label() + " "
+                + t.getDate().getDayOfMonth() + " " + t.getStartTime() + " " + t.getDurationMinutes() + " " + t.getMemo()
+                + (t.period() ? "~" + t.getDueDate().getDayOfMonth() : "") + (t.isDone() ? " 끝" : "")).toList();
+    }
+
+    @Test
+    void T_TWO_14_differentFieldsBothStay() throws IOException {
+        start(0, plan().task());
+        window(a, plan(), task("보고서", d(20)).at("10:00"));
+        window(b, plan(), plan().category(Category.STUDY).memo("초안"));
+        assertEquals(List.of("보고서 학업 20 10:00 30 초안"), plans());
+        window(a, task("보고서", d(20)).at("10:00"), task("A", d(20)).at("10:00"));
+        window(b, task("보고서", d(20)).at("10:00"), task("B", d(20)).at("10:00"));
+        assertEquals(List.of("B 학업 20 10:00 30 초안"), plans());
+    }
+
+    @Test
+    void T_TWO_15_dialogAndTimeEditor() throws IOException {
+        start(0, plan().task());
+        window(a, plan(), task("보고서", d(20)).minutes(60));
+        editor(b, plan(), plan().at("10:00"));
+        assertEquals(List.of("보고서 기타 20 10:00 60 "), plans());
+    }
+
+    @Test
+    void T_TWO_16_timeOntoNewPeriod() throws IOException {
+        start(0, plan().task());
+        window(a, plan(), plan().period(d(18), d(22)));
+        editor(b, plan(), plan().at("16:00"));
+        assertEquals(List.of("가 기타 18 16:00 30 ~22"), plans());
     }
 }

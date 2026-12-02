@@ -103,7 +103,7 @@ public final class TaskController {
             return false;
         }
         TaskBook book = data.getBook();
-        return app.change(UPDATE, () -> book.update(draft.timeOnly() ? task : book.revive(task), draft, scope));
+        return app.change(UPDATE, () -> book.save(task, opened, draft, scope));
     }
 
     /**

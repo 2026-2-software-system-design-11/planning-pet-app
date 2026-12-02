@@ -550,7 +550,7 @@ class TimeEditorTest {
     void tEdit43TimeEditorKeepsDoneCopy() {
         Task[] copies = new Task[5];
         for (int n = 16; n <= 20; n++) {
-            Tasks.Spec copy = task("영어 단어", d(n)).seq(n).at("21:00").series("S", Repeat.DAILY);
+            Tasks.Spec copy = task("영어 단어", d(n)).id("영어 단어 " + n).seq(n).at("21:00").series("S", Repeat.DAILY);
             copies[n - 16] = (n == 18 ? copy.done(d(18)) : copy).task();
         }
         app("2026-11-18T10:00", copies);
