@@ -24,7 +24,7 @@ public final class PetMood {
     private final AppData data;
     private final Bubble bubble;
     private final Motion motion;
-    private final Map<PetKind, Integer> levels = new EnumMap<>(PetKind.class);
+    private final Map<PetKind, Level> levels = new EnumMap<>(PetKind.class);
     /** 걱정과 입이 끝나는 때 앱의 창을 모두 한 번 다시 그린다. 따로 건다. */
     final Timer worryEnd = redraw();
     final Timer talkEnd = redraw();
@@ -36,6 +36,9 @@ public final class PetMood {
     private int lines;
     private long lineAt = Long.MIN_VALUE;
     private String line = "";
+    private PetKind staged;
+    private int fromStage;
+    private long stagedAt = Long.MIN_VALUE;
 
     public PetMood(AppData data, Bubble bubble, Motion motion) {
         this.data = data;
@@ -43,8 +46,19 @@ public final class PetMood {
         this.motion = motion;
         opened = data.getLastOpenDay();
         lines = bubble.getNewLines();
-        data.getPets().forEach(p -> levels.put(p.getKind(), Level.of(p.getExp()).getLevel()));
+        data.getPets().forEach(p -> levels.put(p.getKind(), Level.of(p.getExp())));
         data.onChange(this::sync);
+    }
+
+    /** 펫 kind의 단계 반짝임 진행(0에서 1, STAGE_FLASH 동안). 없거나 끝났거나 움직임 줄이기이면 -1이다. */
+    public static double flash(PetKind kind) {
+        double s = current == null || kind != current.staged || current.motion.reduced() ? -1 : current.since(current.stagedAt);
+        return s >= 0 && s * 1000 < Motion.STAGE_FLASH ? s * 1000 / Motion.STAGE_FLASH : -1;
+    }
+
+    /** 반짝이는 동안 그리는 옛 단계. */
+    public static int flashFrom() {
+        return current == null ? 1 : current.fromStage;
     }
 
     /** 앱의 상황으로 건다. null이면 뗀다. */
@@ -72,11 +86,19 @@ public final class PetMood {
     /** 데이터 변경: 레벨이 오른 펫, 그날 처음 열기, 새 말을 적고 표정이 끝나는 때에 창을 다시 그린다. */
     void sync() {
         for (PetState p : data.getPets()) {
-            Integer before = levels.put(p.getKind(), Level.of(p.getExp()).getLevel());
-            if (before != null && Level.of(p.getExp()).getLevel() > before) {
+            Level now = Level.of(p.getExp());
+            Level before = levels.put(p.getKind(), now);
+            if (before != null && now.getLevel() > before.getLevel()) {
                 leveled = p.getKind();
                 leveledLines = bubble.getNewLines();
                 leveledLine = bubble.getLine();
+            }
+            if (before != null && now.getStage() > before.getStage()) { // 단계 반짝임(D-127 (7))
+                staged = p.getKind();
+                fromStage = before.getStage();
+                stagedAt = motion.now();
+            } else if (before != null && now.getStage() < before.getStage() && p.getKind() == staged) { // 체크를 풀면 반짝임도 멈춘다
+                stagedAt = Long.MIN_VALUE;
             }
         }
         if (!Objects.equals(opened, data.getLastOpenDay())) {

@@ -7,6 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import planningpet.app.model.AppData;
@@ -63,6 +66,46 @@ class PetMoodTest {
         assertEquals(PetFace.CURIOUS, m.pick(PetKind.CAT, true));
         assertNull(m.pick(PetKind.CAT, false));
         assertFalse(PetMood.talk());
+    }
+
+    /** T-FACE-9: 단계가 오르면 1초 동안 옛 단계 그림이 커지며 반짝이고 끝에서 새 단계다. 움직임 줄이기이면 없다. */
+    @Test
+    void tFace9StageFlash() {
+        AppData data = Apps.data("2026-11-18T12:00");
+        mood(data);
+        data.pet(PetKind.CAT).setExp(240); // 레벨 4, 단계 2
+        data.changed();
+        now[0] = 500_000_000L;
+        assertEquals(0.5, PetMood.flash(PetKind.CAT), 1e-9);
+        assertEquals(1, PetMood.flashFrom());
+        assertTrue(top(data, 0.5) < top(data, 1.5) - 3, "커진 옛 그림");
+        now[0] = 1_000_000_000L;
+        assertEquals(-1, PetMood.flash(PetKind.CAT));
+        data.pet(PetKind.CAT).setExp(750);
+        data.changed();
+        now[0] = 1_300_000_000L;
+        data.pet(PetKind.CAT).setExp(749); // 반짝이는 중에 단계가 내려가면 바로 멈춘다
+        data.changed();
+        assertEquals(-1, PetMood.flash(PetKind.CAT));
+        PetMood.use(new PetMood(data, bubble, new Motion(() -> now[0], true)));
+        data.pet(PetKind.CAT).setExp(750); // 레벨 7, 단계 3
+        data.changed();
+        assertEquals(-1, PetMood.flash(PetKind.CAT));
+    }
+
+    /** 시계를 sec초로 두고 1단계 높이로 그린 펫의 진한 외곽선 위 끝. 1.5초에는 반짝임이 끝나 새 단계를 1단계 배율로 그린다. */
+    private int top(AppData data, double sec) {
+        now[0] = (long) (sec * 1e9);
+        BufferedImage im = new BufferedImage(300, 300, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = im.createGraphics();
+        PetFlash.draw(g, data.activePet(), 0, 150, 280, 200, s -> s == 1 ? 1 : PetRigArt.sitScale(PetKind.CAT, s, 0.57), null);
+        g.dispose();
+        return IntStream.range(0, 300 * 300).filter(i -> dark(im.getRGB(i % 300, i / 300))).findFirst().orElse(0) / 300;
+    }
+
+    /** 리그 외곽선처럼 진한 칠(빛과 별은 아니다). */
+    private static boolean dark(int argb) {
+        return (argb >>> 24) >= 128 && (argb >> 16 & 255) < 140 && (argb >> 8 & 255) < 100;
     }
 
     /** 움직임 줄이기: 걱정할 일이 없으면 걱정 끝 다시 그리기는 없고, 입 끝 다시 그리기는 말 길이(1.12초) 뒤다. */

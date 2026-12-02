@@ -12,18 +12,23 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import javax.swing.JComponent;
+import javax.swing.Timer;
 import planningpet.app.model.AppData;
 import planningpet.common.view.Breath;
 import planningpet.common.view.Card;
 import planningpet.common.view.Icons;
 import planningpet.common.view.Images;
 import planningpet.common.view.Motion;
+import planningpet.common.view.Press;
 import planningpet.common.view.Theme;
 import planningpet.pet.model.Bubble;
+import planningpet.pet.model.PetFace;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.reward.model.Level;
@@ -82,6 +87,11 @@ public final class RoomView extends JComponent {
     /** 누른 펫과 그 말. 저장할 데이터가 아니라 이 view가 들고 있다가 데이터 변경에 비운다(07 Bubble). */
     private PetKind patted;
     private String patLine;
+    /** 펫마다의 따라보기(D-127 (8)). */
+    final Map<PetKind, PetGaze> gazes = new EnumMap<>(PetKind.class);
+    /** 말풍선에 띄운 말과 그 시각. 말이 바뀌면 말한 펫의 입이 말 길이만큼 움직인다(D-127 (5)). */
+    private String said;
+    private long saidAt;
     /** 펫 숨쉬기(design-system.md 11절). 다시 그리는 곳은 펫마다의 둘레다. */
     final Breath breath = new Breath(this, this::breathArea);
 
@@ -112,8 +122,27 @@ public final class RoomView extends JComponent {
 
                 @Override
                 public void mouseMoved(MouseEvent e) {
-                    setCursor(Cursor.getPredefinedCursor(petAt(e.getX(), e.getY()) != null ? Cursor.HAND_CURSOR
-                            : Cursor.DEFAULT_CURSOR));
+                    PetKind hit = petAt(e.getX(), e.getY());
+                    setCursor(Cursor.getPredefinedCursor(hit != null ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+                    Rectangle f = frame();
+                    int n = data.getPets().size();
+                    for (int i = 0; i < n; i++) { // 마우스 아래의 펫만 따라본다
+                        PetState p = petOf(i, n);
+                        Rectangle at = spot(i, n, f);
+                        PetGaze gaze = gazes.computeIfAbsent(p.getKind(), k -> new PetGaze());
+                        if (p.getKind() == hit) {
+                            gaze.at(PetRigArt.headAt(hit, Level.of(p.getExp()).getStage(), f.x + at.x, f.y + at.y, at.width),
+                                    e.getPoint(), at.width);
+                            repaint();
+                        } else {
+                            gaze.leave(RoomView.this::repaint);
+                        }
+                    }
+                }
+
+                @Override
+                public void mouseExited(MouseEvent e) {
+                    gazes.values().forEach(g -> g.leave(RoomView.this::repaint));
                 }
             };
             addMouseListener(m);
@@ -232,7 +261,7 @@ public final class RoomView extends JComponent {
             g.setColor(SHADOW);
             g.fillOval(px - size * 3 / 10, ground - size / 22, size * 3 / 5, size / 11);
             CharacterScreen.drawStage(g, p.getKind(), p.getPose(), p.getWear(), Level.of(p.getExp()).getStage(), px, ground,
-                    size, petT(i, n));
+                    size, petT(i, n), p == talker && talking(), gazes.get(p.getKind()));
             int top = ground - CharacterScreen.drawnHeight(p, size) * 9 / 10;
             if (p == active) {
                 Icons.draw(g, Icons.Kind.HEART, px - size * 11 / 20, top + size / 14, size / 6, Theme.HEART);
@@ -243,6 +272,21 @@ public final class RoomView extends JComponent {
                 bubble(g, px + size / 5, top - 4, f);
             }
         }
+    }
+
+    /** 말풍선의 말이 바뀐 뒤 말 길이 동안 입이 talk_o인가. 바뀌면 끝나는 때에 한 번 다시 그린다(움직임 줄이기에도). */
+    boolean talking() {
+        String line = line();
+        if (!Objects.equals(line, said)) {
+            said = line;
+            saidAt = Press.motion().now();
+            if (line != null) {
+                Timer end = new Timer((int) (PetFace.talkSeconds(line) * 1000) + 20, e -> repaint());
+                end.setRepeats(false);
+                end.start();
+            }
+        }
+        return said != null && PetFace.mouthOpen((Press.motion().now() - saidAt) / 1e9, said, Press.motion().reduced());
     }
 
     /** 말풍선에 보일 말. 누른 펫의 말이 먼저이고 없으면 null이라 하트 하나를 그린다. */

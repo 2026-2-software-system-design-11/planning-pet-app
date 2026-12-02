@@ -481,7 +481,15 @@ final class CharacterScreen extends JPanel {
     /** 움직임 시각 t(초)로 숨쉬며 상황 표정으로 그린다(design-system.md 11절, D-127). 방, 펫 패널 초상, 캐릭터 창의 큰 펫이다. */
     static void drawStage(Graphics2D g, PetKind kind, Pose pose, Map<Slot, WearId> wear, int stage, int x, int ground,
             int size, double t) {
-        PetRigArt.drawAt(g, kind, stage, pose, wear.values(), t, 99, x, ground, size, PetMood.face(kind, false), false);
+        drawStage(g, kind, pose, wear, stage, x, ground, size, t, false, null);
+    }
+
+    /** 입 talk(talk_o)과 따라보기 gaze(null은 안 봄)도 얹는다. 나의 방의 펫이다(D-127). */
+    static void drawStage(Graphics2D g, PetKind kind, Pose pose, Map<Slot, WearId> wear, int stage, int x, int ground,
+            int size, double t, boolean talk, PetGaze gaze) {
+        boolean look = gaze != null && gaze.on();
+        PetRigArt.drawAt(g, kind, stage, pose, wear.values(), t, 99, x, ground, size, PetMood.face(kind, look), talk,
+                look ? gaze.x() : 0, look ? gaze.y() : 0);
     }
 
     /** 큰 펫 그림의 실제 높이(바닥에서 머리 끝까지). 하트와 강조선 자리를 잰다. */

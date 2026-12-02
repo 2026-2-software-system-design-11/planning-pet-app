@@ -9,6 +9,9 @@ import java.awt.Dimension;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
+import java.awt.Shape;
+import java.awt.event.MouseEvent;
+import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.time.Clock;
@@ -24,12 +27,14 @@ import org.junit.jupiter.api.Test;
 import planningpet.app.model.AppData;
 import planningpet.common.view.Input;
 import planningpet.common.view.Motion;
+import planningpet.common.view.PressClock;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.pet.model.Bubble;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.Pose;
 import planningpet.pet.model.PetState;
+import planningpet.pet.view.PetMood;
 import planningpet.schedule.model.Category;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Task;
@@ -363,5 +368,57 @@ class PetCardTest {
         assertEquals(List.of("오늘 끝낸 일 1 / 2", 0.5, 2), List.of(c.doneText(), c.doneBar.ratio(), c.doneBar.segments()));
         assertCovered("today-change", c, 360, 240);
         assertEquals(new Rectangle(143, 89, 202, lineH + 10), c.bubbleBox);
+    }
+
+    /** T-FACE-12: 홈 펫 카드는 펫 그림 위에서만 마우스 쪽을 따라보고, 나가면 300ms에 제자리다. */
+    @Test
+    void tFace12CardGaze() {
+        try (PressClock clock = new PressClock()) {
+            AppData data = data(PetKind.CAT, 0);
+            PetCard c = card(data, new Bubble());
+            Snap.layOut(c, 330, 168);
+            Rectangle box = PetCardArt.petBox(data.activePet(), PetCardArt.avatarRect(new Rectangle(1, 1, 328, 164)));
+            Input.mouse(c, MouseEvent.MOUSE_MOVED, box.x + box.width - 2, box.y + box.height / 3);
+            assertTrue(c.gaze.on() && c.gaze.x() > 0 && c.gaze.y() < 0);
+            Input.mouse(c, MouseEvent.MOUSE_MOVED, 300, 20);
+            clock.at(300);
+            assertFalse(c.gaze.on());
+        }
+    }
+
+    /** T-FACE-14: 홈 카드의 단계 반짝임 별은 칸 111, 101, 82에서 고양이와 강아지의 1에서 2단계, 2에서 3단계 모두 1초 동안 둥근 칸 밖으로 나가지 않는다. */
+    @Test
+    void tFace14StarsInTile() {
+        for (int h : new int[] {164, 125, 100}) {
+            starsInTile(PetCardArt.avatarRect(new Rectangle(1, 1, 328, h)));
+        }
+    }
+
+    private static void starsInTile(Rectangle tile) {
+        Shape round = new RoundRectangle2D.Double(tile.x, tile.y, tile.width, tile.height, Theme.IMAGE_RADIUS, Theme.IMAGE_RADIUS);
+        for (PetKind kind : PetKind.values()) {
+            for (int exp : new int[] {239, 749}) {
+                try (PressClock clock = new PressClock()) {
+                    AppData data = data(kind, exp);
+                    PetMood.use(new PetMood(data, new Bubble(), clock.motion));
+                    data.activePet().setExp(exp + 1);
+                    data.changed();
+                    for (int ms = 0; ms < Motion.STAGE_FLASH; ms += 50) {
+                        clock.at(ms);
+                        BufferedImage im = new BufferedImage(400, 400, BufferedImage.TYPE_INT_ARGB);
+                        Graphics2D g = im.createGraphics();
+                        PetCardArt.pet(g, data.activePet(), tile, 0, null); // 칸으로 자르지 않고 그린다
+                        g.dispose();
+                        for (int i = 0; i < 400 * 400; i++) {
+                            int x = i % 400, y = i / 400;
+                            boolean spark = im.getRGB(x, y) >>> 24 > 0 && (im.getRGB(x, y) & 0xFFFFFF) == (Theme.SPARK.getRGB() & 0xFFFFFF);
+                            assertTrue(!spark || round.contains(x + 0.5, y + 0.5), kind + " " + exp + " " + ms + "ms " + x + "," + y + " " + tile);
+                        }
+                    }
+                } finally {
+                    PetMood.use(null);
+                }
+            }
+        }
     }
 }

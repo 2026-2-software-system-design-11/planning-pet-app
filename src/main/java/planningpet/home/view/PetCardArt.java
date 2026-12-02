@@ -9,6 +9,7 @@ import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
+import java.awt.geom.Point2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
@@ -18,7 +19,8 @@ import planningpet.common.view.Icons;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.pet.model.PetState;
-import planningpet.pet.view.PetMood;
+import planningpet.pet.view.PetFlash;
+import planningpet.pet.view.PetGaze;
 import planningpet.pet.view.PetRigArt;
 import planningpet.reward.model.Level;
 
@@ -86,18 +88,31 @@ final class PetCardArt {
         return (int) (size * PetRigArt.cardScale(p.getKind(), stage) * PetRigArt.heightRatio(p.getKind(), stage, p.getPose()));
     }
 
+    /** 타일에 그린 펫 그림 상자(발 아래부터 그린 높이까지, 폭은 상자의 5분의 4). 마우스가 이 위에 있으면 따라본다. */
+    static Rectangle petBox(PetState p, Rectangle tile) {
+        double box = petSize(tile) * PetRigArt.cardScale(p.getKind(), Level.of(p.getExp()).getStage());
+        int h = drawnHeight(p, petSize(tile));
+        return new Rectangle((int) (tile.x + tile.width / 2 - box * 0.4), ground(tile) - h, (int) (box * 0.8), h);
+    }
+
+    /** 타일에 그린 펫의 머리 회전 중심. */
+    static Point2D head(PetState p, Rectangle tile) {
+        int stage = Level.of(p.getExp()).getStage();
+        return PetRigArt.headAt(p.getKind(), stage, tile.x + tile.width / 2, ground(tile), petSize(tile) * PetRigArt.cardScale(p.getKind(), stage));
+    }
+
     /** 펫 그림 높이를 칸 높이로 나눈 값. */
     static double petFill(PetState p, Rectangle f) {
         return drawnHeight(p, petSize(f)) / (double) Math.max(1, ground(f) - f.y);
     }
 
     /** 아바타 타일 안에 스튜디오 배경과 숨 쉬는 펫을 그린다. */
-    static void avatar(Graphics2D g, PetState p, Rectangle tile, double t) {
+    static void avatar(Graphics2D g, PetState p, Rectangle tile, double t, PetGaze gaze) {
         int r = Theme.IMAGE_RADIUS;
         Graphics2D s = (Graphics2D) g.create();
         s.clip(new RoundRectangle2D.Double(tile.x, tile.y, tile.width, tile.height, r, r));
         scene(s, tile, ground(tile));
-        pet(s, p, tile, t);
+        pet(s, p, tile, t, gaze);
         s.dispose();
         g.setColor(Theme.CARD_EDGE);
         g.setStroke(new BasicStroke(1f));
@@ -106,14 +121,17 @@ final class PetCardArt {
 
     /** 펫: 주어진 타일 가운데에 발을 땅 선에 붙이고 그림자와 펫을 그린다. */
     static void pet(Graphics2D g, PetState p, Rectangle f, double t) {
+        pet(g, p, f, t, null);
+    }
+
+    /** 마우스를 따라보는 펫(D-127 (8)). */
+    static void pet(Graphics2D g, PetState p, Rectangle f, double t, PetGaze gaze) {
         int ground = ground(f);
         int cx = f.x + f.width / 2;
         int size = petSize(f);
         g.setColor(withAlpha(Theme.INK, 22));
         g.fill(new Ellipse2D.Double(cx - size * 0.28, ground - size / 24.0, size * 0.56, size / 12.0));
-        int stage = Level.of(p.getExp()).getStage();
-        PetRigArt.drawAt(g, p.getKind(), stage, p.getPose(), p.getWear().values(), t, 99, cx, ground, size * PetRigArt.cardScale(p.getKind(), stage),
-                PetMood.face(p.getKind(), false), PetMood.talk()); // 상황 표정과 홈 말풍선의 입(D-127)
+        PetFlash.draw(g, p, t, cx, ground, size, stage -> PetRigArt.cardScale(p.getKind(), stage), gaze);
     }
 
     static Color mix(Color a, Color b, double k) {

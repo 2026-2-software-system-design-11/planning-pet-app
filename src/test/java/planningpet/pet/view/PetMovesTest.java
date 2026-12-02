@@ -149,4 +149,16 @@ class PetMovesTest {
         assertEquals("smile_closed", PetMoves.look(rig, Pose.EAT, null, false, 0, true).variants().get("mouth"));
         assertEquals("talk_o", PetMoves.look(rig, Pose.EAT, null, false, 0.35, true).variants().get("mouth"));
     }
+
+    /** T-FACE-10: 따라보기는 지금 얼굴 그대로 눈과 눈동자, 머리만 마우스 쪽으로 조금 옮긴다. */
+    @Test
+    void tFace10Gaze() {
+        PetRig rig = PetRig.of(PetKind.CAT, 1);
+        PetRigPaint.Look look = PetMoves.look(rig, Pose.SIT, PetFace.WORRY, false, 1, -1, 0, true);
+        assertEquals(new PetRig.Move(4, 1, 1, 4, -3), look.moves().get("head_base"));
+        assertEquals(new PetRig.Move(0, 1, 1, 6, -4), look.moves().get("eye_l_sad"));
+        assertEquals(new PetRig.Move(0, 1, 1, 6, -4), look.moves().get("pupil_r"));
+        assertEquals("sad", look.variants().get("eye_l"));
+        assertEquals(PetMoves.look(rig, Pose.SIT, 0, true).moves().get("tail_1"), look.moves().get("tail_1"));
+    }
 }
