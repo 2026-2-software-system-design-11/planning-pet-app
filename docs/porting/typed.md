@@ -1,6 +1,6 @@
 # 단위 C1. 칸에 쳐 넣기
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 C1(칸에 쳐 넣기)다. 07의 `Typed`([class-schedule-rules](../diagrams/class-schedule-rules.puml))를 `planningpet.schedule.model`에 두고, 칸 아래 글과 쳐 넣는 동안 채워 보이기를 맡는 view 부품 `TypedField`를 `planningpet.schedule.view`에 두어 일정 입력 창(`TaskForm`)과 시각 고치기 창(`TimeEditor`)에 잇는다. 07은 `TypedField`를 그리지 않았고 view 클래스라 07 안의 일이다(07 읽는 법 "view 클래스는 이름만"). 기준은 06 32번과 그 검사 줄, 05 일정 입력 창 5번과 6번, 시각 고치기 창 1번과 2번, D-98, D-101, S162, 프로토타입 `schedule/view/Typed`(161줄), `TypedField`(209줄)와 `TaskForm`, `TimeEditor`의 쳐 넣기 줄이다.
+[본 구현으로 옮기기](../porting.md) 1절 표의 단위 C1(칸에 쳐 넣기)다. 07의 `Typed`([class-schedule-rules](../spec/diagrams/class/class-schedule-rules.puml))를 `planningpet.schedule.model`에 두고, 칸 아래 글과 쳐 넣는 동안 채워 보이기를 맡는 view 부품 `TypedField`를 `planningpet.schedule.view`에 두어 일정 입력 창(`TaskForm`)과 시각 고치기 창(`TimeEditor`)에 잇는다. 07은 `TypedField`를 그리지 않았고 view 클래스라 07 안의 일이다(07 읽는 법 "view 클래스는 이름만"). 기준은 06 32번과 그 검사 줄, 05 일정 입력 창 5번과 6번, 시각 고치기 창 1번과 2번, D-98, D-101, S162, 프로토타입 `schedule/view/Typed`(161줄), `TypedField`(209줄)와 `TaskForm`, `TimeEditor`의 쳐 넣기 줄이다.
 
 이 단위는 여러 창에 걸친 편의 기능이라(1절 "편의 기능은 끝이다") 쪽 안내를 두지 않는다. 손대는 두 창에도 쪽 안내가 없다. 프로토타입 몫은 약 425줄이고 테스트까지 짐작하면 약 1,640줄이라 여섯으로 나눴다. 기대는 몫이 없는 것부터 놓았다.
 

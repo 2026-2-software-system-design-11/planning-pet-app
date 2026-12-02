@@ -1,6 +1,6 @@
 # 단위 S3. 할 일 목록 줄 TaskRows
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S3(홈 목록) 가운데 목록 줄 `TaskRows`다. 07의 `TaskRows`([class-schedule-rules](../diagrams/class-schedule-rules.puml))를 `planningpet.schedule.view`에 두고, 홈 할 일 목록이 쓰는 몫(`showPlan`)만 옮긴다. 1절 표는 `TaskRows`를 S5에서 S3로 당겼다(#441). 홈 목록의 다른 S3 몫은 [home.md](home.md)에 있다. 기준은 05 홈 "할 일 목록"과 입력 항목 4, 7, 8, 06 6번, 8번, 9번, 07 [seq-uc07](../diagrams/seq-uc07.puml), [seq-uc08](../diagrams/seq-uc08.puml), 프로토타입 `schedule/view/TaskRows`(650줄)와 그것이 쓰는 `RoundCheck`, `TimePill`이다.
+[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S3(홈 목록) 가운데 목록 줄 `TaskRows`다. 07의 `TaskRows`([class-schedule-rules](../spec/diagrams/class/class-schedule-rules.puml))를 `planningpet.schedule.view`에 두고, 홈 할 일 목록이 쓰는 몫(`showPlan`)만 옮긴다. 1절 표는 `TaskRows`를 S5에서 S3로 당겼다(#441). 홈 목록의 다른 S3 몫은 [home.md](home.md)에 있다. 기준은 05 홈 "할 일 목록"과 입력 항목 4, 7, 8, 06 6번, 8번, 9번, 07 [seq-uc07](../spec/diagrams/seq/seq-uc07.puml), [seq-uc08](../spec/diagrams/seq/seq-uc08.puml), 프로토타입 `schedule/view/TaskRows`(650줄)와 그것이 쓰는 `RoundCheck`, `TimePill`이다.
 
 이 단위가 옮기지 않는 것:
 
@@ -187,7 +187,7 @@
 
 ## S3v. 할 일 한 줄
 
-홈 할 일 목록의 할 일 한 줄(05 홈 "할 일 목록", 입력 항목 4, 8, D-33, D-35, D-59, D-94)을 `TaskRows`의 패키지 안 함수 `row`로 둔다. 기준은 05 홈 "할 일 목록", 07 [seq-uc07](../diagrams/seq-uc07.puml), [seq-uc08](../diagrams/seq-uc08.puml), [seq-uc05](../diagrams/seq-uc05.puml), 프로토타입 `TaskRows`의 `row`, `middle`이다. 06 8번, 9번의 검사 줄은 M9([rewards.md](rewards.md))와 S3a([home.md](home.md))가 확인했고, 이 단위는 체크가 그 controller를 부르는지만 본다.
+홈 할 일 목록의 할 일 한 줄(05 홈 "할 일 목록", 입력 항목 4, 8, D-33, D-35, D-59, D-94)을 `TaskRows`의 패키지 안 함수 `row`로 둔다. 기준은 05 홈 "할 일 목록", 07 [seq-uc07](../spec/diagrams/seq/seq-uc07.puml), [seq-uc08](../spec/diagrams/seq/seq-uc08.puml), [seq-uc05](../spec/diagrams/seq/seq-uc05.puml), 프로토타입 `TaskRows`의 `row`, `middle`이다. 06 8번, 9번의 검사 줄은 M9([rewards.md](rewards.md))와 S3a([home.md](home.md))가 확인했고, 이 단위는 체크가 그 controller를 부르는지만 본다.
 
 이 단위가 옮기지 않는 것:
 
@@ -376,7 +376,7 @@
 
 ## S3y. 오른쪽 버튼 메뉴와 두 번 누르기
 
-줄을 오른쪽 버튼으로 누르면 뜨는 "수정", "삭제" 메뉴와 줄을 빨리 두 번 누르면 수정을 알리는 일(05 홈 "할 일 고치기와 지우기", 입력 항목 8, D-102)을 옮긴다. 메뉴는 프로토타입 이름 그대로 `TaskMenu`를 `planningpet.schedule.view`의 패키지 안 클래스로 두고, S3v의 `row`가 줄과 제목 칸에 마우스 듣는이를 건다. 06에 이 동작의 검사 줄은 없고(T-EDIT-16은 일정관리 목록 S5와 설정 C3이다), 기준은 05, D-102, 07 [seq-uc05](../diagrams/seq-uc05.puml), [seq-uc06](../diagrams/seq-uc06.puml), 프로토타입 `TaskMenu`와 `TaskRows.row`의 `mouse`다.
+줄을 오른쪽 버튼으로 누르면 뜨는 "수정", "삭제" 메뉴와 줄을 빨리 두 번 누르면 수정을 알리는 일(05 홈 "할 일 고치기와 지우기", 입력 항목 8, D-102)을 옮긴다. 메뉴는 프로토타입 이름 그대로 `TaskMenu`를 `planningpet.schedule.view`의 패키지 안 클래스로 두고, S3v의 `row`가 줄과 제목 칸에 마우스 듣는이를 건다. 06에 이 동작의 검사 줄은 없고(T-EDIT-16은 일정관리 목록 S5와 설정 C3이다), 기준은 05, D-102, 07 [seq-uc05](../spec/diagrams/seq/seq-uc05.puml), [seq-uc06](../spec/diagrams/seq/seq-uc06.puml), 프로토타입 `TaskMenu`와 `TaskRows.row`의 `mouse`다.
 
 이 단위가 옮기지 않는 것:
 

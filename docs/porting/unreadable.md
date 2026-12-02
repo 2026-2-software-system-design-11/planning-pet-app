@@ -1,6 +1,6 @@
 # 단위 S2l. 데이터 파일을 못 읽음 창
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S2l이다. 데이터 파일을 읽을 수 없을 때 뜨는 창(02 UC-01 2b)의 내용을 `planningpet.app.view.UnreadableDialog`에 둔다. 기준은 [05 그 밖의 창과 알림](../05-ui-design.md)의 "데이터 파일을 못 읽음" 줄과 그 아래 원인 표, 06 21번(T-STORE-3, T-STORE-4), 07 저장 형식과 [seq-uc01](../diagrams/seq-uc01.puml), 이슈 #431이다. 프로토타입은 목 데이터만 읽어 이 창이 없으므로 비교 기준이 없고 05 글과 아래 경계 줄이 기준이다(porting.md 2절 6번).
+[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S2l이다. 데이터 파일을 읽을 수 없을 때 뜨는 창(02 UC-01 2b)의 내용을 `planningpet.app.view.UnreadableDialog`에 둔다. 기준은 [05 그 밖의 창과 알림](../spec/05-ui-design.md)의 "데이터 파일을 못 읽음" 줄과 그 아래 원인 표, 06 21번(T-STORE-3, T-STORE-4), 07 저장 형식과 [seq-uc01](../spec/diagrams/seq/seq-uc01.puml), 이슈 #431이다. 프로토타입은 목 데이터만 읽어 이 창이 없으므로 비교 기준이 없고 05 글과 아래 경계 줄이 기준이다(porting.md 2절 6번).
 
 이 단위가 옮기지 않는 것: `Main`이 `load`를 부르고, `UNREADABLE`이면 이 창을 띄우고, 확인 뒤 앱을 끝내는 일은 S2의 `Main` 잇기(#434, [main.md](main.md))가 한다. 그래서 이 단위가 끝나도 앱을 열어 이 창을 볼 수는 없고, 창 내용을 창 없이 만들어 검사한다.
 

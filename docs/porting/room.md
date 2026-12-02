@@ -1,6 +1,6 @@
 # 단위 S7. 나의 방
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S7(나의 방)이다. 07의 `PetScreen`, `RoomView`, `AdoptDialog`([class-pet](../diagrams/class-pet.puml))와 `ShopPanel`, `ShopController`([class-shop-stats](../diagrams/class-shop-stats.puml)), 디자인 시스템 5절의 부품 `ShopCard`, `Switch`를 옮긴다. 기준은 05 "나의 방"과 그 아래 "구매 확인 창", "펫 데려오기 창", 06 20번, 22번 T-SAVE-2, 16번의 방 몫(`PET_ROOM`, `BOUGHT`, `PETTED`, `ADOPTED`), 30번 T-PET-1의 화면 몫, 07 [seq-uc14](../diagrams/seq-uc14.puml), [seq-uc15](../diagrams/seq-uc15.puml), [seq-uc16](../diagrams/seq-uc16.puml), [seq-uc20](../diagrams/seq-uc20.puml), 디자인 시스템 5절, 6절, 9절, 10절, 프로토타입 `pet/view/PetScreen`(342줄), `RoomView`(246줄), `AdoptDialog`(301줄), `shop/view/ShopPanel`(466줄), `ShopCard`(101줄), `shop/controller/ShopController`(35줄), `common/view/Switch`(79줄)와 그것들이 쓰는 `Icons`의 열한 종, `Images`의 아이템 그림이다. 쪽 안내는 [README.md의 나의 방 절](../../README.md#나의-방)이다.
+[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S7(나의 방)이다. 07의 `PetScreen`, `RoomView`, `AdoptDialog`([class-pet](../spec/diagrams/class/class-pet.puml))와 `ShopPanel`, `ShopController`([class-shop-stats](../spec/diagrams/class/class-shop-stats.puml)), 디자인 시스템 5절의 부품 `ShopCard`, `Switch`를 옮긴다. 기준은 05 "나의 방"과 그 아래 "구매 확인 창", "펫 데려오기 창", 06 20번, 22번 T-SAVE-2, 16번의 방 몫(`PET_ROOM`, `BOUGHT`, `PETTED`, `ADOPTED`), 30번 T-PET-1의 화면 몫, 07 [seq-uc14](../spec/diagrams/seq/seq-uc14.puml), [seq-uc15](../spec/diagrams/seq/seq-uc15.puml), [seq-uc16](../spec/diagrams/seq/seq-uc16.puml), [seq-uc20](../spec/diagrams/seq/seq-uc20.puml), 디자인 시스템 5절, 6절, 9절, 10절, 프로토타입 `pet/view/PetScreen`(342줄), `RoomView`(246줄), `AdoptDialog`(301줄), `shop/view/ShopPanel`(466줄), `ShopCard`(101줄), `shop/controller/ShopController`(35줄), `common/view/Switch`(79줄)와 그것들이 쓰는 `Icons`의 열한 종, `Images`의 아이템 그림이다. 쪽 안내는 [README.md의 나의 방 절](../../README.md#나의-방)이다.
 
 프로토타입 몫은 약 1,640줄이고 테스트까지 짐작하면 약 4,030줄이라 열하나로 나눴고, S7c, S7e, S7f, S7i를 PR 크기 때문에 둘씩 나눠 열다섯이다. 기대는 몫이 없는 것부터 놓았다.
 
@@ -545,7 +545,7 @@ S7f2가 글과 흐림을 정한 미리보기 칸의 단추에 하는 일을 잇�
 
 ## S7i2. "+"와 데려오기 창 잇기, 펫 자리의 시계
 
-S7i의 "+"가 S7h의 펫 데려오기 창을 열고 답을 넘기는 일, 창 펫 자리의 시계(E-ADOPT-7, S7h 2절)를 옮긴다. 기준은 05 "펫 데려오기 창"과 나의 방 입력 항목 2, 06 30번 T-PET-1의 화면 몫, 07 [seq-uc20](../diagrams/seq-uc20.puml), 프로토타입 `PetScreen` 생성자의 "+" 듣는 이와 `AdoptDialog.show`, `Stage`다. 코드는 #589(S7i)가 쓰고 PR 크기 때문에 넘겼다.
+S7i의 "+"가 S7h의 펫 데려오기 창을 열고 답을 넘기는 일, 창 펫 자리의 시계(E-ADOPT-7, S7h 2절)를 옮긴다. 기준은 05 "펫 데려오기 창"과 나의 방 입력 항목 2, 06 30번 T-PET-1의 화면 몫, 07 [seq-uc20](../spec/diagrams/seq/seq-uc20.puml), 프로토타입 `PetScreen` 생성자의 "+" 듣는 이와 `AdoptDialog.show`, `Stage`다. 코드는 #589(S7i)가 쓰고 PR 크기 때문에 넘겼다.
 
 07 안에서 정한 것과 그 까닭:
 
