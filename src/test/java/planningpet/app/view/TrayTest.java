@@ -6,11 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.awt.Component;
 import java.awt.Container;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JPanel;
+import javax.swing.Timer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import planningpet.app.controller.AppController;
@@ -49,14 +51,18 @@ class TrayTest {
 
     /** 지금 11-16 14:50, tasks가 든 앱. 창 틀에 홈과 일정관리를 넣는다. */
     private void open(Task... tasks) {
-        data = Apps.data("2026-11-16T14:50", tasks);
+        open(Apps.clock("2026-11-16T14:50"), tasks);
+    }
+
+    private void open(Clock clock, Task... tasks) {
+        data = Apps.data(clock, tasks);
         app = new AppController(data, new MemoryStore(), e -> { });
         window = new AppWindow(data, app);
         home = new MainScreen(data, app, new HomeController(data, app), new RewardController(data, app));
         window.watch(home::refresh);
         window.addScreen("홈", "", home);
         window.addScreen("일정관리", "", new JPanel());
-        tray = new Tray(app, new DayWatcher(data, app), Apps.clock("2026-11-16T14:50"), window, home, () -> got.add("앞으로"));
+        tray = new Tray(app, new DayWatcher(data, app), clock, window, home, () -> got.add("앞으로"));
         tray.notify = (title, text) -> got.add(title + " " + text);
     }
 
@@ -90,6 +96,24 @@ class TrayTest {
         assertTrue(tray.timer().isRepeats());
         tray.timer().getActionListeners()[0].actionPerformed(null);
         assertEquals(1, heard);
+    }
+
+    /** now로 옮기는 시계. */
+    private LocalDateTime now;
+
+    private Clock moving(String at) {
+        now = LocalDateTime.parse(at);
+        return new Clock() {
+            public ZoneId getZone() { return ZONE; }
+            public Clock withZone(ZoneId zone) { return this; }
+            public Instant instant() { return now.atZone(ZONE).toInstant(); }
+        };
+    }
+
+    /** at에 timer가 한 번 돈다. */
+    private void fire(Timer timer, String at) {
+        now = LocalDateTime.parse(at);
+        timer.getActionListeners()[0].actionPerformed(null);
     }
 
     @Test

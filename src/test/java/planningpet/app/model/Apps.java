@@ -21,7 +21,12 @@ public final class Apps {
 
     /** now에 멈춘 시계, 일정 tasks, 고른 고양이 "나비"가 있는 앱 데이터. */
     public static AppData data(String now, Task... tasks) {
-        AppData data = new AppData(clock(now), List.of(tasks), List.of());
+        return data(clock(now), tasks);
+    }
+
+    /** 시계가 clock인 같은 앱 데이터. */
+    public static AppData data(Clock clock, Task... tasks) {
+        AppData data = new AppData(clock, List.of(tasks), List.of());
         data.addPet(new PetState(PetKind.CAT, "나비"));
         data.setActiveKind(PetKind.CAT);
         return data;
