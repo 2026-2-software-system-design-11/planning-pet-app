@@ -663,9 +663,11 @@ public final class TaskRows extends JPanel implements Scrollable {
                     return;
                 }
                 // 놓을 수 없는 날이면 되돌리기 없는 까닭 글이다(07 placeAt은 글만 돌려준다, docs/porting/drag.md C2f).
-                Runnable u = dropOn.blocked(t, spot.day()) == null ? undo : null;
+                // 놓기가 최신 값을 읽으므로 놓은 뒤에 본다(D-132). 그 일이 놓이지 않았으면(S344) 블록이 없다.
                 String text = place.place(t, spot.day(), spot.minute());
-                dropOn.dropped(text, u, t, p);
+                Task live = data.getBook().find(t.getId());
+                Runnable u = dropOn.blocked(live != null ? live : t, spot.day()) == null ? undo : null;
+                dropOn.dropped(text, u, live != null && live.timed() && !live.isDone() ? live : null, p);
                 // 놓을 수 없는 날에 놓아도 상자가 줄 자리로 돌아간다(까닭 글은 dropped가 띄운다). 물음에서 취소해 글이 없으면 돌아가는
                 // 상자도 없다(열린 선택 O7, 05, 06이 정하지 않음, 페르소나 투표 전 잠정, README.md 일정관리 절).
                 if (text != null && u == null) {

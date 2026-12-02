@@ -262,15 +262,15 @@ public final class TimetablePanel extends JComponent {
     }
 
     /**
-     * D-99: 놓은 결과 글 text를 놓인 블록 t의 날 칸 옆에, 놓지 못했으면(undo가 null) 손을 놓은 시간표 좌표 at 옆에 보인다. text가
+     * D-99: 놓은 결과 글 text를 놓인 블록 t의 날 칸 옆에, 놓지 못했거나(undo가 null) 블록이 없으면(t가 null, S344) 손을 놓은 시간표 좌표 at 옆에 보인다. text가
      * null이면(물음에서 취소) 없다. 결과는 C2b의 놓기가 내고 C2f의 목록 줄이 넘긴다(docs/porting/drag.md C2e).
      */
     void dropped(String text, Runnable undo, Task t, Point at) {
         int day = (getWidth() - GUTTER) / 7;
-        int x = GUTTER + (int) (t.getDate().toEpochDay() - monday.toEpochDay()) * day;
-        if (text != null && undo == null) {
-            note.open(text, null, at.x + 12, at.y + 12, at.x - 12, null);
+        if (text != null && (undo == null || t == null)) {
+            note.open(text, undo, at.x + 12, at.y + 12, at.x - 12, null);
         } else if (text != null) {
+            int x = GUTTER + (int) (t.getDate().toEpochDay() - monday.toEpochDay()) * day;
             int top = t.startMinute() * HOUR / 60;
             // 당겨진 블록의 위 끝이 보이는 칸 위면 시간표를 굴려 블록 위 끝과 글 상자를 함께 보인다.
             Rectangle seen = getVisibleRect();

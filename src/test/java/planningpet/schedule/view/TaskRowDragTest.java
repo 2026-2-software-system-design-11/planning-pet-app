@@ -37,6 +37,7 @@ import planningpet.common.view.PressClock;
 import planningpet.common.view.Snap;
 import planningpet.common.view.ThemeOn;
 import planningpet.reward.controller.RewardController;
+import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Task;
 
@@ -149,6 +150,22 @@ class TaskRowDragTest {
             }
             assertEquals(List.of("P 2026-11-16 848", "P 2026-11-21 848", "P 2026-11-18 848"), got);
             assertEquals(List.of("false 3000", "false 3000", "true 5000"), notes);
+        });
+    }
+
+    /** 놓는 사이 그 일이 끝나 뒤 사본만 놓였으면 손을 놓은 자리 옆에 되돌리기가 있는 글 상자다(06 22번, S344). */
+    @Test
+    void eDrag5LeftOutDay() throws Exception {
+        edt(() -> {
+            open("2026-11-17T10:00", task("과제", d(17)).task());
+            screen.onPlace = (t, day, minute) -> {
+                data.getBook().delete(t, DeleteScope.ONLY_THIS);
+                return "11/20 14:00~14:30에 놓았어요";
+            };
+            drag(title(0), at(19));
+            move(title(0), MOUSE_RELEASED, at(19));
+            assertEquals(List.of(true, true, at(19).y + 12), List.of(screen.table.note.isVisible(), screen.table.note.undo.isVisible(),
+                    screen.table.note.getY()));
         });
     }
 
