@@ -71,6 +71,12 @@ public record TaskDraft(Kind kind, String title, Category category, LocalDate da
         return mine.equals(opened) ? latest : mine;
     }
 
+    /** 날짜만 day인 값. */
+    public TaskDraft on(LocalDate day) {
+        return new TaskDraft(kind, title, category, day, dueDate, startTime, durationMinutes, memo, repeat, repeatEnd, nextDay,
+                placed, today, editing, timeOnly);
+    }
+
     /** 앱 하루의 시작 분(D-77). 시각이 없으면 null. */
     public Integer startMinute() {
         return startTime == null ? null : (nextDay ? Task.DAY : 0) + startTime.getHour() * 60 + startTime.getMinute();

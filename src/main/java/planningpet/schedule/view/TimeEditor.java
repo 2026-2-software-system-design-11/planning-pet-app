@@ -75,12 +75,12 @@ public final class TimeEditor {
     /** 창을 연 목록의 날. 시각 없는 기간 할 일에 시각을 정하면 날짜가 이 날로 옮겨진다(D-65). */
     final LocalDate day;
     /** 실제 시각 글의 날. 시간표에 놓인 일은 그 날짜, 아니면 창을 연 날이다. "밤 4시"로 읽으면 저장 값은 그 다음 날이다(D-98). */
-    private final LocalDate base;
+    private LocalDate base;
     /** 저장을 눌러 빨간 글을 채운 적이 있는지. */
     private boolean checked;
     private final Task task;
     /** 창을 열 때의 값. 시간표에 없는 일은 시각 없음이고 마감이 있으면 기간 할 일이다(D-131). */
-    private final TaskDraft opened;
+    private TaskDraft opened;
     /**
      * 저장 함수. 할 일과 창 값을 받아 창을 닫아도 되면 참이다. 겹침이나 범위 물음에서 취소하면 거짓이다. S5f가 TaskController.update를
      * 넣고, 저장에 실패하면 거짓을 돌려 창을 남긴다(O1, 05, 06이 정하지 않음, 페르소나 투표 전 잠정).
@@ -214,6 +214,13 @@ public final class TimeEditor {
         }
     }
 
+    /** 다른 앱이 바꾼 날짜의 실제 시각을 보인다(S304). */
+    private void follow(LocalDate to) {
+        opened = opened.on(to);
+        base = to;
+        realTime.setText(Times.real(base, Times.minuteOf(start.getValue())));
+    }
+
     /** 시각 빼기 단추. 반복 사본이 아니면 묻지 않고 ONLY_THIS다. 범위 물음에서 취소하면 아무것도 하지 않고 창이 남는다(D-72). */
     private void clear() {
         EditScope scope = task.getSeriesId() == null ? EditScope.ONLY_THIS : askClear.apply(task);
@@ -228,8 +235,14 @@ public final class TimeEditor {
      */
     public static TimeEditor of(Task task, LocalDate day, LocalDateTime now, TaskController tasks) {
         TimeEditor[] e = new TimeEditor[1];
-        e[0] = new TimeEditor(task, day, now, (t, d) -> tasks.update(t, e[0].opened, d, o -> e[0].askOverlap.test(o),
-                () -> e[0].askScope.apply(t)), tasks::clearTime);
+        e[0] = new TimeEditor(task, day, now, (t, d) -> {
+            boolean saved = tasks.update(t, e[0].opened, d, o -> e[0].askOverlap.test(o), () -> e[0].askScope.apply(t));
+            LocalDate in = tasks.savedDay(t, e[0].opened, d);
+            if (!saved && !in.equals(d.date())) {
+                e[0].follow(in);
+            }
+            return saved;
+        }, tasks::clearTime);
         return e[0];
     }
 

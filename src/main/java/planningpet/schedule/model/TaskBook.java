@@ -133,6 +133,16 @@ public final class TaskBook {
                 : new Overlap(o.other(), o.minutes(), o.other().getDate().equals(draft.date()));
     }
 
+    /** 창의 저장이 들어갈 날(기간 할 일이면 첫날). 저장하지 않고 남은 창이 보일 날이다(06 3번, S304). 시각 고치기 창은 시각이 들어갈 때만 옮긴다. */
+    public LocalDate savedDay(Task task, TaskDraft opened, TaskDraft draft) {
+        Task live = find(task.getId());
+        if (live == null) {
+            return draft.date();
+        }
+        TaskDraft merged = draft.onto(opened, TaskDraft.of(live, today.get()));
+        return draft.timeOnly() && !draft.startMinute().equals(merged.startMinute()) ? draft.date() : merged.date();
+    }
+
     /** 한 날의 겹침. 두 일정은 서로의 끝이 서로의 시작보다 늦을 때만 겹친다(18번과 같다). */
     private Overlap overlapOn(LocalDate day, int start, int minutes, Task self) {
         int end = start + minutes;

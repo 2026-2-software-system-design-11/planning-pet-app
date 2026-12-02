@@ -556,6 +556,22 @@ class TimeEditorTest {
         assertEquals(List.of("빨래 20 09:00 60"), times());
     }
 
+    /** 합친 자리의 겹침에서 취소하면 실제 시각 글이 합친 날을 보인다. 이어서 넣으면 그날에 들어간다(S304). */
+    @Test
+    void cancelShowsMergedDay() {
+        app("2026-11-17T10:00", task("빨래", d(18)).task(), task("스터디", d(20)).at(LocalTime.of(1, 0)).nextDay().task());
+        TimeEditor e = wired("빨래", d(18), d(18));
+        e.start.setValue(Times.value(1500));
+        assertEquals("(목 01:00)", e.realTime.getText());
+        data.getBook().update(data.getBook().getTasks().get(0), task("빨래", d(20)).draft(), EditScope.ONLY_THIS);
+        e.askOverlap = o -> false;
+        e.save.doClick(0);
+        assertEquals(List.of("(토 01:00)", "01:00(다음 날)"), List.of(e.realTime.getText(), e.start.getValue()));
+        e.askOverlap = o -> true;
+        e.save.doClick(0);
+        assertEquals("빨래 20 01:00 30", times().get(0));
+    }
+
     @Test
     void tEdit43TimeEditorKeepsDoneCopy() {
         Task[] copies = new Task[5];

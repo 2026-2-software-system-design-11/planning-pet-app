@@ -145,6 +145,23 @@ class TaskDialogTest {
         }
     }
 
+    /** 합친 자리의 겹침에서 취소하면 창이 합친 날을 보이고 고친 시각은 그대로다. 이어서 넣으면 그날에 들어간다(S304). */
+    @Test
+    void cancelShowsMergedDay() {
+        Task t = task("과제", d(17)).task();
+        TaskDialog dialog = open(t, t, task("스터디", d(18)).at("16:00").task());
+        dialog.form.timed.doClick(0);
+        dialog.form.start.setValue("16:00");
+        data.getBook().update(t, task("과제", d(18)).draft(), EditScope.ONLY_THIS);
+        dialog.save.doClick(0);
+        assertEquals(List.of(d(18), "16:00", 0), List.of(Ui.dateOf(dialog.form.date), dialog.form.start.getValue(), closed));
+        insert = true;
+        dialog.save.doClick(0);
+        assertEquals(List.of(d(18), LocalTime.of(16, 0), 1), List.of(t.getDate(), t.getStartTime(), closed));
+        assertEquals(List.of("11/18(수) 16:00~16:30 '스터디'와 30분 겹쳐요. 그래도 넣을까요?",
+                "16:00~16:30 '스터디'와 30분 겹쳐요. 그래도 넣을까요?"), asked);
+    }
+
     /** 창 몸을 좋은 크기에 놓은 뒤 t.panel 좌표로 부품 자리를 돌려준다. */
     private static Rectangle boundsOf(TaskDialog t, JComponent c) {
         return SwingUtilities.convertRectangle(c.getParent(), c.getBounds(), t.panel);

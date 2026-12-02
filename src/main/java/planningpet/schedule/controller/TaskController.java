@@ -126,6 +126,11 @@ public final class TaskController {
         }
     }
 
+    /** 저장하지 않고 남은 창이 보일 날(06 3번, S304). */
+    public LocalDate savedDay(Task task, TaskDraft opened, TaskDraft draft) {
+        return data.getBook().savedDay(task, opened, draft);
+    }
+
     private static String question(Overlap o) {
         return o == null ? null : o.question();
     }

@@ -487,6 +487,13 @@ final class TaskForm {
                 how == null ? null : Ui.dateOf(repeatEnd), s != null && s >= Task.DAY, placed, today(), editing);
     }
 
+    /** 다른 앱이 바꾼 날짜를 보인다(S304). 고친 시작 시각과 마감은 새 날짜를 따라가지 않는다. */
+    void follow(LocalDate day) {
+        startTouched |= timed.isSelected();
+        dueTouched |= period.isSelected();
+        Ui.setDate(date, day);
+    }
+
     /**
      * 프로토타입과 일부러 다름(D-99, D-101): 마감이 지났는지를 오늘 검사와 같은 그 순간의 앱 시계로 잰다. 창을 연 뒤 04:00을 넘어 마감이
      * 지나면 날짜, 기간, 마감 칸을 저장해 둔 값으로 돌리고 잠근다. 프로토타입은 창을 연 때 한 번 잰다.
