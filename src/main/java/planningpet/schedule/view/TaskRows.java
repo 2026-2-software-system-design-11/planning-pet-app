@@ -663,7 +663,7 @@ public final class TaskRows extends JPanel implements Scrollable {
                     return;
                 }
                 // 놓을 수 없는 날이면 되돌리기 없는 까닭 글이다(07 placeAt은 글만 돌려준다, docs/porting/drag.md C2f).
-                // 놓기가 최신 값을 읽으므로 놓은 뒤에 본다(D-132). 그 일이 놓이지 않았으면(S344) 블록이 없다.
+                // 놓기가 최신 값을 읽으므로 놓은 뒤에 본다(D-137). 그 일이 놓이지 않았으면(S344) 블록이 없다.
                 String text = place.place(t, spot.day(), spot.minute());
                 Task live = data.getBook().find(t.getId());
                 Runnable u = dropOn.blocked(live != null ? live : t, spot.day()) == null ? undo : null;

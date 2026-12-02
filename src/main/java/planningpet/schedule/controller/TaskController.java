@@ -165,7 +165,7 @@ public final class TaskController {
      * 마감이 지난 기간 할 일은 글 없이 null, 놓을 수 없는 날이면 바꾸지 않고 까닭 글이다. 끝낸 일이면 null이고, 겹치면 ask, 반복
      * 사본이면 chooseScope에 이 차례로 묻고 취소면 null이다. 놓으면 놓은 자리 옆 글(당겼으면 당긴 까닭)이고, 저장에 실패해
      * 되돌렸으면 null이라 글 상자 없이 저장 실패 창만 보인다(S4 O1). 펫은 말하지 않는다(프로토타입 drop).
-     * 묻기 전과 변경 안에서 최신 값으로 본다(D-132). 다른 실행이 지운 일이면 null이다.
+     * 묻기 전과 변경 안에서 최신 값으로 본다(D-137). 다른 실행이 지운 일이면 null이다.
      */
     public String placeAt(Task held, LocalDate day, int minute, Predicate<Overlap> ask, Supplier<EditScope> chooseScope) {
         app.refresh();

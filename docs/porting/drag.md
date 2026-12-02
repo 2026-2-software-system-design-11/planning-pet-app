@@ -38,7 +38,7 @@ C2b 전에 정한 것:
 07 안에서 정한 것과 그 까닭:
 
 - **`dropRange`는 07대로 오늘을 인자로 받고 생성자의 `today`를 읽지 않는다.** 끄는 화면(C2d)과 controller(C2b)가 앱의 오늘을 넘긴다. 프로토타입은 `today()`를 읽었다.
-- **`placeAt`은 놓을 수 있는 날인지 보지 않는다.** 끝냈거나 지워진 일은 #785부터 그대로 두고 뒤 사본에만 넣는다(D-132, T-TWO-35, T-TWO-36). 07 seq-uc05-drag 1f대로 controller(C2b)가 `dropRange`로 먼저 보고 놓을 수 있을 때만 부른다. 프로토타입도 `TaskBook.placeAt`은 보지 않고 `TaskController.drop`이 보았다.
+- **`placeAt`은 놓을 수 있는 날인지 보지 않는다.** 끝냈거나 지워진 일은 #785부터 그대로 두고 뒤 사본에만 넣는다(D-137, T-TWO-35, T-TWO-36). 07 seq-uc05-drag 1f대로 controller(C2b)가 `dropRange`로 먼저 보고 놓을 수 있을 때만 부른다. 프로토타입도 `TaskBook.placeAt`은 보지 않고 `TaskController.drop`이 보았다.
 - **시작은 앱 하루의 분을 `setStart(시각, 다음 날)`로 넣는다.** 24:00부터는 다음 날 시각이고 날짜는 놓은 날이다(D-77). `TimeEditor`의 저장 값과 같은 꼴이다.
 - **`span`을 public으로 연다.** 끄는 상자 글 "14:00~14:30"(C2d)을 view가 만든다. 값을 읽기만 하는 함수라 07에 그리지 않는다(07 읽는 법 "값을 읽기만 하거나 값 하나만 바꾸는 메서드는 그리지 않았다", task-dialog.md S4j의 `seriesEnd`와 같은 꼴). 프로토타입 `spanText`와 같은 글이다.
 
@@ -205,7 +205,7 @@ C2b 전에 정한 것:
 07 안에서 정한 것과 그 까닭:
 
 - **놓기 함수는 할 일, 놓은 날, 손을 놓은 자리의 앱 하루의 분을 받아 글을 돌려주는 `TaskRows.Placer`이고, 되돌리기는 `Runnable`이다.** 07은 `placeAt`이 글을 돌려주고 `undoPlace()`는 인자가 없게 그렸다(seq-uc05-drag). 처음 값은 아무것도 하지 않고 글 없이 null을 돌려주는 함수와 빈 `Runnable`이고, C2b가 `Main.open`에서 채운다. 손 자리의 분을 넘기는 것은 프로토타입 `drop`과 같다. 07대로 당긴 시작을 넘길지(이 파일 머리 "C2b 전에 정할 것"의 첫째)는 C2b가 정하고, 손 자리의 분에서 당긴 시작은 `dropStart`로 구할 수 있어 어느 쪽이어도 이 필드의 꼴은 그대로다.
-- **놓지 못한 날인지는 목록 줄이 놓은 뒤에 시간표의 `blocked`로 본다.** 놓기가 최신 값을 읽으므로 #785에서 놓기 전에서 뒤로 옮겼다(D-132). 그 날이면 되돌리기 없이 `dropped`에 넘기고 상자를 줄 자리로 돌린다. 프로토타입은 `TaskController.drop`이 되돌리기 없는 `Drop`을 돌려주어 알렸는데, 07 `placeAt`은 글만 돌려주어 놓았는지 알 수 없다. `blocked`는 C2d가 끄는 동안의 까닭 글에 쓰는 같은 판단(앱의 오늘과 `dropRange`)이라 패키지 안으로 연다. 마감이 지난 기간 할 일은 끌리지 않아 이 갈래에 오지 않는다.
+- **놓지 못한 날인지는 목록 줄이 놓은 뒤에 시간표의 `blocked`로 본다.** 놓기가 최신 값을 읽으므로 #785에서 놓기 전에서 뒤로 옮겼다(D-137). 그 날이면 되돌리기 없이 `dropped`에 넘기고 상자를 줄 자리로 돌린다. 프로토타입은 `TaskController.drop`이 되돌리기 없는 `Drop`을 돌려주어 알렸는데, 07 `placeAt`은 글만 돌려주어 놓았는지 알 수 없다. `blocked`는 C2d가 끄는 동안의 까닭 글에 쓰는 같은 판단(앱의 오늘과 `dropRange`)이라 패키지 안으로 연다. 마감이 지난 기간 할 일은 끌리지 않아 이 갈래에 오지 않는다.
 - **`lifted`와 굴림 타이머 `rolling`은 패키지 안 필드다.** 프로토타입은 public 게터였다. 읽는 곳은 같은 패키지의 테스트뿐이다.
 - 이 몫은 `getMousePosition`을 부르지 않아 `isShowing`으로 막을 줄이 없다. Esc는 프로토타입처럼 `Toolkit`의 키 사건 듣는 이로 받는다.
 
@@ -272,7 +272,7 @@ C2f(#641)에서 PR 크기 때문에 뗀 몫이다. `TaskRowDragTest`에 T-EDIT-1
 
 - **`placeAt`은 놓을 수 없는 날을 다시 본다.** 목록 줄은 되돌리기를 붙일지 정하려고 시간표의 `blocked`로 먼저 보지만(C2f), 07 seq-uc05-drag 1f대로 까닭 글은 `placeAt`이 돌려준다. 둘 다 앱의 오늘과 `dropRange`를 쓴다. 차례는 프로토타입 `drop`과 같다(마감이 지난 일, 놓을 수 없는 날, 끝낸 일과 겹침, 범위).
 - **한 날만 보는 겹침은 놓을 날과 시작으로 만든 반복 없는 `TaskDraft`를 `overlap(draft, task)`에 넘긴다.** S5e `TimeEditor.draft()`와 같은 꼴이고, 07 본문 "겹침 결과"가 C2에 맡긴 것이다. 마감을 비워 기간 할 일도 시각으로 잰다. 프로토타입 `overlap(day, start, minutes, t)`와 같은 결과다.
-- **놓을 날, 당긴 시작, 겹침은 묻기 전과 `change` 안에서 최신 값으로 두 번 본다(#785, D-132).** 묻기와 다시 묻기는 `update`와 같은 `change`를 쓴다. 앱이 둘인 줄은 06 22번 T-TWO-12, T-TWO-27부터 T-TWO-30과 [store.md](store.md) E-TWO-12다.
+- **놓을 날, 당긴 시작, 겹침은 묻기 전과 `change` 안에서 최신 값으로 두 번 본다(#785, D-137).** 묻기와 다시 묻기는 `update`와 같은 `change`를 쓴다. 앱이 둘인 줄은 06 22번 T-TWO-12, T-TWO-27부터 T-TWO-30과 [store.md](store.md) E-TWO-12다.
 - **`keep`은 `change` 안에서 `placeAt` 바로 전에 부르고, 이후 반복 모두면 끝내지 않은 뒤 사본만 적는다.** 프로토타입은 끝낸 사본까지 적었으나 `placeAt`이 끝낸 사본을 바꾸지 않아 돌린 결과는 같다. 놓기 전 값은 함수(`unplace`)로 들고, 처음은 아무것도 하지 않는다.
 - **저장에 실패하면 `placeAt`은 null이다.** S4 O1에서 `change`가 거짓을 돌려주므로 글 상자 없이 저장 실패 창만 보인다. 목록 줄은 null이면 돌아가는 상자도 띄우지 않는다(C2f E-DRAG-3).
 - **테스트는 이미 있는 `TaskControllerTest`에 더했다.** 앱을 여는 `open`, 겹침과 범위의 답 `answer`, `scope`를 그대로 쓰려는 것이라 계획의 새 `TaskControllerDropTest`는 두지 않았다.
