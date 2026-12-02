@@ -389,6 +389,14 @@ class TwoRunsTest {
     }
 
     @Test
+    void T_TWO_23_clearTimeKeepsDone() throws IOException {
+        daily();
+        a.reward.complete(a.task("가"));
+        assertTrue(b.tasks.clearTime(b.task("가"), EditScope.THIS_AND_AFTER));
+        assertEquals(List.of("가 기타 18 19:00 30  끝", "가 기타 19 null 30 ", "가 기타 20 null 30 "), plans());
+    }
+
+    @Test
     void T_TWO_18_unstorableKeepsWindowValues() throws IOException {
         Tasks.Spec night = plan().at("20:00").minutes(60);
         start(0, night.task());
