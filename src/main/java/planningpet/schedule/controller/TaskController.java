@@ -108,16 +108,21 @@ public final class TaskController {
         if (scope == null) {
             return false;
         }
+        return change(UPDATE, overlap, ask, () -> book.overlap(task, opened, draft), () -> book.save(task, opened, draft, scope));
+    }
+
+    /** 답한 겹침 overlap이 변경 안의 최신 값 now에서도 같거나 없으면 edit를 저장한다. 달라졌으면 저장하지 않고 ask에 다시 묻는다(S304). */
+    private boolean change(String what, Overlap overlap, Predicate<Overlap> ask, Supplier<Overlap> now, Runnable edit) {
         String asked = question(overlap);
         while (true) {
             Overlap[] other = new Overlap[1];
             String answered = asked;
-            boolean saved = app.change(UPDATE, () -> {
-                Overlap now = book.overlap(task, opened, draft);
-                if (now == null || now.question().equals(answered)) {
-                    book.save(task, opened, draft, scope);
+            boolean saved = app.change(what, () -> {
+                Overlap o = now.get();
+                if (o == null || o.question().equals(answered)) {
+                    edit.run();
                 } else {
-                    other[0] = now; // 묻는 사이 자리가 또 달라졌다.
+                    other[0] = o; // 묻는 사이 자리가 또 달라졌다.
                 }
             });
             if (other[0] == null || !saved) {
