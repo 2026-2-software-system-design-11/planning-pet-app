@@ -108,6 +108,7 @@ package planningpet.app.model {
   }
   class Visits {
     + recordOpen(today : LocalDate) : int
+    + recordMissed(day : LocalDate) : void
   }
   class Examples {
     {static} + fill(data : AppData) : void

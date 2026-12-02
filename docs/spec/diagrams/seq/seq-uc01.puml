@@ -65,7 +65,7 @@ opt 1c이고 기본 흐름이며 첫 실행이 아니다
 end
 opt 5d 창을 켜 둔 채 새벽 4시가 지나 앱 날짜가 바뀌었다
   Tray -> DayWatcher : tick(now)
-  note right of Tray : 30초 타이머
+  note right of Tray : 0.5초 타이머(D-136)
   DayWatcher -> AppData : changed()
   note right of AppData : 달력의 오늘 표시, 출석 버튼,\n성취도 막대를 새 날로 다시 그린다.\n고른 날짜가 옛 오늘이면 새 오늘로
   DayWatcher -> AppController : onWindowShown()

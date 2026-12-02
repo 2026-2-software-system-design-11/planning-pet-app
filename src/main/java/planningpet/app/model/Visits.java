@@ -21,4 +21,12 @@ public final class Visits {
         data.setLastOpenDay(today);
         return data.getStreak();
     }
+
+    /** 저장에 실패해 세지 못한 날을 센다(D-134). 마지막 날이 그날이거나 그 뒤면 그대로다. */
+    public void recordMissed(LocalDate day) {
+        LocalDate last = data.getLastOpenDay();
+        if (last == null || last.isBefore(day)) {
+            recordOpen(day);
+        }
+    }
 }

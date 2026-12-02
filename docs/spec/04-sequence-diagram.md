@@ -26,7 +26,7 @@
 
 ![저장과 되돌리기](diagrams/seq/seq-change.png)
 
-- 06의 22번이다. controller가 `change`에 바꿀 일(`edit`)을 넘기면, `AppController`가 데이터를 복사해 두고 `edit`를 부른 뒤 한 번 저장한다. 실패하면 복사본으로 되돌리고 view가 넘긴 `errors`로 저장 실패 창을 띄운다. 성공하든 되돌리든 데이터 변경 알림을 한 번 보낸다.
+- 06의 22번이다. controller가 `change`에 바꿀 일(`edit`)을 넘기면, `AppController`가 데이터를 복사해 두고 `edit`를 부른 뒤 한 번 저장한다. 실패하면 복사본으로 되돌린다. 성공하든 되돌리든 데이터 변경 알림을 한 번 보내고, 실패했으면 그 뒤에 view가 넘긴 `errors`로 저장 실패 창을 띄운다(D-135).
 - 그림의 `TaskController`는 예다. 다른 도메인 controller도 같다.
 - 마지막 `opt`는 06 16번의 다시 세기(D-106)다. 끝내기나 추가처럼 새 펫 말을 하는 변경은 이 조각을 지나지 않는다.
 
@@ -99,6 +99,7 @@
 - 1a의 `onSignal`은 `Main`이 `SingleInstance`에 넣어 둔 함수라 07의 필드 이름으로 적었다. 신호를 받는 쪽은 이미 실행 중인 앱이다.
 - 그날 처음인지는 `onWindowShown` 안에서 가른다(06 15번). 1a로 앞에 온 창도, 1b의 트레이 "열기"도, 5d의 날 바뀜도 이 메시지부터 같다.
 - 연속 접속 일수(`lastOpenDay`, `streak`)는 저장할 데이터라 22번 `change`로 감쌌다. 5b의 `USUAL`은 펫 말만 바꾸므로 UC-09처럼 `say`로 알림만 보낸다.
+- 4a 뒤 그날은 다음 `change`가 자기 변경보다 먼저 센다(06 12번 `recordMissed`, D-134). 모든 `change`에 있는 일이라 그림에는 넣지 않았다.
 - 5a와 5c, 2a의 첫 말은 `PetTalk.say`가 고르는 상황과 문장만 달라 그 메시지의 노트에 적었다.
 
 ### UC-02 출석하기

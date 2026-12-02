@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
@@ -348,23 +349,18 @@ public final class MainScreen extends JPanel {
         calendar.pick(date);
     }
 
-    private DayPlan filtered(DayPlan plan) {
-        if (filter == Filter.ALL) {
-            return plan;
-        }
-        if (filter == Filter.OPEN) {
-            return new DayPlan(plan.date(),
-                    plan.dueToday().stream().filter(t -> !t.isDone()).toList(),
-                    plan.timed().stream().filter(t -> !t.isDone()).toList(),
-                    plan.untimed().stream().filter(t -> !t.isDone()).toList(),
-                    plan.period().stream().filter(t -> !t.isDone()).toList());
-        }
-        // DUE: 오늘 마감 + 기간 내 미완료 할 일
-        return new DayPlan(plan.date(),
-                plan.dueToday().stream().filter(t -> !t.isDone()).toList(),
-                List.of(),
-                List.of(),
-                plan.period().stream().filter(t -> !t.isDone()).toList());
+    /** 지금 거르기에서 보이는 줄인가. group은 TaskRows.showPlan의 묶음 이름이다(D-133). */
+    private boolean kept(String group, Task task) {
+        return switch (filter) {
+            case ALL -> true;
+            case OPEN -> !group.equals("done");
+            case DUE -> !group.equals("done") && task.dueSoon(data.today());
+        };
+    }
+
+    /** 그날 일정이 있는데 지금 거르기에 맞는 것이 없을 때의 글(D-133). */
+    private String none() {
+        return filter == Filter.DUE ? "마감이 가까운 할 일이 없어요" : "남은 할 일이 없어요";
     }
 
     private static String formatDuration(int minutes) {
@@ -395,8 +391,8 @@ public final class MainScreen extends JPanel {
         int doneCount = (int) allTasks.stream().filter(Task::isDone).count();
         int remainCount = totalCount - doneCount;
         int remainMinutes = allTasks.stream().filter(t -> !t.isDone()).mapToInt(Task::getDurationMinutes).sum();
-        int dueCount = (int) (full.dueToday().stream().filter(t -> !t.isDone()).count()
-                + full.period().stream().filter(t -> !t.isDone()).count());
+        long dueCount = Stream.concat(allTasks.stream(), full.period().stream())
+                .filter(t -> !t.isDone() && t.dueSoon(data.today())).count();
 
         summaryRemain.setText("남은 할 일 " + remainCount + "건");
         summaryTime.setText("·  " + formatDuration(remainMinutes));
@@ -408,11 +404,12 @@ public final class MainScreen extends JPanel {
         filterOpen.setText("미완료 " + (remainCount + (int) full.period().stream().filter(t -> !t.isDone()).count()));
         filterDue.setText("마감 임박 " + dueCount);
 
-        rows.showPlan(filtered(full));
+        rows.showPlan(full, this::kept, none());
         boolean shown = samples.getAsBoolean();
         sampleBar.setVisible(shown);
         sampleButton.setVisible(shown);
         calendar.refresh();
         pet.repaint();
+        Theme.clear(this); // 다시 만든 줄의 네모 바탕. 줄이 내려갈 때와 거르기는 데이터 변경 알림을 지나지 않는다(#803).
     }
 }

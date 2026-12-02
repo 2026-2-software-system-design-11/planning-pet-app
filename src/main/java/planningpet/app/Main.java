@@ -350,10 +350,14 @@ public final class Main {
         window.watch(() -> Theme.clear(window.root()));
         Theme.clear(window.root());
         Tray tray = new Tray(app, watcher, clock, window, home, shell::front);
+        tray.onTick = schedule::tickNow;
         app.setQuit(() -> shell.exit(0)); // 끝내기는 오류가 아니다(docs/porting/tray.md).
         shell.quitKey(app::quit);
         boolean trayOn = shell.tray(tray);
-        shell.main(window.root(), () -> window.close(trayOn, shell::hide, tray::notice));
+        shell.main(window.root(), () -> {
+            schedule.windowClosed();
+            window.close(trayOn, shell::hide, tray::notice);
+        });
         if (!autostart || !trayOn) { // 트레이가 없으면 창 없이 남지 않는다(페르소나 투표 전 잠정, docs/porting/tray.md).
             shell.front();
             app.onWindowShown();

@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import javax.swing.BorderFactory;
@@ -67,6 +68,9 @@ public final class TaskRows extends JPanel implements Scrollable {
     public interface TimeOpener {
         void open(Task t, LocalDate day, Component anchor);
     }
+
+    /** 그날 일정이 하나도 없을 때의 글(D-33). */
+    private static final String NO_PLAN = "아직 일정이 없어요. 작은 계획을 추가해 보세요.";
 
     /** D-99: 줄을 시간표에 놓으면 할 일, 놓은 날, 손을 놓은 자리의 앱 하루의 분을 받아 놓은 자리 옆 글을 돌려준다(없으면 null). */
     public interface Placer {
@@ -165,14 +169,15 @@ public final class TaskRows extends JPanel implements Scrollable {
      * 아래 "기간 안에 할 일"(D-70), 맨 아래 "끝낸 일"(D-88). 일정이 하나도 없는 날은 흐린 안내다(D-33, docs/porting/task-rows.md S3w, S3x).
      */
     public void showPlan(DayPlan plan) {
+        showPlan(plan, (name, t) -> true, NO_PLAN);
+    }
+
+    /**
+     * 묶음 이름("due", "timed", "untimed", "period", "done")과 할 일이 keep에 드는 줄만 보인다. 머무는 줄은 체크하기 전 묶음의 줄로
+     * 보고 거르므로 거르기를 켜도 1.5초 머문다(D-88, D-94). 그날 일정이 있는데 남은 줄이 없으면 none을 보인다(D-133).
+     */
+    public void showPlan(DayPlan plan, BiPredicate<String, Task> keep, String none) {
         removeAll();
-        if (plan.isEmpty()) {
-            JLabel none = Ui.hint("아직 일정이 없어요. 작은 계획을 추가해 보세요.");
-            none.setFont(Theme.font(13));
-            none.setForeground(Theme.INK_SUB);
-            none.setBorder(BorderFactory.createEmptyBorder(16, 6, 0, 0));
-            add(none);
-        }
         // D-88: 끝낸 일은 체크한 자리에 잠깐 머문 뒤 맨 아래 "끝낸 일" 묶음으로 내려간다.
         Predicate<Task> down = t -> t.isDone() && !lingering.contains(t);
         Map<String, List<Task>> groups = new LinkedHashMap<>();
@@ -181,12 +186,21 @@ public final class TaskRows extends JPanel implements Scrollable {
         groups.put("untimed", new ArrayList<>(plan.untimed().stream().filter(down.negate()).toList()));
         groups.put("period", new ArrayList<>(plan.period()));
         stay(groups, plan.date());
+        groups.replaceAll((name, l) -> l.stream().filter(t -> keep.test(name, t)).toList());
         groups.get("due").forEach(t -> add(row(t, "", null, plan.date())));
         groups.get("timed").forEach(t -> add(row(t, data.getBook().timeText(t), null, plan.date())));
         group("시각 없는 할 일", groups.get("untimed"), plan.date());
         group("기간 안에 할 일", groups.get("period"), plan.date());
         List<Task> done = new ArrayList<>(plan.timed().stream().filter(down).toList());
         done.addAll(plan.untimed().stream().filter(down).toList());
+        done.removeIf(t -> !keep.test("done", t));
+        if (done.isEmpty() && groups.values().stream().allMatch(List::isEmpty)) {
+            JLabel empty = Ui.hint(plan.isEmpty() ? NO_PLAN : none);
+            empty.setFont(Theme.font(13));
+            empty.setForeground(Theme.INK_SUB);
+            empty.setBorder(BorderFactory.createEmptyBorder(16, 6, 0, 0));
+            add(empty);
+        }
         if (!done.isEmpty()) {
             doneHead.setText("끝낸 일 " + done.size() + "개");
             doneHead.setIcon(fold(doneFolded));

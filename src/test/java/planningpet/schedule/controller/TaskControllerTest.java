@@ -224,6 +224,103 @@ class TaskControllerTest {
         assertEquals("17일(화)부터 화마다 넣었어요 1", app.getBubble().getLine() + " " + app.getBubble().getNewLines());
     }
 
+    private Task found(String title) {
+        return data.getBook().getTasks().stream().filter(t -> t.getTitle().equals(title)).findFirst().orElseThrow();
+    }
+
+    private String said() {
+        return app.getBubble().getLine();
+    }
+
+    /** 06 T-TALK-31: 다른 날로 넣은 말은 그 일을 지우면 고른 날의 말로 바뀐다(D-136, S320). 다른 일을 지우거나 저장에 실패하면 그대로다. */
+    @Test
+    void E_TCTL_15_addedLineLeavesWithTask() {
+        for (boolean fromHome : new boolean[] {true, false}) {
+            open("2026-11-18T10:00", task("과제", d(18)).task());
+            tasks.setFromHome(() -> fromHome);
+            tasks.add(task("은행", d(20)).draft(), answer(true));
+            tasks.add(task("면접 준비", d(20)).draft(), answer(true));
+            int lines = app.getBubble().getNewLines();
+            tasks.delete(found("은행"), DeleteScope.ONLY_THIS);
+            assertEquals("'면접 준비' 11/20에 넣었어.", said());
+            store.failing = true;
+            tasks.delete(found("면접 준비"), DeleteScope.ONLY_THIS);
+            assertEquals("'면접 준비' 11/20에 넣었어.", said());
+            store.failing = false;
+            tasks.delete(found("면접 준비"), DeleteScope.ONLY_THIS);
+            assertEquals("오늘 할 일 1개 남았어. " + lines, said() + " " + app.getBubble().getNewLines());
+            app.change("숙제", () -> data.getBook().add(task("숙제", d(18)).draft()));
+            assertEquals("오늘 할 일 2개 남았어.", said());
+        }
+    }
+
+    private void delete(Task t) {
+        tasks.delete(t, DeleteScope.ONLY_THIS);
+    }
+
+    /** 기간 할 일과 요일 반복을 넣은 말도 그 일(반복이면 첫 사본)을 지우면 바뀐다(S350, S351, S352). */
+    @Test
+    void E_TCTL_15_periodAndWeeklyLeave() {
+        open("2026-11-18T10:00", task("과제", d(18)).task());
+        tasks.add(task("E사 지원서", d(24)).period(d(24), d(30)).draft(), answer(true));
+        assertEquals("'E사 지원서' 넣었구나! 30일까지야.", said());
+        delete(found("E사 지원서"));
+        assertEquals("오늘 할 일 1개 남았어.", said());
+        tasks.add(task("운동", d(19)).series(null, Repeat.weekly(DayOfWeek.TUESDAY, DayOfWeek.THURSDAY)).until(d(12, 3)).draft(),
+                answer(true));
+        delete(data.getBook().getTasks().stream().filter(t -> t.getDate().equals(d(24))).findFirst().orElseThrow());
+        assertEquals("19일(목)부터 화, 목마다 넣었어요", said());
+        delete(found("운동"));
+        assertEquals("오늘 할 일 1개 남았어.", said());
+    }
+
+    private boolean edit(String title, TaskDraft to) {
+        return update(found(title), to, answer(true), scope(EditScope.ONLY_THIS));
+    }
+
+    /** 06 T-TALK-32: 넣은 일의 날짜나 제목을 바꾸면 고른 날의 말로 바뀌고 시각만 정하면 그대로다(S353, S354). */
+    @Test
+    void E_TCTL_16_editedTaskLeaves() {
+        for (TaskDraft to : List.of(task("면접 준비", d(21)).draft(), task("면접 준비 2차", d(20)).draft(), task("면접 준비", d(18)).draft())) {
+            open("2026-11-18T10:00", task("과제", d(18)).task());
+            tasks.add(task("면접 준비", d(20)).draft(), answer(true));
+            edit("면접 준비", task("면접 준비", d(20)).at("15:00").draft());
+            assertEquals("'면접 준비' 11/20에 넣었어.", said());
+            edit("면접 준비", to);
+            assertEquals("오늘 할 일 " + (to.date().equals(d(18)) ? 2 : 1) + "개 남았어.", said());
+        }
+        open("2026-11-18T10:00", task("과제", d(18)).task());
+        tasks.add(task("E사 지원서", d(24)).period(d(24), d(30)).draft(), answer(true));
+        tasks.placeAt(found("E사 지원서"), d(26), 600, answer(true), scope(EditScope.ONLY_THIS));
+        assertEquals("'E사 지원서' 넣었구나! 30일까지야.", said());
+        edit("E사 지원서", task("E사 지원서", d(24)).period(d(24), d(29)).draft());
+        assertEquals("오늘 할 일 1개 남았어.", said());
+    }
+
+    /** 넣은 뒤 새 말을 했으면 넣은 일을 지워도 그 말이다(E-TCTL-15). */
+    @Test
+    void E_TCTL_15_laterLineStays() {
+        open("2026-11-18T10:00", task("과제", d(18)).task());
+        tasks.add(task("면접 준비", d(20)).draft(), answer(true));
+        app.say("잘했어! +10P", null);
+        tasks.delete(found("면접 준비"), DeleteScope.ONLY_THIS);
+        assertEquals("잘했어! +10P", said());
+    }
+
+    /** 다른 날로 넣은 뒤 넣기가 실패해도 처음 넣은 일을 가리킨다(E-TCTL-15). */
+    @Test
+    void E_TCTL_15_failedAddKeepsFirst() {
+        open("2026-11-18T10:00", task("과제", d(18)).task());
+        tasks.add(task("면접 준비", d(20)).draft(), answer(true));
+        store.failing = true;
+        tasks.add(task("은행", d(21)).draft(), answer(true));
+        store.failing = false;
+        app.change("설정", () -> { });
+        assertEquals("'면접 준비' 11/20에 넣었어.", said());
+        delete(found("면접 준비"));
+        assertEquals("오늘 할 일 1개 남았어.", said());
+    }
+
     @Test
     void E_TALK_25_dailySaysFirstCopy() {
         open();

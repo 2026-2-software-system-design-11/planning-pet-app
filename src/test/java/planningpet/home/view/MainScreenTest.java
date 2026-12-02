@@ -1,5 +1,6 @@
 package planningpet.home.view;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -29,6 +30,7 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import org.junit.jupiter.api.AfterEach;
@@ -57,6 +59,8 @@ class MainScreenTest {
     private final List<Task> tasks = new ArrayList<>();
     private AppData data;
 
+    private Runnable failed;
+
     @BeforeEach
     void install() {
         Theme.install();
@@ -84,7 +88,7 @@ class MainScreenTest {
         task("가", 11, 18, null, 30, false);
     }
 
-    /** 오늘 11-14 15:23, 고른 고양이 나비의 홈 화면. Main처럼 데이터 변경 알림에 refresh와 Theme.clear를 건다. 저장은 늘 된다. */
+    /** 오늘 11-14 15:23, 고른 고양이 나비의 홈 화면. Main처럼 데이터 변경 알림에 refresh와 Theme.clear를 건다. failed를 넣으면 저장이 늘 실패하고 저장 실패 창 대신 부른다. */
     private MainScreen screen() {
         data = new AppData(Clock.fixed(LocalDateTime.of(2026, 11, 14, 15, 23).atZone(ZONE).toInstant(), ZONE), tasks, List.of());
         data.setNextSeq(tasks.size() + 1);
@@ -92,8 +96,12 @@ class MainScreenTest {
         data.setActiveKind(PetKind.CAT);
         AppController app = new AppController(data, new DataStore() {
             public LoadResult load() { return LoadResult.firstRun(); }
-            public void save(AppData d) { }
-        }, e -> { });
+            public void save(AppData d) throws IOException {
+                if (failed != null) {
+                    throw new IOException("디스크가 찼다");
+                }
+            }
+        }, e -> failed.run());
         MainScreen m = new MainScreen(data, app, new HomeController(data, app), new RewardController(data, app));
         data.onChange(m::refresh);
         data.onChange(() -> Theme.clear(m));
@@ -317,26 +325,221 @@ class MainScreenTest {
         m.rows.settle();
         assertEquals("11월 14일 (토) 할 일 · 오늘 [ ] 보고서 / 시각 없는 할 일 / [ ] 토익 공부 / [ ] 새 일 / 끝낸 일 2개 / [x] 빨래 / [x] C",
                 m.listTitle.getText() + " " + rows(m.rows));
-        assertEquals(10, opaque(m.rows));
+        assertEquals(0, opaque(m.rows));
         noText(m);
         BufferedImage settled = paint(m);
         Theme.clear(m);
         BufferedImage cleared = paint(m);
-        int differ = 0;
-        Rectangle box = null;
-        for (int y = 0; y < settled.getHeight(); y++) {
-            for (int x = 0; x < settled.getWidth(); x++) {
-                if (settled.getRGB(x, y) != cleared.getRGB(x, y)) {
-                    differ++;
-                    box = box == null ? new Rectangle(x, y, 1, 1) : box.union(new Rectangle(x, y, 1, 1));
-                }
-            }
-        }
-        JScrollPane scroll = (JScrollPane) m.rows.getParent().getParent();
-        Rectangle scrollBounds = SwingUtilities.convertRectangle(scroll.getParent(), scroll.getBounds(), m);
-        assertTrue(differ > 0 && box != null && scrollBounds.contains(box));
+        assertArrayEquals(Snap.pixels(cleared), Snap.pixels(settled));
         m.rows.doneHead.doClick();
         assertEquals("[ ] 보고서 / 시각 없는 할 일 / [ ] 토익 공부 / [ ] 새 일 / 끝낸 일 2개", rows(m.rows));
+    }
+
+    private static void filter(MainScreen m, String name) {
+        pill(m, name).doClick();
+    }
+
+    private static JToggleButton pill(MainScreen m, String name) {
+        ArrayDeque<Component> left = new ArrayDeque<>(List.of(m));
+        while (!left.isEmpty()) {
+            Component c = left.pop();
+            if (c instanceof JToggleButton b && b.getText().startsWith(name)) {
+                return b;
+            }
+            if (c instanceof Container k) {
+                left.addAll(List.of(k.getComponents()));
+            }
+        }
+        throw new AssertionError(name);
+    }
+
+    /** 거르기를 바꾼 뒤에도 줄에 네모 바탕이 없다(E-SCREEN-9, #803). */
+    @Test
+    void eScreen9Filter() {
+        base();
+        MainScreen m = screen();
+        data.changed();
+        for (String name : List.of("미완료", "마감 임박", "전체")) {
+            filter(m, name);
+            assertEquals(0, opaque(m.rows), name);
+        }
+    }
+
+    /** 목록에 보이는 그 할 일의 체크를 누른다. */
+    private static void check(MainScreen m, String title) {
+        for (Component c : m.rows.getComponents()) {
+            if (c instanceof JPanel row && row.getComponent(0) instanceof JPanel p && p.getComponent(0) instanceof JCheckBox b
+                    && ((Task) b.getClientProperty(Task.class)).getTitle().equals(title)) {
+                b.doClick();
+                return;
+            }
+        }
+        throw new AssertionError(title + " 줄이 없다: " + rows(m.rows));
+    }
+
+    private void period(String title, int day, int due) {
+        period(title, day, due, null);
+    }
+
+    private void period(String title, int day, int due, LocalTime at) {
+        LocalDate d = LocalDate.of(2026, 11, day);
+        tasks.add(new Task("id" + tasks.size(), tasks.size() + 1, Kind.TASK, title, d, at, 30, "", false, Category.OTHER, null, null,
+                LocalDate.of(2026, 11, due), d, false, null, 0, 0, null, null));
+    }
+
+    /** 06 T-LIST-11: 체크한 줄은 거르기를 켜도 체크하기 전 자리에 머물고 풀 수 있으며, 다 머물면 빠진다(D-88, D-94, #803). */
+    @Test
+    void tList11CheckedRowStaysUnderFilter() {
+        base();
+        period("마감", 10, 14);
+        period("기간", 10, 17);
+        MainScreen m = screen();
+        data.changed();
+        filter(m, "미완료");
+        String open = "[ ] 마감 / [ ] 보고서 / 시각 없는 할 일 / [ ] 토익 공부 / 기간 안에 할 일 / [ ] 기간";
+        assertEquals(open, rows(m.rows));
+        for (String t : List.of("마감", "보고서", "토익 공부", "기간")) {
+            check(m, t);
+            assertEquals(open.replace("[ ] " + t, "[x] " + t), rows(m.rows));
+            check(m, t);
+            assertEquals(open + " false", rows(m.rows) + " " + m.rows.settling());
+        }
+        check(m, "토익 공부");
+        check(m, "기간");
+        m.rows.settle();
+        assertEquals("[ ] 마감 / [ ] 보고서", rows(m.rows));
+    }
+
+    /** 머무는 동안 거르기를 오가도 그 거르기에 든 줄은 체크하기 전 자리에 있다(T-LIST-11). */
+    @Test
+    void tList11SwitchFilterWhileSettling() {
+        base();
+        period("마감", 10, 14);
+        period("기간", 10, 17);
+        MainScreen m = screen();
+        data.changed();
+        check(m, "토익 공부");
+        check(m, "기간");
+        filter(m, "마감 임박");
+        assertEquals("[ ] 마감 / 기간 안에 할 일 / [x] 기간", rows(m.rows));
+        check(m, "마감");
+        String due = "[x] 마감 / 기간 안에 할 일 / [x] 기간";
+        assertEquals(due, rows(m.rows));
+        filter(m, "미완료");
+        assertEquals("[x] 마감 / [ ] 보고서 / 시각 없는 할 일 / [x] 토익 공부 / 기간 안에 할 일 / [x] 기간", rows(m.rows));
+        filter(m, "마감 임박");
+        assertEquals(due, rows(m.rows));
+        filter(m, "미완료");
+        m.rows.settle();
+        assertEquals("[ ] 보고서", rows(m.rows));
+        filter(m, "전체");
+        assertEquals("[ ] 보고서 / 끝낸 일 4개 / [x] 토익 공부 / [x] 빨래 / [x] 마감 / [x] 기간", rows(m.rows));
+    }
+
+    /** 다른 날을 보며 끝낸 기간 할 일은 거르기를 켜도 그 목록에서 바로 빠진다(D-66). */
+    @Test
+    void tList11OtherDayPeriodLeaves() {
+        for (String name : List.of("미완료", "마감 임박")) {
+            tasks.clear();
+            period("기간", 10, 17);
+            MainScreen m = screen();
+            m.showDay(LocalDate.of(2026, 11, 16));
+            filter(m, name);
+            check(m, "기간");
+            assertFalse(rows(m.rows).contains("기간"), name + " " + rows(m.rows));
+        }
+    }
+
+    private static List<String> filterTexts(MainScreen m) {
+        return List.of("전체", "미완료", "마감 임박").stream().map(n -> pill(m, n).getText()).toList();
+    }
+
+    /** 06 T-LIST-12: "마감 임박"은 마감이 오늘부터 사흘 안인 것이고 시각을 정한 것도 든다(D-133, S312). 다른 날을 골라도 오늘부터다. */
+    @Test
+    void tList12DueSoon() {
+        period("A", 14, 14, LocalTime.of(16, 0));
+        period("B", 10, 16);
+        period("C", 10, 23);
+        period("E", 10, 17);
+        period("F", 10, 18);
+        period("지남", 10, 13);
+        task("D", 11, 14, null, 30, false);
+        MainScreen m = screen();
+        data.changed();
+        assertEquals(List.of("전체 6", "미완료 6", "마감 임박 3"), filterTexts(m));
+        filter(m, "마감 임박");
+        assertEquals("[ ] A / 기간 안에 할 일 / [ ] B / [ ] E", rows(m.rows));
+        m.showDay(LocalDate.of(2026, 11, 16));
+        assertEquals("[ ] B / 기간 안에 할 일 / [ ] E", rows(m.rows));
+        m.showDay(LocalDate.of(2026, 11, 18));
+        assertEquals("마감 임박 0 마감이 가까운 할 일이 없어요", pill(m, "마감 임박").getText() + " " + rows(m.rows));
+        m.showDay(LocalDate.of(2026, 11, 13));
+        assertEquals("[ ] B / [ ] E", rows(m.rows).replace("기간 안에 할 일 / ", ""));
+    }
+
+    /** "마감 임박"을 누르고 마감이 가까운 기간 할 일 둘 가운데 하나를 끝내 내려보낸 홈 화면. */
+    private MainScreen dueOneDone() {
+        period("B", 10, 16);
+        period("E", 10, 17);
+        MainScreen m = screen();
+        data.changed();
+        filter(m, "마감 임박");
+        check(m, "E");
+        m.rows.settle();
+        return m;
+    }
+
+    /** 06 T-LIST-12: "마감 임박"의 수는 끝낸 일을 세지 않는다. */
+    @Test
+    void tList12CountSkipsDone() {
+        assertEquals("마감 임박 1", pill(dueOneDone(), "마감 임박").getText());
+    }
+
+    /** 06 T-LIST-12: "마감 임박"의 목록은 끝낸 일을 보이지 않는다. */
+    @Test
+    void tList12RowsSkipDone() {
+        assertEquals("기간 안에 할 일 / [ ] B", rows(dueOneDone().rows));
+    }
+
+    /** 06 T-LIST-12: 그날 할 일이 있는데 거르기에 맞는 것이 없으면 거르기의 글이고, 원래 없으면 지금 글이다(S310, S325). */
+    @Test
+    void tList12EmptyTexts() {
+        period("C", 10, 23);
+        task("D", 11, 14, null, 30, false);
+        MainScreen m = screen();
+        data.changed();
+        filter(m, "마감 임박");
+        assertEquals("마감이 가까운 할 일이 없어요", rows(m.rows));
+        filter(m, "미완료");
+        check(m, "C");
+        check(m, "D");
+        assertTrue(rows(m.rows).contains("[x] D"), rows(m.rows));
+        m.rows.settle();
+        assertEquals("남은 할 일이 없어요", rows(m.rows));
+        m.showDay(LocalDate.of(2026, 11, 24));
+        for (String name : List.of("전체", "미완료", "마감 임박")) {
+            filter(m, name);
+            assertEquals("아직 일정이 없어요. 작은 계획을 추가해 보세요.", rows(m.rows));
+        }
+    }
+
+    /** 06 T-SAVE-7: 저장 실패 창이 뜰 때 뒤 목록은 체크하기 전 모습이다(D-135, S317). */
+    @Test
+    void tSave7RevertedBehindErrorWindow() {
+        base();
+        MainScreen m = screen();
+        data.changed();
+        String before = rows(m.rows);
+        List<String> seen = new ArrayList<>();
+        failed = () -> seen.add(rows(m.rows));
+        for (Component c : m.rows.getComponents()) {
+            if (c instanceof JPanel row && row.getComponent(0) instanceof JPanel p && p.getComponent(0) instanceof JCheckBox b
+                    && ((Task) b.getClientProperty(Task.class)).getTitle().equals("토익 공부")) {
+                b.doClick();
+            }
+        }
+        assertEquals(List.of(before), seen);
+        assertEquals(before, rows(m.rows));
     }
 
     /** 운영체제마다 픽셀이 다른 글을 빼려고 배치한 뒤 라벨과 버튼의 글을 비우고 줄 제목 칸을 감추고 달력 칸 글을 뺀다. */

@@ -92,6 +92,7 @@ import planningpet.schedule.view.ScheduleScreen;
 import planningpet.schedule.view.TaskDialog;
 import planningpet.schedule.view.TaskRows;
 import planningpet.schedule.view.TimeEditor;
+import planningpet.schedule.view.TimetablePanel;
 import planningpet.settings.view.SettingsScreen;
 import planningpet.stats.model.Rate;
 import planningpet.stats.view.StatsScreen;
@@ -740,6 +741,30 @@ class MainStartTest {
         }
         assertEquals(List.of("11/18 지원서 ~11/20까지 56 true", "11/18 발표 오늘 마감 56 true", "11/19 토익 ~10/20까지 56 true",
                 "11/20 지원서 마감 56 true"), got);
+    }
+
+    /** 30초 확인이 일정관리의 지금 시각선을 옮긴다(docs/porting/tray.md E-MAIN-40). */
+    @Test
+    void eMain40TickMovesNowLine() {
+        Main.start(store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, false);
+        try (Input.Dirty d = Input.dirty()) {
+            tray.onTick.accept(LocalDateTime.of(2026, 11, 16, 13, 37));
+            assertEquals(List.of(parts(root, TimetablePanel.class).get(0)), d.who());
+        }
+    }
+
+    /** 다른 주로 옮기고 닫은 다음 날 열면 이번 주다(docs/porting/tray.md E-MAIN-41, T-DAYW-7, D-132). */
+    @Test
+    void eMain41ClosedScheduleReopensThisWeek() {
+        trayOn = true;
+        Apps.Moving clock = new Apps.Moving("2026-11-18T10:00");
+        Main.start(store(LoadResult.loaded(Apps.data(clock)), false), folder, clock, shell, false);
+        ScheduleScreen schedule = parts(root, ScheduleScreen.class).get(0);
+        schedule.move(d(30));
+        closing.run();
+        clock.now = LocalDateTime.of(2026, 11, 19, 10, 0);
+        tray.menu().get("열기").run();
+        assertEquals(d(16), schedule.weekStart());
     }
 
     /** 앱 창 안에서 보이는지(카드 넘기기로 숨긴 화면과 머리 오른쪽 카드는 조상이 보이지 않는다). */

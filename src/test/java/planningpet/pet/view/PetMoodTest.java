@@ -9,11 +9,15 @@ import static planningpet.schedule.model.Tasks.task;
 
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
+import java.io.IOException;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
+import planningpet.app.model.DataStore;
+import planningpet.app.model.LoadResult;
 import planningpet.common.view.Motion;
 import planningpet.pet.model.Bubble;
 import planningpet.pet.model.PetFace;
@@ -66,6 +70,54 @@ class PetMoodTest {
         assertEquals(PetFace.CURIOUS, m.pick(PetKind.CAT, true));
         assertNull(m.pick(PetKind.CAT, false));
         assertFalse(PetMood.talk());
+    }
+
+    /** 저장에 실패한 날을 다음 저장이 센 것은 브리핑이 아니라 걱정하지 않는다(E-BRF-8, D-134). */
+    @Test
+    void lateCountDoesNotWorry() {
+        AppData data = Apps.data("2026-11-18T12:00", task("빨래", d(17)).task());
+        PetMood m = mood(data);
+        data.setLastOpenDay(d(18));
+        bubble.setCountedDay(d(18));
+        data.changed();
+        assertNull(m.pick(PetKind.CAT, false));
+        data.setLastOpenDay(d(19));
+        data.changed();
+        assertEquals(PetFace.WORRY, m.pick(PetKind.CAT, false));
+    }
+
+    /** 지난 일이 있는 11-18에 세는 저장이 실패한 앱. 그 뒤 저장은 된다. 표정은 앱의 말풍선에 건다. */
+    private AppController missedOpen() {
+        AppData data = Apps.data("2026-11-18T12:00", task("빨래", d(17)).task());
+        data.setLastOpenDay(d(17));
+        boolean[] failing = {true};
+        AppController app = new AppController(data, new DataStore() {
+            public LoadResult load() { return LoadResult.firstRun(); }
+            public void save(AppData d) throws IOException {
+                if (failing[0]) {
+                    throw new IOException("디스크가 찼다");
+                }
+            }
+        }, e -> { });
+        PetMood.use(new PetMood(data, app.getBubble(), new Motion(() -> now[0], false)));
+        app.onWindowShown();
+        failing[0] = false;
+        assertEquals(d(17), data.getLastOpenDay());
+        return app;
+    }
+
+    /** E-BRF-8: 실패한 날을 다음 저장이 세면 걱정하지 않는다(D-134). */
+    @Test
+    void E_BRF_8_lateCountInAppDoesNotWorry() {
+        assertTrue(missedOpen().change("할 일 추가", () -> { }));
+        assertNull(PetMood.face(PetKind.CAT, false));
+    }
+
+    /** E-BRF-8: 실패한 날에 다시 열어 세면 브리핑이라 걱정한다(D-134). */
+    @Test
+    void E_BRF_8_reopenedBriefingWorries() {
+        missedOpen().onWindowShown();
+        assertEquals(PetFace.WORRY, PetMood.face(PetKind.CAT, false));
     }
 
     /** T-FACE-9: 단계가 오르면 1초 동안 옛 단계 그림이 커지며 반짝이고 끝에서 새 단계다. 움직임 줄이기이면 없다. */
