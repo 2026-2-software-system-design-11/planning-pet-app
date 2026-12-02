@@ -41,6 +41,7 @@ import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Placement;
+import planningpet.schedule.model.Placement.Gone;
 import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
@@ -694,6 +695,43 @@ class TwoRunsTest {
         assertTrue(a.tasks.add(task("라", d(18)).draft(), o -> true));
         assertTrue(b.tasks.applyPlacement(p).saved());
         assertEquals(List.of("가 09:00", "나2 11:00", "다 12:00"), timed());
+    }
+
+    /** A가 "가", "나", "다"에 차례로 한 것(지움, 끝냄, 시각) 뒤에 B가 적용해 닫힌 까닭. 저장이 없다. */
+    private Set<Gone> gone(String did) throws IOException {
+        Placement p = plan3();
+        for (int i = 0; i < 3; i++) {
+            String id = List.of("가", "나", "다").get(i);
+            int minutes = p.placed().get(i).was().minutes();
+            switch (did.charAt(i)) {
+                case '지' -> a.tasks.delete(a.task(id), DeleteScope.ONLY_THIS);
+                case '끝' -> a.reward.complete(a.task(id));
+                default -> assertTrue(save(a, a.task(id), task(id, d(18)).minutes(minutes), task(id, d(18)).minutes(minutes).at("2" + i + ":00"), true,
+                        EditScope.ONLY_THIS));
+            }
+        }
+        List<String> before = timed();
+        TaskController.Applied done = b.tasks.applyPlacement(p);
+        assertEquals(Arrays.asList(false, null, before), Arrays.asList(done.saved(), done.next(), timed()));
+        return done.gone();
+    }
+
+    @Test
+    void T_TWO_39_nothingLeft() throws IOException {
+        assertEquals(List.of(Set.of(Gone.DELETED), Set.of(Gone.DONE), Set.of(Gone.TIMED), Set.of(Gone.DELETED, Gone.DONE, Gone.TIMED),
+                Set.of(Gone.DELETED, Gone.DONE)), List.of(gone("지지지"), gone("끝끝끝"), gone("시시시"), gone("지끝시"), gone("지끝끝")));
+    }
+
+    /** 기간을 이 주 뒤로 옮긴 까닭(S376). 놓지 못한 일도 센다. */
+    @Test
+    void T_TWO_42_movedAway() throws IOException {
+        start(0, task("논문", d(17)).period(d(17), d(20)).task(), task("큰일", d(18)).minutes(720).task(), task("큰일2", d(18)).minutes(720).task());
+        Placement p = AutoPlacer.place(b.data.getBook(), d(16), b.data.now());
+        assertEquals(1, p.unplaced().size());
+        assertTrue(save(a, a.task("논문"), task("논문", d(17)).period(d(17), d(20)), task("논문", d(25)).period(d(25), d(30)), false, EditScope.ONLY_THIS));
+        a.tasks.delete(a.task("큰일"), DeleteScope.ONLY_THIS);
+        a.reward.complete(a.task("큰일2"));
+        assertEquals(Set.of(Gone.MOVED, Gone.DELETED, Gone.DONE), b.tasks.applyPlacement(p).gone());
     }
 
     @Test
