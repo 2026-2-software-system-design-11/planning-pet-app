@@ -18,10 +18,12 @@ import planningpet.common.view.AppIcon;
 import planningpet.home.view.MainScreen;
 import planningpet.schedule.model.Reminder;
 
-/** 30초 타이머와 운영체제 알림(07). 06 23번 날 바뀜과 17번 일정 시작 알림을 본다(docs/porting/tray.md). */
+/** 30초 타이머와 0.5초 타이머, 운영체제 알림(07). 06 23번 날 바뀜과 17번 일정 시작 알림을 본다(docs/porting/tray.md). */
 public final class Tray {
     /** 06 17번과 23번의 30초. */
     static final int PERIOD_MS = 30_000;
+    /** 앱 날짜를 견주는 사이. 04:00 뒤와 잠자기에서 깬 뒤 1초 안에 새 날이게 한다(06 23번, D-136). */
+    static final int DAY_MS = 500;
     /** 05 그 밖의 창과 알림의 처음 창 닫기 안내(06 25번). */
     static final String NOTICE = "플래닝펫은 트레이에서 계속 알림을 보내요";
     private final AppController app;
@@ -31,6 +33,7 @@ public final class Tray {
     /** 창을 보이고 앞으로 가져온다. Main이 넣는다. */
     private final Runnable front;
     private final Timer timer;
+    private final Timer dayTimer;
     /** 운영체제 알림(제목, 내용). 트레이 아이콘을 달면 그 아이콘의 알림(정보 그림 없는 NONE, D-121)이 된다. 검사가 바꿔 끼운다. */
     BiConsumer<String, String> notify = (title, text) -> { };
     /** 마지막으로 띄운 일정 시작 알림의 할 일 날짜. 그 뒤 첫 사건을 알림 누르기로 본다. */
@@ -43,14 +46,17 @@ public final class Tray {
         this.home = home;
         this.front = front;
         timer = new Timer(PERIOD_MS, e -> tick(LocalDateTime.now(clock)));
+        dayTimer = new Timer(DAY_MS, e -> watcher.tick(LocalDateTime.now(clock)));
     }
 
     /** 타이머를 켠다. Main이 메인 창을 띄우고 15번을 부른 뒤 켠다(docs/porting/main.md). */
     public void start() {
         timer.start();
+        dayTimer.start();
     }
 
     Timer timer() { return timer; }
+    Timer dayTimer() { return dayTimer; }
 
     /** 날 바뀜을 먼저 보고 보낼 일정 시작 알림을 띄운다. 알림의 날은 할 일의 date다(D-77로 다음 날 시작해도 목록이 있는 날). */
     void tick(LocalDateTime now) {
