@@ -1,6 +1,6 @@
 # 본 구현으로 옮기기
 
-프로토타입(`prototype/`)의 동작을 본 구현(`src/`)으로 옮기는 방법과 순서다. 다른 언어로 다시 쓰는 일과 비슷해서, 정한 방법 없이 옮기면 동작이 말없이 달라진다. 본 구현의 클래스는 07 클래스 다이어그램을, 함수와 검사 줄은 [06 함수 명세](spec/06-functions.md)를 따른다.
+프로토타입(`prototype/`)의 동작을 본 구현(`src/`)으로 옮기는 방법과 순서다. 다른 언어로 다시 쓰는 일과 비슷해서, 정한 방법 없이 옮기면 동작이 말없이 달라진다. 본 구현의 클래스는 07 클래스 다이어그램을, 함수와 검사 줄은 [06 함수 명세](/docs/spec/06-functions.md)를 따른다.
 
 ## 프로토타입과 본 구현
 
@@ -9,7 +9,7 @@
 - 돌릴 때는 프로토타입 코드를 바꾸지 않는다. 바꾸면 기준이 바뀐다. model의 경계는 `prototype/build.sh`가 만든 `prototype/out`을 클래스 경로에 두고 그 클래스를 부르는 버리는 Java 파일로 넣어 본다(`Store.now`로 시각을 정한다). 화면의 경계는 `prototype/qa/`의 창 없이 누르는 코드로 넣어 본다.
 - 단위(1절 표의 줄)마다 프로토타입과 본 구현을 그림으로 그려 견주지 않는다. 이미 있는 그림 테스트는 그대로 둔다.
 - 프로토타입과의 화면 비교는 화면이 다 만들어진 뒤 한 번에 한다. 결과는 그 화면의 단위 기록 파일(1절 표의 "기록" 칸) 끝에 "화면 비교" 절을 더해 적는다. 프로토타입의 화면 그림은 `prototype/snap.sh`가 창 없이 그린다.
-- 프로토타입에 없는 기능(저장 21번, 22번, 알림 17번, 앱 하나만 실행 24번, 트레이와 컴퓨터 켤 때 실행 25번, [prototype/README.md](../prototype/README.md) "빠진 것")은 비교 기준이 없다. 그 단위는 06 검사 줄만 기준이다.
+- 프로토타입에 없는 기능(저장 21번, 22번, 알림 17번, 앱 하나만 실행 24번, 트레이와 컴퓨터 켤 때 실행 25번, [prototype/README.md](/prototype/README.md) "빠진 것")은 비교 기준이 없다. 그 단위는 06 검사 줄만 기준이다.
 
 ## 1. 옮기는 단위와 순서
 
@@ -22,44 +22,44 @@
 
 | 순서 | 단위 | 07 클래스 | 06 | 기록 |
 |---|---|---|---|---|
-| 0 | 빌드와 빈 앱 | `Main`, `AppWindow` | 없음(D-108, D-109의 층 의존 검사) | [docs/porting/build.md](porting/build.md) |
-| M1 | 날짜 규칙 | `AppDay`, `Rules`, `Words` | 1번, 데이터 절 "한 주", 16번의 글자 규칙 | [docs/porting/day-rules.md](porting/day-rules.md) |
-| M2a | 일정 값 | `Task`, 값 목록 `Kind`, `Category`, `PetKind` | 데이터 절 `Task`와 그 절의 규칙(보이는 날 빼고) | [docs/porting/task.md](porting/task.md) |
-| M2b | 일정 입력 검사 | `TaskDraft`, `FieldError` | 2번(반복 칸 빼고) | [docs/porting/task-check.md](porting/task-check.md) |
-| M3 | 반복 | `Repeat`, `TaskDraft.validate`의 반복 칸 | 데이터 절 `repeat`, 2번 T-VAL-11~13, 15, 16, 18 | [docs/porting/repeat.md](porting/repeat.md) |
-| M4 | 일정 넣기와 겹침 | `TaskBook.add`, `overlap` | 3번 | [docs/porting/task-add.md](porting/task-add.md) |
-| M5 | 그날 목록과 주의 목록 | `TaskBook.dayPlan`, `untimedOfWeek`, `timeText`, `dueText`, `periodNote`, `Task.shownOn`, 겹침 물음 글(`Overlap`) | 6번, 7번, 데이터 절 "보이는 날", 3번의 겹침 물음 글 | [docs/porting/task-lists.md](porting/task-lists.md) |
-| M6 | 일정 고치기와 지우기 | `TaskBook.update`, `clearTime`, `delete` | 4번(끌어 놓기 빼고), 5번 | [docs/porting/task-edit.md](porting/task-edit.md) |
-| M7 | 앱 데이터 | `AppData`(`copy`, `restore` 빼고), `PetState`, `Pose`, `Slot`, `WearId`, `ItemId`, `SampleLook` | 데이터 절 `AppData`, `PetState` | [docs/porting/app-data.md](porting/app-data.md) |
-| M8 | 저장 | `DataStore`, `SqliteDataStore`, `Schema`, `AppController.change`, `AppData.copy`, `restore` | 21번, 22번(프로토타입 기준 없음) | [docs/porting/store.md](porting/store.md) |
-| M9 | 보상 | `Rewards`, `Level`, `DailyProgress`, `Visits`, `Task.finish`, `unfinish` | 8~13번 | [docs/porting/rewards.md](porting/rewards.md) |
-| M10 | 펫 말 | `PetTalk`, `Bubble` | 16번 | [docs/porting/pet-talk.md](porting/pet-talk.md) |
-| M11 | 화면이 쓰는 일정 계산 | `DefaultDates`, `CalendarCell`, `TimetableLayout` | 14번, 19번, 26번 | [docs/porting/screen-calc.md](porting/screen-calc.md) |
-| M12 | 자동 배치 | `AutoPlacer` | 18번 | [docs/porting/auto-place.md](porting/auto-place.md) |
-| M13 | 알림 고르기 | `Reminders` | 17번(프로토타입 기준 없음) | [docs/porting/reminders.md](porting/reminders.md) |
-| M14 | 펫 | `Bond`, `Wardrobe`, `Poses`, `PetState.pat` | 27번, 28번이 쓰는 장신구 표 | [docs/porting/pet.md](porting/pet.md) |
-| M15 | 상점과 방 | `Shop`, `Item`, `Room` | 20번 | [docs/porting/shop.md](porting/shop.md) |
-| M16 | 통계 | `Stats` | 29번 | [docs/porting/stats.md](porting/stats.md) |
-| S1 | 창이 보일 때와 날 바뀜 | `AppController.onWindowShown`, `say`, `DayWatcher`, `Tray`의 30초 타이머, `RewardController.attend` | 11번, 15번, 23번 | [docs/porting/app-window.md](porting/app-window.md) |
-| S1b | 디자인 시스템 바탕 | `common.view`의 `Theme`, 글꼴 파일, `Card`, `RoundButtonUI` | 없음([디자인 시스템](ux/design-system.md)) | [docs/porting/theme.md](porting/theme.md) |
-| S1c | 아이콘과 수치 카드 | `common.view`의 `Icons`(창 틀이 쓰는 것), `StatCard`, 창 바탕 그림 | 없음([디자인 시스템](ux/design-system.md)) | [docs/porting/icons.md](porting/icons.md) |
-| S1d | 창 틀 | `AppWindow`(05 창 구조의 배치, 화면 머리 오른쪽 카드, 화면 바꾸기, 알림 받아 다시 그리기) | 11번의 출석 단추, 15번의 연속 접속 | [docs/porting/frame.md](porting/frame.md) |
-| S2a | 펫 얼굴과 로고 | `PetArt`의 `drawFace`(장신구 없는 고양이), `drawLogo`와 그 얼굴이 쓰는 그리는 부품, `AppWindow` 로고 자리 | 없음([디자인 시스템](ux/design-system.md) 10절) | [docs/porting/pet-art.md](porting/pet-art.md) |
-| S2b | 강아지 얼굴 | `PetArt.drawFace`의 펫 종류 인자와 강아지 얼굴(#408) | 없음([디자인 시스템](ux/design-system.md) 10절) | [docs/porting/pet-art.md](porting/pet-art.md) |
-| S2c | 앉은 펫 | `PetArt.drawAt`(장신구 없는 앉기 자세), `PetPaintBody`의 몸, 앞발, 꼬리, 움직임 시각과 고를 때 튀기(#411) | 없음([디자인 시스템](ux/design-system.md) 10절) | [docs/porting/pet-art.md](porting/pet-art.md) |
-| S2d | 펫 목걸이 | `PetArt.drawAt`, `drawFace`의 장신구 인자(`WearId`), `PetPaintWear`의 목걸이 넷(#409) | 없음(D-51, [디자인 시스템](ux/design-system.md) 10절) | [docs/porting/pet-art.md](porting/pet-art.md) |
-| S2e | 고르기 창 그림 도구 | `PickScene`(하늘 언덕 바탕, 리본, 덤불, 데이지, 별, #416) | 없음([디자인 시스템](ux/design-system.md) 10절) | [docs/porting/pick.md](porting/pick.md) |
-| S2f | 입력 도우미와 아이콘 셋 | `common.view`의 `Ui`(`hint`, `limit`), `Icons`의 `PENCIL`, `CHECK`, `SPARK`(#417) | 06 읽는 법의 글자 수(이름 10자) | [docs/porting/pick.md](porting/pick.md) |
-| S2g | 둥근 입력칸 | `common.view`의 `RoundField`(알약 칸, 왼쪽 아이콘, 흐린 예시 글, 칸 안 글자 수 `count`, `countText`, #421) | 06 읽는 법의 글자 수(이름 10자) | [docs/porting/pick.md](porting/pick.md) |
-| S2h | 동물 카드 | `PickCard`(움직이지 않는 카드 #418, 마우스 올림과 초점 모양, 움직임 #424), 강조선 자리 `PetArt.heightRatio`(앉기) | 없음([디자인 시스템](ux/design-system.md) 10절, 05 입력 항목 1) | [docs/porting/pick.md](porting/pick.md) |
-| S2i | 고르기 창 위쪽 줄 | `PickDialog`의 창 내용(바탕 패널, 로고, 부제, 동물 카드 줄, #419) | 없음(05 반려동물 고르기 창, [디자인 시스템](ux/design-system.md) 10절) | [docs/porting/pick.md](porting/pick.md) |
-| S2j | 고르기 창 리본과 아래쪽 줄 | `PickDialog`의 리본 제목, 이름 줄 카드(`nameBar`, 10자로 막은 이름 칸 `name`), 안내, 버튼 줄(#427) | 없음(05 반려동물 고르기 창과 입력 항목 2, 3, [디자인 시스템](ux/design-system.md) 10절) | [docs/porting/pick.md](porting/pick.md) |
-| S2k | 펫 만들기와 고르기 controller | `PetController.choose`(바로 시작 갈래, `examples` 인자는 C5), `adopt`, `select`(#430) | 30번(`step`, `rename`, `pose`는 S8), 15번 T-BRF-6, 16번 `ADOPTED`, `SELECTED` | [docs/porting/pet-controller.md](porting/pet-controller.md) |
-| S2l | 데이터 파일을 못 읽음 창 | `UnreadableDialog`의 창 내용(#431) | 21번의 `UNREADABLE`(프로토타입 기준 없음) | [docs/porting/unreadable.md](porting/unreadable.md) |
-| S2m | 고르기 창 띄우기와 저장 실패 창 | `PickDialog`의 창 만들기(`dialog`, 제목, Enter, 닫기 알림)와 바로 시작(`onStart`), 저장 실패 창 `AppWindow.saveFailed`(#435) | 22번의 저장 실패 창, 30번의 바로 시작 | [docs/porting/pick.md](porting/pick.md) |
-| S2 | 반려동물 고르기 창 | `PickDialog`, `PetController.adopt`, `select`(S2k가 옮긴다), `Main` 잇기(읽기, 못 읽음 창 띄우기와 끝내기(창 내용은 S2l), 첫 실행 갈래(고르기 창과 저장 실패 창은 S2m), 창과 타이머 잇기) | 30번, 21번의 시작할 때 읽기 | [docs/porting/pick.md](porting/pick.md), [docs/porting/main.md](porting/main.md) |
-| S2n | 펫 머리 장신구 | `PetPaintWear.headWear`(꽃 핀, 리본 핀, 안경, 밀짚모자, 베레모, 왕관)와 그것을 그리는 `PetArt.drawFace`, `drawAt`(#414). 옷은 #438 | 없음(D-51, [디자인 시스템](ux/design-system.md) 10절) | [docs/porting/pet-art.md](porting/pet-art.md) |
-| S2o | 펫 옷 | `PetPaintWear`의 스카프와 망토 고리(`neckWear`), 조끼 `vest`, 망토 뒤판 `capeBehind`와 그것을 그리는 `PetArt.drawAt`(#438) | 없음(D-51, [디자인 시스템](ux/design-system.md) 10절) | [docs/porting/pet-art.md](porting/pet-art.md) |
+| 0 | 빌드와 빈 앱 | `Main`, `AppWindow` | 없음(D-108, D-109의 층 의존 검사) | [docs/porting/build.md](/docs/porting/build.md) |
+| M1 | 날짜 규칙 | `AppDay`, `Rules`, `Words` | 1번, 데이터 절 "한 주", 16번의 글자 규칙 | [docs/porting/day-rules.md](/docs/porting/day-rules.md) |
+| M2a | 일정 값 | `Task`, 값 목록 `Kind`, `Category`, `PetKind` | 데이터 절 `Task`와 그 절의 규칙(보이는 날 빼고) | [docs/porting/task.md](/docs/porting/task.md) |
+| M2b | 일정 입력 검사 | `TaskDraft`, `FieldError` | 2번(반복 칸 빼고) | [docs/porting/task-check.md](/docs/porting/task-check.md) |
+| M3 | 반복 | `Repeat`, `TaskDraft.validate`의 반복 칸 | 데이터 절 `repeat`, 2번 T-VAL-11~13, 15, 16, 18 | [docs/porting/repeat.md](/docs/porting/repeat.md) |
+| M4 | 일정 넣기와 겹침 | `TaskBook.add`, `overlap` | 3번 | [docs/porting/task-add.md](/docs/porting/task-add.md) |
+| M5 | 그날 목록과 주의 목록 | `TaskBook.dayPlan`, `untimedOfWeek`, `timeText`, `dueText`, `periodNote`, `Task.shownOn`, 겹침 물음 글(`Overlap`) | 6번, 7번, 데이터 절 "보이는 날", 3번의 겹침 물음 글 | [docs/porting/task-lists.md](/docs/porting/task-lists.md) |
+| M6 | 일정 고치기와 지우기 | `TaskBook.update`, `clearTime`, `delete` | 4번(끌어 놓기 빼고), 5번 | [docs/porting/task-edit.md](/docs/porting/task-edit.md) |
+| M7 | 앱 데이터 | `AppData`(`copy`, `restore` 빼고), `PetState`, `Pose`, `Slot`, `WearId`, `ItemId`, `SampleLook` | 데이터 절 `AppData`, `PetState` | [docs/porting/app-data.md](/docs/porting/app-data.md) |
+| M8 | 저장 | `DataStore`, `SqliteDataStore`, `Schema`, `AppController.change`, `AppData.copy`, `restore` | 21번, 22번(프로토타입 기준 없음) | [docs/porting/store.md](/docs/porting/store.md) |
+| M9 | 보상 | `Rewards`, `Level`, `DailyProgress`, `Visits`, `Task.finish`, `unfinish` | 8~13번 | [docs/porting/rewards.md](/docs/porting/rewards.md) |
+| M10 | 펫 말 | `PetTalk`, `Bubble` | 16번 | [docs/porting/pet-talk.md](/docs/porting/pet-talk.md) |
+| M11 | 화면이 쓰는 일정 계산 | `DefaultDates`, `CalendarCell`, `TimetableLayout` | 14번, 19번, 26번 | [docs/porting/screen-calc.md](/docs/porting/screen-calc.md) |
+| M12 | 자동 배치 | `AutoPlacer` | 18번 | [docs/porting/auto-place.md](/docs/porting/auto-place.md) |
+| M13 | 알림 고르기 | `Reminders` | 17번(프로토타입 기준 없음) | [docs/porting/reminders.md](/docs/porting/reminders.md) |
+| M14 | 펫 | `Bond`, `Wardrobe`, `Poses`, `PetState.pat` | 27번, 28번이 쓰는 장신구 표 | [docs/porting/pet.md](/docs/porting/pet.md) |
+| M15 | 상점과 방 | `Shop`, `Item`, `Room` | 20번 | [docs/porting/shop.md](/docs/porting/shop.md) |
+| M16 | 통계 | `Stats` | 29번 | [docs/porting/stats.md](/docs/porting/stats.md) |
+| S1 | 창이 보일 때와 날 바뀜 | `AppController.onWindowShown`, `say`, `DayWatcher`, `Tray`의 30초 타이머, `RewardController.attend` | 11번, 15번, 23번 | [docs/porting/app-window.md](/docs/porting/app-window.md) |
+| S1b | 디자인 시스템 바탕 | `common.view`의 `Theme`, 글꼴 파일, `Card`, `RoundButtonUI` | 없음([디자인 시스템](/docs/ux/design-system.md)) | [docs/porting/theme.md](/docs/porting/theme.md) |
+| S1c | 아이콘과 수치 카드 | `common.view`의 `Icons`(창 틀이 쓰는 것), `StatCard`, 창 바탕 그림 | 없음([디자인 시스템](/docs/ux/design-system.md)) | [docs/porting/icons.md](/docs/porting/icons.md) |
+| S1d | 창 틀 | `AppWindow`(05 창 구조의 배치, 화면 머리 오른쪽 카드, 화면 바꾸기, 알림 받아 다시 그리기) | 11번의 출석 단추, 15번의 연속 접속 | [docs/porting/frame.md](/docs/porting/frame.md) |
+| S2a | 펫 얼굴과 로고 | `PetArt`의 `drawFace`(장신구 없는 고양이), `drawLogo`와 그 얼굴이 쓰는 그리는 부품, `AppWindow` 로고 자리 | 없음([디자인 시스템](/docs/ux/design-system.md) 10절) | [docs/porting/pet-art.md](/docs/porting/pet-art.md) |
+| S2b | 강아지 얼굴 | `PetArt.drawFace`의 펫 종류 인자와 강아지 얼굴(#408) | 없음([디자인 시스템](/docs/ux/design-system.md) 10절) | [docs/porting/pet-art.md](/docs/porting/pet-art.md) |
+| S2c | 앉은 펫 | `PetArt.drawAt`(장신구 없는 앉기 자세), `PetPaintBody`의 몸, 앞발, 꼬리, 움직임 시각과 고를 때 튀기(#411) | 없음([디자인 시스템](/docs/ux/design-system.md) 10절) | [docs/porting/pet-art.md](/docs/porting/pet-art.md) |
+| S2d | 펫 목걸이 | `PetArt.drawAt`, `drawFace`의 장신구 인자(`WearId`), `PetPaintWear`의 목걸이 넷(#409) | 없음(D-51, [디자인 시스템](/docs/ux/design-system.md) 10절) | [docs/porting/pet-art.md](/docs/porting/pet-art.md) |
+| S2e | 고르기 창 그림 도구 | `PickScene`(하늘 언덕 바탕, 리본, 덤불, 데이지, 별, #416) | 없음([디자인 시스템](/docs/ux/design-system.md) 10절) | [docs/porting/pick.md](/docs/porting/pick.md) |
+| S2f | 입력 도우미와 아이콘 셋 | `common.view`의 `Ui`(`hint`, `limit`), `Icons`의 `PENCIL`, `CHECK`, `SPARK`(#417) | 06 읽는 법의 글자 수(이름 10자) | [docs/porting/pick.md](/docs/porting/pick.md) |
+| S2g | 둥근 입력칸 | `common.view`의 `RoundField`(알약 칸, 왼쪽 아이콘, 흐린 예시 글, 칸 안 글자 수 `count`, `countText`, #421) | 06 읽는 법의 글자 수(이름 10자) | [docs/porting/pick.md](/docs/porting/pick.md) |
+| S2h | 동물 카드 | `PickCard`(움직이지 않는 카드 #418, 마우스 올림과 초점 모양, 움직임 #424), 강조선 자리 `PetArt.heightRatio`(앉기) | 없음([디자인 시스템](/docs/ux/design-system.md) 10절, 05 입력 항목 1) | [docs/porting/pick.md](/docs/porting/pick.md) |
+| S2i | 고르기 창 위쪽 줄 | `PickDialog`의 창 내용(바탕 패널, 로고, 부제, 동물 카드 줄, #419) | 없음(05 반려동물 고르기 창, [디자인 시스템](/docs/ux/design-system.md) 10절) | [docs/porting/pick.md](/docs/porting/pick.md) |
+| S2j | 고르기 창 리본과 아래쪽 줄 | `PickDialog`의 리본 제목, 이름 줄 카드(`nameBar`, 10자로 막은 이름 칸 `name`), 안내, 버튼 줄(#427) | 없음(05 반려동물 고르기 창과 입력 항목 2, 3, [디자인 시스템](/docs/ux/design-system.md) 10절) | [docs/porting/pick.md](/docs/porting/pick.md) |
+| S2k | 펫 만들기와 고르기 controller | `PetController.choose`(바로 시작 갈래, `examples` 인자는 C5), `adopt`, `select`(#430) | 30번(`step`, `rename`, `pose`는 S8), 15번 T-BRF-6, 16번 `ADOPTED`, `SELECTED` | [docs/porting/pet-controller.md](/docs/porting/pet-controller.md) |
+| S2l | 데이터 파일을 못 읽음 창 | `UnreadableDialog`의 창 내용(#431) | 21번의 `UNREADABLE`(프로토타입 기준 없음) | [docs/porting/unreadable.md](/docs/porting/unreadable.md) |
+| S2m | 고르기 창 띄우기와 저장 실패 창 | `PickDialog`의 창 만들기(`dialog`, 제목, Enter, 닫기 알림)와 바로 시작(`onStart`), 저장 실패 창 `AppWindow.saveFailed`(#435) | 22번의 저장 실패 창, 30번의 바로 시작 | [docs/porting/pick.md](/docs/porting/pick.md) |
+| S2 | 반려동물 고르기 창 | `PickDialog`, `PetController.adopt`, `select`(S2k가 옮긴다), `Main` 잇기(읽기, 못 읽음 창 띄우기와 끝내기(창 내용은 S2l), 첫 실행 갈래(고르기 창과 저장 실패 창은 S2m), 창과 타이머 잇기) | 30번, 21번의 시작할 때 읽기 | [docs/porting/pick.md](/docs/porting/pick.md), [docs/porting/main.md](/docs/porting/main.md) |
+| S2n | 펫 머리 장신구 | `PetPaintWear.headWear`(꽃 핀, 리본 핀, 안경, 밀짚모자, 베레모, 왕관)와 그것을 그리는 `PetArt.drawFace`, `drawAt`(#414). 옷은 #438 | 없음(D-51, [디자인 시스템](/docs/ux/design-system.md) 10절) | [docs/porting/pet-art.md](/docs/porting/pet-art.md) |
+| S2o | 펫 옷 | `PetPaintWear`의 스카프와 망토 고리(`neckWear`), 조끼 `vest`, 망토 뒤판 `capeBehind`와 그것을 그리는 `PetArt.drawAt`(#438) | 없음(D-51, [디자인 시스템](/docs/ux/design-system.md) 10절) | [docs/porting/pet-art.md](/docs/porting/pet-art.md) |
 | S3a | 할 일 끝내기와 체크 풀기 controller | `RewardController.complete`, `uncomplete`(#441) | 8번, 9번, 16번 `COMPLETED`, `UNCOMPLETED`, 22번 T-SAVE-1, T-SAVE-5 | [docs/porting/home.md](porting/home.md) |
 | S3b | 홈 달력에서 날 고르기 controller | `HomeController.pick`(#442) | 16번 `OTHER_DATE`, `USUAL`과 다시 세기(D-106) | [docs/porting/home.md](porting/home.md) |
 | S3c | 원 버튼과 꺾쇠 아이콘 | `common.view`의 `CircleButton`(흰 원 버튼과 바탕 없는 버튼), `Icons`의 `LEFT`, `RIGHT`(#445). 홈 달력의 나머지는 #450, #446~#448([home.md](porting/home.md)) | 없음(05 홈 입력 항목 2, D-60, [디자인 시스템](ux/design-system.md) 5절, 9절) | [docs/porting/home.md](porting/home.md) |
