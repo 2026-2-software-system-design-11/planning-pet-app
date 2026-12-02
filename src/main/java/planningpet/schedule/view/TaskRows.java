@@ -36,7 +36,6 @@ import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
-import java.util.function.Predicate;
 import java.util.function.Supplier;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
@@ -186,28 +185,17 @@ public final class TaskRows extends JPanel implements Scrollable {
      */
     public void showPlan(DayPlan plan, BiPredicate<String, Task> keep, String none) {
         removeAll();
-        // D-88: 끝낸 일은 체크한 자리에 잠깐 머문 뒤 맨 아래 "끝낸 일" 묶음으로 내려간다.
-        Predicate<Task> down = t -> t.isDone() && !lingering.contains(t);
-        Map<String, List<Task>> groups = new LinkedHashMap<>();
-        groups.put("due", new ArrayList<>(plan.dueToday()));
-        groups.put("timed", new ArrayList<>(plan.timed().stream().filter(down.negate()).toList()));
-        groups.put("untimed", new ArrayList<>(plan.untimed().stream().filter(down.negate()).toList()));
-        groups.put("period", new ArrayList<>(plan.period()));
-        stay(groups, plan.date());
+        Map<String, List<Task>> groups = groups(plan);
         groups.replaceAll((name, l) -> l.stream().filter(t -> keep.test(name, t)).toList());
         groups.get("due").forEach(t -> add(row(t, "", null, plan.date())));
         groups.get("timed").forEach(t -> add(row(t, data.getBook().timeText(t), null, plan.date())));
         group("시각 없는 할 일", groups.get("untimed"), plan.date());
         group("기간 안에 할 일", groups.get("period"), plan.date());
-        List<Task> done = new ArrayList<>(plan.timed().stream().filter(down).toList());
-        done.addAll(plan.untimed().stream().filter(down).toList());
+        List<Task> done = new ArrayList<>(plan.timed().stream().filter(this::down).toList());
+        done.addAll(plan.untimed().stream().filter(this::down).toList());
         done.removeIf(t -> !keep.test("done", t));
         if (done.isEmpty() && groups.values().stream().allMatch(List::isEmpty)) {
-            JLabel empty = Ui.hint(plan.isEmpty() ? NO_PLAN : none);
-            empty.setFont(Theme.font(13));
-            empty.setForeground(Theme.INK_SUB);
-            empty.setBorder(BorderFactory.createEmptyBorder(16, 6, 0, 0));
-            add(empty);
+            add(empty(plan.isEmpty() ? NO_PLAN : none));
         }
         if (!done.isEmpty()) {
             doneHead.setText("끝낸 일 " + done.size() + "개");
@@ -221,6 +209,51 @@ public final class TaskRows extends JPanel implements Scrollable {
         }
         revalidate();
         repaint();
+    }
+
+    /**
+     * 거르기 "마감 임박"(06 6번, D-140): tasks의 차례로 끝내지 않은 줄과 머무는 줄을 보이고 없으면 none이다. 다른 거르기로 돌아갈 때
+     * 머무는 줄의 자리를 알게 그날 목록 plan의 묶음도 적어 둔다.
+     */
+    public void showDue(DayPlan plan, List<Task> tasks, String none) {
+        removeAll();
+        groups(plan);
+        LocalDate today = data.today();
+        tasks.stream().filter(t -> !down(t)).forEach(t -> {
+            String elsewhere = data.getBook().dayText(t);
+            String time = !t.timedOnListDay(today) ? "" : elsewhere != null ? elsewhere : data.getBook().timeText(t);
+            add(row(t, time, null, t.listDay(today), elsewhere == null || t.timed() ? data.getBook().dueText(t) : elsewhere));
+        });
+        if (getComponentCount() == 0) {
+            add(empty(none));
+        }
+        revalidate();
+        repaint();
+    }
+
+    /** D-88: 끝낸 일은 체크한 자리에 잠깐 머문 뒤 맨 아래 "끝낸 일" 묶음으로 내려간다. 내려갔는가. */
+    private boolean down(Task t) {
+        return t.isDone() && !lingering.contains(t);
+    }
+
+    /** 그날 목록의 묶음마다 내려가지 않은 줄. 머무는 줄은 체크하기 전 자리다. */
+    private Map<String, List<Task>> groups(DayPlan plan) {
+        Map<String, List<Task>> groups = new LinkedHashMap<>();
+        groups.put("due", new ArrayList<>(plan.dueToday()));
+        groups.put("timed", new ArrayList<>(plan.timed().stream().filter(t -> !down(t)).toList()));
+        groups.put("untimed", new ArrayList<>(plan.untimed().stream().filter(t -> !down(t)).toList()));
+        groups.put("period", new ArrayList<>(plan.period()));
+        stay(groups, plan.date());
+        return groups;
+    }
+
+    /** 줄이 없을 때의 흐린 글. */
+    private static JLabel empty(String text) {
+        JLabel empty = Ui.hint(text);
+        empty.setFont(Theme.font(13));
+        empty.setForeground(Theme.INK_SUB);
+        empty.setBorder(BorderFactory.createEmptyBorder(16, 6, 0, 0));
+        return empty;
     }
 
     /** 일정관리 목록(06 7번): 줄마다 그 줄의 날을 줄 앞 날짜와 목록의 날로 넘긴다. 줄이 없으면 흐린 안내다(05 일정관리). */
@@ -429,6 +462,11 @@ public final class TaskRows extends JPanel implements Scrollable {
      * 단추와 연필, 휴지통을 둘째 줄에 둔다(time은 쓰지 않는다, D-102, docs/porting/schedule.md S5a2). 홈 목록은 null이다.
      */
     JPanel row(Task t, String time, LocalDate rowDay, LocalDate listDay) {
+        return row(t, time, rowDay, listDay, data.getBook().dueText(t));
+    }
+
+    /** due는 둘째 줄의 마감 글이다. "마감 임박"의 시작 전 일은 기간 글이다(D-140). */
+    private JPanel row(Task t, String time, LocalDate rowDay, LocalDate listDay, String due) {
         boolean withDate = rowDay != null;
         // 마우스를 올린 줄은 DAY 바탕이다(디자인 시스템 10절 홈, docs/porting/task-rows.md S3z).
         boolean[] over = {false};
@@ -523,7 +561,7 @@ public final class TaskRows extends JPanel implements Scrollable {
         // D-102: 일정관리 목록의 마감 날 줄은 줄 앞 날짜가 마감 날이라 "~11/22까지"를 빼고 "마감", "오늘 마감"만 보인다.
         boolean past = withDate && !t.isDone() && t.countDay().isBefore(today) && !t.pastCopy(today);
         String tag = dueTag(t, listDay, today);
-        JLabel marks = marks(withDate && tag != null ? null : data.getBook().dueText(t), missedNote(t, today), tag, past);
+        JLabel marks = marks(withDate && tag != null ? null : due, missedNote(t, today), tag, past);
         if (withDate) {
             // 일정관리 오른쪽 목록은 좁아서 걸리는 시간만 첫 줄 오른쪽이고 단추는 둘째 줄 오른쪽에 틈 없이 둔다(D-102).
             row.add(middle(minutes), BorderLayout.EAST);
