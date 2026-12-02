@@ -279,6 +279,23 @@ class TaskRowDragTest {
         });
     }
 
+    /** 놓는 사이 다른 앱이 지운 일은 줄이 없어 상자가 돌아가지 않는다. 다른 줄로도 가지 않는다(D-137). */
+    @Test
+    void eDrag10GoneRowDoesNotReturn() throws Exception {
+        edt(() -> {
+            open("2026-11-17T10:00", task("과제", d(18)).task(), task("빨래", d(19)).task());
+            screen.onPlace = (t, day, minute) -> {
+                data.getBook().delete(t, DeleteScope.ONLY_THIS);
+                screen.refresh();
+                return "까닭";
+            };
+            JComponent held = title(0);
+            drag(held, at(16));
+            move(held, MOUSE_RELEASED, at(16));
+            assertEquals(List.of(true, false, 0), List.of(screen.table.note.isVisible(), screen.table.note.undo.isVisible(), returning()));
+        });
+    }
+
     @Test
     void tEdit21PastDueNotDraggable() throws Exception {
         edt(() -> {
