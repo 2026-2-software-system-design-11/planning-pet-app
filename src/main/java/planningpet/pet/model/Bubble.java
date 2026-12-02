@@ -20,7 +20,7 @@ public final class Bubble {
     /** 나의 방 말풍선에 한 번 보일 말. 없으면 null이고 방은 하트를 그린다(D-56). */
     private String roomLine;
     private LocalDate countedDay;
-    /** 이 말이 넣었다고 한 일. 그 일이 없어지거나 바뀌면 말을 바꾼다(06 16번 다시 세기 3, D-136). 없으면 null이다. */
+    /** 이 말이 넣었다고 한 일. 그 일이 없어지거나 바뀌면 말을 바꾼다(06 16번 다시 세기 4, D-136). 없으면 null이다. */
     private Added added;
 
     /** 넣었다고 말할 때의 제목과 날짜. 기간 할 일의 날짜는 첫날과 마감이고, 그 밖은 to가 null이다. 시각은 보지 않는다. */
