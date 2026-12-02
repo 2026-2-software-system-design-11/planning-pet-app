@@ -7,10 +7,12 @@ import static planningpet.schedule.model.Tasks.task;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.IntStream;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
@@ -19,14 +21,16 @@ import planningpet.pet.model.PetKind;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.model.Task;
 
-/** 06 22번 T-TWO-13(D-130). 새 JVM 여럿이 한 파일을 읽은 뒤 함께 시작해 저장한다. 창을 열지 않는다. */
+/** 06 22번 T-TWO-13(D-130). 새 JVM 여럿이 한 파일을 읽은 뒤 함께 시작해 저장한다. 창을 열지 않는다. 자식이 멈추면 제한 시간 뒤 끄고 떨어진다. */
+@Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 class TwoAppsTest {
     private static final String NOW = "2026-11-16T10:00";
     /** 하루 보상 횟수. 할 일이 이만큼이면 상한에 걸리지 않는다. */
     private static final int TASKS = 20;
     @TempDir
     Path folder;
-    private final List<Process> apps = new ArrayList<>();
+    /** 제한 시간이 지나면 검사와 다른 스레드가 끈다. */
+    private final List<Process> apps = new CopyOnWriteArrayList<>();
 
     /** 앱 count개를 띄워 모두 읽기를 마친 뒤 함께 시작하게 한다. */
     private void start(int count) throws IOException {
@@ -58,6 +62,14 @@ class TwoAppsTest {
         assertEquals((20 + 10 * done) + "P " + 10 * done + " " + done,
                 data.getPoints() + "P " + data.pet(PetKind.CAT).getExp() + " " + data.getRewardCount());
         return done;
+    }
+
+    /** 떨어졌을 때도 자식을 남기지 않는다. 검사의 폴더를 지우기 전에 끝난 것까지 본다. */
+    @AfterEach
+    void killApps() throws Exception {
+        for (Process p : apps) {
+            p.destroyForcibly().waitFor();
+        }
     }
 
     @Test
