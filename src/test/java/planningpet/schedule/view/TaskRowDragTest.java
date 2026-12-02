@@ -169,6 +169,27 @@ class TaskRowDragTest {
         });
     }
 
+    /** 놓는 사이 다른 앱 때문에 놓을 수 없는 날이 되어 목록이 다시 그려져도 되돌리기 없는 까닭 글이고, 상자는 새 줄 자리로 돌아간다. */
+    @Test
+    void eDrag6ReturnsToNewRow() throws Exception {
+        edt(() -> {
+            open("2026-11-17T10:00", task("과제", d(18)).task(), task("빨래", d(19)).task());
+            screen.onPlace = (t, day, minute) -> {
+                data.getBook().update(t, task("과제", d(20)).period(d(20), d(22)).draft(), EditScope.ONLY_THIS);
+                screen.refresh();
+                return "까닭";
+            };
+            JComponent held = title(0);
+            drag(held, at(18));
+            move(held, MOUSE_RELEASED, at(18));
+            assertEquals(List.of(true, false, 1), List.of(screen.table.note.isVisible(), screen.table.note.undo.isVisible(), returning()));
+            DragReturn r = (DragReturn) root.getLayeredPane().getComponentsInLayer(JLayeredPane.DRAG_LAYER)[0];
+            Point p = SwingUtilities.convertPoint(screen.table, at(18), root.getLayeredPane());
+            assertEquals(SwingUtilities.convertRectangle(screen.untimed, row(1).getBounds(), root.getLayeredPane()), r.to);
+            assertEquals(List.of(p.x, p.y), List.of((int) r.from.getCenterX(), (int) r.from.getCenterY()));
+        });
+    }
+
     @Test
     void tEdit21PastDueNotDraggable() throws Exception {
         edt(() -> {
