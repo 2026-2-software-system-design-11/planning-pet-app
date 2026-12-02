@@ -1,6 +1,6 @@
 # 페르소나
 
-플래닝펫을 쓸 사람 열 명이다. 집단을 고른 근거는 [research/persona-selection.md](../research/persona-selection.md)에 있다(D-37). 사람마다 데이터를 고정해서, [user-flows.md](../user-flows.md)의 흐름과 QA가 같은 입력으로 같은 기대값을 얻게 한다.
+플래닝펫을 쓸 사람 열 명이다. 집단을 고른 근거는 [research/persona-selection.md](../research/persona-selection.md)에 있다(D-37). 사람마다 데이터를 고정해서, [user-flows.md](user-flows.md)의 흐름과 QA가 같은 입력으로 같은 기대값을 얻게 한다.
 
 ## 읽는 법
 

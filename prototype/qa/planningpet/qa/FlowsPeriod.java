@@ -5,7 +5,7 @@ import planningpet.schedule.model.*;
 import planningpet.schedule.view.*;
 import static planningpet.qa.QaRun.st;
 
-/** docs/user-flows.md의 기간 할 일(D-65)과 할 일 반복(D-64) 흐름: UF-2-6, UF-5-4. 단계 번호와 문장은 문서와 같다. */
+/** docs/ux/user-flows.md의 기간 할 일(D-65)과 할 일 반복(D-64) 흐름: UF-2-6, UF-5-4. 단계 번호와 문장은 문서와 같다. */
 final class FlowsPeriod {
     private FlowsPeriod() {
     }
