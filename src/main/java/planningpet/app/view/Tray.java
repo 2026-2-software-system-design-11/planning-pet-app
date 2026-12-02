@@ -11,6 +11,7 @@ import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import javax.swing.Timer;
 import planningpet.app.controller.AppController;
 import planningpet.app.controller.DayWatcher;
@@ -33,6 +34,8 @@ public final class Tray {
     private final Timer timer;
     /** 운영체제 알림(제목, 내용). 트레이 아이콘을 달면 그 아이콘의 알림(정보 그림 없는 NONE, D-121)이 된다. 검사가 바꿔 끼운다. */
     BiConsumer<String, String> notify = (title, text) -> { };
+    /** 30초마다 날 바뀜을 본 뒤 지금을 받는다. Main이 일정관리의 지금 시각선 옮기기를 넣는다(06 19번). */
+    public Consumer<LocalDateTime> onTick = now -> { };
     /** 마지막으로 띄운 일정 시작 알림의 할 일 날짜. 그 뒤 첫 사건을 알림 누르기로 본다. */
     private LocalDate alerted;
 
@@ -55,6 +58,7 @@ public final class Tray {
     /** 날 바뀜을 먼저 보고 보낼 일정 시작 알림을 띄운다. 알림의 날은 할 일의 date다(D-77로 다음 날 시작해도 목록이 있는 날). */
     void tick(LocalDateTime now) {
         watcher.tick(now);
+        onTick.accept(now);
         for (Reminder r : app.dueReminders(now)) {
             notify.accept(r.title(), r.text());
             alerted = r.task().getDate();

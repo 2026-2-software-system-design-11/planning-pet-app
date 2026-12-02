@@ -93,6 +93,18 @@ class TrayTest {
     }
 
     @Test
+    void E_TRAY_9_onTickAfterDayChange() {
+        LocalDateTime now = LocalDateTime.of(2026, 11, 17, 4, 0, 10);
+        AppData before = new AppData(at(now.minusHours(1)));
+        AppController app = new AppController(before, new MemoryStore(), e -> { });
+        Tray tray = new Tray(app, new DayWatcher(before, app), at(now), null, null, () -> { });
+        before.onChange(() -> got.add("날 바뀜"));
+        tray.onTick = t -> got.add("확인 " + t);
+        tray.timer().getActionListeners()[0].actionPerformed(null);
+        assertEquals(List.of("날 바뀜", "확인 2026-11-17T04:00:10"), got);
+    }
+
+    @Test
     void E_TRAY_2_alertOnce() {
         open(stats());
         tray.tick(AT_1450);
