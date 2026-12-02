@@ -12,6 +12,8 @@ import static planningpet.schedule.model.Tasks.task;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Rectangle;
+import java.awt.SecondaryLoop;
+import java.awt.Toolkit;
 import java.awt.event.MouseEvent;
 import java.io.IOException;
 import java.lang.reflect.Field;
@@ -110,6 +112,7 @@ class MainStartTest {
     private Tray tray;
     /** 트레이를 달았는지(shell.tray가 돌려줄 값). */
     private boolean trayOn;
+    private boolean pickBlocks;
     /** 메인 창의 닫기 버튼과 Cmd+Q에 이은 일. */
     private Runnable closing;
     private Runnable quitKey;
@@ -136,6 +139,13 @@ class MainStartTest {
             pick = p;
             closed = c;
             calls.add("고르기 창");
+            if (pickBlocks) {
+                // 막는 창처럼 사건을 돌리며 기다린다. 넣는 때까지 쌓인 일이 먼저 돈 뒤 끝난다.
+                SecondaryLoop loop = Toolkit.getDefaultToolkit().getSystemEventQueue().createSecondaryLoop();
+                SwingUtilities.invokeLater(loop::exit);
+                loop.enter();
+                calls.add("고르기 끝");
+            }
         }
 
         public void main(JComponent r, Runnable c) {
@@ -350,7 +360,8 @@ class MainStartTest {
     /** 첫 실행은 고르기 창과 함께 뜨고, 못 읽으면 앱이 켜지지 않으므로 뜨지 않는다(D-129). */
     @Test
     void eMain39UncheckedFirstRunAndUnreadable() throws Exception {
-        assertEquals(List.of("고르기 창", "확인 못함 창 잠김 planningpet.lock"), unchecked(store(LoadResult.firstRun(), false), true));
+        pickBlocks = true;
+        assertEquals(List.of("고르기 창", "확인 못함 창 잠김 planningpet.lock", "고르기 끝"), unchecked(store(LoadResult.firstRun(), false), true));
         assertEquals(List.of("못 읽음 창 READ_ERROR " + folder.resolve(SqliteDataStore.FILE), "끝내기 1"),
                 unchecked(store(LoadResult.unreadable(Reason.READ_ERROR), false), false));
     }

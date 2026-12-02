@@ -170,7 +170,7 @@ class SingleInstanceTest {
         long from = System.nanoTime();
         assertTrue(one(blocked()).acquire());
         long millis = (System.nanoTime() - from) / 1_000_000;
-        assertTrue(millis >= 900 && millis < 10_000, millis + "ms");
+        assertTrue(millis >= 900 && millis < 2_000, millis + "ms");
     }
 
     /** T-ONE-3의 자식 JVM. 잡은 결과를 적고 표준 입력이 닫히거나 끝날 때까지 잡고 있다. 창을 띄우지 않는다. */
