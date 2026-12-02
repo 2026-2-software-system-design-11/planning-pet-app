@@ -378,6 +378,17 @@ class SqliteDataStoreTest {
     /** 형식 번호를 본 뒤 잠금을 기다리는 사이 다른 실행이 형식을 올렸으면 다시 올리지 않고 읽는다. */
     @Test
     void E_STORE_19_upgradedByOtherRunWhileWaiting() throws Exception {
+        assertEquals(LoadResult.Status.LOADED, loadWhileUpgradedTo(Schema.VERSION).status());
+    }
+
+    /** 다른 실행이 이 앱보다 높은 번호로 올렸으면 처음부터 높은 파일을 열 때와 같다. */
+    @Test
+    void E_STORE_20_upgradedToNewerWhileWaiting() throws Exception {
+        assertEquals(LoadResult.unreadable(LoadResult.Reason.NEWER_VERSION), loadWhileUpgradedTo(Schema.VERSION + 1));
+    }
+
+    /** 형식 1 파일을 읽는 실행이 잠금을 기다리는 동안 다른 연결이 형식 번호를 version으로 올린다. 그 읽기의 결과다. */
+    private LoadResult loadWhileUpgradedTo(int version) throws Exception {
         v1File();
         try (Connection held = DriverManager.getConnection("jdbc:sqlite:" + file())) {
             held.createStatement().execute("BEGIN IMMEDIATE");
@@ -385,8 +396,9 @@ class SqliteDataStoreTest {
             Thread.sleep(500); // b가 번호를 보고 잠금을 기다릴 동안
             assertFalse(b.isDone());
             Schema.upgrade(held, 1, Schema.STEPS);
+            held.createStatement().execute("PRAGMA user_version = " + version);
             held.createStatement().execute("COMMIT");
-            assertEquals(LoadResult.Status.LOADED, b.get().status());
+            return b.get();
         }
     }
 
