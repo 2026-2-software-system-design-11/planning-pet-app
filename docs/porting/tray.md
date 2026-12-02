@@ -1,6 +1,6 @@
 # 단위 S11. 트레이, 알림, 하나만 실행
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S11이다. 07의 `AppController.dueReminders`, `onClose`, `quit`를 `planningpet.app.controller`에, `SingleInstance`를 `planningpet.app`에, 트레이 아이콘과 메뉴, 운영체제 알림을 `planningpet.app.view.Tray`에 둔다([class-app](../diagrams/class-app.puml)). 기준은 06 17번, 24번, 25번과 그 검사 줄, 02 UC-01 1a, UC-13, UC-19, D-23, D-24, D-29, 05 "그 밖의 창과 알림", 07 [seq-uc01](../spec/diagrams/seq/seq-uc01.puml), [seq-uc13](../spec/diagrams/seq/seq-uc13.puml), [seq-uc19](../spec/diagrams/seq/seq-uc19.puml), 07 실행 모드다. 프로토타입에는 트레이, 알림, 하나만 실행이 없어(창 닫기는 `EXIT_ON_CLOSE`) 비교 기준이 없고 06 검사 줄만 기준이다(porting.md 2절 6번).
+[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S11이다. 07의 `AppController.dueReminders`, `onClose`, `quit`를 `planningpet.app.controller`에, `SingleInstance`를 `planningpet.app`에, 트레이 아이콘과 메뉴, 운영체제 알림을 `planningpet.app.view.Tray`에 둔다([class-app](../spec/diagrams/class/class-app.puml)). 기준은 06 17번, 24번, 25번과 그 검사 줄, 02 UC-01 1a, UC-13, UC-19, D-23, D-24, D-29, 05 "그 밖의 창과 알림", 07 [seq-uc01](../spec/diagrams/seq/seq-uc01.puml), [seq-uc13](../spec/diagrams/seq/seq-uc13.puml), [seq-uc19](../spec/diagrams/seq/seq-uc19.puml), 07 실행 모드다. 프로토타입에는 트레이, 알림, 하나만 실행이 없어(창 닫기는 `EXIT_ON_CLOSE`) 비교 기준이 없고 06 검사 줄만 기준이다(porting.md 2절 6번).
 
 PR 하나의 크기 한도(1절) 때문에 셋으로 나눠 옮긴다.
 

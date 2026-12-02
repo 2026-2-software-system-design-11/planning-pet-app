@@ -1,6 +1,6 @@
 # 07. 클래스 다이어그램
 
-본 구현(`src/`)의 클래스 설계다. [06 함수 명세](spec/06-functions.md)의 1~33번 함수는 그 함수가 붙은 클래스의 메서드로, 06 "데이터" 절의 값은 그 값을 가진 클래스의 필드로 그렸다. 패키지는 도메인별로 나누고 도메인 안을 `model`, `view`, `controller`, `store` 층으로 나눈다(D-46, D-109). 표기는 수업 슬라이드 "0. Diagrams"를 따른다.
+본 구현(`src/`)의 클래스 설계다. [06 함수 명세](06-functions.md)의 1~33번 함수는 그 함수가 붙은 클래스의 메서드로, 06 "데이터" 절의 값은 그 값을 가진 클래스의 필드로 그렸다. 패키지는 도메인별로 나누고 도메인 안을 `model`, `view`, `controller`, `store` 층으로 나눈다(D-46, D-109). 표기는 수업 슬라이드 "0. Diagrams"를 따른다.
 
 ## 읽는 법
 
@@ -26,13 +26,13 @@ D-109의 방향(view에서 controller와 model, controller에서 model, store에
 
 | 도메인 | 그림 |
 |---|---|
-| 일정 model | ![일정 model](diagrams/class-schedule.png) |
-| 일정 규칙, controller, view | ![일정 규칙](diagrams/class-schedule-rules.png) |
-| 보상 | ![보상](diagrams/class-reward.png) |
-| 펫 | ![펫](diagrams/class-pet.png) |
-| 상점, 통계 | ![상점과 통계](diagrams/class-shop-stats.png) |
-| 앱 | ![앱](diagrams/class-app.png) |
-| 홈, 설정, 공통 | ![홈, 설정, 공통](diagrams/class-home-settings.png) |
+| 일정 model | ![일정 model](diagrams/class/class-schedule.png) |
+| 일정 규칙, controller, view | ![일정 규칙](diagrams/class/class-schedule-rules.png) |
+| 보상 | ![보상](diagrams/class/class-reward.png) |
+| 펫 | ![펫](diagrams/class/class-pet.png) |
+| 상점, 통계 | ![상점과 통계](diagrams/class/class-shop-stats.png) |
+| 앱 | ![앱](diagrams/class/class-app.png) |
+| 홈, 설정, 공통 | ![홈, 설정, 공통](diagrams/class/class-home-settings.png) |
 
 ## 나눈 까닭과 버린 안
 
@@ -41,13 +41,13 @@ D-109의 방향(view에서 controller와 model, controller에서 model, store에
 - **펫 말풍선 `Bubble`은 `AppData` 밖에 둔다.** 펫 말은 저장할 데이터가 아니다(06 읽는 법). `AppController`가 22번에서 다시 세기(D-106)를 판단하고, 홈과 나의 방 view가 읽는다. 나의 방 말풍선에 한 번 하는 말(`BOUGHT`, `ADOPTED`)도 `roomLine`에 두어 창 없이 검사한다(D-109). controller가 `AppController.sayInRoom`으로 넣고 다음 변경 때 비우며, `RoomView`는 그 말이 없으면 하트를 그린다. 일정관리에서 넣은 일의 `ADDED`(D-94)도 controller가 `AppController.sayAtHome`으로 넣는다. 홈 말풍선에만 다시 쓴 말로 두고(06 16번 다시 세기 3), 그 변경의 다시 세기가 그 말을 덮지 않는다.
 - **controller는 창을 모른다.** 확인을 묻는 일은 인자로 받는다. `TaskController.add`, `update`, `placeAt`의 `ask`(3번 겹침 묻기)와 `update`, `placeAt`의 `chooseScope`(반복 사본일 때만 부르는 범위 물음, 취소면 null. 3번이 겹침을 먼저, 범위를 나중에 묻는다), `clearSamples`의 `confirm`(31번 확인 창), `AppController`의 `errors`(22번 저장 실패 창)는 view가 넘긴 함수다. 버린 안: controller가 `JOptionPane`을 부르기. controller에서 view로 가는 의존이 생기고 창 없이 검사할 수 없다.
 - **끌어 놓기는 손을 놓은 자리의 분을 받고, 되돌릴 값은 `TaskBook`이 든다.** `TaskController.placeAt`은 그 분을 받아 안에서 `dropStart`를 부른다. 4번의 당긴 글을 고르려면 내린 분과 당긴 시작을 견주어야 하기 때문이다. 변경 안에서 `TaskBook.keep(task, scope)`가 놓기 전 날짜, 시작 시각, 다음 날, 걸리는 시간(이후 반복 모두면 함께 바뀌는 끝내지 않은 뒤 사본까지)을 `unplace`에 적고, `undoPlace()`가 그 값으로 돌린다. `Task`의 세터는 model 패키지 안이라 controller가 부를 수 없고, 돌릴 값은 4번이 정한 규칙이라 model에 둔다(D-109). 버린 안: 당긴 시작을 받고 당긴 글은 view가 만들기. 4번의 글이 두 곳에 나뉜다. `undoPlace`가 사본마다 `update(task, draft, ONLY_THIS)`를 부르기. 기간 할 일의 날짜와 첫날, 마감을 사본마다 따로 보아야 한다. `AppData.copy`로 앱 데이터 전체를 적어 두기. 놓은 뒤 5초 안에 한 다른 일(체크와 포인트)까지 되돌린다.
-- **일정 model은 앱의 오늘을 값으로 받는다.** `TaskBook`은 생성자에서 일정 목록, 넣은 순 번호를 주는 `nextSeq`, 앱의 오늘을 주는 `today`(`AppData.today()`를 부르는 함수)를 받는다. 겹침(`overlap`), 그날 목록(`dayPlan`), 주의 목록(`untimedOfWeek`)은 시간표에 놓인 일정을 `Task.onTimetable(today)`로 고르는데, `overlap(draft, self)`에는 오늘 인자가 없고 `TaskDraft.today`는 끝낸 일과 마감이 지난 일을 고칠 때 `null`이기 때문이다(D-99). `onTimetable`의 인자는 보는 날이 아니라 앱의 오늘이다. 못 끝낸 계획(D-67)은 오늘에 따라 시간표에서 빠진다. 까닭은 [porting/task-add.md](porting/task-add.md)에 있다.
-- **`TaskDraft`는 검사에 쓰는 값을 모두 갖는다.** 06 2번의 입력에 더해 시각을 정해 둔 날 `placed`, 앱의 오늘 `today`, 수정 창의 값인지 `editing`(반복 칸을 검사하지 않는다, D-42), 시각 고치기 창의 값인지 `timeOnly`를 값으로 둔다. 06 2번이 `validate()`를 인자 없이 적었고, `update`는 07 시퀀스(seq-uc05)대로 두 창을 같은 `update(task, draft, scope)`로 받아 `timeOnly`로 가른다. 까닭은 [porting/task-check.md](porting/task-check.md), [porting/repeat.md](porting/repeat.md), [porting/task-edit.md](porting/task-edit.md)에 있다.
-- **겹침 결과 `Overlap`.** 겹친 일정 `other`, 겹친 분 `minutes`, 그 일정이 들어갈 날과 같은 앱 날짜의 일인지 `sameDay`다. `question()`이 3번의 물음 글 "{날}{시각 글} '{제목}'{과/와} {분}분 겹쳐요. 그래도 넣을까요?"를 만들고, `sameDay`가 아니면 앞에 "11/20(금) "을 붙인다(D-94). 시각 글은 6번 `timeText`와 같은 꼴이다. 한 날만 보는 겹침(시각 고치기 창과 끌어 놓기가 쓸 것)은 S5와 C2를 옮길 때 정하므로 그리지 않았다([porting/task-add.md](porting/task-add.md), [porting/task-lists.md](porting/task-lists.md)).
+- **일정 model은 앱의 오늘을 값으로 받는다.** `TaskBook`은 생성자에서 일정 목록, 넣은 순 번호를 주는 `nextSeq`, 앱의 오늘을 주는 `today`(`AppData.today()`를 부르는 함수)를 받는다. 겹침(`overlap`), 그날 목록(`dayPlan`), 주의 목록(`untimedOfWeek`)은 시간표에 놓인 일정을 `Task.onTimetable(today)`로 고르는데, `overlap(draft, self)`에는 오늘 인자가 없고 `TaskDraft.today`는 끝낸 일과 마감이 지난 일을 고칠 때 `null`이기 때문이다(D-99). `onTimetable`의 인자는 보는 날이 아니라 앱의 오늘이다. 못 끝낸 계획(D-67)은 오늘에 따라 시간표에서 빠진다. 까닭은 [porting/task-add.md](../porting/task-add.md)에 있다.
+- **`TaskDraft`는 검사에 쓰는 값을 모두 갖는다.** 06 2번의 입력에 더해 시각을 정해 둔 날 `placed`, 앱의 오늘 `today`, 수정 창의 값인지 `editing`(반복 칸을 검사하지 않는다, D-42), 시각 고치기 창의 값인지 `timeOnly`를 값으로 둔다. 06 2번이 `validate()`를 인자 없이 적었고, `update`는 07 시퀀스(seq-uc05)대로 두 창을 같은 `update(task, draft, scope)`로 받아 `timeOnly`로 가른다. 까닭은 [porting/task-check.md](../porting/task-check.md), [porting/repeat.md](../porting/repeat.md), [porting/task-edit.md](../porting/task-edit.md)에 있다.
+- **겹침 결과 `Overlap`.** 겹친 일정 `other`, 겹친 분 `minutes`, 그 일정이 들어갈 날과 같은 앱 날짜의 일인지 `sameDay`다. `question()`이 3번의 물음 글 "{날}{시각 글} '{제목}'{과/와} {분}분 겹쳐요. 그래도 넣을까요?"를 만들고, `sameDay`가 아니면 앞에 "11/20(금) "을 붙인다(D-94). 시각 글은 6번 `timeText`와 같은 꼴이다. 한 날만 보는 겹침(시각 고치기 창과 끌어 놓기가 쓸 것)은 S5와 C2를 옮길 때 정하므로 그리지 않았다([porting/task-add.md](../porting/task-add.md), [porting/task-lists.md](../porting/task-lists.md)).
 - **30초 타이머는 `app.view.Tray`에 둔다.** 타이머가 `DayWatcher.tick`(23번)과 `AppController.dueReminders`(17번)를 부르고, 받은 알림을 운영체제 알림으로 띄운다. 알림을 띄우는 일이 화면 쪽이라 controller가 view를 부르지 않게 하려는 것이다.
 - **데이터 파일을 못 읽음 창은 `app.view.UnreadableDialog`가 만든다.** `pane(reason, file)`이 05 "그 밖의 창과 알림"의 창 내용을 담은 `JOptionPane`을 돌려주고, `show(parent, reason, file)`가 그것을 제목 "데이터를 읽지 못했어요"인 창으로 띄운다. `Main`이 21번 `load`가 `UNREADABLE`이면 데이터 폴더의 `planningpet.db` 자리를 넘겨 `show`를 부르고 창이 닫히면 끝낸다(UC-01 2b). 원인 글과 다음에 할 일은 이 창만 쓰는 고정된 표라 창과 함께 view에 두고, 창 내용을 창 없이 만들어 검사한다. 버린 안: `LoadResult.Reason`에 화면 글을 두기. 저장 코드가 쓰지 않는 화면 글이 저장의 결과 값에 붙는다.
-- **06에 없는 메서드.** `Task.finish`와 `unfinish`는 `Rewards`가 끝냄과 보상을 적는 길이다(D-109, 필드를 열지 않는다). `AppController.onClose`와 `quit`는 25번, `SettingsController.setAutostart`와 `Autostart`는 25번의 컴퓨터 켤 때 실행이다. `TaskBook`의 `deletedRewarded`는 5번이 남기는 보상 기록이고 06 "데이터" 표에도 있다. `TaskBook`이 갖고 `delete`가 채우며 바꿀 수 없는 목록으로 읽힌다. 생성자는 이 값을 받지 않아 `TaskBook`은 늘 빈 기록으로 시작한다. 저장(M8)이 `task` 표의 `deleted` 열에서 읽은 일정을 넣을 길(생성자 인자나 메서드)은 아직 정하지 않았고 M8이 정한다([porting/task-edit.md](porting/task-edit.md)).
-- **고르기 창, 데려오기 창, 로고의 부품.** 반려동물 고르기 창 `PickDialog`는 동물 카드 `PickCard` 둘과 이름 칸 `RoundField`를 갖는다. `PickCard`는 05 입력 항목 1대로 `JRadioButton`이고 카드 모양으로 그린다. `RoundField`는 홈 빠른 추가와 같은 둥근 입력칸이고, 이름 칸에서는 칸 안 오른쪽에 친 글자 수를 "0 / 10"처럼 보인다(05 입력 항목 2, D-113). 하늘 언덕 바탕, 리본, 카드 안 덤불과 데이지는 `PickScene`이 그린다. 펫 데려오기 창은 기본 물음 창 대신 `AdoptDialog`가 `JOptionPane` 안을 채우고, 나의 방의 "+"가 열며, 데려오기를 누르면 `PetController.adopt`(30번)를 부른다. 사이드바(`AppWindow`)와 고르기 창 머리의 로고 고양이 얼굴은 옛 도형 얼굴 `PetArt`가 그린다(D-124, 아이콘과 같게 둠)([디자인 시스템](design-system.md) 10절).
+- **06에 없는 메서드.** `Task.finish`와 `unfinish`는 `Rewards`가 끝냄과 보상을 적는 길이다(D-109, 필드를 열지 않는다). `AppController.onClose`와 `quit`는 25번, `SettingsController.setAutostart`와 `Autostart`는 25번의 컴퓨터 켤 때 실행이다. `TaskBook`의 `deletedRewarded`는 5번이 남기는 보상 기록이고 06 "데이터" 표에도 있다. `TaskBook`이 갖고 `delete`가 채우며 바꿀 수 없는 목록으로 읽힌다. 생성자는 이 값을 받지 않아 `TaskBook`은 늘 빈 기록으로 시작한다. 저장(M8)이 `task` 표의 `deleted` 열에서 읽은 일정을 넣을 길(생성자 인자나 메서드)은 아직 정하지 않았고 M8이 정한다([porting/task-edit.md](../porting/task-edit.md)).
+- **고르기 창, 데려오기 창, 로고의 부품.** 반려동물 고르기 창 `PickDialog`는 동물 카드 `PickCard` 둘과 이름 칸 `RoundField`를 갖는다. `PickCard`는 05 입력 항목 1대로 `JRadioButton`이고 카드 모양으로 그린다. `RoundField`는 홈 빠른 추가와 같은 둥근 입력칸이고, 이름 칸에서는 칸 안 오른쪽에 친 글자 수를 "0 / 10"처럼 보인다(05 입력 항목 2, D-113). 하늘 언덕 바탕, 리본, 카드 안 덤불과 데이지는 `PickScene`이 그린다. 펫 데려오기 창은 기본 물음 창 대신 `AdoptDialog`가 `JOptionPane` 안을 채우고, 나의 방의 "+"가 열며, 데려오기를 누르면 `PetController.adopt`(30번)를 부른다. 사이드바(`AppWindow`)와 고르기 창 머리의 로고 고양이 얼굴은 옛 도형 얼굴 `PetArt`가 그린다(D-124, 아이콘과 같게 둠)([디자인 시스템](../design-system.md) 10절).
 - **이름이 같은 `Slot` 둘.** `schedule.model.Slot`은 19번 시간표 칸, `pet.model.Slot`은 28번 장신구 칸이다. 06의 이름을 그대로 두었고 패키지가 달라 겹치지 않는다.
 - **프로토타입에서 옮긴 것.** 프로토타입은 옮길 동작의 비교 기준이고, 옮기는 방법은 본 구현으로 옮기기 문서(porting.md, D-107)를 따른다. `Store`의 public 필드는 `AppData`의 private 필드로, `TaskController`가 하던 제목 길이와 지난 날 판단은 `TaskDraft.validate`로 옮긴다(D-109). `Typed`(32번)와 `PetKind`는 Swing을 쓰지 않는 규칙과 값이라 view에서 model로 옮긴다. 18번의 까닭 고르기는 `AutoPlacer.reason`이다.
 
@@ -66,7 +66,7 @@ D-109의 방향(view에서 controller와 model, controller에서 model, store에
 | `sample` | 예시 일정 하나 | `taskId`(`sampleIds`)와 `sampleLooks`의 제목, 시작 시각, `nextDay`, 메모, 날짜 |
 
 - 열 이름은 06의 값 이름을 밑줄로 잇는다(`durationMinutes`는 `duration_minutes`). 날짜는 `2026-11-16`, 시각은 `14:30`, 반복은 `DAILY`나 `MON,WED` 같은 글이고, 값이 없으면 NULL이다.
-- `save`는 지난 저장(`saved`)과 달라진 행만 트랜잭션 하나로 쓴다. 체크 하나에 일정 10만 개를 다시 쓰지 않으려는 것이다. 저널은 sqlite 기본(rollback 저널, synchronous FULL)이고, 강제 종료 20번을 잰 설정이다([research/storage.md](research/storage.md)).
+- `save`는 지난 저장(`saved`)과 달라진 행만 트랜잭션 하나로 쓴다. 체크 하나에 일정 10만 개를 다시 쓰지 않으려는 것이다. 저널은 sqlite 기본(rollback 저널, synchronous FULL)이고, 강제 종료 20번을 잰 설정이다([research/storage.md](../research/storage.md)).
 - `load`는 파일이 없으면 파일을 만들지 않고 `FIRST_RUN`이다. 첫 `save`가 표를 만든다. 파일은 먼저 읽기 전용으로 열어 형식 번호를 보고, sqlite 파일이 아니면 건드리지 않고 `UNREADABLE`이다(T-STORE-3).
 
 **형식 번호와 변환.** 형식 번호는 1부터 세는 정수이고 파일의 `PRAGMA user_version`에 적는다. 표나 열이 바뀔 때만 올리고 앱 버전과는 따로 센다(D-111).
@@ -88,7 +88,7 @@ D-109의 방향(view에서 controller와 model, controller에서 model, store에
 | `--data-dir 경로` | 그 폴더를 데이터 폴더로 쓴다. `planningpet.db`와 24번의 잠금 파일 `planningpet.lock`이 그 폴더에 생기고, 빈 폴더면 첫 실행이다 |
 
 - `--data-dir`은 시연과 손 확인을 실제 데이터와 떼어 놓고, 다른 프로세스로 띄워야 하는 검사(T-ONE-2, T-ONE-3)가 실행 JAR를 그대로 쓰게 한다.
-- 정한 시각에서 도는 시계와 프로토타입의 목 데이터, `--sample-clock`, `--first-run`은 두지 않는다. 프로토타입은 멈춘 시계 때문에 실제 오늘로 바뀌지 않는 문제를 검사가 놓쳤다([prototype/README.md](../prototype/README.md) "빠진 것"). 첫 실행은 빈 폴더, 예시는 31번 "예시로 둘러보기"다.
+- 정한 시각에서 도는 시계와 프로토타입의 목 데이터, `--sample-clock`, `--first-run`은 두지 않는다. 프로토타입은 멈춘 시계 때문에 실제 오늘로 바뀌지 않는 문제를 검사가 놓쳤다([prototype/README.md](../../prototype/README.md) "빠진 것"). 첫 실행은 빈 폴더, 예시는 31번 "예시로 둘러보기"다.
 - 검사(JUnit)는 생성자로 바꿔 끼운다. `AppData`에는 고정 시계나 검사가 옮기는 `Clock`을, `SqliteDataStore`와 `SingleInstance`에는 `@TempDir` 폴더를, `AppController`에는 늘 실패하는 `DataStore`(T-SAVE-1~3)를 넘긴다. T-STORE-6은 검사가 새 JVM에서 `SqliteDataStore`로 저장을 되풀이하다 강제 종료한다.
 
 ## 바깥 서비스 자리
@@ -97,10 +97,10 @@ D-109의 방향(view에서 controller와 model, controller에서 model, store에
 
 ## 다시 그리기
 
-원본은 [diagrams/](diagrams/) 아래 `class-*.puml`이고 공통 꾸밈은 `class-common.iuml`이다. PlantUML로 그린다.
+원본은 [diagrams/class/](diagrams/class/) 아래 `class-*.puml`이고 공통 꾸밈은 `class-common.iuml`이다. PlantUML로 그린다.
 
 ```sh
-cd docs/diagrams && plantuml -tpng class-*.puml
+cd docs/spec/diagrams/class && plantuml -tpng class-*.puml
 ```
 
 한글 글꼴은 `Apple SD Gothic Neo`로 정해 두었다. macOS가 아니면 `class-common.iuml`의 `skinparam defaultFontName`을 그 컴퓨터에 있는 한글 글꼴로 바꿔서 그린다.

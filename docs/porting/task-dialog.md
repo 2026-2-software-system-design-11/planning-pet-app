@@ -1,6 +1,6 @@
 # 단위 S4. 일정 입력 창 TaskDialog
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S4(일정 입력 창)다. 07의 `TaskDialog`와 `TaskController`([class-schedule-rules](../diagrams/class-schedule-rules.puml))의 `add`, `update`, `delete`, 고르는 칸 `ComboUI`와 그것을 거는 `Theme.install`의 줄([theme.md](theme.md))을 옮긴다. 기준은 05 "일정 입력 창"과 "그 밖의 창과 알림", 06 2~5번과 14번, 22번 T-SAVE-3, 07 [seq-uc03](../spec/diagrams/seq/seq-uc03.puml), [seq-uc05](../spec/diagrams/seq/seq-uc05.puml), [seq-uc06](../spec/diagrams/seq/seq-uc06.puml), 프로토타입 `schedule/view/TaskDialog`(102줄), `TaskForm`(501줄), `schedule/controller/TaskController`(328줄 가운데 S4 몫), `common/view/ComboUI`(66줄)이다.
+[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S4(일정 입력 창)다. 07의 `TaskDialog`와 `TaskController`([class-schedule-rules](../spec/diagrams/class/class-schedule-rules.puml))의 `add`, `update`, `delete`, 고르는 칸 `ComboUI`와 그것을 거는 `Theme.install`의 줄([theme.md](theme.md))을 옮긴다. 기준은 05 "일정 입력 창"과 "그 밖의 창과 알림", 06 2~5번과 14번, 22번 T-SAVE-3, 07 [seq-uc03](../spec/diagrams/seq/seq-uc03.puml), [seq-uc05](../spec/diagrams/seq/seq-uc05.puml), [seq-uc06](../spec/diagrams/seq/seq-uc06.puml), 프로토타입 `schedule/view/TaskDialog`(102줄), `TaskForm`(501줄), `schedule/controller/TaskController`(328줄 가운데 S4 몫), `common/view/ComboUI`(66줄)이다.
 
 프로토타입 997줄과 06 검사 줄 30개 남짓, 새 경계 줄 60개 남짓을 테스트까지 옮기면 PR 한도의 일곱 배가 넘어 열셋으로 나눈다. 기대는 몫이 다 끝난 것 가운데 작은 것부터 놓았다.
 
@@ -139,7 +139,7 @@
 
 ## S4d. 일정 넣기 controller
 
-`schedule.controller`에 `TaskController`를 두고 생성자와 `add(draft, ask)`를 옮긴다. 검사(2번)를 통과하지 않으면 거짓, 겹치면 `ask`에 묻고 넣기가 아니면 거짓, `change("일정 추가", ...)` 안에서 `TaskBook.add`와 펫 말이다. 저장에 실패해 되돌렸으면 거짓이다(S4 O1 (a), 06 22번 출력). 06 줄은 3번 T-OVL-1(물음과 취소, 넣기), T-OVL-2, T-OVL-4의 넣기 몫, 22번 T-SAVE-3의 controller 몫, 16번 `ADDED`와 `WEEKLY_ADDED`를 고르는 일(T-TALK-21, T-TALK-23, E-TALK-25의 갈래)이다. 기준은 02 UC-03, 06 3번, 16번, 22번, 07 [class-schedule-rules](../diagrams/class-schedule-rules.puml), [seq-uc03](../spec/diagrams/seq/seq-uc03.puml), 프로토타입 `schedule/controller/TaskController`의 `save`(넣기 갈래)와 `overlapOk`, `pet/model/Talk`의 `added`, `addedRecount`다.
+`schedule.controller`에 `TaskController`를 두고 생성자와 `add(draft, ask)`를 옮긴다. 검사(2번)를 통과하지 않으면 거짓, 겹치면 `ask`에 묻고 넣기가 아니면 거짓, `change("일정 추가", ...)` 안에서 `TaskBook.add`와 펫 말이다. 저장에 실패해 되돌렸으면 거짓이다(S4 O1 (a), 06 22번 출력). 06 줄은 3번 T-OVL-1(물음과 취소, 넣기), T-OVL-2, T-OVL-4의 넣기 몫, 22번 T-SAVE-3의 controller 몫, 16번 `ADDED`와 `WEEKLY_ADDED`를 고르는 일(T-TALK-21, T-TALK-23, E-TALK-25의 갈래)이다. 기준은 02 UC-03, 06 3번, 16번, 22번, 07 [class-schedule-rules](../spec/diagrams/class/class-schedule-rules.puml), [seq-uc03](../spec/diagrams/seq/seq-uc03.puml), 프로토타입 `schedule/controller/TaskController`의 `save`(넣기 갈래)와 `overlapOk`, `pet/model/Talk`의 `added`, `addedRecount`다.
 
 07 안에서 정한 것과 그 까닭:
 
@@ -180,7 +180,7 @@
 
 ## S4e. 고치기와 지우기 controller
 
-`TaskController`에 `update(task, draft, ask, chooseScope)`와 `delete(task, scope)`를 옮긴다. `update`는 검사(2번)를 통과하지 않으면 거짓, 자기 자신을 뺀 겹침을 `ask`에 묻고 넣기가 아니면 거짓, 반복 사본일 때만 `chooseScope`에 범위를 묻고 null이면 거짓, 아니면 `change("일정 수정", ...)` 안에서 `TaskBook.update`다. `delete`는 `change("일정 삭제", ...)` 안에서 `TaskBook.delete`다. 06 줄은 4번 T-EDIT-8, T-EDIT-43의 수정 창 몫, 3번 T-OVL-4의 고치기 몫, 5번 T-DEL-2, T-DEL-3, T-EDIT-49의 controller 몫이다. 규칙 자체는 M6이 확인했다([task-edit.md](task-edit.md)). 기준은 02 UC-05, UC-06, 06 3~5번, 22번, 07 [class-schedule-rules](../diagrams/class-schedule-rules.puml), [seq-uc05](../spec/diagrams/seq/seq-uc05.puml), [seq-uc06](../spec/diagrams/seq/seq-uc06.puml), 프로토타입 `schedule/controller/TaskController`의 `save`(고치기 갈래), `editScope`, `delete`다.
+`TaskController`에 `update(task, draft, ask, chooseScope)`와 `delete(task, scope)`를 옮긴다. `update`는 검사(2번)를 통과하지 않으면 거짓, 자기 자신을 뺀 겹침을 `ask`에 묻고 넣기가 아니면 거짓, 반복 사본일 때만 `chooseScope`에 범위를 묻고 null이면 거짓, 아니면 `change("일정 수정", ...)` 안에서 `TaskBook.update`다. `delete`는 `change("일정 삭제", ...)` 안에서 `TaskBook.delete`다. 06 줄은 4번 T-EDIT-8, T-EDIT-43의 수정 창 몫, 3번 T-OVL-4의 고치기 몫, 5번 T-DEL-2, T-DEL-3, T-EDIT-49의 controller 몫이다. 규칙 자체는 M6이 확인했다([task-edit.md](task-edit.md)). 기준은 02 UC-05, UC-06, 06 3~5번, 22번, 07 [class-schedule-rules](../spec/diagrams/class/class-schedule-rules.puml), [seq-uc05](../spec/diagrams/seq/seq-uc05.puml), [seq-uc06](../spec/diagrams/seq/seq-uc06.puml), 프로토타입 `schedule/controller/TaskController`의 `save`(고치기 갈래), `editScope`, `delete`다.
 
 07 안에서 정한 것과 그 까닭:
 
@@ -398,7 +398,7 @@
 07 안에서 정한 것과 그 까닭:
 
 - **수정 창 생성자는 `TaskForm(일정, 지금, 한 주 시작)`이다.** 프로토타입은 생성자 하나가 일정과 고른 날을 함께 받고 일정이 null이면 추가 창이다. 수정 창에서 고른 날은 시작 칸의 처음 값에만 쓰이고 생성자 끝의 `sync()`가 일정의 날짜로 다시 재므로(코드) 받지 않는다. 두 생성자는 패키지 안 생성자 하나로 모인다.
-- **`TaskBook.seriesEnd`는 07 [class-schedule](../diagrams/class-schedule.puml)에 그리지 않은 읽는 메서드다.** 07 읽는 법은 "값을 읽기만 하거나 값 하나만 바꾸는 메서드는 그리지 않았다"고 적었고, 이 함수는 일정 목록을 읽기만 한다. 그래서 07은 고치지 않는다. 반복의 마지막 날짜(같은 반복 사본 가운데 가장 늦은 날짜, D-42)는 규칙이라 view가 `getTasks()`로 세지 않고 model에 둔다(D-109).
+- **`TaskBook.seriesEnd`는 07 [class-schedule](../spec/diagrams/class/class-schedule.puml)에 그리지 않은 읽는 메서드다.** 07 읽는 법은 "값을 읽기만 하거나 값 하나만 바꾸는 메서드는 그리지 않았다"고 적었고, 이 함수는 일정 목록을 읽기만 한다. 그래서 07은 고치지 않는다. 반복의 마지막 날짜(같은 반복 사본 가운데 가장 늦은 날짜, D-42)는 규칙이라 view가 `getTasks()`로 세지 않고 model에 둔다(D-109).
 - **`showSeries`를 부르는 것은 S4l이다.** 프로토타입은 `TaskDialog.form`이 반복 사본이면 `showSeries(사본의 반복, seriesEnd(사본))`을 부른다. `form`은 앱 시계와 함께 S4l이 옮기므로 이 몫의 검사는 `showSeries`를 그 값으로 부른다.
 - **옮기지 않는 것.** 마감이 지난 기간 할 일의 잠금(`pastDue`, 잠금 글), 시각을 정해 둔 기간 할 일의 `placed`, 끝낸 일과 마감이 지난 일의 오늘 없음은 S4k다. 그래서 이 몫의 `draft()`는 `placed`가 null이고 `today`는 앱 날짜 그대로다.
 

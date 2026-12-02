@@ -1,6 +1,6 @@
 # 단위 S3. 할 일 목록 줄 TaskRows
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S3(홈 목록) 가운데 목록 줄 `TaskRows`다. 07의 `TaskRows`([class-schedule-rules](../diagrams/class-schedule-rules.puml))를 `planningpet.schedule.view`에 두고, 홈 할 일 목록이 쓰는 몫(`showPlan`)만 옮긴다. 1절 표는 `TaskRows`를 S5에서 S3로 당겼다(#441). 홈 목록의 다른 S3 몫은 [home.md](home.md)에 있다. 기준은 05 홈 "할 일 목록"과 입력 항목 4, 7, 8, 06 6번, 8번, 9번, 07 [seq-uc07](../spec/diagrams/seq/seq-uc07.puml), [seq-uc08](../spec/diagrams/seq/seq-uc08.puml), 프로토타입 `schedule/view/TaskRows`(650줄)와 그것이 쓰는 `RoundCheck`, `TimePill`이다.
+[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S3(홈 목록) 가운데 목록 줄 `TaskRows`다. 07의 `TaskRows`([class-schedule-rules](../spec/diagrams/class/class-schedule-rules.puml))를 `planningpet.schedule.view`에 두고, 홈 할 일 목록이 쓰는 몫(`showPlan`)만 옮긴다. 1절 표는 `TaskRows`를 S5에서 S3로 당겼다(#441). 홈 목록의 다른 S3 몫은 [home.md](home.md)에 있다. 기준은 05 홈 "할 일 목록"과 입력 항목 4, 7, 8, 06 6번, 8번, 9번, 07 [seq-uc07](../spec/diagrams/seq/seq-uc07.puml), [seq-uc08](../spec/diagrams/seq/seq-uc08.puml), 프로토타입 `schedule/view/TaskRows`(650줄)와 그것이 쓰는 `RoundCheck`, `TimePill`이다.
 
 이 단위가 옮기지 않는 것:
 

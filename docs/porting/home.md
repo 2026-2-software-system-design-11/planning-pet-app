@@ -32,7 +32,7 @@
 
 ## S3a. 할 일 끝내기와 체크 풀기 controller
 
-07의 `RewardController`(07 [class-reward](../diagrams/class-reward.puml)) 가운데 `complete(task)`와 `uncomplete(task)`를 `planningpet.reward.controller`에 둔다. 기준은 06 8번, 9번, 13번, 16번의 `COMPLETED`, `UNCOMPLETED`와 그 순서 규칙, 22번과 검사 줄 T-SAVE-1, T-SAVE-5, T-TALK-7, T-TALK-8, 02 UC-07, UC-08, 07 [seq-uc07](../spec/diagrams/seq/seq-uc07.puml), [seq-uc08](../spec/diagrams/seq/seq-uc08.puml), D-36, D-48, D-106, 프로토타입 `schedule/controller/TaskController.check`다.
+07의 `RewardController`(07 [class-reward](../spec/diagrams/class/class-reward.puml)) 가운데 `complete(task)`와 `uncomplete(task)`를 `planningpet.reward.controller`에 둔다. 기준은 06 8번, 9번, 13번, 16번의 `COMPLETED`, `UNCOMPLETED`와 그 순서 규칙, 22번과 검사 줄 T-SAVE-1, T-SAVE-5, T-TALK-7, T-TALK-8, 02 UC-07, UC-08, 07 [seq-uc07](../spec/diagrams/seq/seq-uc07.puml), [seq-uc08](../spec/diagrams/seq/seq-uc08.puml), D-36, D-48, D-106, 프로토타입 `schedule/controller/TaskController.check`다.
 
 이 단위가 옮기지 않는 것:
 
@@ -78,7 +78,7 @@
 
 ## S3b. 홈 달력에서 날 고르기 controller
 
-07의 `HomeController`(07 [class-home-settings](../diagrams/class-home-settings.puml))의 `pick(date)`를 `planningpet.home.controller`에 둔다. 기준은 06 읽는 법(펫 말만 바꾸는 동작은 22번을 거치지 않는다), 06 16번의 `OTHER_DATE`, `USUAL`, 다시 세기와 검사 줄 T-TALK-9, T-TALK-26, 02 UC-09, 07 [seq-uc09](../spec/diagrams/seq/seq-uc09.puml), D-94, D-106, 프로토타입 `home/controller/HomeController.selectDay`다.
+07의 `HomeController`(07 [class-home-settings](../spec/diagrams/class/class-home-settings.puml))의 `pick(date)`를 `planningpet.home.controller`에 둔다. 기준은 06 읽는 법(펫 말만 바꾸는 동작은 22번을 거치지 않는다), 06 16번의 `OTHER_DATE`, `USUAL`, 다시 세기와 검사 줄 T-TALK-9, T-TALK-26, 02 UC-09, 07 [seq-uc09](../spec/diagrams/seq/seq-uc09.puml), D-94, D-106, 프로토타입 `home/controller/HomeController.selectDay`다.
 
 이 단위가 옮기지 않는 것:
 
@@ -227,7 +227,7 @@
 
 ## S3f. 홈 달력 몸과 마감 점
 
-07의 `CalendarPanel`(07 [class-home-settings](../diagrams/class-home-settings.puml))을 `planningpet.home.view`에 두고 보이는 달의 날짜 칸을 놓는다. 날짜 칸(S3e)에 마감 날의 빨간 점과 마감 툴팁을 더한다. 기준은 05 홈 "달력"과 입력 항목 3, D-86, D-91, D-94, 06 26번, 06 데이터 절의 한 주, [디자인 시스템](../design-system.md) 5절 "달력 칸", 7절, 10절 홈의 달력 카드와 프로토타입 `CalendarPanel`이다.
+07의 `CalendarPanel`(07 [class-home-settings](../spec/diagrams/class/class-home-settings.puml))을 `planningpet.home.view`에 두고 보이는 달의 날짜 칸을 놓는다. 날짜 칸(S3e)에 마감 날의 빨간 점과 마감 툴팁을 더한다. 기준은 05 홈 "달력"과 입력 항목 3, D-86, D-91, D-94, 06 26번, 06 데이터 절의 한 주, [디자인 시스템](../design-system.md) 5절 "달력 칸", 7절, 10절 홈의 달력 카드와 프로토타입 `CalendarPanel`이다.
 
 이 단위가 옮기지 않는 것:
 
@@ -316,7 +316,7 @@
 
 07 안에서 정한 것과 그 까닭:
 
-- **잇기는 패널의 생성자 `CalendarPanel(AppData, HomeController, AppController)`가 한다.** 누른 날을 `home.pick`에 넘기고, `app.setHomeDay(this::selected)`로 고른 날을 잇고, `AppData.onChange`에 다시 그리기를 건다. [pet-talk.md](pet-talk.md)가 "고른 날은 `setHomeDay`로 받는 함수이고 S3의 달력이 잇는다", [app-window.md](app-window.md)가 "S3의 달력이 알림을 받아 옛 오늘을 고르고 있었으면 새 오늘로 옮긴다"고 적었고, 07은 `CalendarPanel ..> HomeController`와 seq-uc09의 `CalendarPanel -> HomeController : pick(date)`를 그렸다. 그래서 07 [class-home-settings](../diagrams/class-home-settings.puml)에 `CalendarPanel ..> AppController`를 더한다. 프로토타입은 이것을 `Main`(`homeDay`), `MainScreen`(누름과 다시 그리기), `DayWatcher`(고른 날 옮기기)에 나눠 두었다. 받은 함수만 부르는 `CalendarPanel(AppData, Consumer)`는 검사가 쓰도록 남긴다.
+- **잇기는 패널의 생성자 `CalendarPanel(AppData, HomeController, AppController)`가 한다.** 누른 날을 `home.pick`에 넘기고, `app.setHomeDay(this::selected)`로 고른 날을 잇고, `AppData.onChange`에 다시 그리기를 건다. [pet-talk.md](pet-talk.md)가 "고른 날은 `setHomeDay`로 받는 함수이고 S3의 달력이 잇는다", [app-window.md](app-window.md)가 "S3의 달력이 알림을 받아 옛 오늘을 고르고 있었으면 새 오늘로 옮긴다"고 적었고, 07은 `CalendarPanel ..> HomeController`와 seq-uc09의 `CalendarPanel -> HomeController : pick(date)`를 그렸다. 그래서 07 [class-home-settings](../spec/diagrams/class/class-home-settings.puml)에 `CalendarPanel ..> AppController`를 더한다. 프로토타입은 이것을 `Main`(`homeDay`), `MainScreen`(누름과 다시 그리기), `DayWatcher`(고른 날 옮기기)에 나눠 두었다. 받은 함수만 부르는 `CalendarPanel(AppData, Consumer)`는 검사가 쓰도록 남긴다.
 - **누르면 고른 날만 바꾸고 다시 그리기는 그 뒤의 알림이 한다.** 프로토타입과 같다. 날짜 칸은 고른 날을 그날로, "오늘" 버튼은 고른 날을 오늘로, 보이는 달을 오늘 달로 바꾼 뒤 받은 함수를 부르고, `pick`의 알림이 패널을 다시 그린다.
 - **고른 날 옮기기는 알림을 받을 때 한다.** 패널은 알림을 받은 때의 앱 날짜(처음은 만들 때의 앱 날짜)를 들고, 알림 때 앱 날짜가 그와 다르면서 옛 날을 고르고 있었으면 고른 날을 새 오늘로, 보이는 달을 그 달로 옮긴다. 보이는 달도 옮기는 것은 프로토타입 `CalendarPanel.pick`과 같다. 꺾쇠의 달 옮기기는 알림이 아니라 옮기지 않는다. 프로토타입은 `DayWatcher.tick` 때만 옮기고, 본 구현은 04:00 뒤 첫 알림 때 옮긴다. 확인(30초 타이머) 전에 다른 변경 알림이 먼저 오면 그때 옮긴다.
 
@@ -688,7 +688,7 @@
 
 ## S3ab. 홈 화면의 모양과 다시 그리기
 
-홈 화면(05 메인, D-59)을 07의 `MainScreen`으로 `planningpet.home.view`에 둔다. 왼쪽 위 펫 카드(S3m~S3q), 왼쪽 아래 달력 카드(S3c~S3h), 오른쪽 위아래 할 일 카드다. 할 일 카드는 위에 제목 줄("11월 14일 (토) 할 일"과 "일정 추가"), 가운데 스크롤 목록(`TaskRows`, [task-rows.md](task-rows.md)), 아래 빠른 추가 칸과 "추가"와 안내다. 고른 날과 데이터가 바뀌면 목록 제목, 목록, 달력, 펫 카드를 다시 그린다. 목록 제목의 아이콘 `CHECKLIST`와 "일정 추가"의 `PLUS`를 `common.view`의 `Icons`에 더한다. 06에 이 화면만의 검사 줄은 없고, 기준은 05 메인과 입력 항목 5, 6, 10, D-40, D-59, D-74, [디자인 시스템](../design-system.md) 10절 홈, 07 [class-home-settings](../diagrams/class-home-settings.puml), 프로토타입 `home/view/MainScreen`과 `common/view/Icons`다.
+홈 화면(05 메인, D-59)을 07의 `MainScreen`으로 `planningpet.home.view`에 둔다. 왼쪽 위 펫 카드(S3m~S3q), 왼쪽 아래 달력 카드(S3c~S3h), 오른쪽 위아래 할 일 카드다. 할 일 카드는 위에 제목 줄("11월 14일 (토) 할 일"과 "일정 추가"), 가운데 스크롤 목록(`TaskRows`, [task-rows.md](task-rows.md)), 아래 빠른 추가 칸과 "추가"와 안내다. 고른 날과 데이터가 바뀌면 목록 제목, 목록, 달력, 펫 카드를 다시 그린다. 목록 제목의 아이콘 `CHECKLIST`와 "일정 추가"의 `PLUS`를 `common.view`의 `Icons`에 더한다. 06에 이 화면만의 검사 줄은 없고, 기준은 05 메인과 입력 항목 5, 6, 10, D-40, D-59, D-74, [디자인 시스템](../design-system.md) 10절 홈, 07 [class-home-settings](../spec/diagrams/class/class-home-settings.puml), 프로토타입 `home/view/MainScreen`과 `common/view/Icons`다.
 
 프로토타입 `MainScreen`(169줄)은 아이콘 둘과 테스트를 더하면 PR 한도를 넘어 셋으로 나눈다. 이 차례로 옮긴다.
 

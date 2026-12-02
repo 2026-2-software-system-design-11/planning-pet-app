@@ -17,7 +17,7 @@ java -jar build/libs/planning-pet-app.jar        # 앱을 엽니다
 java -jar build/libs/planning-pet-app.jar --data-dir 폴더   # 그 폴더를 데이터 폴더로 씁니다
 ```
 
-실행 인자는 [07 실행 모드](docs/07-class-diagram.md#실행-모드)에 있습니다.
+실행 인자는 [07 실행 모드](docs/spec/07-class-diagram.md#실행-모드)에 있습니다.
 
 ## 설치와 릴리스
 

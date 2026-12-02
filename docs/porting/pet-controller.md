@@ -1,6 +1,6 @@
 # 단위 S2k. 펫 만들기와 고르기 controller
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S2k다. 07의 `PetController`(06 30번) 가운데 `choose(kind, name)`, `adopt(kind, name)`, `select(kind)`를 `planningpet.pet.controller`에 둔다. 기준은 06 30번과 검사 줄 T-PET-1, T-PET-5, T-PET-6, 06 15번 T-BRF-6, 06 16번의 `FIRST_RUN`, `ADOPTED`, `SELECTED`와 T-TALK-13, 06 22번, 06 31번 T-EX-3, D-27, D-48, D-56, D-62, 02 UC-17, UC-20, UC-21, 07 [class-pet](../diagrams/class-pet.puml), [seq-uc17](../spec/diagrams/seq/seq-uc17.puml), [seq-uc20](../spec/diagrams/seq/seq-uc20.puml), [seq-uc21](../spec/diagrams/seq/seq-uc21.puml), 프로토타입 `pet/controller/PetController`의 `choose`, `adopt`, `select`와 그것을 부르는 `pet/view/PickDialog.apply`다.
+[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S2k다. 07의 `PetController`(06 30번) 가운데 `choose(kind, name)`, `adopt(kind, name)`, `select(kind)`를 `planningpet.pet.controller`에 둔다. 기준은 06 30번과 검사 줄 T-PET-1, T-PET-5, T-PET-6, 06 15번 T-BRF-6, 06 16번의 `FIRST_RUN`, `ADOPTED`, `SELECTED`와 T-TALK-13, 06 22번, 06 31번 T-EX-3, D-27, D-48, D-56, D-62, 02 UC-17, UC-20, UC-21, 07 [class-pet](../spec/diagrams/class/class-pet.puml), [seq-uc17](../spec/diagrams/seq/seq-uc17.puml), [seq-uc20](../spec/diagrams/seq/seq-uc20.puml), [seq-uc21](../spec/diagrams/seq/seq-uc21.puml), 프로토타입 `pet/controller/PetController`의 `choose`, `adopt`, `select`와 그것을 부르는 `pet/view/PickDialog.apply`다.
 
 이 단위가 옮기지 않는 것:
 
