@@ -112,6 +112,27 @@ public final class TaskBook {
         return null;
     }
 
+    /**
+     * 06 3번. 창의 저장이 들어갈 자리(4번 칸마다 고르기)의 겹침이다(D-131, S304, S305). 이 창이 자리를 정하지 않았으면 null이다. 창이 보이는
+     * 날과 다른 날의 일이면 날짜를 붙인다.
+     */
+    public Overlap overlap(Task task, TaskDraft opened, TaskDraft draft) {
+        Task live = find(task.getId());
+        if (live == null || draft.timeOnly() && live.isDone()) {
+            return draft.timeOnly() ? null : overlap(draft, task);
+        }
+        TaskDraft merged = draft.onto(opened, TaskDraft.of(live, today.get()));
+        Integer start = merged.startMinute();
+        boolean period = merged.dueDate() != null;
+        if (start == null || period && !start.equals(draft.startMinute())) {
+            return null;
+        }
+        LocalDate day = period ? merged.placed() : merged.date();
+        Overlap o = overlapOn(day, start, merged.durationMinutes(), live);
+        return o == null || day.equals(draft.date()) ? o
+                : new Overlap(o.other(), o.minutes(), o.other().getDate().equals(draft.date()));
+    }
+
     /** 한 날의 겹침. 두 일정은 서로의 끝이 서로의 시작보다 늦을 때만 겹친다(18번과 같다). */
     private Overlap overlapOn(LocalDate day, int start, int minutes, Task self) {
         int end = start + minutes;

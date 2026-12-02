@@ -87,14 +87,16 @@ public final class TaskController {
      * UC-05, 06 4번. 검사(2번)를 통과하지 않으면 묻지도 바꾸지도 않는다. 자기 자신은 빼고 겹침을 재어(T-OVL-4) 겹치면 ask에 묻고,
      * 그 다음 반복 사본일 때만 chooseScope에 범위를 묻는다(seq-uc05, D-42). 넣기가 아니거나 범위가 null(취소)이면 바꾸지 않는다.
      * 반복 사본이 아니면 ONLY_THIS다. 고쳤으면 참이고, 저장에 실패해 되돌렸으면 거짓이다(06 22번 출력). 펫은 말하지 않는다(프로토타입 save).
-     * opened는 창을 열 때의 값이다(D-131). 다른 실행이 지운 일이면 수정 창의 저장은 되살린다(06 22번).
+     * 겹침은 최신 값에서 저장될 자리로 잰다(S304). opened는 창을 열 때의 값이다(D-131). 다른 실행이 지운 일이면 수정 창의 저장은 되살린다(06 22번).
      */
     public boolean update(Task task, TaskDraft opened, TaskDraft draft, Predicate<Overlap> ask,
             Supplier<EditScope> chooseScope) {
         if (!draft.validate().isEmpty()) {
             return false;
         }
-        Overlap overlap = data.getBook().overlap(draft, task);
+        app.refresh();
+        TaskBook book = data.getBook();
+        Overlap overlap = book.overlap(task, opened, draft);
         if (overlap != null && !ask.test(overlap)) {
             return false;
         }
@@ -102,7 +104,6 @@ public final class TaskController {
         if (scope == null) {
             return false;
         }
-        TaskBook book = data.getBook();
         return app.change(UPDATE, () -> book.save(task, opened, draft, scope));
     }
 

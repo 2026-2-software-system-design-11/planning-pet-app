@@ -1,6 +1,7 @@
 package planningpet.app.store;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.schedule.model.Tasks.d;
@@ -14,6 +15,7 @@ import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -303,6 +305,39 @@ class TwoRunsTest {
         }
         assertEquals(List.of(1, 2, "오늘 할 일 2개 남았어."),
                 List.of(heard[0], b.data.getBook().getTasks().size(), b.app.getBubble().getLine()));
+    }
+
+    /** 시각 없는 60분 "가"(11-18)의 시각 고치기 창을 B가 연 사이 A가 날짜를 11-19로 바꾼다. "스터디"는 day 16:00, 60분이다. */
+    private void moved(int day) throws IOException {
+        start(0, plan().minutes(60).task(), task("스터디", d(day)).kind(Kind.FIXED).at("16:00").minutes(60).task());
+        window(a, plan().minutes(60), task("가", d(19)).minutes(60));
+    }
+
+    /** B가 16:00을 저장한다. 물음은 asked에 적고 answer를 하고 나서 그 결과로 답한다. */
+    private boolean saveAt16(List<String> asked, BooleanSupplier answer) {
+        return b.tasks.update(b.task("가"), draft(plan().minutes(60), true), draft(plan().minutes(60).at("16:00"), true),
+                o -> asked.add(o.question()) && answer.getAsBoolean(), () -> EditScope.ONLY_THIS);
+    }
+
+    @Test
+    void T_TWO_25_asksOverlapWhereItGoes() throws IOException {
+        List<String> asked = new ArrayList<>();
+        moved(19);
+        assertFalse(saveAt16(asked, () -> false));
+        assertEquals("가 기타 19 null 60 ", plans().get(0));
+        assertTrue(saveAt16(asked, () -> true));
+        assertEquals("가 기타 19 16:00 60 ", plans().get(0));
+        String question = "11/19(목) 16:00~17:00 '스터디'와 60분 겹쳐요. 그래도 넣을까요?";
+        assertEquals(List.of(question, question), asked);
+    }
+
+    @Test
+    void T_TWO_26_noAskForOldPlace() throws IOException {
+        List<String> asked = new ArrayList<>();
+        moved(18);
+        assertTrue(saveAt16(asked, () -> false));
+        assertEquals(List.of(), asked);
+        assertEquals("가 기타 19 16:00 60 ", plans().get(0));
     }
 
     @Test
