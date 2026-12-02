@@ -36,7 +36,7 @@ import planningpet.settings.model.Autostart;
 /** 설정(05 설정, UC-18). 2030 바쁜 사용자를 위해 3개의 정돈된 설정 카드로 묶어 한눈에 파악하게 한다. */
 public final class SettingsScreen extends JPanel {
     /** 05 설정 그림의 버전. build.gradle의 version과 같다(docs/porting/release.md E-REL-6). */
-    static final String VERSION = "1.0.1";
+    public static final String VERSION = "1.0.1";
     /** 05 설정 1번. 실행 JAR와 Linux에서 체크박스 아래에 보인다. */
     static final String UNAVAILABLE = "설치 파일로 설치했을 때만 쓸 수 있어요";
     static final String AUTOSTART_FAILED = "컴퓨터 켤 때 실행을 바꾸지 못했어요";

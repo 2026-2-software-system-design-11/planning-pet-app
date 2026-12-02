@@ -56,6 +56,7 @@ import planningpet.app.model.DataStore;
 import planningpet.app.model.Examples;
 import planningpet.app.model.LoadResult;
 import planningpet.app.model.LoadResult.Reason;
+import planningpet.app.store.ErrorLog;
 import planningpet.app.store.SqliteDataStore;
 import planningpet.app.view.Tray;
 import planningpet.common.view.Card;
@@ -124,6 +125,8 @@ class MainStartTest {
     private DeleteScope deleteScope;
     /** 예시 지우기 확인 창의 답. 거짓은 취소다. */
     private boolean clearSamples;
+    /** 이 검사가 화면의 오류를 일부러 내는지. */
+    private boolean broken;
     private final Main.Shell shell = new Main.Shell() {
         public void unreadable(Reason r, Path f) { calls.add("못 읽음 창 " + r + " " + f); }
 
@@ -213,6 +216,7 @@ class MainStartTest {
         UIManager.put("swing.boldMetal", null);
         Press.use(null); // Main이 넘긴 앱의 Motion을 다음 검사에 남기지 않는다
         PetMood.use(null); // 펫 표정의 상황(D-127)도 남기지 않는다
+        assertEquals(broken, Files.exists(folder.resolve(ErrorLog.FILE)), "화면이 낸 오류의 기록(D-128)");
     }
 
     /** 고양이 "나비", lastOpenDay 11-15, 연속 5일, 일정 tasks. */
@@ -984,6 +988,23 @@ class MainStartTest {
         assertFalse(first.reduced());
         pick.examples.doClick();
         assertSame(first, Press.motion());
+    }
+
+    /** 06 T-SAVE-6의 앱 몫: 처음 알림을 받는 화면이 늘 오류를 내도 포인트와 경험치가 함께 바뀌고 오류 기록에 제목이 없다(D-128). */
+    @Test
+    void eMain37BrokenScreenLeavesOthersFresh() throws IOException {
+        AppData data = Apps.data("2026-11-16T10:00", task("자소서 초안", d(16)).id("a").task());
+        broken = true;
+        data.onChange(() -> { throw new IllegalStateException("자소서 초안"); });
+        DataStore store = store(LoadResult.loaded(data), false);
+        Main.start(store, folder, CLOCK, shell, false);
+        new RewardController(data, new AppController(data, store, t -> { })).complete(data.getBook().getTasks().get(0));
+        String card = parts(root, PetCard.class).get(0).getAccessibleContext().getAccessibleDescription();
+        assertTrue(card.contains("경험치 10 / 50") && card.contains("오늘 끝낸 일 1 / 1"), card);
+        assertTrue(parts(root, StatCard.Value.class).stream().anyMatch(v -> v.getText().contains("보유 포인트 <b>10P")), "보유 포인트");
+        String log = Files.readString(folder.resolve(ErrorLog.FILE));
+        assertTrue(log.contains("java.lang.IllegalStateException\n  planningpet.app.MainStartTest."), log);
+        assertFalse(log.contains("자소서"), log);
     }
 
     /** #721: 홈 펫 카드, 나의 방의 방과 초상, 일정관리 펫, 캐릭터 창 큰 펫이 Main이 넘긴 앱의 Motion(window.motion()) 하나에 걸린다. */
