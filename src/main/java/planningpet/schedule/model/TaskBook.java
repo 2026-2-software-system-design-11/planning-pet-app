@@ -22,6 +22,8 @@ public final class TaskBook {
     private final List<Task> deletedRewarded = new ArrayList<>();
     /** 끌어 놓기의 되돌리기(D-99). keep이 적은 놓기 전 값을 넣는다. 처음은 아무것도 하지 않는다. */
     private Runnable unplace = () -> { };
+    /** 지금 변경이 하는 놓기의 되돌리기. 저장한 뒤 unplace가 된다(D-138). 없으면 null. */
+    private Runnable placing;
 
     /** nextSeq는 앱 데이터의 다음 넣은 순 번호를 하나 꺼내고 늘린다. today는 앱의 오늘이다(못 끝낸 계획, D-67). */
     public TaskBook(List<Task> tasks, LongSupplier nextSeq, Supplier<LocalDate> today) {
@@ -329,11 +331,11 @@ public final class TaskBook {
 
     /**
      * 06 4번 끌어 놓기의 되돌리기에 쓸 놓기 전 값(D-99, 프로토타입 keep). task의 날짜, 시작 시각, 다음 날, 걸리는 시간을 적고,
-     * THIS_AND_AFTER면 placeAt이 함께 바꾸는 끝내지 않은 뒤 사본의 값도 적는다. 앞서 적은 값은 버린다. placeAt 바로 전에 부른다
-     * (07 seq-uc05-drag).
+     * THIS_AND_AFTER면 placeAt이 함께 바꾸는 끝내지 않은 뒤 사본의 값도 적는다. 끝냈거나 지워져 놓이지 않는 task는 적지 않는다(D-138).
+     * placeAt 바로 전에 부른다(07 seq-uc05-drag).
      */
     public void keep(Task task, EditScope scope) {
-        List<Task> kept = new ArrayList<>(List.of(task));
+        List<Task> kept = new ArrayList<>(task.isDone() || find(task.getId()) == null ? List.of() : List.of(task));
         if (scope == EditScope.THIS_AND_AFTER) {
             kept.addAll(laterCopies(task, task.getDate()));
         }
@@ -348,12 +350,22 @@ public final class TaskBook {
                 t.setDurationMinutes(minutes);
             };
         }).toList();
-        unplace = () -> back.forEach(Runnable::run);
+        placing = () -> back.forEach(Runnable::run);
+    }
+
+    /** edit를 하고, 저장한 뒤에 부를 것을 돌려준다(07). 놓기였으면 그 되돌리기로 바꾼다. */
+    public Runnable watchUndo(Runnable edit) {
+        placing = null;
+        edit.run();
+        Runnable next = placing;
+        placing = null;
+        return () -> unplace = next != null ? next : unplace;
     }
 
     /** 06 4번 끌어 놓기의 되돌리기(D-99). 묻지 않고 keep이 적은 값으로 돌린다. 포인트, 경험치, 끝냄은 바꾸지 않는다. */
     public void undoPlace() {
         unplace.run();
+        placing = () -> { };
     }
 
     /**

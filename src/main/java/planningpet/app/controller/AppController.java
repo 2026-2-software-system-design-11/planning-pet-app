@@ -82,11 +82,12 @@ public final class AppController {
         bubble.setRoomLine(null);
         saidAtHome = false;
         boolean saved = true;
+        Runnable[] kept = new Runnable[1];
         try {
             store.change(data, () -> {
                 Visits visits = new Visits(data);
                 missed.forEach(visits::recordMissed);
-                apply(edit);
+                kept[0] = data.getBook().watchUndo(() -> apply(edit));
             });
         } catch (RuntimeException e) {
             bubble.restore(said);
@@ -101,6 +102,7 @@ public final class AppController {
             missed.clear();
         }
         if (saved) {
+            kept[0].run();
             recount(said.getNewLines(), day, list);
         }
         data.changed();

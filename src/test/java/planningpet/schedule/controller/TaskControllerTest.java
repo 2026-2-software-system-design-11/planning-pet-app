@@ -637,6 +637,25 @@ class TaskControllerTest {
         assertEquals(List.of(), List.of(week).stream().filter(Task::timed).toList());
     }
 
+    /** 11-17 "과제"를 11-19 14:00에 놓은 앱. */
+    private Task placed() {
+        Task hw = task("과제", d(17)).task();
+        open("2026-11-17T10:00", hw);
+        tasks.placeAt(hw, d(19), 14 * 60, answer(true), scope(null));
+        return hw;
+    }
+
+    /** 저장에 실패한 놓기는 앞 되돌리기를 바꾸지 않는다(D-138). */
+    @Test
+    void ePlace6FailedPlaceKeepsUndo() {
+        Task hw = placed();
+        store.failing = true;
+        tasks.placeAt(hw, d(20), 600, answer(true), scope(null));
+        store.failing = false;
+        tasks.undoPlace();
+        assertEquals(List.of(d(17), false), List.of(hw.getDate(), hw.timed()));
+    }
+
     /** 저장에 실패하면 놓기는 null, 되돌리기는 놓은 자리 그대로이고 실패 창 이름은 O8 잠정이다(drag.md C2b E-PLACE-4). */
     @Test
     void ePlace4SaveFails() {
