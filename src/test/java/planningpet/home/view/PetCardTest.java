@@ -1,5 +1,6 @@
 package planningpet.home.view;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -9,6 +10,7 @@ import java.awt.Dimension;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
+import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.event.MouseEvent;
 import java.awt.geom.RoundRectangle2D;
@@ -79,6 +81,9 @@ class PetCardTest {
         g.setColor(new Color(0xFF00FF));
         g.fillRect(x - 1, top - 1, iw + 2, 35);
         g.fillRect(x - 1, top + 42, iw + 2, 20);
+        if (c.periodText() != null) {
+            g.fillRect(x - 1, top + 72, iw + 2, 16);
+        }
         Rectangle b = c.bubbleBox;
         if (b != null) {
             g.fillRect(b.x + 26, b.y + 4, Math.max(0, b.width - 30), Math.max(0, b.height - 8));
@@ -301,7 +306,7 @@ class PetCardTest {
         }
     }
 
-    /** 기간 할 일 줄은 덮은 띠 안이라 글을 수로 보고, 작은 카드가 70으로 길어진 것을 그림으로 본다(S3o E-PTODAY-3). */
+    /** 기간 할 일 줄은 덮은 띠 안이라 글을 수로 본다(S3o E-PTODAY-3). 그린 것은 E-PTODAY-8이 본다. */
     @Test
     void ePtoday3PeriodLine() throws IOException {
         PetCard one = card(data(PetKind.CAT, 0, task("할 일", 20, 0, true), task("E사 지원서", 16, 22, false)), new Bubble());
@@ -319,7 +324,48 @@ class PetCardTest {
         assertCovered("period-dueday-360x240", due, 360, 240);
     }
 
-    /** 말풍선은 y=89(f.y+12+76)에서 틀 아래 - 10까지 최대 2줄로 놓인다. 글 자리는 덮고 자리와 줄였는지를 본다(S3o E-PTODAY-4~6). */
+    /** 기간 줄은 막대 아래 열 폭 안에 그리고 말풍선은 그 줄을 덮지 않고 카드 안에 있다. 없으면 그 자리가 빈다(E-PTODAY-8, #802). */
+    @Test
+    void ePtoday8PeriodLineDrawn() {
+        Task end = task("할 일", 20, 0, true);
+        Task near = task("E사 지원서", 16, 22, false);
+        for (int[] s : new int[][] {{330, 168}, {300, 156}, {390, 184}, {360, 240}}) {
+            for (String said : new String[] {"", "잘했어! +10P"}) {
+                assertPeriodLine(s[0], s[1], said, "기간 할 일 1개 (~11/22)", end, near);
+                assertPeriodLine(s[0], s[1], said, "기간 할 일 2개 (~11/21)", end, near, task("가까이", 19, 21, false));
+                assertPeriodLine(s[0], s[1], said, "", end, task("오늘 마감", 16, 20, false));
+            }
+        }
+    }
+
+    /** 막대 아래에서 말풍선까지의 띠가, 빈 카드의 그 띠에 text를 같은 글꼴로 쓴 것과 픽셀이 같다. */
+    private static void assertPeriodLine(int w, int h, String said, String text, Task... tasks) {
+        Bubble bubble = new Bubble();
+        bubble.say(said);
+        PetCard c = card(data(PetKind.CAT, 0, tasks), bubble);
+        Snap.layOut(c, w, h);
+        BufferedImage got = Snap.paint(c);
+        BufferedImage want = Snap.paint(card(data(PetKind.CAT, 0), new Bubble()), w, h);
+        Rectangle bar = c.doneBar.getBounds();
+        Graphics2D g = want.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+        g.setFont(Theme.font(11));
+        g.setColor(Theme.INK_SUB);
+        g.drawString(text, bar.x, 95);
+        g.dispose();
+        int bottom = text.isEmpty() ? 89 : 103;
+        Rectangle band = new Rectangle(bar.x, bar.y + bar.height, bar.width, bottom - bar.y - bar.height);
+        String name = w + "x" + h + " " + text + " " + said;
+        assertArrayEquals(Snap.pixels(want.getSubimage(band.x, band.y, band.width, band.height)),
+                Snap.pixels(got.getSubimage(band.x, band.y, band.width, band.height)), name);
+        if (!said.isEmpty()) {
+            assertTrue(c.bubbleBox.y == bottom && c.bubbleBox.y + c.bubbleBox.height <= h - 13 && !c.bubbleCut, name + " " + c.bubbleBox);
+        }
+    }
+
+    /** 말풍선은 y=89(f.y+12+76, 기간 줄이 있으면 103)에서 틀 아래 - 10까지 최대 2줄로 놓인다. 글 자리는 덮고 자리와 줄였는지를 본다(S3o E-PTODAY-4~6). */
     @Test
     void ePtoday4To6Bubble() throws IOException {
         FontMetrics fm = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics().getFontMetrics(Theme.font(12));
@@ -348,7 +394,7 @@ class PetCardTest {
                 Rectangle tile = PetCardArt.avatarRect(f);
                 int bx = tile.x + tile.width + PetCardArt.GAP;
                 int bw = Math.max(40, f.x + f.width - 14 - bx);
-                assertEquals(heights[t] == null ? null : new Rectangle(bx, 89, bw, heights[t][i]), c.bubbleBox);
+                assertEquals(heights[t] == null ? null : new Rectangle(bx, period ? 103 : 89, bw, heights[t][i]), c.bubbleBox);
                 assertEquals(t == 1 && six[i], c.bubbleCut);
             }
         }

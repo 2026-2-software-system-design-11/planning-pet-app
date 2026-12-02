@@ -55,6 +55,8 @@ public final class TaskDialog {
     /** 고치는 일정. 추가 창이면 null이다. 삭제의 저장에 실패하면 되돌린 일정으로 바뀐다. */
     private Task editing;
     final TaskForm form;
+    /** 창을 열 때의 값. 저장할 때 이 값과 다른 칸이 건드린 칸이다(D-131). */
+    private final TaskDraft opened;
     final JButton cancel = new JButton("취소");
     final JButton save = new JButton("저장");
     /** 수정 창에만 있다(05 일정 입력 창). */
@@ -74,6 +76,7 @@ public final class TaskDialog {
         this.tasks = tasks;
         this.editing = editing;
         form = form(data, clock, editing, date);
+        opened = form.draft();
         ask = o -> askOverlap(parent, o);
         scope = () -> chooseScope(parent, this.editing);
         confirm = t -> confirmDelete(parent, t);
@@ -158,7 +161,7 @@ public final class TaskDialog {
         if (!problems.isEmpty()) {
             return false;
         }
-        return editing == null ? tasks.add(draft, ask) : tasks.update(editing, draft, ask, scope);
+        return editing == null ? tasks.add(draft, ask) : tasks.update(editing, opened, draft, ask, scope);
     }
 
     /** 삭제 단추. S4a의 확인과 범위를 묻고 취소면 남는다. 지웠으면 닫고, 저장에 실패해 일정이 남았으면 창도 남는다(DELETE_FAIL_STAYS). */

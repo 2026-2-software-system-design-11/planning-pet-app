@@ -134,6 +134,24 @@ public final class TaskBook {
     }
 
     /**
+     * 06 4번 칸마다 고르기(D-131). 두 창의 저장이다. opened는 창을 열 때의 값이고 최신 값에 건드린 칸만 넣는다. 다른 실행이 지운 일이면
+     * 수정 창은 창의 값으로 다시 만든다(06 22번). 시각 고치기 창은 지웠거나 끝낸 일은 그대로 두고 뒤 사본에만 넣는다(S288, S290, S299, S300).
+     */
+    public void save(Task task, TaskDraft opened, TaskDraft draft, EditScope scope) {
+        Task live = find(task.getId());
+        if (live == null && !draft.timeOnly()) {
+            update(revive(task), draft, scope);
+            return;
+        }
+        Task now = live == null ? task : live;
+        TaskDraft merged = draft.onto(opened, TaskDraft.of(now, today.get()));
+        if (!draft.timeOnly() && merged != draft && merged.startTime() == null) {
+            live.setStart(null, false); // 수정 창에서 뺀 시각은 다른 앱이 놓은 기간 할 일에서도 빠진다.
+        }
+        update(draft.timeOnly() && (live == null || live.isDone()) ? now.copy() : live, merged, scope);
+    }
+
+    /**
      * 06 4번의 수정 창 저장. 제목, 유형, 날짜, 마감, 시작 시각, 걸리는 시간, 메모만 바꾸고 id, seq, 반복, 끝냄, 보상은 그대로 둔다(D-18).
      * 기간 할 일이면 입력의 날짜는 기간 첫날이고, 시각을 정해 둔 자리(날짜와 시작 시각)는 그대로 둔다(D-68, D-93). 반복 사본은 기간
      * 할 일이 되지 않는다(D-65). THIS_AND_AFTER면 같은 반복에서 원래 날짜와 같거나 뒤인 끝내지 않은 사본에 제목, 유형, 시작 시각,
@@ -152,7 +170,10 @@ public final class TaskBook {
         task.setCategory(draft.category());
         boolean period = task.getKind() == Kind.TASK && task.getSeriesId() == null && draft.dueDate() != null;
         if (period) {
-            if (!(task.period() && task.timed())) {
+            if (draft.placed() != null && draft.startTime() != null) { // 다른 앱의 기간이나 시각과 합친 값(D-131)
+                task.setDate(draft.placed());
+                task.setStart(draft.startTime(), draft.nextDay());
+            } else if (!(task.period() && task.timed())) {
                 task.setDate(draft.date());
                 task.setStart(null, false);
             }
@@ -208,7 +229,7 @@ public final class TaskBook {
     /**
      * 06 4번의 시각 빼기(D-72). 시작 시각을 뺀다. THIS_AND_AFTER면 같은 반복에서 날짜가 같거나 뒤인 끝내지 않은 사본의 시작 시각도
      * 뺀다(D-42). 기간 할 일은 계획한 날에서 빠져 오늘(첫날이 뒤면 첫날, 마감이 지났으면 마감)로 날짜를 옮기고 첫날과 마감은 둔다.
-     * 고정 일정은 시작 시각이 있어야 하므로 아무것도 바꾸지 않는다(06 T-EDIT-6).
+     * 고정 일정은 시작 시각이 있어야 하므로 아무것도 바꾸지 않는다(06 T-EDIT-6). 지웠거나 끝낸 일은 그대로 두고 뒤 사본만 뺀다(06 22번, S301).
      */
     public void clearTime(Task task, EditScope scope) {
         if (task.getKind() == Kind.FIXED) {
@@ -216,6 +237,9 @@ public final class TaskBook {
         }
         if (scope == EditScope.THIS_AND_AFTER) {
             laterCopies(task, task.getDate()).forEach(t -> t.setStart(null, false));
+        }
+        if (task.isDone() || find(task.getId()) == null) {
+            return;
         }
         task.setStart(null, false);
         if (task.period()) {

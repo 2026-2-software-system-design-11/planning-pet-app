@@ -10,8 +10,10 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -22,13 +24,18 @@ import planningpet.app.model.Apps;
 import planningpet.pet.controller.PetController;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
+import planningpet.pet.model.Slot;
+import planningpet.pet.model.WearId;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.Category;
 import planningpet.schedule.model.DeleteScope;
+import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Kind;
+import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
+import planningpet.schedule.model.Tasks;
 import planningpet.shop.controller.ShopController;
 import planningpet.shop.model.BuyResult;
 import planningpet.shop.model.ItemId;
@@ -171,7 +178,7 @@ class TwoRunsTest {
         Task held = b.task("가");
         a.reward.complete(a.task("가"));
         a.tasks.delete(a.task("가"), DeleteScope.ONLY_THIS);
-        assertTrue(b.tasks.update(held, edited("고침"), o -> true, () -> null));
+        assertTrue(b.tasks.update(held, edited("가"), edited("고침"), o -> true, () -> null));
         assertSame(held, b.task("가"));
         assertEquals("고침", new Run().task("가").getTitle());
         assertEquals("10P 10 1 [가]", saved());
@@ -190,7 +197,7 @@ class TwoRunsTest {
         Task old = a.task("가");
         a.reward.uncomplete(old);
         a.tasks.delete(old, DeleteScope.ONLY_THIS);
-        assertTrue(b.tasks.update(held, edited("고침"), o -> true, () -> null));
+        assertTrue(b.tasks.update(held, edited("가"), edited("고침"), o -> true, () -> null));
         assertEquals("고침", new Run().task("가").getTitle());
         assertEquals("20P 0 0 []", saved());
         a.tasks.delete(old, DeleteScope.ONLY_THIS);
@@ -284,10 +291,203 @@ class TwoRunsTest {
     }
 
     @Test
+    void T_TWO_11_wearOfBoth() throws IOException {
+        AppData first = Apps.data(NOW);
+        first.pet(PetKind.CAT).setExp(1600);
+        start(first);
+        Map<Slot, WearId> worn = Map.of(Slot.NECK, WearId.BASIC_NECKLACE);
+        a.pets.applyWear(PetKind.CAT, worn, Map.of(Slot.NECK, WearId.BASIC_NECKLACE, Slot.HAT, WearId.CROWN));
+        b.pets.applyWear(PetKind.CAT, worn, Map.of(Slot.NECK, WearId.BASIC_NECKLACE, Slot.ACCESSORY, WearId.GLASSES));
+        assertEquals(Map.of(Slot.NECK, WearId.BASIC_NECKLACE, Slot.ACCESSORY, WearId.GLASSES, Slot.HAT, WearId.CROWN),
+                new Run().data.pet(PetKind.CAT).getWear());
+    }
+
+    /** A가 체크를 취소해 레벨이 3에서 2로 내려가면 B가 입혀 보던 리본 목걸이는 들어가지 않는다(S306). */
+    @Test
+    void T_TWO_24_lockedWearKeepsSaved() throws IOException {
+        AppData first = Apps.data(NOW, todo("가"));
+        first.pet(PetKind.CAT).setExp(120);
+        start(first);
+        a.reward.complete(a.task("가"));
+        b = new Run();
+        a.reward.uncomplete(a.task("가"));
+        Map<Slot, WearId> worn = Map.of(Slot.NECK, WearId.BASIC_NECKLACE);
+        b.pets.applyWear(PetKind.CAT, worn, Map.of(Slot.NECK, WearId.RIBBON_NECKLACE));
+        assertEquals(worn, new Run().data.pet(PetKind.CAT).getWear());
+    }
+
+    @Test
     void T_TWO_8_attendOnce() throws IOException {
         start(0);
         a.reward.attend();
         b.reward.attend();
         assertEquals("20P 0 0 []", saved());
+    }
+
+    /** 창을 함께 연 할 일. 11-18, 시각 없음, 30분. */
+    private static Tasks.Spec plan() {
+        return task("가", d(18));
+    }
+
+    /** opened로 연 창에서 wrote를 써 저장한다. 고른 범위는 scope이고 timeOnly면 시각 고치기 창이다. */
+    private static boolean save(Run r, Task held, Tasks.Spec opened, Tasks.Spec wrote, boolean timeOnly, EditScope scope) {
+        return r.tasks.update(held, draft(opened, timeOnly), draft(wrote, timeOnly), o -> true, () -> scope);
+    }
+
+    private static boolean window(Run r, Tasks.Spec opened, Tasks.Spec wrote) {
+        return save(r, r.task("가"), opened, wrote, false, EditScope.ONLY_THIS);
+    }
+
+    private static boolean editor(Run r, Tasks.Spec opened, Tasks.Spec wrote) {
+        return save(r, r.task("가"), opened, wrote, true, EditScope.ONLY_THIS);
+    }
+
+    private static TaskDraft draft(Tasks.Spec spec, boolean timeOnly) {
+        TaskDraft v = TaskDraft.of(spec.task(), d(16));
+        return !timeOnly ? v : new TaskDraft(v.kind(), v.title(), v.category(), v.date(), null, v.startTime(), v.durationMinutes(),
+                v.memo(), null, null, v.nextDay(), null, null, true, true);
+    }
+
+    /** 새로 읽은 일의 제목, 유형, 날짜, 시작, 걸리는 시간, 메모, 마감, 끝냄. */
+    private List<String> plans() {
+        return new Run().data.getBook().getTasks().stream().map(t -> t.getTitle() + " " + t.getCategory().label() + " "
+                + t.getDate().getDayOfMonth() + " " + t.getStartTime() + " " + t.getDurationMinutes() + " " + t.getMemo()
+                + (t.period() ? "~" + t.getDueDate().getDayOfMonth() : "") + (t.isDone() ? " 끝" : "")).toList();
+    }
+
+    @Test
+    void T_TWO_14_differentFieldsBothStay() throws IOException {
+        start(0, plan().task());
+        window(a, plan(), task("보고서", d(20)).at("10:00"));
+        window(b, plan(), plan().category(Category.STUDY).memo("초안"));
+        assertEquals(List.of("보고서 학업 20 10:00 30 초안"), plans());
+        window(a, task("보고서", d(20)).at("10:00"), task("A", d(20)).at("10:00"));
+        window(b, task("보고서", d(20)).at("10:00"), task("B", d(20)).at("10:00"));
+        assertEquals(List.of("B 학업 20 10:00 30 초안"), plans());
+    }
+
+    @Test
+    void T_TWO_15_dialogAndTimeEditor() throws IOException {
+        start(0, plan().task());
+        window(a, plan(), task("보고서", d(20)).minutes(60));
+        editor(b, plan(), plan().at("10:00"));
+        assertEquals(List.of("보고서 기타 20 10:00 60 "), plans());
+    }
+
+    @Test
+    void T_TWO_16_timeOntoNewPeriod() throws IOException {
+        start(0, plan().task());
+        window(a, plan(), plan().period(d(18), d(22)));
+        editor(b, plan(), plan().at("16:00"));
+        assertEquals(List.of("가 기타 18 16:00 30 ~22"), plans());
+    }
+
+    @Test
+    void T_TWO_22_periodOffFollowsTime() throws IOException {
+        Tasks.Spec period = plan().period(d(18), d(22));
+        start(0, period.task());
+        save(a, a.task("가"), period, plan().at("16:00"), true, EditScope.ONLY_THIS);
+        window(b, period, plan());
+        assertEquals(List.of("가 기타 18 16:00 30 "), plans());
+    }
+
+    @Test
+    void T_TWO_17_timeEditorKeepsDeletedAndDone() throws IOException {
+        start(0, plan().task(), task("나", d(18)).task());
+        Task held = b.task("가");
+        a.tasks.delete(a.task("가"), DeleteScope.ONLY_THIS);
+        a.reward.complete(a.task("나"));
+        assertTrue(save(b, held, plan(), plan().at("16:00"), true, EditScope.ONLY_THIS));
+        assertTrue(save(b, b.task("나"), task("나", d(18)), task("나", d(18)).at("16:00"), true, EditScope.ONLY_THIS));
+        assertEquals(List.of("나 기타 18 null 30  끝"), plans());
+    }
+
+    /** 끝내고 지운 일의 보상 기록은 시각 고치기 창의 저장과 시각 빼기에 그대로다. */
+    @Test
+    void E_TWO_5_deletedRecordStays() throws IOException {
+        Tasks.Spec at = plan().at("10:00");
+        start(0, at.task());
+        Task held = b.task("가");
+        a.reward.complete(a.task("가"));
+        b.reward.attend();
+        a.tasks.delete(a.task("가"), DeleteScope.ONLY_THIS);
+        save(b, held, at, plan().at("16:00"), true, EditScope.ONLY_THIS);
+        assertTrue(b.tasks.clearTime(held, EditScope.ONLY_THIS));
+        assertEquals(LocalTime.of(10, 0), new Run().data.getBook().getDeletedRewarded().get(0).getStartTime());
+        assertEquals(List.of(), plans());
+    }
+
+    @Test
+    void T_TWO_23_clearTimeKeepsDone() throws IOException {
+        daily();
+        a.reward.complete(a.task("가"));
+        assertTrue(b.tasks.clearTime(b.task("가"), EditScope.THIS_AND_AFTER));
+        assertEquals(List.of("가 기타 18 19:00 30  끝", "가 기타 19 null 30 ", "가 기타 20 null 30 "), plans());
+    }
+
+    @Test
+    void T_TWO_18_unstorableKeepsWindowValues() throws IOException {
+        Tasks.Spec night = plan().at("20:00").minutes(60);
+        start(0, night.task());
+        window(a, night, task("보고서", d(18)).at("20:00").minutes(480));
+        window(b, night, plan().at("22:00").minutes(60));
+        assertEquals(List.of("가 기타 18 22:00 60 "), plans());
+    }
+
+    /** 매일 19:00인 사본 셋. id는 "가", "가19", "가20"이다. */
+    private void daily() throws IOException {
+        start(0, copy(18).id("가").task(), copy(19).id("가19").task(), copy(20).id("가20").task());
+    }
+
+    private static Tasks.Spec copy(int day) {
+        return task("가", d(day)).seq(day).at("19:00").series("S", Repeat.DAILY);
+    }
+
+    @Test
+    void T_TWO_19_allAfterTakesBoth() throws IOException {
+        daily();
+        window(a, copy(18), copy(18).memo("초안"));
+        save(b, b.task("가"), copy(18), copy(18).at("20:00"), false, EditScope.THIS_AND_AFTER);
+        assertEquals(List.of("가 기타 18 20:00 30 초안", "가 기타 19 20:00 30 초안", "가 기타 20 20:00 30 초안"), plans());
+    }
+
+    /** 다른 앱이 시각을 같게 둔 채 걸리는 시간을 저장해도 04:00의 "밤 4시"는 다음 날로 옮긴다(D-98). */
+    @Test
+    void E_TWO_6_nightMovesSameTime() throws IOException {
+        start(0, copy(18).at("04:00").id("가").task(), copy(19).at("04:00").id("가19").task());
+        window(a, copy(18).at("04:00"), copy(18).at("04:00").minutes(60));
+        save(b, b.task("가"), copy(18).at("04:00"), copy(19).at("04:00"), true, EditScope.THIS_AND_AFTER);
+        assertEquals(List.of("가 기타 19 04:00 60 ", "가 기타 20 04:00 60 "), plans());
+    }
+
+    @Test
+    void T_TWO_20_periodAndTimeTogether() throws IOException {
+        Tasks.Spec period = plan().period(d(18), d(22));
+        Tasks.Spec at = plan().at("16:00");
+        start(0, plan().task());
+        window(a, plan(), period);
+        window(b, plan(), at);
+        assertEquals(List.of("가 기타 18 16:00 30 ~22"), plans());
+        start(0, plan().task());
+        window(a, plan(), at);
+        window(b, plan(), period);
+        assertEquals(List.of("가 기타 18 16:00 30 ~22"), plans());
+        start(0, plan().task());
+        window(a, plan(), task("가", d(20)).period(d(20), d(22)));
+        window(b, plan(), at);
+        assertEquals(List.of("가 기타 20 null 30 ~22"), plans());
+    }
+
+    @Test
+    void T_TWO_21_allAfterLeavesDeletedAndDone() throws IOException {
+        daily();
+        Task held = b.task("가");
+        a.tasks.delete(a.task("가"), DeleteScope.ONLY_THIS);
+        save(b, held, copy(18), copy(18).at("20:00"), true, EditScope.THIS_AND_AFTER);
+        assertEquals(List.of("가 기타 19 20:00 30 ", "가 기타 20 20:00 30 "), plans());
+        daily();
+        a.reward.complete(a.task("가"));
+        save(b, b.task("가"), copy(18), copy(18).at("20:00"), true, EditScope.THIS_AND_AFTER);
+        assertEquals(List.of("가 기타 18 19:00 30  끝", "가 기타 19 20:00 30 ", "가 기타 20 20:00 30 "), plans());
     }
 }

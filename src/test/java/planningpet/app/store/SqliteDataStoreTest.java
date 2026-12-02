@@ -93,7 +93,7 @@ class SqliteDataStoreTest {
         SqliteDataStore store = store();
         AppData data = Filled.data(CLOCK);
         store.save(data);
-        data.getBook().clearTime(data.getBook().getTasks().get(0), EditScope.ONLY_THIS);
+        data.getBook().getTasks().get(0).unfinish();
         store.save(data);
         assertEquals(1, store.written());
         assertEquals(Filled.values(data), Filled.values(reload()));
@@ -304,7 +304,7 @@ class SqliteDataStoreTest {
         a.change(first, () -> {
             first.setPoints(first.getPoints() + 10);
             first.pet(PetKind.CAT).setExp(130);
-            first.getBook().clearTime(first.getBook().getTasks().get(0), EditScope.ONLY_THIS);
+            first.getBook().getTasks().get(0).unfinish();
         });
         b.change(second, () -> {
             assertEquals(-10, second.getPoints());
@@ -315,7 +315,7 @@ class SqliteDataStoreTest {
         assertEquals(List.of("E사 지원서", "알바", "B"), second.getBook().getTasks().stream().map(Task::getTitle).toList());
         assertSame(task, second.getBook().getTasks().get(0));
         assertSame(cat, second.pet(PetKind.CAT));
-        assertFalse(task.timed());
+        assertFalse(task.isDone());
         assertEquals(130, cat.getExp());
         assertEquals(Filled.values(second), Filled.values(reload()));
     }

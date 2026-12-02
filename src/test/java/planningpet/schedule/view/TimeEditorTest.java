@@ -546,11 +546,21 @@ class TimeEditorTest {
         assertEquals(List.of(List.of("지원서 18 14:00 30"), d(20)), List.of(times(), data.getBook().getTasks().get(0).getDueDate()));
     }
 
+    /** 시각 없는 일을 그대로 저장해도 시각이 들어가고, 창을 연 뒤 바뀐 날짜와 걸리는 시간은 남는다(D-131). */
+    @Test
+    void savesOnlyTouchedFields() {
+        app("2026-11-17T10:00", task("빨래", d(18)).task());
+        TimeEditor e = wired("빨래", d(18), d(18));
+        data.getBook().update(data.getBook().getTasks().get(0), task("빨래", d(20)).minutes(60).draft(), EditScope.ONLY_THIS);
+        e.save.doClick(0);
+        assertEquals(List.of("빨래 20 09:00 60"), times());
+    }
+
     @Test
     void tEdit43TimeEditorKeepsDoneCopy() {
         Task[] copies = new Task[5];
         for (int n = 16; n <= 20; n++) {
-            Tasks.Spec copy = task("영어 단어", d(n)).seq(n).at("21:00").series("S", Repeat.DAILY);
+            Tasks.Spec copy = task("영어 단어", d(n)).id("영어 단어 " + n).seq(n).at("21:00").series("S", Repeat.DAILY);
             copies[n - 16] = (n == 18 ? copy.done(d(18)) : copy).task();
         }
         app("2026-11-18T10:00", copies);

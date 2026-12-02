@@ -43,7 +43,7 @@ opt 3d 시작 시각이나 걸리는 시간 칸에 쳐 넣는다
   note right of Typed : UC-03의 3c, 4b와 같다
 end
 사용자 -> TaskDialog : "저장" 누르기
-TaskDialog -> TaskController : update(task, draft, ask, chooseScope)
+TaskDialog -> TaskController : update(task, opened, draft, ask, chooseScope)
 note right of TaskDialog : 시각 고치기 창이면 TimeEditor가 보내고\n시작 시각과 걸리는 시간만 넣는다.\n기간 할 일은 창을 연 목록의 날로 옮긴다
 TaskController -> TaskDraft : validate()
 alt 4a 입력값이 잘못되었다
@@ -59,8 +59,9 @@ else 통과했다
   end
   TaskController -> AppController : change(what, edit)
   AppController -> TaskController : edit()
-  TaskController -> TaskBook : update(task, draft, scope)
-  note right of TaskBook : 완료 여부와 받은 보상은 그대로.\n이후 반복 모두는 끝내지 않은 뒤 사본에 넣는다
+  TaskController -> TaskBook : save(task, opened, draft, scope)
+  TaskBook -> TaskDraft : onto(opened, latest)
+  note right of TaskBook : 창에서 건드린 칸만 창의 값(D-131).\n완료 여부와 받은 보상은 그대로.\n이후 반복 모두는 끝내지 않은 뒤 사본에 넣는다
   ref over TaskController, AppController : 저장과 되돌리기. 5a 저장 실패면 바꾸기 전 값
 end
 @enduml
