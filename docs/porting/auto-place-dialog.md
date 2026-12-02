@@ -1,6 +1,6 @@
 # 단위 S6. 자동 배치 결과 창
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S6(자동 배치 결과 창)이다. 07의 `AutoPlaceDialog`와 `TaskController.applyPlacement`([class-schedule-rules](../spec/diagrams/class/class-schedule-rules.puml))를 옮긴다. 기준은 05 "자동 배치 결과 창", 06 18번, 19번 T-TT-9, D-43, D-65, D-67, D-76, D-89, D-94, 07 [seq-uc11](../spec/diagrams/seq/seq-uc11.puml), 프로토타입 `schedule/view/AutoPlaceDialog`(111줄), `Planner.earliest`, `Planner.UNPLACED_HINT`, `TaskController.applyPlacement`, `takePlaced`, `ScheduleScreen.refresh`의 놓인 블록 갈래다. 쪽 안내는 [README.md의 일정관리 절](../../README.md#일정관리)이다. 자동 배치 안을 만드는 `AutoPlacer`는 M12([auto-place.md](auto-place.md)), 놓인 블록 보이기 `ScheduleScreen.showPlaced`는 S5d([schedule.md](schedule.md))가 옮겼다.
+[본 구현으로 옮기기](README.md) 1절 표의 단위 S6(자동 배치 결과 창)이다. 07의 `AutoPlaceDialog`와 `TaskController.applyPlacement`([class-schedule-rules](../spec/diagrams/class/class-schedule-rules.puml))를 옮긴다. 기준은 05 "자동 배치 결과 창", 06 18번, 19번 T-TT-9, D-43, D-65, D-67, D-76, D-89, D-94, 07 [seq-uc11](../spec/diagrams/seq/seq-uc11.puml), 프로토타입 `schedule/view/AutoPlaceDialog`(111줄), `Planner.earliest`, `Planner.UNPLACED_HINT`, `TaskController.applyPlacement`, `takePlaced`, `ScheduleScreen.refresh`의 놓인 블록 갈래다. 쪽 안내는 [README.md의 일정관리 절](../../README.md#일정관리)이다. 자동 배치 안을 만드는 `AutoPlacer`는 M12([auto-place.md](auto-place.md)), 놓인 블록 보이기 `ScheduleScreen.showPlaced`는 S5d([schedule.md](schedule.md))가 옮겼다.
 
 S5와 함께 나눈 계획의 S6 짐작은 405줄이었다. 쓰기 전에 다시 짐작하니 열린 선택 O2, O5의 고침까지 약 454줄이라 둘로 나눴다(계획의 "넘칠 때"대로 O5를 먼저 뗐다).
 
@@ -18,7 +18,7 @@ S5와 함께 나눈 계획의 S6 짐작은 405줄이었다. 쓰기 전에 다시
 - **`applyPlacement`는 놓은 일마다 `TaskBook.placeAt(할 일, 놓은 날, 시작 분, ONLY_THIS)`을 `change` 하나 안에서 부른다.** `placeAt`(C2a)은 날짜를 놓은 날로 옮기고 시작 시각을 넣고, 걸리는 시간과 첫날과 마감은 둔다. 프로토타입은 기간 할 일만 날짜를 옮기지만, 기간 할 일이 아닌 할 일은 놓을 수 있는 날이 그 일의 날짜 하나라(`AutoPlacer.days`) 결과가 같다. 계획 1-1은 `TaskBook.update`에 시각 고치기 창 값을 넘기는 안이었으나 C2a가 07의 `placeAt`을 옮긴 뒤라 값을 만들 일이 없다. 실패 창 이름은 02 UC-11 "할 일 자동 배치"다.
 - **창은 `AutoPlaceDialog.of(앱 데이터, 보이는 주의 첫날, 지금, TaskController, 놓인 블록 보이기)`로 만든다.** 적용은 `applyPlacement`를 부르고 놓은 일을 놓인 블록 보이기(`ScheduleScreen.showPlaced`)에 넘긴 뒤 닫는다. 프로토타입은 controller가 놓은 일을 들고 있다가 다음 `refresh`가 꺼내 썼다(`takePlaced`). 07의 `TaskController`에는 그 값이 없고 S5d가 보이기를 메서드로 만들었다.
 - **띄우기는 `Main.Shell.autoPlace(창)`이다.** `setVisible`은 S4m의 `task`, S5f의 `time`처럼 Shell 뒤에 있다. 창 만들기 `dialog`는 제목 "자동 배치 결과", 앱 모달, 메인 창 내용 가운데다. 기본 단추와 Esc는 프로토타입처럼 걸지 않는다(계획 4절 Q12).
-- 잠정 하나: 적용이 저장에 실패하면 창을 닫고 내리기와 진하게 보이기를 하지 않는다(계획 O2 (a), 05, 06이 정하지 않음, 페르소나 투표 전 잠정). 프로토타입대로 옮긴 뒤 따로 고친다([porting.md](../porting.md) 4절 표). 창이 실패를 알도록 07의 `applyPlacement`가 `boolean`을 돌려준다(`clearTime`과 같은 꼴).
+- 잠정 하나: 적용이 저장에 실패하면 창을 닫고 내리기와 진하게 보이기를 하지 않는다(계획 O2 (a), 05, 06이 정하지 않음, 페르소나 투표 전 잠정). 프로토타입대로 옮긴 뒤 따로 고친다([porting/README.md](README.md) 4절 표). 창이 실패를 알도록 07의 `applyPlacement`가 `boolean`을 돌려준다(`clearTime`과 같은 꼴).
 
 ### 1. 화면에서 따라 할 단계
 
@@ -53,7 +53,7 @@ S5와 함께 나눈 계획의 S6 짐작은 405줄이었다. 쓰기 전에 다시
 
 S6에서 뗀 몫이다. 06 T-AUTO-15, T-AUTO-17의 까닭 글은 M12가 `AutoPlacer.reason`, `dateText`로 옮겼고([auto-place.md](auto-place.md)), 여기서는 그 글이 결과 창 "놓지 못한 일" 칸에 들어가는지를 본다.
 
-- 잠정 하나: 보이는 주의 마지막 날 밤(지금을 5분 단위로 올린 때가 다음 달력 날짜, 23:55를 넘은 때부터 다음 날 04:00 전까지)에는 머리 글을 "이번 주에는 놓을 시간이 남지 않았어요"로 바꾼다(계획 O5 (b), 05, 06이 정하지 않음, 페르소나 투표 전 잠정). 프로토타입대로 옮긴 테스트 뒤에 따로 고쳤다([porting.md](../porting.md) 4절 표). 버린 안: 그대로 두기(시작이 끝보다 뒤인 글), 그때 대상 수를 0으로 보아 단추를 흐리기(06 18번 대상의 뜻을 고친다).
+- 잠정 하나: 보이는 주의 마지막 날 밤(지금을 5분 단위로 올린 때가 다음 달력 날짜, 23:55를 넘은 때부터 다음 날 04:00 전까지)에는 머리 글을 "이번 주에는 놓을 시간이 남지 않았어요"로 바꾼다(계획 O5 (b), 05, 06이 정하지 않음, 페르소나 투표 전 잠정). 프로토타입대로 옮긴 테스트 뒤에 따로 고쳤다([porting/README.md](README.md) 4절 표). 버린 안: 그대로 두기(시작이 끝보다 뒤인 글), 그때 대상 수를 0으로 보아 단추를 흐리기(06 18번 대상의 뜻을 고친다).
 
 ### 1. 화면에서 따라 할 단계
 
@@ -72,7 +72,7 @@ S6에서 뗀 몫이다. 06 T-AUTO-15, T-AUTO-17의 까닭 글은 M12가 `AutoPla
 
 ## 화면 비교
 
-자동 배치 결과 창 내용을 프로토타입과 한 번 견주었다(porting.md "프로토타입과 본 구현"). `work/impl/proto-kit`으로 같은 장면을 창 없이(`java.awt.headless=true`) 그리는 버리는 생성기 둘을 돌려 픽셀로 견주었다. 프로토타입은 `AutoPlaceDialog.content`, 본 구현은 `new AutoPlaceDialog(...).content()`를 바라는 크기로 배치해 그렸다. 창 띄우기(제목, 모달, 자리)는 창 없이 그릴 수 없어 E-APD-9 테스트로만 본다. 그림과 생성기는 저장소에 넣지 않았다. 보이는 주는 11-16(월)부터다.
+자동 배치 결과 창 내용을 프로토타입과 한 번 견주었다(porting/README.md "프로토타입과 본 구현"). `work/impl/proto-kit`으로 같은 장면을 창 없이(`java.awt.headless=true`) 그리는 버리는 생성기 둘을 돌려 픽셀로 견주었다. 프로토타입은 `AutoPlaceDialog.content`, 본 구현은 `new AutoPlaceDialog(...).content()`를 바라는 크기로 배치해 그렸다. 창 띄우기(제목, 모달, 자리)는 창 없이 그릴 수 없어 E-APD-9 테스트로만 본다. 그림과 생성기는 저장소에 넣지 않았다. 보이는 주는 11-16(월)부터다.
 
 | 장면 | 지금과 일정 | 크기 | 다른 픽셀 |
 |---|---|---|---|
