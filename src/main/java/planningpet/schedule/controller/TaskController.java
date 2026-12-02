@@ -87,6 +87,7 @@ public final class TaskController {
      * UC-05, 06 4번. 검사(2번)를 통과하지 않으면 묻지도 바꾸지도 않는다. 자기 자신은 빼고 겹침을 재어(T-OVL-4) 겹치면 ask에 묻고,
      * 그 다음 반복 사본일 때만 chooseScope에 범위를 묻는다(seq-uc05, D-42). 넣기가 아니거나 범위가 null(취소)이면 바꾸지 않는다.
      * 반복 사본이 아니면 ONLY_THIS다. 고쳤으면 참이고, 저장에 실패해 되돌렸으면 거짓이다(06 22번 출력). 펫은 말하지 않는다(프로토타입 save).
+     * 다른 실행이 지운 일이면 수정 창의 저장은 되살린다(06 22번).
      */
     public boolean update(Task task, TaskDraft draft, Predicate<Overlap> ask, Supplier<EditScope> chooseScope) {
         if (!draft.validate().isEmpty()) {
@@ -100,7 +101,8 @@ public final class TaskController {
         if (scope == null) {
             return false;
         }
-        return app.change(UPDATE, () -> data.getBook().update(task, draft, scope));
+        TaskBook book = data.getBook();
+        return app.change(UPDATE, () -> book.update(draft.timeOnly() ? task : book.revive(task), draft, scope));
     }
 
     /**
@@ -113,7 +115,10 @@ public final class TaskController {
 
     /** UC-06, 06 5번. 확인과 범위는 부르는 쪽이 먼저 묻는다(seq-uc06). 저장에 실패하면 change가 되돌리고 알린다. 펫은 말하지 않는다. */
     public void delete(Task task, DeleteScope scope) {
-        app.change(DELETE, () -> data.getBook().delete(task, scope));
+        app.change(DELETE, () -> {
+            Task live = data.getBook().find(task.getId()); // 다른 실행이 되살린 일은 새 객체다(D-130).
+            data.getBook().delete(live != null ? live : task, scope);
+        });
     }
 
     /**

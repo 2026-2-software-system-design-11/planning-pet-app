@@ -1,6 +1,8 @@
 package planningpet.app.store;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
@@ -16,7 +18,12 @@ import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.pet.model.PetKind;
 import planningpet.reward.controller.RewardController;
+import planningpet.schedule.controller.TaskController;
+import planningpet.schedule.model.Category;
+import planningpet.schedule.model.DeleteScope;
+import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Task;
+import planningpet.schedule.model.TaskDraft;
 
 /** 06 22번 "다른 실행이 먼저 저장했을 때"(D-130). 한 파일을 읽은 두 실행 A와 B다. 화면은 없다. */
 class TwoRunsTest {
@@ -33,6 +40,7 @@ class TwoRunsTest {
         final AppData data = store.load().data();
         final AppController app = new AppController(data, store, errors::add);
         final RewardController reward = new RewardController(data, app);
+        final TaskController tasks = new TaskController(data, app);
 
         Task task(String id) {
             return data.getBook().getTasks().stream().filter(t -> t.getId().equals(id)).findFirst().orElseThrow();
@@ -97,6 +105,57 @@ class TwoRunsTest {
         a.reward.uncomplete(a.task("가"));
         b.reward.uncomplete(held);
         assertEquals("0P 0 0 []", saved());
+    }
+
+    @Test
+    void T_TWO_4_deletedTaskStaysDeleted() throws IOException {
+        start(0, todo("가"));
+        Task held = b.task("가");
+        a.reward.complete(a.task("가"));
+        a.tasks.delete(a.task("가"), DeleteScope.ONLY_THIS);
+        b.reward.complete(held);
+        b.reward.uncomplete(held);
+        b.tasks.delete(held, DeleteScope.ONLY_THIS);
+        assertEquals("10P 10 1 []", saved());
+        assertEquals(List.of(), new Run().data.getBook().getTasks());
+        assertEquals(1, new Run().data.getBook().getDeletedRewarded().size());
+    }
+
+    @Test
+    void T_TWO_5_deletedTaskSavedInDialogComesBack() throws IOException {
+        start(0, todo("가"));
+        Task held = b.task("가");
+        a.reward.complete(a.task("가"));
+        a.tasks.delete(a.task("가"), DeleteScope.ONLY_THIS);
+        assertTrue(b.tasks.update(held, edited("고침"), o -> true, () -> null));
+        assertSame(held, b.task("가"));
+        assertEquals("고침", new Run().task("가").getTitle());
+        assertEquals("10P 10 1 [가]", saved());
+        assertEquals(List.of(), new Run().data.getBook().getDeletedRewarded());
+        b.reward.uncomplete(held);
+        assertEquals("0P 0 0 []", saved());
+    }
+
+    /** A가 취소하고 지운 보상은 B가 다시 만들어도 남지 않는다. 다시 만든 일을 A가 잡은 옛 객체로 지워도 지워진다. */
+    @Test
+    void E_TWO_1_canceledRewardIsNotRevived() throws IOException {
+        start(0, todo("가"));
+        a.reward.complete(a.task("가"));
+        b.reward.attend();
+        Task held = b.task("가");
+        Task old = a.task("가");
+        a.reward.uncomplete(old);
+        a.tasks.delete(old, DeleteScope.ONLY_THIS);
+        assertTrue(b.tasks.update(held, edited("고침"), o -> true, () -> null));
+        assertEquals("고침", new Run().task("가").getTitle());
+        assertEquals("20P 0 0 []", saved());
+        a.tasks.delete(old, DeleteScope.ONLY_THIS);
+        assertEquals(List.of(), new Run().data.getBook().getTasks());
+    }
+
+    private static TaskDraft edited(String title) {
+        return new TaskDraft(Kind.TASK, title, Category.OTHER, d(16), null, null, 30, "", null, null, false, null,
+                d(16), true);
     }
 
     @Test

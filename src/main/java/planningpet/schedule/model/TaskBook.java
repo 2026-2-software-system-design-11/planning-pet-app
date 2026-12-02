@@ -52,6 +52,27 @@ public final class TaskBook {
     }
 
     /**
+     * 06 22번. 다른 실행이 지운 일을 같은 id로 되살린다(D-130). 끝내고 지운 일은 지운 보상 기록에서 꺼내 끝냄과 보상을 가진다. 기록이
+     * 없으면 지우기 전에 보상이 취소된 것이라, 남은 옛 보상을 지운다. 지워지지 않았으면 목록의 일정이다.
+     */
+    public Task revive(Task task) {
+        Task live = find(task.getId());
+        if (live != null) {
+            return live;
+        }
+        Task back = deletedRewarded.stream().filter(t -> t.getId().equals(task.getId())).findFirst().orElse(null);
+        if (back == null) {
+            back = task;
+            if (task.getRewardDay() != null) {
+                task.unfinish();
+            }
+        }
+        deletedRewarded.remove(back);
+        tasks.add(back);
+        return back;
+    }
+
+    /**
      * 06 3번. 검사(2번)를 통과한 입력으로 일정을 만든다. 반복이면 반복하는 날마다 같은 seriesId의 사본을 날짜 순으로 만든다(D-17,
      * D-64). 통과하지 않았거나 수정 창의 값(반복 칸을 검사하지 않은 값, D-42)이면 IllegalArgumentException.
      */
