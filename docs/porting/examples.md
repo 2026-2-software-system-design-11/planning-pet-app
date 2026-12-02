@@ -1,6 +1,6 @@
 # 단위 C5. 예시로 둘러보기
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 C5(예시로 둘러보기)다. 07의 `Examples`([class-app](../spec/diagrams/class/class-app.puml))를 `planningpet.app.model`에, `TaskController.clearSamples`([class-schedule-rules](../spec/diagrams/class/class-schedule-rules.puml))를 `planningpet.schedule.controller`에 두고, `PetController.choose`의 `examples` 인자([class-pet](../spec/diagrams/class/class-pet.puml), [seq-uc17](../spec/diagrams/seq/seq-uc17.puml))를 더한다. 기준은 05 반려동물 고르기 창 3번, 메인 "예시 지우기"와 입력 항목 10, 설정 6번, 그 밖의 창 "예시 지우기", 06 31번과 데이터 절 `sampleIds`, `sampleLooks`, 16번 `FIRST_RUN`, D-19, D-74, D-94, 프로토타입 `app/model/Examples`(64줄), `TaskController`의 `samples`, `clearSamples`, `PetController.choose`다.
+[본 구현으로 옮기기](README.md) 1절 표의 단위 C5(예시로 둘러보기)다. 07의 `Examples`([class-app](../spec/diagrams/class/class-app.puml))를 `planningpet.app.model`에, `TaskController.clearSamples`([class-schedule-rules](../spec/diagrams/class/class-schedule-rules.puml))를 `planningpet.schedule.controller`에 두고, `PetController.choose`의 `examples` 인자([class-pet](../spec/diagrams/class/class-pet.puml), [seq-uc17](../spec/diagrams/seq/seq-uc17.puml))를 더한다. 기준은 05 반려동물 고르기 창 3번, 메인 "예시 지우기"와 입력 항목 10, 설정 6번, 그 밖의 창 "예시 지우기", 06 31번과 데이터 절 `sampleIds`, `sampleLooks`, 16번 `FIRST_RUN`, D-19, D-74, D-94, 프로토타입 `app/model/Examples`(64줄), `TaskController`의 `samples`, `clearSamples`, `PetController.choose`다.
 
 C5는 화면 하나가 아니라 고르기 창, 홈, 설정에 걸친 편의 기능이고 손대는 화면에 쪽 안내가 없어 쪽 안내를 만들지 않는다. 프로토타입 몫은 약 95줄이고 테스트까지 짐작하면 약 730줄이라 셋으로 나눴다.
 

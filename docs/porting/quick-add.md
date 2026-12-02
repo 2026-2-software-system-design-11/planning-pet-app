@@ -1,6 +1,6 @@
 # 단위 C4. 빠른 추가
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 C4(빠른 추가)다. 홈 목록 아래 빠른 추가 칸의 Enter와 "추가"가 07 [seq-uc04](../spec/diagrams/seq/seq-uc04.puml)대로 `DefaultDates.forAdd`로 날을 고르고 기본값 초안을 만들어 `TaskController.add`([class-schedule-rules](../spec/diagrams/class/class-schedule-rules.puml))에 넘긴다. 기준은 02 UC-04, 05 메인 "빠른 추가"와 입력 항목 5, 06 2번 T-VAL-1, 3번, 14번 T-DEF-1, 16번 `ADDED`, 22번, D-40, D-54, 프로토타입 `home/view/MainScreen.quickAdd()`와 `schedule/controller/TaskController.quickAdd`다. 쪽 안내는 [README 홈](../../README.md#홈)이다.
+[본 구현으로 옮기기](README.md) 1절 표의 단위 C4(빠른 추가)다. 홈 목록 아래 빠른 추가 칸의 Enter와 "추가"가 07 [seq-uc04](../spec/diagrams/seq/seq-uc04.puml)대로 `DefaultDates.forAdd`로 날을 고르고 기본값 초안을 만들어 `TaskController.add`([class-schedule-rules](../spec/diagrams/class/class-schedule-rules.puml))에 넘긴다. 기준은 02 UC-04, 05 메인 "빠른 추가"와 입력 항목 5, 06 2번 T-VAL-1, 3번, 14번 T-DEF-1, 16번 `ADDED`, 22번, D-40, D-54, 프로토타입 `home/view/MainScreen.quickAdd()`와 `schedule/controller/TaskController.quickAdd`다. 쪽 안내는 [README 홈](../../README.md#홈)이다.
 
 칸의 모양, 100자 막기, "추가" 흐림은 S3ab, S3ac([home.md](home.md))가 옮겼고, 넣는 규칙은 S4d(#507)의 `TaskController.add(draft, ask)`가 이미 한다. 프로토타입 몫은 약 20줄이고 테스트와 문서까지 짐작하면 약 454줄이라 둘로 나눴다.
 
@@ -63,7 +63,7 @@ C4a가 이은 길로 `TaskController.add`가 이미 하는 저장 실패, 펫 �
 열린 선택의 지금 값(05, 06이 정하지 않음, 페르소나 투표 전 잠정):
 
 - **O1 저장 실패 창 이름은 "일정 추가"다.** 빠른 추가도 일정 입력 창과 같은 `add`를 부르고(04 UC-04), 칸에 넣으려던 제목이 남아 무엇이 되돌아갔는지 보인다. 07과 `add`의 꼴은 바꾸지 않는다. 다른 안은 05 메인의 낱말 "빠른 추가"다.
-- **O2 넣은 줄이 목록 보이는 칸 밖에 들면 보이게 굴린다(편의 처리 해 주기).** 05 메인이 "새 할 일은 목록 오른쪽에 30분을 보인다"고 적었고 굴릴지는 적지 않았다. 프로토타입은 굴리지 않아 고치는 커밋으로 따로 고쳤다(E-QUICK-13, porting.md 4절). 다른 안은 받아들이기(굴리지 않음)와 안내 문구 추가하기(칸 아래에 "목록 아래에 넣었어요")다.
+- **O2 넣은 줄이 목록 보이는 칸 밖에 들면 보이게 굴린다(편의 처리 해 주기).** 05 메인이 "새 할 일은 목록 오른쪽에 30분을 보인다"고 적었고 굴릴지는 적지 않았다. 프로토타입은 굴리지 않아 고치는 커밋으로 따로 고쳤다(E-QUICK-13, porting/README.md 4절). 다른 안은 받아들이기(굴리지 않음)와 안내 문구 추가하기(칸 아래에 "목록 아래에 넣었어요")다.
 
 ### 1. 화면에서 따라 할 단계
 

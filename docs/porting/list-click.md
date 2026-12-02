@@ -1,6 +1,6 @@
 # 단위 C3. 설정 "목록 누르기"
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 C3(설정 "목록 누르기")이다. 07의 `SettingsController.setListClickTime`([class-home-settings](../spec/diagrams/class/class-home-settings.puml))과 `TaskRows`([class-schedule-rules](../spec/diagrams/class/class-schedule-rules.puml))의 줄 누르기 갈래를 옮기고, 설정 화면에 "목록 누르기" 줄을 더한다. 기준은 05 설정 5번, 홈 "할 일 고치기와 지우기", 일정관리 입력 항목 6, 시각 고치기 창, 06 데이터 절 `listClickTime`, 4번 T-EDIT-16, T-EDIT-42, T-EDIT-44, 22번, D-102, [UF-1-6](../ux/user-flows.md), 프로토타입 `settings/view/SettingsScreen`의 "목록 누르기" 줄, `settings/controller/SettingsController.listClickTime`, `schedule/view/TaskRows.row`의 `mouseClicked`다.
+[본 구현으로 옮기기](README.md) 1절 표의 단위 C3(설정 "목록 누르기")이다. 07의 `SettingsController.setListClickTime`([class-home-settings](../spec/diagrams/class/class-home-settings.puml))과 `TaskRows`([class-schedule-rules](../spec/diagrams/class/class-schedule-rules.puml))의 줄 누르기 갈래를 옮기고, 설정 화면에 "목록 누르기" 줄을 더한다. 기준은 05 설정 5번, 홈 "할 일 고치기와 지우기", 일정관리 입력 항목 6, 시각 고치기 창, 06 데이터 절 `listClickTime`, 4번 T-EDIT-16, T-EDIT-42, T-EDIT-44, 22번, D-102, [UF-1-6](../ux/user-flows.md), 프로토타입 `settings/view/SettingsScreen`의 "목록 누르기" 줄, `settings/controller/SettingsController.listClickTime`, `schedule/view/TaskRows.row`의 `mouseClicked`다.
 
 C3은 화면 하나가 아니라 설정, 홈 목록, 일정관리 목록에 걸친 편의 기능이고 설정과 홈에 쪽 안내가 없어 쪽 안내를 만들지 않는다. 프로토타입 몫은 약 20줄이고 테스트까지 짐작하면 약 280줄이라 나누지 않는다.
 
