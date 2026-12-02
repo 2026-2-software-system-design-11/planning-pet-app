@@ -159,10 +159,14 @@ public final class Ui {
                 lines.add(line);
             }
             line = word;
-            while (fm.stringWidth(line) > room && line.length() > 1) {
-                int cut = line.length() - 1;
-                while (cut > 1 && fm.stringWidth(line.substring(0, cut)) > room) {
-                    cut--;
+            while (fm.stringWidth(line) > room && line.codePointCount(0, line.length()) > 1) {
+                int cut = line.offsetByCodePoints(line.length(), -1);
+                while (cut > 0 && fm.stringWidth(line.substring(0, cut)) > room) {
+                    int previous = line.offsetByCodePoints(cut, -1);
+                    if (previous == 0) {
+                        break; // 한 글자도 폭에 안 들어가면 글자 하나는 둔다
+                    }
+                    cut = previous;
                 }
                 lines.add(line.substring(0, cut));
                 line = line.substring(cut);
