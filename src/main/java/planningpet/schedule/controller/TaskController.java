@@ -80,6 +80,9 @@ public final class TaskController {
             } else {
                 app.sayAtHome(line, day);
             }
+            if (day == null) { // 오늘 넣은 말은 오늘 목록을 따라 바뀐다(다시 세기 1).
+                app.getBubble().tellsAdded(first);
+            }
         });
     }
 
