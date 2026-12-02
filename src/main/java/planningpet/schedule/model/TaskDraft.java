@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import planningpet.common.model.Words;
 
 /**
@@ -33,6 +34,36 @@ public record TaskDraft(Kind kind, String title, Category category, LocalDate da
         return new TaskDraft(t.getKind(), t.getTitle(), t.getCategory(), t.period() ? t.getStartDay() : t.getDate(),
                 t.getDueDate(), t.getStartTime(), t.getDurationMinutes(), t.getMemo(), null, null, t.isNextDay(),
                 t.period() && t.timed() ? t.getDate() : null, t.isDone() || t.pastDue(now) ? null : now, true);
+    }
+
+    /**
+     * 06 4번 칸마다 고르기(D-131). 이 창 값에서 창을 열 때의 값 opened와 같은 칸은 최신 값 latest로 바꾼 값이다. 시작 시각은 놓을 날과
+     * 함께 다니고, 그날이 합친 기간 밖이면 넣지 않는다(S298). 합친 값이 2번 검사에 걸리면 이 창 값 그대로다(정하지 않음, #783).
+     */
+    TaskDraft onto(TaskDraft opened, TaskDraft latest) {
+        boolean day = !date.equals(opened.date);
+        LocalDate first = timeOnly || !day ? latest.date : date;
+        LocalDate due = timeOnly || Objects.equals(dueDate, opened.dueDate) ? latest.dueDate : dueDate;
+        boolean timed = !Objects.equals(startMinute(), opened.startMinute()) || timeOnly && day;
+        // 기간을 끈 수정 창은 창의 날짜와 시각이다(06 4번).
+        TaskDraft time = timed || due == null && latest.dueDate != null ? this : latest;
+        LocalDate kept = latest.placed != null ? latest.placed : latest.date;
+        // 시각 고치기 창에는 날짜 칸이 없어, 옮긴 날이 아니면 기간 할 일일 때만 창의 날이다.
+        LocalDate on = time == latest ? kept : timeOnly && !day && opened.dueDate == null && due == null ? first : date;
+        if (due != null && time.startTime != null && (on.isBefore(first) || on.isAfter(due))) {
+            time = latest.dueDate == null ? null : latest;
+            on = kept;
+        }
+        boolean put = time != null && time.startTime != null;
+        TaskDraft out = new TaskDraft(kind, pick(title, opened.title, latest.title), pick(category, opened.category, latest.category),
+                timeOnly ? on : first, timeOnly ? null : due, put ? time.startTime : null,
+                pick(durationMinutes, opened.durationMinutes, latest.durationMinutes), pick(memo, opened.memo, latest.memo),
+                repeat, repeatEnd, put && time.nextDay, !timeOnly && put && due != null ? on : null, latest.today, editing, timeOnly);
+        return out.validate().isEmpty() ? out : this;
+    }
+
+    private static <T> T pick(T mine, T opened, T latest) {
+        return mine.equals(opened) ? latest : mine;
     }
 
     /** 앱 하루의 시작 분(D-77). 시각이 없으면 null. */
