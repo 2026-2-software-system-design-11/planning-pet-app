@@ -51,6 +51,10 @@ package planningpet.app.store {
     {static} + create(db : Connection) : void
     {static} + upgrade(db : Connection, from : int) : void
   }
+  class ErrorLog {
+    - folder : Path
+    + record(error : Throwable) : void
+  }
 }
 package planningpet.app.model {
   class AppData {
@@ -80,6 +84,7 @@ package planningpet.app.model {
     + copy() : AppData
     + restore(copy : AppData) : void
     + onChange(listener : Runnable) : void
+    + onError(errors : Consumer<Throwable>) : void
     + changed() : void
   }
   interface DataStore <<interface>> {

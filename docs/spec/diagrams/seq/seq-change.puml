@@ -17,7 +17,7 @@ alt 저장 실패
   note right : 창 "저장하지 못했어요"\n"{what} 저장에 실패해서\n바꾸기 전으로 돌렸어요."
 end
 AppController -> AppData : changed()
-note right of AppData : 데이터 변경 알림.\n데이터를 보이는 부품이\n다시 그린다
+note right of AppData : 데이터 변경 알림.\n데이터를 보이는 부품이\n다시 그린다. 하나가 오류를\n내도 나머지를 부르고\n오류 기록을 남긴다(D-128)
 opt 새 펫 말이 없고 말풍선이 말하던 날의 목록이 바뀌었다 (D-106)
   AppController -> PetTalk : say(situation, ...)
   AppController -> Bubble : retell(line)
