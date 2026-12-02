@@ -48,7 +48,7 @@ final class PlaceUndo {
         for (Day d : days) {
             Task t = book.find(d.id);
             if (t != null && stays(d, t)) {
-                back(d, t);
+                back(d, t, book);
             }
         }
     }
@@ -58,9 +58,11 @@ final class PlaceUndo {
         return !t.isDone() && Spot.of(t).equals(d.after);
     }
 
-    private static void back(Day d, Task t) {
-        t.setDate(d.before.date());
-        t.setStart(d.before.start(), d.before.nextDay());
+    private static void back(Day d, Task t, TaskBook book) {
+        LocalDate day = d.before.date();
+        boolean out = t.period() && (day.isBefore(t.getStartDay()) || day.isAfter(t.getDueDate()));
+        t.setDate(out ? book.untimedDay(t) : day);
+        t.setStart(out ? null : d.before.start(), !out && d.before.nextDay());
         if (t.getDurationMinutes() == d.placedMinutes) {
             t.setDurationMinutes(d.minutes);
         }

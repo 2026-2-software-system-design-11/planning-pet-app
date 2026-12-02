@@ -280,10 +280,15 @@ public final class TaskBook {
         }
         task.setStart(null, false);
         if (task.period()) {
-            LocalDate now = today.get();
-            LocalDate from = now.isBefore(task.getStartDay()) ? task.getStartDay() : now;
-            task.setDate(from.isAfter(task.getDueDate()) ? task.getDueDate() : from);
+            task.setDate(untimedDay(task));
         }
+    }
+
+    /** 시각 없는 기간 할 일의 날짜. 오늘이고, 첫날이 뒤면 첫날, 마감이 지났으면 마감이다. */
+    LocalDate untimedDay(Task task) {
+        LocalDate now = today.get();
+        LocalDate from = now.isBefore(task.getStartDay()) ? task.getStartDay() : now;
+        return from.isAfter(task.getDueDate()) ? task.getDueDate() : from;
     }
 
     /**

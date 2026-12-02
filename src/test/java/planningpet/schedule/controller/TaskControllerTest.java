@@ -707,6 +707,17 @@ class TaskControllerTest {
                 Arrays.stream(week).map(Task::getStartTime).toList());
     }
 
+    /** 놓기 전 날짜가 바뀐 기간 밖이면 시각 빼기처럼 기간 안에 둔다. */
+    @Test
+    void tEdit60UndoInNewPeriod() {
+        Task p = task("P", d(17)).period(d(17), d(22)).task();
+        open("2026-11-17T10:00", p);
+        tasks.placeAt(p, d(20), 600, answer(true), scope(null));
+        write(p, task("P", d(19)).period(d(19), d(21)));
+        tasks.undoPlace();
+        assertEquals(Arrays.asList(19, null, 30), at(p));
+    }
+
     /** 저장에 실패하면 놓기는 null, 되돌리기는 놓은 자리 그대로이고 실패 창 이름은 O8 잠정이다(drag.md C2b E-PLACE-4). */
     @Test
     void ePlace4SaveFails() {
