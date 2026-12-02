@@ -952,6 +952,7 @@
 
 - **입력** `Cue`: 이 펫의 레벨이 오른 말이 홈 말풍선에 있는가, 걱정할 때인가(아래 `worry`), 마우스를 올려 따라보는 중인가, 앱 시각, 오늘 할 일을 다 끝냈는가(아래 `allDone`)
 - **하는 일**: 차례 목록(반짝 눈 `level_up`, 걱정 `worry`, 졸림 `sleep`, 편안 `relaxed_all_done`, 궁금 `curious_gaze`)에서 조건이 맞는 첫 이름을 낸다. 졸림은 앱 시각 0시부터 4시 전까지다. 맞는 것이 없으면 null이고 자세의 얼굴이다. 차례는 이 목록 한 곳에만 둔다.
+- **그날 처음 열기**: `PetMood`는 마지막 연 날(`AppData.lastOpenDay`)이 바뀌는 것을 브리핑으로 센다. 저장에 실패해 마지막 연 날이 되돌려지면 그 브리핑은 걱정하지 않는다(그날 다음에 창을 열 때 다시 브리핑한다).
 - **같이 두는 것**: `boolean overdue(Task, LocalDate today)`(걱정할 일: 날짜가 오늘 전인 끝내지 않은 보통 할 일 `TASK`, 기간 할 일이 아니고 지난 반복 사본(D-69)이 아닌 것, 또는 마감이 지난 기간 할 일 `pastDue`), `boolean worry(double sinceBriefing, List<Task>, LocalDate today)`(브리핑 뒤 3초 안이고 걱정할 일이 있음), `boolean allDone(TaskBook, LocalDate today)`(13번 `DailyProgress`가 하나 이상이고 모두 끝냄), `double talkSeconds(String line)`(글자당 0.08초, 1초에서 3초 사이), `boolean mouthOpen(double sinceLine, String line, boolean reduced)`(그 길이 안에서 0.25초마다 talk_o와 얼굴의 입을 오가고 talk_o부터, 움직임 줄이기이면 그 길이 내내 talk_o)
 
 | 검사 | 처음 상태 | 하는 것 | 결과 |
