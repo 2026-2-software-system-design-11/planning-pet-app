@@ -11,7 +11,7 @@
 | 05 | [화면 설계](spec/05-ui-design.md) | USER INTERFACE DESIGNS |
 | 06 | [함수 명세와 검사 표](spec/06-functions.md) | FUNCTION SPECIFICATION |
 | 07 | [클래스 다이어그램](spec/07-class-diagram.md) | 개인과제 CP4 |
-| - | [페르소나](personas.md) | 양식에 없음. 사용자 열 명과 고정 데이터(D-37) |
+| - | [페르소나](ux/personas.md) | 양식에 없음. 사용자 열 명과 고정 데이터(D-37) |
 | - | [유저플로우](user-flows.md) | 양식에 없음. 페르소나별 흐름 35개, 06 커버리지 |
 | - | [페르소나 선정 근거](research/personas.md) | 양식에 없음. 통계, 채널, 점수 |
 | - | [디자인 시스템](design-system.md) | 양식에 없음. 색, 글꼴, 모양, 그림(D-30) |
