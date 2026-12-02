@@ -60,9 +60,9 @@ public final class AppController {
     public void setQuit(Runnable quit) { this.quit = quit; }
 
     /**
-     * 06 22번. 저장소의 change로 최신 값 위에 edit를 적용해 저장한다(D-130). 저장에 실패하면 저장소가 값을 되돌리고 errors에 창 내용을
-     * 넘긴다. edit가 예외를 던지면 저장하지 않고 그 예외를 다시 던진다(docs/porting/store.md). 되돌릴 때는 말풍선도 되돌린다. 어느 길이든
-     * 마지막에 데이터 변경 알림을 한 번 보낸다. 나의 방의 한 번 말은 처음에 비운다(D-56). 저장했으면 참, 되돌렸으면 거짓이다(06 22번 출력).
+     * 06 22번. 저장소의 change로 최신 값 위에 edit를 적용해 저장한다(D-130). 저장에 실패하면 저장소가 값을 되돌리고, 알림을 보낸 뒤
+     * errors에 창 내용을 넘긴다(D-135). edit가 예외를 던지면 저장하지 않고 그 예외를 다시 던진다(docs/porting/store.md). 되돌릴 때는 말풍선도
+     * 되돌린다. 어느 길이든 데이터 변경 알림을 한 번 보낸다. 나의 방의 한 번 말은 처음에 비운다(D-56). 저장했으면 참, 되돌렸으면 거짓이다(06 22번 출력).
      */
     public boolean change(String what, Runnable edit) {
         Bubble said = bubble.copy();
@@ -83,7 +83,6 @@ public final class AppController {
             throw e;
         } catch (IOException e) {
             bubble.restore(said);
-            errors.accept(what + " 저장에 실패해서 바꾸기 전으로 돌렸어요.");
             saved = false;
         }
         if (saved && !missed.isEmpty()) {
@@ -94,6 +93,9 @@ public final class AppController {
             recount(said.getNewLines(), day, list);
         }
         data.changed();
+        if (!saved) { // 창이 떠 있는 동안 뒤 화면이 바꾸기 전 모습이게 알린 뒤에 띄운다(D-135).
+            errors.accept(what + " 저장에 실패해서 바꾸기 전으로 돌렸어요.");
+        }
         return saved;
     }
 

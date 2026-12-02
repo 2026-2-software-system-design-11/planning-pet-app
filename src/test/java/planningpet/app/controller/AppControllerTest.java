@@ -91,6 +91,17 @@ class AppControllerTest {
         assertEquals(List.of(30), heard);
     }
 
+    /** T-SAVE-7: 저장 실패 창이 뜰 때 화면은 이미 알림을 받아 바꾸기 전 모습이다(D-135). */
+    @Test
+    void E_SAVE_5_tellsBeforeErrorWindow() {
+        data.setPoints(30);
+        failing = true;
+        List<Integer> seen = new ArrayList<>();
+        assertFalse(new AppController(data, store, e -> seen.addAll(heard)).change("출석", () -> data.setPoints(50)));
+        assertEquals(List.of(30), seen);
+        assertEquals(List.of(30), heard);
+    }
+
     /** 06에 없는 길. docs/porting/store.md "07 안에서 정한 것". */
     @Test
     void editThrowsRestoresAndRethrows() {
