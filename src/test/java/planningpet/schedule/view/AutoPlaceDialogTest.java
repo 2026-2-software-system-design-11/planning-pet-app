@@ -165,6 +165,42 @@ class AutoPlaceDialogTest {
                 List.of(w.table.getRowCount(), scroll.getPreferredSize(), w.content().getPreferredSize().height));
     }
 
+    /** 10:09:50에 열어 at에 적용한 빨래의 창. 처음 표는 10:10이다. */
+    private AutoPlaceDialog laundry(String applyAt) {
+        calls.clear();
+        String[] at = {"2026-11-18T10:09:50"};
+        AutoPlaceDialog w = moving(at, task("빨래", d(18)).task());
+        assertEquals("10:10 ~ 10:40", rows(w).get(0).get(2));
+        at[0] = "2026-11-18T" + applyAt;
+        w.apply.doClick();
+        return w;
+    }
+
+    /** 06 T-AUTO-25, T-AUTO-26: 지난 지 5분이 안 된 자리는 그대로 넣고(S386, S388, S389, S393) 5분이 지나면 새 표다(S390). */
+    @Test
+    void tAuto25And26JustPast() {
+        for (String at : List.of("10:10:05", "10:11:00", "10:13:00", "10:14:30", "10:14:59")) {
+            laundry(at);
+            assertEquals(List.of("10:10", "닫음"), List.of(data.getBook().getTasks().get(0).getStartTime().toString(), calls.get(1)), at);
+        }
+        for (String[] c : new String[][] {{"10:15:30", "10:20 ~ 10:50"}, {"10:15:00", "10:15 ~ 10:45"}}) {
+            AutoPlaceDialog w = laundry(c[0]);
+            assertEquals(List.of(List.of(), false, c[1]), List.of(calls, data.getBook().getTasks().get(0).timed(), rows(w).get(0).get(2)));
+        }
+    }
+
+    /** 06 T-AUTO-27: 줄이 여럿이고 첫 자리만 1분 전에 지났으면 모두 그대로 넣는다(S395). */
+    @Test
+    void tAuto27FirstRowPast() {
+        Task wash = task("빨래", d(18)).task();
+        Task stat = task("통계 과제", d(18)).seq(2).minutes(60).task();
+        String[] at = {"2026-11-18T10:09:50"};
+        AutoPlaceDialog w = moving(at, wash, stat, task("수업", d(18)).seq(3).kind(Kind.FIXED).at("10:40").minutes(140).task());
+        at[0] = "2026-11-18T10:11:00";
+        w.apply.doClick();
+        assertEquals(List.of("10:10", "13:00", "닫음"), List.of(wash.getStartTime().toString(), stat.getStartTime().toString(), calls.get(1)));
+    }
+
     /** now에 일정 have가 있는 앱에서 weekStart 주의 결과 창을 만든다. */
     private static AutoPlaceDialog open(String now, LocalDate weekStart, Task... have) {
         return new AutoPlaceDialog(Apps.data(now, have), weekStart, LocalDateTime.parse(now), p -> new TaskController.Applied(true, null, Set.of()));

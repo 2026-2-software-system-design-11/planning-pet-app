@@ -336,7 +336,8 @@ class AutoPlacerTest {
         Task q = period("Q", 18, 20, 30);
         Placement p = run(16, 18, "10:07");
         assertEquals("A 11-18 10:10, Q 11-18 11:10 / 못 놓음  / 대상 2", text(p));
-        assertEquals(List.of(true, true, false, false), List.of(fits(p, 18, "10:07"), fits(p, 18, "10:10"), fits(p, 18, "10:11"), fits(p, 19, "09:00")));
+        assertEquals(List.of(true, true, true, true, false, false), List.of(fits(p, 18, "10:07"), fits(p, 18, "10:10"),
+                fits(p, 18, "10:11"), fits(p, 18, "10:14:59"), fits(p, 18, "10:15"), fits(p, 19, "09:00")));
         q.setDurationMinutes(45);
         assertEquals(false, fits(p, 18, "10:07"));
         q.setDurationMinutes(30);
