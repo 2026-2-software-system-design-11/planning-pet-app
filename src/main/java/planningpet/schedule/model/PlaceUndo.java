@@ -4,7 +4,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 
-/** 끌어 놓기의 되돌리기(06 4번, D-138). 놓을 날마다 놓기 전 값을 적고 놓기 전으로 돌린다. */
+/** 끌어 놓기의 되돌리기(06 4번, D-138). 놓을 날마다 놓기 전 값과 놓은 값을 적고, 놓은 값 그대로인 날만 놓기 전으로 돌린다. */
 final class PlaceUndo {
     private final List<Day> days;
 
@@ -19,6 +19,8 @@ final class PlaceUndo {
         final String id;
         final Spot before;
         final int minutes;
+        Spot after;
+        int placedMinutes;
 
         Day(Task t) {
             id = t.getId();
@@ -32,19 +34,35 @@ final class PlaceUndo {
         days = tasks.stream().map(Day::new).toList();
     }
 
+    /** 놓은 값을 적는다. */
+    void placed(TaskBook book) {
+        for (Day d : days) {
+            Task t = book.find(d.id);
+            d.after = Spot.of(t);
+            d.placedMinutes = t.getDurationMinutes();
+        }
+    }
+
     /** 묻지 않고 돌린다. 포인트, 경험치, 끝냄은 바꾸지 않는다. */
     void undo(TaskBook book) {
         for (Day d : days) {
             Task t = book.find(d.id);
-            if (t != null) {
+            if (t != null && stays(d, t)) {
                 back(d, t);
             }
         }
     }
 
+    /** 끝내지 않았고 날짜와 시작이 놓은 값 그대로인가. */
+    private static boolean stays(Day d, Task t) {
+        return !t.isDone() && Spot.of(t).equals(d.after);
+    }
+
     private static void back(Day d, Task t) {
         t.setDate(d.before.date());
         t.setStart(d.before.start(), d.before.nextDay());
-        t.setDurationMinutes(d.minutes);
+        if (t.getDurationMinutes() == d.placedMinutes) {
+            t.setDurationMinutes(d.minutes);
+        }
     }
 }

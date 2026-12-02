@@ -326,6 +326,9 @@ public final class TaskBook {
                 first = stays && (first == null || t.getDate().isBefore(first.getDate())) ? t : first;
             }
         }
+        if (placing != null) {
+            placing.placed(this);
+        }
         return first;
     }
 

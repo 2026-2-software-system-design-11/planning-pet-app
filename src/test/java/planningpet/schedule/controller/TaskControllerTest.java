@@ -10,6 +10,7 @@ import static planningpet.schedule.model.Tasks.task;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -670,6 +671,40 @@ class TaskControllerTest {
         store.failing = false;
         tasks.undoPlace();
         assertEquals(Arrays.asList(17, null, 30), at(data.getBook().getTasks().get(0)));
+    }
+
+    /** 이 앱이 일정 입력 창처럼 t에 wrote를 저장한다. */
+    private void write(Task t, Tasks.Spec wrote) {
+        assertTrue(app.change("수정", () -> data.getBook().update(t, wrote.draft(), EditScope.ONLY_THIS)));
+    }
+
+    /** 되돌리기는 놓은 것만 돌린다(S321). 시각을 고친 일과 끝낸 일은 그대로다(S322, S329). */
+    @Test
+    void tEdit54To56UndoOnlyPlaced() {
+        Task hw = placed();
+        write(hw, task("과제", d(19)).at("14:00").minutes(90));
+        tasks.undoPlace();
+        assertEquals(Arrays.asList(17, null, 90), at(hw));
+        hw = placed();
+        new RewardController(data, app).complete(hw);
+        tasks.undoPlace();
+        assertEquals(Arrays.asList(19, LocalTime.of(14, 0), 30), at(hw));
+        hw = placed();
+        write(hw, task("과제", d(19)).at("15:00"));
+        tasks.undoPlace();
+        assertEquals(Arrays.asList(19, LocalTime.of(15, 0), 30), at(hw));
+    }
+
+    /** 반복에서 고친 날과 끝낸 날은 그대로고 나머지만 돌아간다(S328, S331, S332). */
+    @Test
+    void tEdit57And58UndoLeavesDays() {
+        Task[] week = runWeek(false);
+        tasks.placeAt(week[2], d(18), 7 * 60, answer(true), scope(EditScope.THIS_AND_AFTER));
+        write(week[4], task("운동", d(20)).at("08:00"));
+        new RewardController(data, app).complete(week[2]);
+        tasks.undoPlace();
+        assertEquals(Arrays.asList(null, null, LocalTime.of(7, 0), null, LocalTime.of(8, 0), null, null),
+                Arrays.stream(week).map(Task::getStartTime).toList());
     }
 
     /** 저장에 실패하면 놓기는 null, 되돌리기는 놓은 자리 그대로이고 실패 창 이름은 O8 잠정이다(drag.md C2b E-PLACE-4). */
