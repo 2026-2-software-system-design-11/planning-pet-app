@@ -20,10 +20,10 @@ public final class TaskBook {
     private final Supplier<LocalDate> today;
     /** 지운 일정 가운데 보상을 받았던 것(06 데이터 절, D-19). */
     private final List<Task> deletedRewarded = new ArrayList<>();
-    /** 끌어 놓기의 되돌리기(D-99). keep이 적은 놓기 전 값을 넣는다. 처음은 아무것도 하지 않는다. */
-    private Runnable unplace = () -> { };
-    /** 지금 변경이 하는 놓기의 되돌리기. 저장한 뒤 unplace가 된다(D-138). 없으면 null. */
-    private Runnable placing;
+    /** 끌어 놓기의 되돌리기(D-138). 놓기를 저장한 뒤 placing이 들어온다. 처음은 돌릴 날이 없다. */
+    private PlaceUndo undo = new PlaceUndo(List.of());
+    /** 지금 변경이 하는 놓기의 되돌리기. 없으면 null. */
+    private PlaceUndo placing;
 
     /** nextSeq는 앱 데이터의 다음 넣은 순 번호를 하나 꺼내고 늘린다. today는 앱의 오늘이다(못 끝낸 계획, D-67). */
     public TaskBook(List<Task> tasks, LongSupplier nextSeq, Supplier<LocalDate> today) {
@@ -339,33 +339,22 @@ public final class TaskBook {
         if (scope == EditScope.THIS_AND_AFTER) {
             kept.addAll(laterCopies(task, task.getDate()));
         }
-        List<Runnable> back = kept.stream().map(t -> {
-            LocalDate date = t.getDate();
-            LocalTime start = t.getStartTime();
-            boolean nextDay = t.isNextDay();
-            int minutes = t.getDurationMinutes();
-            return (Runnable) () -> {
-                t.setDate(date);
-                t.setStart(start, nextDay);
-                t.setDurationMinutes(minutes);
-            };
-        }).toList();
-        placing = () -> back.forEach(Runnable::run);
+        placing = new PlaceUndo(kept);
     }
 
     /** edit를 하고, 저장한 뒤에 부를 것을 돌려준다(07). 놓기였으면 그 되돌리기로 바꾼다. */
     public Runnable watchUndo(Runnable edit) {
         placing = null;
         edit.run();
-        Runnable next = placing;
+        PlaceUndo next = placing;
         placing = null;
-        return () -> unplace = next != null ? next : unplace;
+        return () -> undo = next != null ? next : undo;
     }
 
-    /** 06 4번 끌어 놓기의 되돌리기(D-99). 묻지 않고 keep이 적은 값으로 돌린다. 포인트, 경험치, 끝냄은 바꾸지 않는다. */
+    /** 06 4번 끌어 놓기의 되돌리기(D-138). 저장한 뒤에는 돌릴 날이 없다. */
     public void undoPlace() {
-        unplace.run();
-        placing = () -> { };
+        undo.undo(this);
+        placing = new PlaceUndo(List.of());
     }
 
     /**

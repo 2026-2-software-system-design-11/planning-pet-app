@@ -11,6 +11,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -654,6 +655,21 @@ class TaskControllerTest {
         store.failing = false;
         tasks.undoPlace();
         assertEquals(List.of(d(17), false), List.of(hw.getDate(), hw.timed()));
+    }
+
+    private static List<Object> at(Task t) {
+        return Arrays.asList(t.getDate().getDayOfMonth(), t.getStartTime(), t.getDurationMinutes());
+    }
+
+    /** 지우기의 저장이 실패한 뒤에도 돌아간다(#812). */
+    @Test
+    void tEdit59UndoAfterFailure() {
+        Task hw = placed();
+        store.failing = true;
+        tasks.delete(hw, DeleteScope.ONLY_THIS);
+        store.failing = false;
+        tasks.undoPlace();
+        assertEquals(Arrays.asList(17, null, 30), at(data.getBook().getTasks().get(0)));
     }
 
     /** 저장에 실패하면 놓기는 null, 되돌리기는 놓은 자리 그대로이고 실패 창 이름은 O8 잠정이다(drag.md C2b E-PLACE-4). */
