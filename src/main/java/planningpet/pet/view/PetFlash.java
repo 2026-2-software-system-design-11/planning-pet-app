@@ -42,7 +42,8 @@ public final class PetFlash {
         }
         PetRigArt.drawAt(g, p.getKind(), stage, p.getPose(), p.getWear().values(), t, 99, x, ground, size,
                 f >= 0 ? PetFace.LEVEL_UP : PetMood.face(p.getKind(), look), PetMood.talk(), look ? gaze.x() : 0, look ? gaze.y() : 0);
-        double[][] at = {{-0.35, 0}, {0.35, -0.04}, {-0.45, 0.55}, {0.45, 0.62}}; // 머리 끝 왼쪽 위, 오른쪽 위, 몸 양옆(그린 높이의 배)
+        // 머리 끝 왼쪽 위, 오른쪽 위, 몸 양옆(가로는 그린 크기, 세로는 그린 높이의 배). 가로 0.3배라 홈 카드 칸 안이다
+        double[][] at = {{-0.3, 0}, {0.3, -0.04}, {-0.3, 0.55}, {0.3, 0.62}};
         for (int i = 0; f >= 0 && i < at.length; i++) {
             double q = Math.max(0, Math.min(1, (f * Motion.STAGE_FLASH - 150 * i) / (Motion.STAGE_FLASH - 450)));
             star(g, x + at[i][0] * size, top + at[i][1] * (ground - top), box * 0.09 * Math.sin(Math.PI * q));
