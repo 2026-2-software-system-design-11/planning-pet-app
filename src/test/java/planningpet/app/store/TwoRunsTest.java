@@ -24,6 +24,7 @@ import org.junit.jupiter.api.io.TempDir;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
+import planningpet.app.model.Examples;
 import planningpet.pet.controller.PetController;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
@@ -415,6 +416,43 @@ class TwoRunsTest {
         Files.write(folder.resolve(SqliteDataStore.FILE), new byte[4096]);
         b.app.refresh();
         assertEquals(List.of(0, 1, List.of()), List.of(heard[0], b.data.getBook().getTasks().size(), errors));
+    }
+
+    /** 예시 21개를 저장하고 A와 B가 읽는다. B의 물음에 답하는 사이 A가 one을 한다. 돌려주는 값은 B가 지운 수다. */
+    private int clearWhile(Runnable one) throws IOException {
+        AppData first = Apps.data(NOW);
+        Examples.fill(first);
+        start(first);
+        return b.tasks.clearSamples(q -> {
+            one.run();
+            return true;
+        });
+    }
+
+    private static Task titled(Run r, String title) {
+        return r.data.getBook().getTasks().stream().filter(t -> t.getTitle().equals(title)).findFirst().orElseThrow();
+    }
+
+    @Test
+    void E_TWO_10_editedSampleStays() throws IOException {
+        assertEquals(19, clearWhile(() -> {
+            Tasks.Spec opened = task("자소서 초안", d(16)).at("14:00").minutes(90);
+            assertTrue(save(a, titled(a, "자소서 초안"), opened, task("내 자소서", d(16)).at("14:00").minutes(90), false, EditScope.ONLY_THIS));
+            a.tasks.delete(titled(a, "토익 단어"), DeleteScope.ONLY_THIS);
+        }));
+        AppData saved = new Run().data;
+        assertEquals(List.of(List.of("내 자소서"), Set.of(), Map.of()), List.of(
+                saved.getBook().getTasks().stream().map(Task::getTitle).toList(), saved.getSampleIds(), saved.getSampleLooks()));
+        assertEquals("예시를 지웠어. 수업부터 넣어 볼까?", b.app.getBubble().getLine());
+    }
+
+    @Test
+    void E_TWO_10_nothingLeft() throws IOException {
+        assertEquals(0, clearWhile(() -> assertEquals(21, a.tasks.clearSamples(q -> true))));
+        assertEquals(List.of(), new Run().data.getBook().getTasks());
+        assertFalse("예시를 지웠어. 수업부터 넣어 볼까?".equals(b.app.getBubble().getLine()));
+        assertEquals(0, clearWhile(() -> Examples.samples(a.data).forEach(t -> a.tasks.delete(t, DeleteScope.ONLY_THIS))));
+        assertEquals(21, new Run().data.getSampleIds().size());
     }
 
     @Test
