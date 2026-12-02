@@ -68,6 +68,20 @@ class PetMoodTest {
         assertFalse(PetMood.talk());
     }
 
+    /** 저장에 실패한 날을 다음 저장이 센 것은 브리핑이 아니라 걱정하지 않는다(E-BRF-8, D-134). */
+    @Test
+    void lateCountDoesNotWorry() {
+        AppData data = Apps.data("2026-11-18T12:00", task("빨래", d(17)).task());
+        PetMood m = mood(data);
+        data.setLastOpenDay(d(18));
+        bubble.setCountedDay(d(18));
+        data.changed();
+        assertNull(m.pick(PetKind.CAT, false));
+        data.setLastOpenDay(d(19));
+        data.changed();
+        assertEquals(PetFace.WORRY, m.pick(PetKind.CAT, false));
+    }
+
     /** T-FACE-9: 단계가 오르면 1초 동안 옛 단계 그림이 커지며 반짝이고 끝에서 새 단계다. 움직임 줄이기이면 없다. */
     @Test
     void tFace9StageFlash() {
