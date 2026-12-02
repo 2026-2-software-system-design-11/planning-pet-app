@@ -414,5 +414,6 @@ public final class MainScreen extends JPanel {
         sampleButton.setVisible(shown);
         calendar.refresh();
         pet.repaint();
+        Theme.clear(this); // 다시 만든 줄의 네모 바탕. 줄이 내려갈 때와 거르기는 데이터 변경 알림을 지나지 않는다(#803).
     }
 }

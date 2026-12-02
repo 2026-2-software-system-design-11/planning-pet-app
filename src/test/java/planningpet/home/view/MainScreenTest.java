@@ -1,5 +1,6 @@
 package planningpet.home.view;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -29,6 +30,7 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import org.junit.jupiter.api.AfterEach;
@@ -317,26 +319,41 @@ class MainScreenTest {
         m.rows.settle();
         assertEquals("11월 14일 (토) 할 일 · 오늘 [ ] 보고서 / 시각 없는 할 일 / [ ] 토익 공부 / [ ] 새 일 / 끝낸 일 2개 / [x] 빨래 / [x] C",
                 m.listTitle.getText() + " " + rows(m.rows));
-        assertEquals(10, opaque(m.rows));
+        assertEquals(0, opaque(m.rows));
         noText(m);
         BufferedImage settled = paint(m);
         Theme.clear(m);
         BufferedImage cleared = paint(m);
-        int differ = 0;
-        Rectangle box = null;
-        for (int y = 0; y < settled.getHeight(); y++) {
-            for (int x = 0; x < settled.getWidth(); x++) {
-                if (settled.getRGB(x, y) != cleared.getRGB(x, y)) {
-                    differ++;
-                    box = box == null ? new Rectangle(x, y, 1, 1) : box.union(new Rectangle(x, y, 1, 1));
-                }
-            }
-        }
-        JScrollPane scroll = (JScrollPane) m.rows.getParent().getParent();
-        Rectangle scrollBounds = SwingUtilities.convertRectangle(scroll.getParent(), scroll.getBounds(), m);
-        assertTrue(differ > 0 && box != null && scrollBounds.contains(box));
+        assertArrayEquals(Snap.pixels(cleared), Snap.pixels(settled));
         m.rows.doneHead.doClick();
         assertEquals("[ ] 보고서 / 시각 없는 할 일 / [ ] 토익 공부 / [ ] 새 일 / 끝낸 일 2개", rows(m.rows));
+    }
+
+    private static void filter(MainScreen m, String name) {
+        ArrayDeque<Component> left = new ArrayDeque<>(List.of(m));
+        while (!left.isEmpty()) {
+            Component c = left.pop();
+            if (c instanceof JToggleButton b && b.getText().startsWith(name)) {
+                b.doClick();
+                return;
+            }
+            if (c instanceof Container k) {
+                left.addAll(List.of(k.getComponents()));
+            }
+        }
+        throw new AssertionError(name);
+    }
+
+    /** 거르기를 바꾼 뒤에도 줄에 네모 바탕이 없다(E-SCREEN-9, #803). */
+    @Test
+    void eScreen9Filter() {
+        base();
+        MainScreen m = screen();
+        data.changed();
+        for (String name : List.of("미완료", "마감 임박", "전체")) {
+            filter(m, name);
+            assertEquals(0, opaque(m.rows), name);
+        }
     }
 
     /** 운영체제마다 픽셀이 다른 글을 빼려고 배치한 뒤 라벨과 버튼의 글을 비우고 줄 제목 칸을 감추고 달력 칸 글을 뺀다. */
