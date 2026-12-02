@@ -1,6 +1,6 @@
 # 단위 S1c. 아이콘과 수치 카드
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S1c다. 창 틀이 쓰는 선 아이콘(`Icons`), 화면 머리 오른쪽의 수치 카드(`StatCard`), 창 바탕 그림을 07이 디자인 시스템 부품을 둔 `planningpet.common.view`에 옮긴다(07 "view 클래스는 이름만 그렸다"). 06에 이 부품의 검사 줄은 없고, 기준은 [디자인 시스템](../design-system.md) 1절, 6절, 9절, 10절과 프로토타입 `common/view/Icons`, `StatCard`, `Images`, `app/view/App`의 `root` 패널이다.
+[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S1c다. 창 틀이 쓰는 선 아이콘(`Icons`), 화면 머리 오른쪽의 수치 카드(`StatCard`), 창 바탕 그림을 07이 디자인 시스템 부품을 둔 `planningpet.common.view`에 옮긴다(07 "view 클래스는 이름만 그렸다"). 06에 이 부품의 검사 줄은 없고, 기준은 [디자인 시스템](../ux/design-system.md) 1절, 6절, 9절, 10절과 프로토타입 `common/view/Icons`, `StatCard`, `Images`, `app/view/App`의 `root` 패널이다.
 
 PR 하나의 크기 한도(1절) 때문에 둘로 나눠 옮긴다. 이 기록(단위 전체의 경계)과 `Icons`의 여덟 종은 #391, `StatCard`와 창 바탕(그라데이션, 구름, 덤불과 그 그림 파일)은 #401이다.
 

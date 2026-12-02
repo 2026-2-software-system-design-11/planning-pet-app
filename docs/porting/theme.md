@@ -1,6 +1,6 @@
 # 단위 S1b. 디자인 시스템 바탕
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S1b다. [디자인 시스템](../design-system.md)의 색과 모양 값과 글꼴(`Theme`), Pretendard 글꼴 파일, 카드(`Card`), 둥근 단추(`RoundButtonUI`)를 07이 디자인 시스템 부품을 둔 `planningpet.common.view`에 옮긴다(07 "view 클래스는 이름만 그렸다"). 06에 이 부품의 검사 줄은 없고, 기준은 디자인 시스템 2~5절과 프로토타입 `common/view/Theme`, `Card`, `RoundButtonUI`, `prototype/assets/fonts/`다.
+[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S1b다. [디자인 시스템](../ux/design-system.md)의 색과 모양 값과 글꼴(`Theme`), Pretendard 글꼴 파일, 카드(`Card`), 둥근 단추(`RoundButtonUI`)를 07이 디자인 시스템 부품을 둔 `planningpet.common.view`에 옮긴다(07 "view 클래스는 이름만 그렸다"). 06에 이 부품의 검사 줄은 없고, 기준은 디자인 시스템 2~5절과 프로토타입 `common/view/Theme`, `Card`, `RoundButtonUI`, `prototype/assets/fonts/`다.
 
 PR 하나의 크기 한도(1절) 때문에 셋으로 나눠 옮긴다. 이 기록(단위 전체의 경계), `Theme`의 색과 모양 값, 글꼴 파일과 라이선스, 글꼴 함수는 #390, `Card`와 메뉴 모양을 뺀 `RoundButtonUI`는 #396, 메뉴 모양(`NAV`)과 키보드 초점 검사, `Theme.install`과 `clear`는 #397이다. `RoundButtonUI` 112줄이 커밋 한도를 넘어 메뉴 모양을 뒤로 뗐고, 초점 조건이 메뉴를 빼므로(`!nav`) 초점 검사도 메뉴와 함께 간다. 글꼴 라이선스(94줄)가 글 파일이라 줄 수에 든다.
 

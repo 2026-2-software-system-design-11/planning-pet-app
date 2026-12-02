@@ -32,7 +32,7 @@
 
 ## S3r. 둥근 체크와 휴지통, 시계 아이콘
 
-목록 줄의 둥근 체크(05 입력 항목 4, D-59)인 `RoundCheck`를 `planningpet.schedule.view`에, 줄 끝 삭제 버튼의 휴지통 `TRASH`와 시각 알약의 시계 `CLOCK`을 `common.view`의 `Icons`에 둔다. 06에 이 부품의 검사 줄은 없고, 기준은 [디자인 시스템](../design-system.md) 9절, 10절 홈과 프로토타입 `schedule/view/RoundCheck`, `common/view/Icons`다.
+목록 줄의 둥근 체크(05 입력 항목 4, D-59)인 `RoundCheck`를 `planningpet.schedule.view`에, 줄 끝 삭제 버튼의 휴지통 `TRASH`와 시각 알약의 시계 `CLOCK`을 `common.view`의 `Icons`에 둔다. 06에 이 부품의 검사 줄은 없고, 기준은 [디자인 시스템](../ux/design-system.md) 9절, 10절 홈과 프로토타입 `schedule/view/RoundCheck`, `common/view/Icons`다.
 
 - **`RoundCheck`는 기본 `JCheckBox`에 그림만 거는 도우미다.** 프로토타입처럼 `style(JCheckBox)`가 아이콘, 투명, 초점 그림 끔, 마우스 올림 켬, 여백 2, 손 커서를 걸고 같은 체크박스를 돌려준다. 고르기와 동작 알림은 `JCheckBox` 그대로다.
 
@@ -63,7 +63,7 @@
 
 ## S3s. 시각 알약
 
-목록 줄의 시각 알약(05 입력 항목 7, D-59)인 `TimePill`을 `planningpet.schedule.view`의 패키지 안 클래스로 둔다. 06에 이 부품의 검사 줄은 없고, 기준은 05 홈 "할 일 목록"(시각 알약, 끝낸 줄과 지난 날 목록의 흐림), D-94, D-102(홈 알약은 그대로), [디자인 시스템](../design-system.md) 9절과 프로토타입 `schedule/view/TimePill`이다.
+목록 줄의 시각 알약(05 입력 항목 7, D-59)인 `TimePill`을 `planningpet.schedule.view`의 패키지 안 클래스로 둔다. 06에 이 부품의 검사 줄은 없고, 기준은 05 홈 "할 일 목록"(시각 알약, 끝낸 줄과 지난 날 목록의 흐림), D-94, D-102(홈 알약은 그대로), [디자인 시스템](../ux/design-system.md) 9절과 프로토타입 `schedule/view/TimePill`이다.
 
 이 단위가 옮기지 않는 것:
 
@@ -232,7 +232,7 @@
 
 ## S3z. 줄의 마우스 올림
 
-줄이나 줄 안 부품에 마우스를 올린 동안의 줄 바탕을 S3v의 `row`에 더한다. 06에 검사 줄은 없고, 기준은 [디자인 시스템](../design-system.md) 10절 홈("마우스를 올린 줄은 `DAY` 바탕(모서리 12)")과 프로토타입 `TaskRows.row`의 `over` 깃발과 `hover`다.
+줄이나 줄 안 부품에 마우스를 올린 동안의 줄 바탕을 S3v의 `row`에 더한다. 06에 검사 줄은 없고, 기준은 [디자인 시스템](../ux/design-system.md) 10절 홈("마우스를 올린 줄은 `DAY` 바탕(모서리 12)")과 프로토타입 `TaskRows.row`의 `over` 깃발과 `hover`다.
 
 이 단위가 옮기지 않는 것:
 
