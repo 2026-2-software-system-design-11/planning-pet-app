@@ -25,6 +25,7 @@ import planningpet.app.model.Filled;
 import planningpet.app.model.LoadResult;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
+import planningpet.pet.model.Pose;
 import planningpet.schedule.model.Category;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
@@ -204,6 +205,42 @@ class SqliteDataStoreTest {
         Files.writeString(copyV1(), "옛 사본");
         assertEquals(LoadResult.Status.LOADED, store().load().status());
         assertEquals("옛 사본", Files.readString(copyV1()));
+    }
+
+    /** 같은 파일을 읽은 두 저장소(두 실행). 뒤에 자세만 저장한 쪽이 먼저 저장한 경험치를 덮지 않는다(#713). */
+    @Test
+    void E_STORE_13_otherRunsExpStays() throws IOException {
+        store().save(Filled.data(CLOCK));
+        SqliteDataStore a = store();
+        SqliteDataStore b = store();
+        AppData first = a.load().data();
+        AppData second = b.load().data();
+        int exp = first.activePet().getExp() + 10;
+        Pose pose = Pose.values()[(second.activePet().getPose().ordinal() + 1) % Pose.values().length];
+        first.setPoints(first.getPoints() + 10);
+        first.activePet().setExp(exp);
+        a.save(first);
+        second.activePet().setPose(pose);
+        b.save(second);
+        assertEquals(1, b.written());
+        AppData back = reload();
+        assertEquals(first.getPoints(), back.getPoints());
+        assertEquals(exp, back.activePet().getExp());
+        assertEquals(pose, back.activePet().getPose());
+    }
+
+    /** 다른 실행이 지운 행을 바꿔 저장하면 그 행을 모든 값으로 다시 넣는다. */
+    @Test
+    void E_STORE_14_rowDeletedByOtherRun() throws Exception {
+        store().save(Filled.data(CLOCK));
+        SqliteDataStore b = store();
+        AppData data = b.load().data();
+        sql("DELETE FROM pet");
+        data.activePet().setName("다시");
+        b.save(data);
+        AppData back = reload();
+        assertEquals(data.activePet().getExp(), back.activePet().getExp());
+        assertEquals("다시", back.activePet().getName());
     }
 
     /** 모든 값을 채운 데이터를 형식 1 파일(app 표에 reduce_motion이 없음)로 저장하고 그 바이트를 돌려준다. */
