@@ -114,7 +114,7 @@ for n in 1 2 3 4 5 6 7 8 9 10; do qa/blind/judge.sh $n; qa/blind/notice.sh $n; d
 python3 qa/blind/tally.py out-blind ../docs/qa/blind/round1/judged.md
 ```
 
-2차는 `./usability.sh`(예측 a2, b2, 걸음 단위 점검, 10원칙 평가) 뒤에 페르소나마다 `qa/blind/judge.sh $n b2 ../docs/qa/blind/actual2.md`와 `qa/blind/notice.sh $n a2 out-blind/key2.md`를 돌리고, `merge.py`로 만든 지시문을 `qa/blind/ask.sh`로 묻는다.
+2차는 `./usability.sh`(예측 a2, b2, 걸음 단위 점검, 10원칙 평가) 뒤에 페르소나마다 `qa/blind/judge.sh $n b2 ../docs/qa/blind/round2/actual2.md`와 `qa/blind/notice.sh $n a2 out-blind/key2.md`를 돌리고, `merge.py`로 만든 지시문을 `qa/blind/ask.sh`로 묻는다.
 
 예측을 잠그기 전에 실제 동작 표를 먼저 커밋하고, 판정을 돌리기 전에 예측을 커밋한다.
 
@@ -135,7 +135,7 @@ python3 qa/blind/tally.py out-blind ../docs/qa/blind/round1/judged.md
 
 ## 8. 2차: 다른 상태의 화면
 
-1차 그림에 없던 상태 여덟 장(screen-12부터 screen-19)을 같은 방법으로 돌렸다. 빈 처음 홈, 저장을 누른 뒤 오류가 뜬 입력 창, 반복 아닌 삭제 확인, 반복 고정 일정의 수정 창, 살 수 있는 것이 있는 상점, 놓지 못한 할 일이 있는 자동 배치 결과, 할 일 줄의 오른쪽 버튼 메뉴, 시각 없는 할 일의 시각 창이다. 실제 동작은 [actual2.md](actual2.md)(65줄, 2차 예측을 읽기 전에 커밋), 판정은 [judged2.md](judged2.md)다. 판정 650건 가운데 같음 461, 다름 96, 판정 못 함 70, 예측 없음 23이다.
+1차 그림에 없던 상태 여덟 장(screen-12부터 screen-19)을 같은 방법으로 돌렸다. 빈 처음 홈, 저장을 누른 뒤 오류가 뜬 입력 창, 반복 아닌 삭제 확인, 반복 고정 일정의 수정 창, 살 수 있는 것이 있는 상점, 놓지 못한 할 일이 있는 자동 배치 결과, 할 일 줄의 오른쪽 버튼 메뉴, 시각 없는 할 일의 시각 창이다. 실제 동작은 [actual2.md](round2/actual2.md)(65줄, 2차 예측을 읽기 전에 커밋), 판정은 [judged2.md](round2/judged2.md)다. 판정 650건 가운데 같음 461, 다름 96, 판정 못 함 70, 예측 없음 23이다.
 
 | 어디서, 무엇을 | 예측 | 실제 | 사람 수 |
 |---|---|---|---|
@@ -171,7 +171,7 @@ python3 qa/blind/tally.py out-blind ../docs/qa/blind/round1/judged.md
 
 ## 10. 2차: 10원칙 평가
 
-명세를 모르는 평가 세션 다섯 개가 그림 19장을 따로 보고 10원칙으로 문제 195줄을 찾았고, 도구 없는 세션이 같은 문제끼리 51개로 묶었다([heuristics.md](heuristics.md)). 다섯 명 모두 찾은 것이 29개, 넷 6개, 셋 6개, 둘 6개, 하나 4개다. 심각도는 4가 1개, 3이 2개다.
+명세를 모르는 평가 세션 다섯 개가 그림 19장을 따로 보고 10원칙으로 문제 195줄을 찾았고, 도구 없는 세션이 같은 문제끼리 51개로 묶었다([heuristics.md](round2/heuristics.md)). 다섯 명 모두 찾은 것이 29개, 넷 6개, 셋 6개, 둘 6개, 하나 4개다. 심각도는 4가 1개, 3이 2개다.
 
 - 심각도 4: 일정이 저장되지 않는다는 것을 설정의 작은 회색 글로만 알린다(다섯 명). 프로토타입에만 있는 문구다(prototype/README의 빠진 것). 실제 앱은 저장한다.
 - 심각도 3: 반복 고정 일정의 수정 창이 반복이 꺼진 채 보이고 범위를 묻지 않는다(다섯 명, 8절과 같다). 지난 날 끝내지 않은 할 일이 다른 일과 똑같이 보이고 펫 숫자와 자동 배치에서 이유 없이 빠진다(다섯 명, 4절과 같다).
@@ -179,7 +179,7 @@ python3 qa/blind/tally.py out-blind ../docs/qa/blind/round1/judged.md
 
 ## 11. 2차: 05 입력 항목과 사람의 예상
 
-05의 입력 항목마다 열 명의 예상을 묶어 05와 견줬다([expectations.md](expectations.md)). 68줄 가운데 같음 50, 다름 1, 일부 다름 6, 05에 없음 11이다.
+05의 입력 항목마다 열 명의 예상을 묶어 05와 견줬다([expectations.md](round2/expectations.md)). 68줄 가운데 같음 50, 다름 1, 일부 다름 6, 05에 없음 11이다.
 
 - 다름: 메인 5(빠른 추가 칸)에 쓰고 가까운 버튼(메인 6)을 누르는 것. 10명이 Enter와 같다고 봤다.
 - 일부 다름: 메인 6 일정 추가(칸에 글이 있으면 그 글을 넣는다고 본 사람 5명), 삭제 확인 창(반복이 아니면 묻지 않을 거라 보거나 모른 사람이 다수, 메인 8, 일정관리 6, 입력 창 9), 시각 고치기 창에서 Enter가 저장이라고 확신한 사람 0명, 설정의 폴더 열기.

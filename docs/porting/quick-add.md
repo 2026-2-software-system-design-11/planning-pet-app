@@ -14,7 +14,7 @@
 
 - 프로토타입 `TaskController.quickAdd`는 07에 없다(home.md S3ab "옮기지 않는 것"). 홈은 일정 입력 창과 같은 `add`를 부른다.
 - 넣은 뒤 펫 말(`ADDED`)과 다시 세기는 S4d, 홈 밖에서 넣은 말을 홈 말풍선에만 남기는 일은 S5g(#692)가 옮겼다. 빠른 추가는 홈에서만 넣으므로 `fromHome`이 참이다.
-- 제목 속 시각 읽기("3시 과제"를 시각 있는 할 일로)는 05와 06에 없어 옮기지 않는다([qa/blind/expectations.md](../qa/blind/expectations.md) 14줄의 예상). #716이 06 33번(D-118)으로 더했다(아래 C4c).
+- 제목 속 시각 읽기("3시 과제"를 시각 있는 할 일로)는 05와 06에 없어 옮기지 않는다([qa/blind/expectations.md](../qa/blind/round2/expectations.md) 14줄의 예상). #716이 06 33번(D-118)으로 더했다(아래 C4c).
 
 07 안에서 정한 것과 그 까닭:
 
