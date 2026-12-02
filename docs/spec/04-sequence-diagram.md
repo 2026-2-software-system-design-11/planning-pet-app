@@ -26,7 +26,7 @@
 
 ![저장과 되돌리기](diagrams/seq/seq-change.png)
 
-- 06의 22번이다. controller가 `change`에 바꿀 일(`edit`)을 넘기면, `AppController`가 데이터를 복사해 두고 `edit`를 부른 뒤 한 번 저장한다. 실패하면 복사본으로 되돌리고 view가 넘긴 `errors`로 저장 실패 창을 띄운다. 성공하든 되돌리든 데이터 변경 알림을 한 번 보낸다.
+- 06의 22번이다. controller가 `change`에 바꿀 일(`edit`)을 넘기면, `AppController`가 데이터를 복사해 두고 `edit`를 부른 뒤 한 번 저장한다. 실패하면 복사본으로 되돌린다. 성공하든 되돌리든 데이터 변경 알림을 한 번 보내고, 실패했으면 그 뒤에 view가 넘긴 `errors`로 저장 실패 창을 띄운다(D-135).
 - 그림의 `TaskController`는 예다. 다른 도메인 controller도 같다.
 - 마지막 `opt`는 06 16번의 다시 세기(D-106)다. 끝내기나 추가처럼 새 펫 말을 하는 변경은 이 조각을 지나지 않는다.
 

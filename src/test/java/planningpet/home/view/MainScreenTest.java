@@ -57,6 +57,8 @@ class MainScreenTest {
     private final List<Task> tasks = new ArrayList<>();
     private AppData data;
 
+    private Runnable failed;
+
     @BeforeEach
     void install() {
         Theme.install();
@@ -84,7 +86,7 @@ class MainScreenTest {
         task("가", 11, 18, null, 30, false);
     }
 
-    /** 오늘 11-14 15:23, 고른 고양이 나비의 홈 화면. Main처럼 데이터 변경 알림에 refresh와 Theme.clear를 건다. 저장은 늘 된다. */
+    /** 오늘 11-14 15:23, 고른 고양이 나비의 홈 화면. Main처럼 데이터 변경 알림에 refresh와 Theme.clear를 건다. failed를 넣으면 저장이 늘 실패하고 저장 실패 창 대신 부른다. */
     private MainScreen screen() {
         data = new AppData(Clock.fixed(LocalDateTime.of(2026, 11, 14, 15, 23).atZone(ZONE).toInstant(), ZONE), tasks, List.of());
         data.setNextSeq(tasks.size() + 1);
@@ -92,8 +94,12 @@ class MainScreenTest {
         data.setActiveKind(PetKind.CAT);
         AppController app = new AppController(data, new DataStore() {
             public LoadResult load() { return LoadResult.firstRun(); }
-            public void save(AppData d) { }
-        }, e -> { });
+            public void save(AppData d) throws IOException {
+                if (failed != null) {
+                    throw new IOException("디스크가 찼다");
+                }
+            }
+        }, e -> failed.run());
         MainScreen m = new MainScreen(data, app, new HomeController(data, app), new RewardController(data, app));
         data.onChange(m::refresh);
         data.onChange(() -> Theme.clear(m));
@@ -337,6 +343,25 @@ class MainScreenTest {
         assertTrue(differ > 0 && box != null && scrollBounds.contains(box));
         m.rows.doneHead.doClick();
         assertEquals("[ ] 보고서 / 시각 없는 할 일 / [ ] 토익 공부 / [ ] 새 일 / 끝낸 일 2개", rows(m.rows));
+    }
+
+    /** 06 T-SAVE-7: 저장 실패 창이 뜰 때 뒤 목록은 체크하기 전 모습이다(D-135, S317). */
+    @Test
+    void tSave7RevertedBehindErrorWindow() {
+        base();
+        MainScreen m = screen();
+        data.changed();
+        String before = rows(m.rows);
+        List<String> seen = new ArrayList<>();
+        failed = () -> seen.add(rows(m.rows));
+        for (Component c : m.rows.getComponents()) {
+            if (c instanceof JPanel row && row.getComponent(0) instanceof JPanel p && p.getComponent(0) instanceof JCheckBox b
+                    && ((Task) b.getClientProperty(Task.class)).getTitle().equals("토익 공부")) {
+                b.doClick();
+            }
+        }
+        assertEquals(List.of(before), seen);
+        assertEquals(before, rows(m.rows));
     }
 
     /** 운영체제마다 픽셀이 다른 글을 빼려고 배치한 뒤 라벨과 버튼의 글을 비우고 줄 제목 칸을 감추고 달력 칸 글을 뺀다. */
