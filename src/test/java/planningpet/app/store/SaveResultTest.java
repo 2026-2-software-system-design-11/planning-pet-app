@@ -1,0 +1,97 @@
+package planningpet.app.store;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static planningpet.schedule.model.Tasks.d;
+import static planningpet.schedule.model.Tasks.task;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import planningpet.app.controller.AppController;
+import planningpet.app.controller.Change;
+import planningpet.app.model.AppData;
+import planningpet.app.model.Apps;
+import planningpet.app.model.DataStore;
+import planningpet.pet.model.PetKind;
+import planningpet.reward.controller.RewardController;
+import planningpet.reward.model.Completed;
+import planningpet.reward.model.Uncompleted;
+import planningpet.schedule.controller.TaskController;
+import planningpet.schedule.model.DeleteScope;
+import planningpet.schedule.model.Task;
+
+/** 06 22번 "변경의 결과". 저장 실패, 저장했으나 최신 값에서 그대로, 바뀜을 부르는 쪽이 가른다. 한 파일을 읽은 두 실행 A와 B이고 화면은 없다. */
+class SaveResultTest {
+    private static final String NOW = "2026-11-16T10:00";
+    @TempDir
+    Path folder;
+    private Run a;
+    private Run b;
+
+    /** 데이터와 저장소 하나를 쓰는 controller들. */
+    private static final class Run {
+        final AppData data;
+        final AppController app;
+        final RewardController reward;
+
+        Run(AppData data, DataStore store) {
+            this.data = data;
+            app = new AppController(data, store, e -> { });
+            reward = new RewardController(data, app);
+        }
+
+        Task task(String id) {
+            return data.getBook().find(id);
+        }
+    }
+
+    private Run read() {
+        SqliteDataStore store = new SqliteDataStore(folder, Apps.clock(NOW));
+        return new Run(store.load().data(), store);
+    }
+
+    /** first를 저장하고 A와 B가 읽는다. 저장에 실패하는 실행도 같은 값이다. */
+    private void start(AppData first) throws IOException {
+        new SqliteDataStore(folder, Apps.clock(NOW)).save(first);
+        a = read();
+        b = read();
+    }
+
+    private static AppData todos() {
+        return Apps.data(NOW, task("가", d(16)).task(), task("나", d(16)).task());
+    }
+
+    private static String how(Change<?> c) {
+        return c.failed() ? "실패" : c.changed() ? "바뀜" : "그대로";
+    }
+
+    /** 다른 앱이 먼저 끝내거나 풀거나 출석했으면 저장은 되고 바뀐 것은 없다. 값은 바뀐 만큼이다. */
+    @Test
+    void T_SAVE_8_rewardTwoApps() throws IOException {
+        start(todos());
+        Change<Completed> done = a.reward.complete(a.task("가"));
+        assertEquals(List.of("바뀜", 10, "그대로"),
+                List.of(how(done), done.value().reward().points(), how(b.reward.complete(b.task("가")))));
+        Change<Uncompleted> undone = a.reward.uncomplete(a.task("가"));
+        assertEquals(new Uncompleted(10, 10, d(16), 1, 1), undone.value());
+        assertEquals("그대로", how(b.reward.uncomplete(b.task("가"))));
+        assertEquals(new Change<>(false, 20), a.reward.attend());
+        assertEquals("그대로", how(b.reward.attend()));
+    }
+
+    /** 풀기 전의 포인트와 레벨은 다른 앱이 바꾼 최신 값에서 잰다. 지운 일은 그대로다. */
+    @Test
+    void T_SAVE_9_valuesFromLatest() throws IOException {
+        AppData first = todos();
+        first.pet(PetKind.CAT).setExp(40);
+        start(first);
+        a.reward.complete(a.task("가"));
+        assertEquals(new Uncompleted(10, 10, d(16), 2, 1), b.reward.uncomplete(b.task("가")).value());
+        a.reward.attend();
+        Task gone = b.task("나");
+        new TaskController(a.data, a.app).delete(a.task("나"), DeleteScope.ONLY_THIS);
+        assertEquals(List.of("그대로", "그대로"), List.of(how(b.reward.complete(gone)), how(b.reward.uncomplete(gone))));
+    }
+}
