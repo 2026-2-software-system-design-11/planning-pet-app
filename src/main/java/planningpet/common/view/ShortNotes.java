@@ -4,6 +4,7 @@ import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.Frame;
 import java.awt.GridLayout;
+import java.awt.Rectangle;
 import java.awt.Window;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
@@ -22,7 +23,7 @@ import javax.swing.JRootPane;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
-/** 앱 창 맨 아래 가운데의 짧은 글들(06 36번, D-147). 이벤트 스레드에서만 쓴다. */
+/** 앱 창 맨 아래의 짧은 글들(06 36번, D-147). 이벤트 스레드에서만 쓴다. */
 public final class ShortNotes {
     static final int GAP = 12;
     static final int BEAT_MILLIS = 50;
@@ -37,6 +38,7 @@ public final class ShortNotes {
     /** 시간을 마지막으로 센 때. */
     private long last;
     private int holds;
+    private Supplier<Rectangle> card = () -> null;
 
     public ShortNotes() {
         this(System::nanoTime);
@@ -56,6 +58,11 @@ public final class ShortNotes {
                 place();
             }
         });
+    }
+
+    /** 여러 줄 글을 둘 홈의 달력 카드. 자리는 창 내용에서의 자리이고 홈이 아니면 null이다. 자리가 바뀌면 place를 부른다. */
+    public void beside(Supplier<Rectangle> card) {
+        this.card = card;
     }
 
     /** 단추 없는 글을 5초 보인다. */
@@ -163,13 +170,16 @@ public final class ShortNotes {
         return holds > 0;
     }
 
-    /** 첫 글을 창 맨 아래에서 GAP 위 가운데에, 다음 글을 바로 위에 놓는다. */
-    private void place() {
+    /** 첫 글을 창 맨 아래에서 GAP 위에, 다음 글을 바로 위에 놓는다. 가운데이고, 홈의 여러 줄 글과 그 위의 글은 달력 카드의 왼쪽 끝이다. */
+    public void place() {
+        Rectangle home = card.get();
+        boolean left = false;
         int bottom = pane.getHeight() - GAP;
         for (Note n : notes) {
+            left |= home != null && n.lines.size() > 1;
             Dimension size = n.getPreferredSize();
             bottom -= size.height;
-            n.setBounds((pane.getWidth() - size.width) / 2, bottom, size.width, size.height);
+            n.setBounds(left ? home.x : (pane.getWidth() - size.width) / 2, bottom, size.width, size.height);
             n.revalidate();
         }
         pane.repaint();

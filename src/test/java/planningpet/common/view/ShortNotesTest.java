@@ -433,4 +433,70 @@ class ShortNotesTest {
         assertEquals(List.of(), texts());
         assertEquals(List.of(), heard);
     }
+
+    private static final Rectangle CARD = new Rectangle(187, 300, 297, 353);
+    /** 홈의 달력 카드. 다른 화면이면 null이다. */
+    private Rectangle card = CARD;
+
+    /** 글의 왼쪽 끝. 가운데면 "가운데"다. 아래부터이고 첫 글은 창 맨 아래에서 12 위, 다음 글은 바로 위다. */
+    private List<Object> lefts() {
+        int bottom = root.getHeight() - 12;
+        List<Object> lefts = new ArrayList<>();
+        for (ShortNotes.Note n : notes.notes) {
+            assertEquals(n.getPreferredSize(), n.getSize());
+            assertEquals(bottom, n.getY() + n.getHeight());
+            bottom = n.getY();
+            lefts.add(n.getX() == (root.getWidth() - n.getWidth()) / 2 ? "가운데" : n.getX());
+        }
+        return lefts;
+    }
+
+    /** 여러 줄은 홈에서 달력 카드의 왼쪽 끝, 다른 화면에서 가운데다. 화면을 옮겨도 시간은 그대로 간다. */
+    @Test
+    void T_SN_20_besideTheCalendar() {
+        lines(THREE);
+        assertEquals(List.of("가운데"), lefts());
+        notes.beside(() -> card);
+        notes.place();
+        assertEquals(List.of(187), lefts());
+        after(3);
+        card = null;
+        notes.place();
+        assertEquals(List.of("가운데"), lefts());
+        after(6.999);
+        card = new Rectangle(190, 300, 297, 353);
+        notes.place();
+        assertEquals(List.of(190), lefts());
+        after(0.001);
+        assertEquals(List.of(), lefts());
+        lines(THREE.subList(1, 3));
+        assertEquals(List.of(190), lefts());
+        notes.clear();
+        button(TIME);
+        notes.show(DELETED);
+        assertEquals(List.of("가운데", "가운데"), lefts());
+    }
+
+    /** 왼쪽 글 위에 온 글은 왼쪽이다. 왼쪽 글이 먼저 없어지면 자기 자리로 간다. 아래의 한 줄 글은 가운데 그대로다. */
+    @Test
+    void T_SN_21_stackBesideTheCalendar() {
+        notes.beside(() -> card);
+        notes.show(PLACED);
+        lines(THREE);
+        after(3);
+        notes.show(DELETED);
+        lines(THREE.subList(0, 2));
+        assertEquals(List.of("가운데", 187, 187, 187), lefts());
+        after(2);
+        assertEquals(List.of(187, 187, 187), lefts());
+        notes.notes.get(0).button.doClick(0);
+        assertEquals(List.of("가운데", 187), lefts());
+        after(3);
+        assertEquals(List.of(187), lefts());
+        assertEquals(CARD.x, notes.notes.get(0).getX());
+        card = null;
+        notes.place();
+        notes.show(DELETED);
+        assertEquals(List.of("가운데", "가운데"), lefts());
+    }
 }
