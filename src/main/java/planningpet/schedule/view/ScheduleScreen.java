@@ -56,6 +56,7 @@ import planningpet.schedule.model.AutoPlacer;
 import planningpet.schedule.model.DefaultDates;
 import planningpet.schedule.model.DialogEvents.By;
 import planningpet.schedule.model.DialogEvents.From;
+import planningpet.schedule.model.ListEvents;
 import planningpet.schedule.model.Screen;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TimetableLayout;
@@ -151,9 +152,9 @@ public final class ScheduleScreen extends JPanel {
         untimed.undo = () -> onUndo.get();
         untimed.deleted = app::deleted;
         untimed.catchUp = app::peek;
-        prev.addActionListener(e -> move(start.minusWeeks(1)));
-        next.addActionListener(e -> move(start.plusWeeks(1)));
-        today.addActionListener(e -> move(thisWeekStart()));
+        prev.addActionListener(e -> press(ListEvents.WeekVia.PREV, start.minusWeeks(1)));
+        next.addActionListener(e -> press(ListEvents.WeekVia.NEXT, start.plusWeeks(1)));
+        today.addActionListener(e -> press(ListEvents.WeekVia.TODAY, thisWeekStart()));
         // D-122: 고민 중에 다시 누르면 무시하고, 데이터가 바뀌면 멈춘다.
         autoPlace.addActionListener(e -> {
             if (think == null) {
@@ -345,6 +346,12 @@ public final class ScheduleScreen extends JPanel {
         }, JLabel.LEFT);
         l.setFont(Theme.font(12));
         return l;
+    }
+
+    /** 단추로 주를 옮긴다. 다시 그리기가 옮긴 주까지 본 뒤에 기록한다. */
+    private void press(ListEvents.WeekVia via, LocalDate week) {
+        move(week);
+        data.usage().record(() -> ListEvents.weekMoved(via, start, thisWeekStart()));
     }
 
     /** 보이는 주를 newStart로 옮기고 다시 그린다. 다음 refresh가 처음 보이는 자리로 내린다(D-89). */
