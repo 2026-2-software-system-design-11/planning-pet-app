@@ -183,7 +183,7 @@
 | `task_ref`, `series_ref` | 가명 | 그 일정과 그 반복 묶음 | `series_ref`는 반복 사본이 아님 | 1.0.3 다음 |
 | `is_sample` | 참거짓 | 예시로 들어온 일정인가 | 없음 | 1.0.3 다음 |
 | `via` | 목록 | `row_trash`(줄의 휴지통), `menu`(오른쪽 버튼 메뉴), `dialog`(일정 입력 창의 삭제) | 없음 | 1.0.3 다음 |
-| `place` | 목록 | 보인 자리. `home`, `schedule_list`, `timetable` | 모름 | 1.0.3 다음 |
+| `place` | 목록 | 지운 줄이 보인 자리. 창에서 지웠으면 창을 연 자리다. `home`, `schedule_list`, `timetable` | 모름 | 1.0.3 다음 |
 | `dialog_ref` | 가명 | `task_dialog_opened`의 값 | 창이 아님 | 1.0.3 다음 |
 | `scope` | 목록 | `only_this`, `this_and_after` | 반복 사본이 아님 | 1.0.3 다음 |
 | `deleted_count` | 수 | 지운 일정의 수. 1 이상 | 없음 | 1.0.3 다음 |
