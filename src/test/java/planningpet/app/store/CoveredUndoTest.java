@@ -215,8 +215,9 @@ class CoveredUndoTest {
         TaskDraft late = draft(task("가", d(19)).period(d(16), d(22)).at("22:00"), false); // 막혔던 창의 값
         assertTrue(b.tasks.update(b.task("가"), draft(period(16, 22), false).seen(600), late, o -> true, () -> EditScope.ONLY_THIS));
         assertEquals(List.of("가 기타 19 22:00 30 16~22"), plans());
+        assertTrue(a.save(period(16, 22), period(18, 22))); // 뺀 시각은 첫날이 바뀌어도 뺀다.
         assertNull(undo());
-        assertEquals(List.of("가 기타 16 null 30 16~22"), plans());
+        assertEquals(List.of("가 기타 18 null 30 18~22"), plans());
         for (int first : new int[] {17, 20}) {
             start(ten);
             a.tasks.placeAt(a.task("가"), d(19), 660, o -> true, () -> null);
@@ -471,6 +472,9 @@ class CoveredUndoTest {
         cover(period(16, 22), period(16, 24), period(16, 26));
         assertTrue(a.save(period(16, 26), period(25, 26)));
         undone(PERIOD, "가 기타 25 null 30 25~26");
+        cover(period(16, 22), period(20, 22), period(18, 22)); // 마감이 되돌릴 첫날보다 전이다.
+        assertTrue(a.save(period(18, 22), period(18, 19)));
+        undone(PERIOD, "가 기타 18 null 30 18~19");
         cover(period(16, 22), period(16, 24), period(16, 26)); // 되돌릴 마감보다 후에 놓였다.
         a.tasks.placeAt(a.task("가"), d(25), 600, o -> true, () -> null);
         undone(PERIOD, "가 기타 25 10:00 30 16~26");
@@ -485,6 +489,12 @@ class CoveredUndoTest {
         assertTrue(a.save(period(16, 22), period(18, 22)));
         assertEquals(PERIOD, undo());
         assertEquals(List.of("가 기타 19 22:00 30 18~22"), plans());
+        start(period(16, 22)); // 되돌릴 날이 새 마감보다 후다.
+        a.tasks.placeAt(a.task("가"), d(20), 600, o -> true, () -> null);
+        assertTrue(b.save(period(16, 22), task("가", d(18)).at("22:00"), true, EditScope.ONLY_THIS));
+        assertTrue(a.save(period(16, 22), period(16, 19)));
+        assertEquals(PERIOD, undo());
+        assertEquals(List.of("가 기타 18 22:00 30 16~19"), plans());
         start(period(16, 22)); // 걸리는 시간은 돌아온다.
         a.tasks.placeAt(a.task("가"), d(17), 600, o -> true, () -> null);
         assertTrue(a.save(period(16, 22), period(16, 22).minutes(90)));
