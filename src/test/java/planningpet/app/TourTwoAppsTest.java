@@ -21,6 +21,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -56,6 +57,8 @@ import planningpet.home.view.PetCard;
 import planningpet.pet.controller.PetController;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
+import planningpet.pet.model.Slot;
+import planningpet.pet.model.WearId;
 import planningpet.pet.view.PetMood;
 import planningpet.pet.view.PickDialog;
 import planningpet.reward.controller.RewardController;
@@ -461,7 +464,7 @@ class TourTwoAppsTest {
                 labels.stream().filter(t -> t.contains("보유 포인트")).findFirst().orElseThrow());
     }
 
-    /** 다른 앱이 끝내고 산 것이 홈과 나의 방에 0.5초 뒤 보인다. 말은 수만 바뀌고 다 끝나면 바뀐다(S247). */
+    /** 다른 앱이 끝내고 산 것, 고른 펫(S267), 입힌 장신구(S271)가 홈과 나의 방에 0.5초 뒤 보인다. 말은 수만 바뀌고 다 끝나면 바뀐다(S247). */
     @Test
     void T_LIVE_9_follows() throws Exception {
         Other a = two("가", "나");
@@ -475,6 +478,16 @@ class TourTwoAppsTest {
         tick();
         assertEquals(List.of("남은 할 일 0건", "나비 Lv. 1, 경험치 20 / 50, 오늘 끝낸 일 2 / 2, 오늘 할 일은 다 끝냈어!",
                 "<html>보유 포인트 <b>70P</b></html>"), screens());
+        a.app.change("데려오기", () -> a.data.addPet(new PetState(PetKind.DOG, "바둑이")));
+        PetController pets = new PetController(a.data, a.app);
+        pets.select(PetKind.DOG);
+        pets.applyWear(PetKind.DOG, Map.of(), Map.of(Slot.NECK, WearId.BASIC_NECKLACE));
+        tick();
+        assertTrue(screens().get(1).startsWith("바둑이 Lv. 1"));
+        List<JButton> buttons = parts(root, JButton.class);
+        assertTrue(buttons.stream().anyMatch(b -> "바둑이 꾸미기".equals(b.getText())));
+        assertTrue(buttons.stream().anyMatch(b -> "목걸이: 기본 목걸이".equals(b.getToolTipText())));
+        assertTrue(parts(root, JLabel.class).stream().anyMatch(l -> ("" + l.getText()).startsWith("<html>배치 아이템 <b>1 /")));
     }
 
     /** 입력 창, 막는 창, 누르는 동안과 메뉴가 떠 있는 동안에는 그대로이고 그 뒤에 보인다. */
