@@ -58,6 +58,8 @@ import planningpet.shop.view.ShopPanel;
 public final class PetScreen extends JPanel {
     /** 펫 패널 폭의 기준. 가운데 줄 폭의 4분의 1을 SIDE_W - 30부터 SIDE_W + 60 사이로 쓴다. */
     static final int SIDE_W = 300;
+    /** 가운데 줄이 이보다 낮으면 펫 패널을 촘촘하게 놓는다(D-155). 처음 창(안 1120x720)의 가운데 줄 높이다. */
+    static final int FULL_H = 349;
     private final AppData data;
     private final PetController pets;
     private final Shop rules;
@@ -93,6 +95,10 @@ public final class PetScreen extends JPanel {
     /** 초상의 숨쉬기(design-system.md 11절). 다시 그리는 곳은 펫 둘레다. */
     final Breath portraitBreath = new Breath(portrait, () -> Breath.around(portrait.getWidth() / 2.0, portrait.getHeight() - 4,
             Math.min(portrait.getWidth(), portrait.getHeight() - 4)));
+    /** 초상 오른쪽의 이름 줄, 레벨, 경험치 글과 막대. 낮으면 한 줄에 둘씩 둔다(D-155). */
+    private final JPanel info = new JPanel();
+    private JPanel nameRow;
+    private boolean low;
     final JLabel name = new JLabel();
     /** 줄이기 전 이름. */
     private String fullName = "";
@@ -147,6 +153,7 @@ public final class PetScreen extends JPanel {
         middle = new JPanel(null) {
             @Override
             public void doLayout() {
+                setLow(getHeight() < FULL_H);
                 int sideW = Math.max(SIDE_W - 30, Math.min(SIDE_W + 60, getWidth() / 4));
                 int roomW = getWidth() - sideW - Theme.GAP;
                 roomCard.setBounds(0, 0, roomW, getHeight());
@@ -200,12 +207,11 @@ public final class PetScreen extends JPanel {
         name.setIconTextGap(6);
         kindTag.setFont(Theme.font(11));
         kindTag.setForeground(Theme.INK_SUB);
-        level.setFont(Theme.heavy(26));
         expText.setFont(Theme.font(12));
         expText.setForeground(Theme.INK_SUB);
         // 프로토타입과 일부러 다름(O3, docs/porting/README.md 4절 S7j): 이름이 줄에 들지 않으면 끝을 "…"로 줄이고 툴팁에 전체 이름을
         // 보인다(Ui.fit, 캐릭터 창 이름 줄과 같은 꼴). 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
-        JPanel nameRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0)) {
+        nameRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0)) {
             @Override
             public void doLayout() {
                 int room = getWidth() - name.getIcon().getIconWidth() - name.getIconTextGap() - 5 - kindTag.getPreferredSize().width;
@@ -219,16 +225,11 @@ public final class PetScreen extends JPanel {
         nameRow.add(Box.createHorizontalStrut(5));
         nameRow.add(kindTag);
         nameRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, nameRow.getPreferredSize().height + 4));
-        JPanel info = new JPanel();
-        info.setLayout(new BoxLayout(info, BoxLayout.Y_AXIS));
-        for (JComponent part : new JComponent[] {nameRow, level, expText}) {
-            part.setAlignmentX(Component.LEFT_ALIGNMENT);
-            info.add(part);
-        }
-        info.add(Box.createVerticalStrut(6));
-        expBar.setAlignmentX(Component.LEFT_ALIGNMENT);
         expBar.setMaximumSize(new Dimension(Integer.MAX_VALUE, 10));
-        info.add(expBar);
+        for (JComponent part : new JComponent[] {nameRow, level, expText, expBar}) {
+            part.setAlignmentX(Component.LEFT_ALIGNMENT);
+        }
+        arrange();
         JPanel infoWrap = new JPanel(new GridBagLayout());
         GridBagConstraints k = new GridBagConstraints();
         k.weightx = 1;
@@ -237,12 +238,51 @@ public final class PetScreen extends JPanel {
         JPanel who = new JPanel(new BorderLayout(10, 0));
         who.add(portrait, BorderLayout.WEST);
         who.add(infoWrap, BorderLayout.CENTER);
-        whoCard.setBorder(BorderFactory.createEmptyBorder(6, 8, 10, 12));
         whoCard.add(who);
         JPanel body = new JPanel(new BorderLayout(0, 10));
         body.add(whoCard, BorderLayout.NORTH);
         body.add(lower(), BorderLayout.CENTER);
         return body;
+    }
+
+    /** 낮은 배치(D-155)와 보통 배치를 바꾼다. */
+    private void setLow(boolean on) {
+        if (low != on) {
+            low = on;
+            portrait.setPreferredSize(low ? new Dimension(52, 48) : new Dimension(104, 104));
+            portrait.invalidate();
+            arrange();
+        }
+    }
+
+    private void arrange() {
+        whoCard.setBorder(low ? BorderFactory.createEmptyBorder(4, 10, 6, 12) : BorderFactory.createEmptyBorder(6, 8, 10, 12));
+        level.setFont(Theme.heavy(low ? 17 : 26));
+        info.removeAll();
+        if (low) {
+            JPanel bar = new JPanel(new GridBagLayout());
+            GridBagConstraints k = new GridBagConstraints();
+            k.weightx = 1;
+            k.fill = GridBagConstraints.HORIZONTAL;
+            bar.add(expBar, k);
+            JPanel first = new JPanel(new BorderLayout(6, 0));
+            JPanel second = new JPanel(new BorderLayout(8, 0));
+            first.add(nameRow, BorderLayout.CENTER);
+            first.add(level, BorderLayout.EAST);
+            second.add(expText, BorderLayout.WEST);
+            second.add(bar, BorderLayout.CENTER);
+            info.setLayout(new BorderLayout(0, 3));
+            info.add(first, BorderLayout.NORTH);
+            info.add(second, BorderLayout.SOUTH);
+            Theme.clear(info);
+        } else {
+            info.setLayout(new BoxLayout(info, BoxLayout.Y_AXIS));
+            for (Component part : new Component[] {nameRow, level, expText, Box.createVerticalStrut(6), expBar}) {
+                info.add(part);
+            }
+        }
+        info.invalidate();
+        whoCard.repaint();
     }
 
     /** 흰 카드 아래: 상태, 꾸미기, 정보 탭과 그 내용. */

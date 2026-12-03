@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.pet.view.CharacterScreenTest.done;
 
+import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
@@ -17,6 +19,7 @@ import java.util.function.BiConsumer;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import planningpet.app.controller.AppController;
@@ -476,5 +479,40 @@ class PetScreenTest {
         Snap.layOut(screen, 1440, 700);
         assertEquals(List.of(108, 84, 74), List.of(screen.infoTabs[1].getWidth(), screen.infoTabs[1].getPreferredSize().width,
                 screen.infoTabs[0].getPreferredSize().width));
+    }
+
+    /** 흰 카드 안에서 part의 자리. */
+    private Rectangle at(Component part) {
+        return SwingUtilities.convertRectangle(part.getParent(), part.getBounds(), screen.whoCard);
+    }
+
+    /** D-155: 가운데 줄이 349보다 낮으면 흰 카드의 이름 줄과 레벨, 경험치 글과 막대가 한 줄씩이다. 크기는 창 안 984x641, 1000x652의 것이다. */
+    @Test
+    void ePanel14LowHead() {
+        Object[][] cases = {{"나비", 744, 511, 48, "나비"}, {"바둑이", 760, 529, 48, "바둑이"},
+            {"가나다라마", 744, 511, 48, "가나다…"}};
+        for (Object[] c : cases) {
+            String id = Arrays.toString(c);
+            data.activePet().setName((String) c[0]);
+            screen.refresh();
+            Snap.layOut(screen, (int) c[1], (int) c[2]);
+            assertEquals(new Dimension((int) c[3] + 4, (int) c[3]), screen.portrait.getSize(), id);
+            assertEquals(List.of(c[4], Theme.heavy(17), 4 + (int) c[3] + 6), List.of(screen.name.getText(), screen.level.getFont(),
+                    screen.whoCard.getHeight()), id);
+            Rectangle name = at(screen.name);
+            Rectangle kind = at(screen.kindTag);
+            Rectangle level = at(screen.level);
+            Rectangle exp = at(screen.expText);
+            Rectangle bar = at(screen.expBar);
+            assertTrue(kind.y < name.y + name.height && name.x + name.width + 5 <= kind.x && kind.x + kind.width + 6 <= level.x, id);
+            assertTrue(Math.max(name.y + name.height, level.y + level.height) <= exp.y && exp.y <= bar.y
+                    && bar.y + bar.height <= exp.y + exp.height && bar.width >= 40, id + bar);
+            for (JComponent full : List.of(screen.name, screen.kindTag, screen.level, screen.expText)) {
+                assertTrue(full.getWidth() >= full.getPreferredSize().width && full.getHeight() >= full.getPreferredSize().height, id);
+                assertTrue(new Rectangle(full.getParent().getSize()).contains(full.getBounds()), id);
+            }
+        }
+        Snap.layOut(screen, 880, 597);
+        assertEquals(List.of(new Dimension(104, 104), Theme.heavy(26)), List.of(screen.portrait.getSize(), screen.level.getFont()));
     }
 }
