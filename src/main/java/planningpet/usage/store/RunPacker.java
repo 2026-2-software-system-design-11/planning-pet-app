@@ -5,6 +5,8 @@ import java.io.InputStream;
 import java.io.InterruptedIOException;
 import java.nio.channels.Channels;
 import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
+import java.nio.channels.OverlappingFileLockException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -12,6 +14,7 @@ import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Arrays;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
@@ -59,6 +62,50 @@ class RunPacker {
             return 0;
         }
         return sum;
+    }
+
+    /** 오래된 것부터 하나를 줄인다. 더 없거나 이 실행에서 할 만큼 했거나 stop이면 거짓이다. 줄이지 못하거나 멈춘 파일은 그대로다. */
+    boolean next(BooleanSupplier stop) {
+        this.stop = stop;
+        try {
+            left = left == null ? list().iterator() : left;
+            while (tried < MOST && left.hasNext() && !stop.getAsBoolean()) {
+                if (pack(left.next())) {
+                    tried++;
+                    return true;
+                }
+            }
+        } catch (IOException e) {
+            return false;
+        }
+        return false;
+    }
+
+    private List<Path> list() throws IOException {
+        try (Stream<Path> all = Files.list(folder)) {
+            return all.filter(p -> !p.equals(own) && PastRuns.isRun(p) && Files.isRegularFile(p, LinkOption.NOFOLLOW_LINKS)).sorted().toList();
+        }
+    }
+
+    /** 끝난 실행이면 줄인다. 잠금은 닫을 때까지 쥔다. 잠그기 앞에 머리를 보아 켜지는 앱의 파일은 잠그지 않는다. */
+    private boolean pack(Path file) {
+        boolean chosen = false;
+        try {
+            Object key = key(file);
+            try (FileChannel ch = FileChannel.open(file, StandardOpenOption.READ, StandardOpenOption.WRITE)) {
+                if (text(ch).head() == null) {
+                    return false;
+                }
+                try (FileLock live = ch.tryLock(RunFile.LIVE_AT, 1, true); FileLock alone = ch.tryLock(PACK_AT, 1, false)) {
+                    PastRuns.Text text = text(ch);
+                    chosen = live != null && alone != null && (text.ended() || !text.unlocked());
+                    return chosen && pack(file, key, ch);
+                }
+            }
+        } catch (IOException | OverlappingFileLockException | UnsupportedOperationException e) {
+            tried += chosen ? 1 : 0; // 디스크가 찼거나 하드 링크가 없으면 파일마다 되풀이하지 않는다.
+            return false;
+        }
     }
 
     private boolean pack(Path file, Object key, FileChannel ch) throws IOException {
@@ -157,6 +204,11 @@ class RunPacker {
         } catch (IOException e) {
             return;
         }
+    }
+
+    /** 닫지 않는다. 닫으면 잠금이 풀린다. */
+    private static PastRuns.Text text(FileChannel ch) throws IOException {
+        return PastRuns.Text.read(Channels.newInputStream(ch.position(0)));
     }
 
     private static Object key(Path file) throws IOException {
