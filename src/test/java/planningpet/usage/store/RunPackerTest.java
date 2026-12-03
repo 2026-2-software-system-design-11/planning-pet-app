@@ -2,6 +2,7 @@ package planningpet.usage.store;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -10,6 +11,8 @@ import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -124,5 +127,54 @@ class RunPackerTest {
         assertEquals(0, all(wrong));
         assertEquals(TEXT, Files.readString(run));
         assertEquals(of(run, folder.resolve("less.txt")), names());
+    }
+
+    /** 어느 단계에서 실패해도 원본이 남고, 다음에 켤 때 줄인 것 하나만 남는다. */
+    @Test
+    void failsAtAnyStep() throws IOException {
+        for (String step : List.of("zip", "cut", "link", "linked", "delete")) {
+            Path run = file("05", "a", TEXT);
+            all(failing(step));
+            assertEquals(TEXT, Files.readString(run), step);
+            assertFalse(names().stream().anyMatch(n -> n.endsWith(".tmp")), step);
+            assertEquals(1, all(packer()), step);
+            assertEquals(of(gz(run)), names(), step);
+            assertArrayEquals(TEXT.getBytes(), unzip(gz(run)), step);
+            Files.delete(gz(run));
+        }
+    }
+
+    /** step에서 실패한다. cut은 줄인 글을 반만 쓴 뒤, linked는 줄인 것의 이름을 둔 뒤다. */
+    private RunPacker failing(String step) {
+        return new RunPacker(folder, own, "me", disk) {
+            @Override
+            void zip(FileChannel from, Path to) throws IOException {
+                fail("zip");
+                super.zip(from, to);
+                if (step.equals("cut")) {
+                    byte[] whole = Files.readAllBytes(to);
+                    Files.write(to, Arrays.copyOf(whole, whole.length / 2));
+                }
+            }
+
+            @Override
+            void link(Path gz, Path tmp) throws IOException {
+                fail("link");
+                super.link(gz, tmp);
+                fail("linked");
+            }
+
+            @Override
+            void delete(Path file) throws IOException {
+                fail("delete");
+                super.delete(file);
+            }
+
+            private void fail(String here) throws IOException {
+                if (here.equals(step)) {
+                    throw new IOException(step);
+                }
+            }
+        };
     }
 }
