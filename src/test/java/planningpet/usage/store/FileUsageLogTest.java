@@ -117,4 +117,28 @@ class FileUsageLogTest {
         UsageFile f = read();
         assertEquals(List.of(oneTo(2), 3L), List.of(f.seqs(), f.end().get("write_failures")));
     }
+
+    @Test
+    void T_USE_6_writesOnceTheFolderCanBeWritten() throws Exception {
+        Files.createFile(data.resolve("usage"));
+        FileUsageLog log = open(QUICK);
+        add(log, "a");
+        Thread.sleep(100);
+        assertTrue(Files.isRegularFile(data.resolve("usage")));
+        Files.delete(data.resolve("usage"));
+        until(() -> Files.isDirectory(data.resolve("usage")));
+        add(log, "b");
+        log.close();
+        assertEquals(oneTo(2), read().seqs());
+    }
+
+    /** 끝까지 쓸 수 없으면 기록이 없고, 부른 쪽은 아무것도 겪지 않는다. */
+    @Test
+    void neverWritable() throws IOException {
+        Files.writeString(data.resolve("usage"), "남의 글");
+        FileUsageLog log = open(QUICK);
+        add(log, "a");
+        log.close();
+        assertEquals("남의 글", Files.readString(data.resolve("usage")));
+    }
 }
