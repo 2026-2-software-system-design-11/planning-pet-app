@@ -28,11 +28,11 @@ record PastRuns(String runId, End end, String appVersion, int open) {
     private static final Pattern NAME = Pattern.compile("run-\\d{8}T\\d{6}Z-(.+)\\.jsonl(?:\\.gz)?");
     private static final Pattern VERSION = Pattern.compile("\"app_version\":\"([^\"\\\\]*)\"");
 
-    /** own을 뺀 이름이 가장 늦은 실행. 머리가 없는 파일은 아직 켜지는 중이라 앞 실행으로 치지 않고 잠가 보지도 않는다. */
+    /** own의 이름을 뺀 이름이 가장 늦은 실행. 제 파일은 열었다 닫기만 해도 잠금이 풀린다(POSIX). 머리가 없는 파일은 아직 켜지는 중이라 앞 실행으로 치지 않고 잠가 보지도 않는다. */
     static PastRuns look(Path folder, Path own) {
         List<Path> others;
         try (Stream<Path> all = Files.list(folder)) {
-            others = all.filter(p -> !p.equals(own) && NAME.matcher(name(p)).matches() && !packed(p))
+            others = all.filter(p -> !p.getFileName().equals(own.getFileName()) && NAME.matcher(name(p)).matches() && !packed(p))
                     .sorted(Comparator.comparing(PastRuns::name).reversed()).toList();
         } catch (IOException e) {
             return NONE;
