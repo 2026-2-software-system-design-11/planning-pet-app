@@ -130,7 +130,7 @@ final class TaskForm {
     private LocalDate placed;
     /** 마감이 지나도 끝내지 못한 기간 할 일을 고치는 중. 받지 않는 일이라 날짜와 마감을 바꾸지 않는다(D-99). lockIfPastDue가 정한다. */
     private boolean pastDue;
-    /** 기간을 켠 채 흐리게 보이는 시작 시각도 값이면 그 시각을 놓을 날(D-146, S468, S474). 기간을 끄면 null이다. */
+    /** 기간을 켠 채 흐리게 보이는 시작 시각도 값이면 그 시각을 놓을 날(D-146, S468, S474). 기간을 끈 동안은 값이 아니다(S489). */
     private LocalDate held;
     /** 수정하는 일정. 추가 창이면 null. */
     private final Task stored;
@@ -351,7 +351,6 @@ final class TaskForm {
         } else if (timedBeforePeriod != null) {
             timed.setSelected(timedBeforePeriod);
             timedBeforePeriod = null;
-            held = null;
         }
         if (isFixed) {
             timed.setSelected(true);
@@ -483,11 +482,12 @@ final class TaskForm {
             }
             how = Repeat.weekly(picked.toArray(DayOfWeek[]::new));
         }
-        Integer s = held != null ? (Integer) Times.minuteOf(start.getValue()) : startTime();
+        boolean holds = held != null && period.isSelected() && Boolean.TRUE.equals(timedBeforePeriod);
+        Integer s = holds ? (Integer) Times.minuteOf(start.getValue()) : startTime();
         return new TaskDraft(fixed.isSelected() ? Kind.FIXED : Kind.TASK, title.getText(),
                 Category.values()[category.getSelectedIndex()], Ui.dateOf(date), period.isSelected() ? Ui.dateOf(due) : null,
                 s == null ? null : LocalTime.of(s % Task.DAY / 60, s % 60), (int) minutes.getValue(), memo.getText(), how,
-                how == null ? null : Ui.dateOf(repeatEnd), s != null && s >= Task.DAY, held != null ? held : placed,
+                how == null ? null : Ui.dateOf(repeatEnd), s != null && s >= Task.DAY, holds ? held : placed,
                 today(), editing);
     }
 

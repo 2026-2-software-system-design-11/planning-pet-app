@@ -205,6 +205,20 @@ class BlockedSaveTest {
         assertEquals(List.of("과제 18 22:00 60", List.of("닫음")), List.of(saved(), closed));
     }
 
+    /** 기간을 껐다 켜면 22:00이 다시 값이다(S489). */
+    @Test
+    void tTwo56PeriodOffOn() throws Exception {
+        TaskDialog w = periodOn();
+        w.form.period.doClick(0);
+        assertEquals(true, w.form.start.isEnabled());
+        w.form.period.doClick(0);
+        w.save.doClick();
+        assertEquals(List.of(true, "22:00", false, false, "다음 날 04:00까지 끝나야 해요", List.of()), List.of(w.form.period.isSelected(),
+                w.form.start.getValue(), w.form.start.isEnabled(), w.form.timed.isEnabled(), w.form.error("시작 시각"), closed));
+        assertEquals("과제 18 null 480 18~22", saved());
+        shorter("과제 18 22:00 360 18~22", w, d(18));
+    }
+
     @Test
     void tTwo53Cancel() throws Exception {
         periodOn().cancel.doClick();
@@ -223,6 +237,21 @@ class BlockedSaveTest {
                 w.form.error("시작 시각")));
         Ui.setDate(w.form.date, d(19));
         assertEquals("23:00", w.form.start.getValue());
+    }
+
+    /** 다른 앱이 날짜도 바꿨으면 막힌 시각 고치기 창에 그 날이 보인다(S490). */
+    @Test
+    void tTwo57TimeEditorDay() throws Exception {
+        start(night("과제"));
+        TimeEditor w = TimeEditor.of(b.task, d(18), LocalDateTime.parse(NOW), b.tasks);
+        w.close = () -> closed.add("닫음");
+        new Run().save(task("과제", d(19)).at("20:00").minutes(480));
+        w.start.setValue("22:00");
+        assertEquals(false, w.askedDay.isVisible());
+        w.save.doClick();
+        assertEquals(List.of(true, "11/19(목)", "다음 날 04:00까지 끝나야 해요", List.of()), List.of(w.askedDay.isVisible(),
+                w.askedDay.getText(), w.error.getText(), closed));
+        assertEquals("과제 19 20:00 480", saved());
     }
 
     @Test
