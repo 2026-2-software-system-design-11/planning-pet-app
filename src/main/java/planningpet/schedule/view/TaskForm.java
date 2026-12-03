@@ -553,11 +553,12 @@ final class TaskForm {
     }
 
     /** 떠 있는 동안 다른 앱이 바꾼 칸을 따라간 열 때의 값이고 바뀐 칸을 보인다(S249). 쳐 넣는 중인 칸과 시각을 쥔 창의 자리는 둔다. */
-    TaskDraft follow(TaskDraft opened, TaskDraft latest) {
+    TaskDraft follow(TaskDraft opened, TaskDraft latest, boolean done) {
         TaskDraft now = draft().follow(opened, latest, held != null || typing(date) || typing(due) || typing(start), held != null || typing(minutes));
-        if (now.equals(opened)) {
+        if (now.equals(opened) && done == doneTask) {
             return opened;
         }
+        doneTask = done; // 끝낸 일의 마감은 오늘 전일 수 있다(D-99).
         syncing = true;
         if (!now.title().equals(opened.title())) {
             fillKeeping(title, now.title());

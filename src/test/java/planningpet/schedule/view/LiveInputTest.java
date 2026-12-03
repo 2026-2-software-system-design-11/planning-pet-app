@@ -21,6 +21,7 @@ import planningpet.app.model.Apps;
 import planningpet.app.store.SqliteDataStore;
 import planningpet.common.view.ThemeOn;
 import planningpet.common.view.Ui;
+import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.Category;
 import planningpet.schedule.model.Covered;
@@ -183,7 +184,7 @@ class LiveInputTest {
 
     /** 기간을 켠 창에는 놓인 시각이 보이지 않는다. 따라간 뒤 기간을 끄면 다른 앱이 놓은 시각은 남는다(S303). 시각을 새로 정하면 덮은 글이 있다. */
     @Test
-    void T_LIVE_83_placedStays() throws Exception {
+    void T_LIVE_103_placedStays() throws Exception {
         for (boolean first : new boolean[] {true, false}) {
             for (boolean time : new boolean[] {false, true}) {
                 TaskDialog w = open(first ? task("과제", d(18)).period(d(18), d(22)) : at("14:00"));
@@ -218,6 +219,29 @@ class LiveInputTest {
         assertEquals(blocked.replace("초안", "나"), shown(w));
     }
 
+    /** 다른 앱이 끝낸 일은 새 마감이 오늘 전이어도 저장된다(D-99). 건드리지 않은 칸이 막지 않는다. */
+    @Test
+    void T_LIVE_104_doneByOther() throws Exception {
+        TaskDialog w = open(task("과제", d(10)).period(d(10), d(20)));
+        w.form.title.setText("리포트");
+        Run a = new Run();
+        new RewardController(a.data, new AppController(a.data, a.store, e -> { })).complete(a.task);
+        other(task("과제", d(10)).period(d(10), d(15)));
+        w.follow();
+        w.save.doClick();
+        assertEquals(List.of("리포트 기타 10~15 null 30 ", List.of("닫음")), List.of(saved(), closed));
+    }
+
+    /** 자리를 쳐 넣는 중에 다른 앱이 기간을 켜면 걸리는 시간도 그대로다. */
+    @Test
+    void T_LIVE_105_typingWhenToggled() throws Exception {
+        TaskDialog w = open(at("20:00").minutes(60));
+        field(w.form.start).setText("22");
+        other(task("과제", d(18)).period(d(18), d(22)).minutes(480));
+        w.follow();
+        assertEquals("과제 기타 18 20:00 60 ", shown(w));
+    }
+
     /** 지운 일이면 그대로다. 지운 앱의 값은 없다. */
     @Test
     void T_LIVE_69_deleted() throws Exception {
@@ -230,7 +254,7 @@ class LiveInputTest {
 
     /** 띄운 동안만 0.5초마다 따라간다. 누르고 있거나 목록을 펼쳤거나 저장, 삭제가 묻는 동안은 읽지 않고 다음에 읽는다. */
     @Test
-    void T_LIVE_80_whileShown() throws Exception {
+    void T_LIVE_100_whileShown() throws Exception {
         TaskDialog w = open(at("14:00"), study());
         AtomicBoolean busy = new AtomicBoolean(true);
         w.ask = o -> {
@@ -267,7 +291,7 @@ class LiveInputTest {
 
     /** 추가 창은 따라갈 값이 없어 읽지 않는다. */
     @Test
-    void T_LIVE_81_addWindow() throws Exception {
+    void T_LIVE_101_addWindow() throws Exception {
         open(at("14:00"));
         TaskDialog w = new TaskDialog(b.data, Apps.clock(NOW), b.tasks, null, d(18));
         w.during(() -> false, () -> assertEquals(null, w.live));
