@@ -65,6 +65,7 @@ import planningpet.app.model.LoadResult.Reason;
 import planningpet.app.store.ErrorLog;
 import planningpet.app.store.SqliteDataStore;
 import planningpet.app.view.Tray;
+import planningpet.app.view.Trays;
 import planningpet.common.view.Card;
 import planningpet.common.view.Input;
 import planningpet.common.view.Motion;
@@ -1209,6 +1210,9 @@ class MainStartTest {
         notes.on(pane);
         notes.show("다른 창에서 지운 할 일이에요");
         PickDialog first = pick;
+        Tray old = tray;
+        old.start();
+        assertEquals(List.of(true, true), Trays.running(old));
         List<String> pressed = new ArrayList<>(List.of("아직 누르지 않음"));
         SwingUtilities.invokeAndWait(() -> { // 화면 스레드에서 눌러야 미룬 일이 누른 사건 뒤에 돈다.
             parts(root, JButton.class).stream().filter(b -> b.getText().startsWith("출석")).findFirst().orElseThrow().doClick();
@@ -1220,6 +1224,7 @@ class MainStartTest {
         assertEquals(List.of("메인 창 버림", "Cmd+Q", "트레이", "타이머", "고르기 창"), calls);
         assertNotSame(first, pick);
         assertEquals(1, pane.getLayeredPane().getComponentCount()); // 버린 앱 창의 짧은 글은 없어진다(T-SN-12).
+        assertEquals(List.of(false, false), Trays.running(old));
         calls.clear();
         signalled.run();
         tray.menu().get("열기").run();
