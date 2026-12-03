@@ -9,11 +9,12 @@ docs/
 ├── README.md        이 파일. 목차와 폴더 규칙
 ├── decisions.md     결정 기록(D-번호). 모든 폴더의 문서가 가리킨다
 ├── spec/            제출 양식의 문서(01~07). 파일 이름 앞 번호가 양식 순서다
-│   └── diagrams/    spec 문서의 그림 원본(.puml)과 그림(.png)
-│       ├── usecase/ 03의 유스케이스 다이어그램
-│       ├── seq/     04의 시퀀스 다이어그램. 공통 꾸밈은 seq-common.iuml
-│       ├── ui/      05의 화면 그림. 공통 부품은 ui-common.iuml
-│       └── class/   07의 클래스 다이어그램. 공통 꾸밈은 class-common.iuml
+│   ├── diagrams/    spec 문서의 그림 원본(.puml)과 그림(.png)
+│   │   ├── usecase/ 03의 유스케이스 다이어그램
+│   │   ├── seq/     04의 시퀀스 다이어그램. 공통 꾸밈은 seq-common.iuml
+│   │   ├── ui/      05의 화면 그림. 공통 부품은 ui-common.iuml
+│   │   └── class/   07의 클래스 다이어그램. 공통 꾸밈은 class-common.iuml
+│   └── screens/     05가 거는 지금 앱의 화면 그림. 창 없이 그렸다
 ├── ux/              사용자와 화면 경험. 페르소나, 유저플로우, 디자인 시스템
 ├── research/        결정의 근거가 된 조사와 측정
 ├── qa/              QA 결과, 사용성 자동 규칙, 수동 확인 목록, 결정 정리 점검
