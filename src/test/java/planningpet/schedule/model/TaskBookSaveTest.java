@@ -89,13 +89,16 @@ class TaskBookSaveTest {
         assertEquals("", blocked(night, late, task("다른 일", d(18)).at("20:00").minutes(480)));
     }
 
-    /** 시각을 정해 둔 날이 기간 밖이 되는 것은 정하지 않아 전처럼 창의 값이 모두 들어간다. */
+    /** 시각을 정해 둔 날이 기간 밖이 되거나(S472, S473), 다른 앱이 켠 기간의 첫날이나 정해 둔 시각이 이 창과 다를 때(S474, S475, S476). */
     @Test
-    void placedOutsideKeepsWindowValues() {
-        Tasks.Spec placed = task("과제 2장", d(18)).id("과제").at("16:00").period(d(16), d(22));
-        for (Tasks.Spec wrote : List.of(on(16).period(d(16), d(17)), period(20, 20))) {
-            assertEquals("", blocked(period(16, 16), wrote, placed));
-            assertEquals("과제", save(period(16, 16), wrote, placed).split(" ")[0]);
-        }
+    void periodOfOtherAppIsBlocked() {
+        Tasks.Spec placed = on(18).at("16:00").period(d(16), d(22));
+        assertEquals("과제 16 16:00 30분 ~17", blocked(period(16, 16), on(16).period(d(16), d(17)), placed));
+        assertEquals("과제 20 16:00 30분 ~22", blocked(period(16, 16), period(20, 20), placed));
+        Tasks.Spec night = on(18).at("20:00").minutes(60);
+        Tasks.Spec late = on(18).at("22:00").minutes(60);
+        assertEquals("과제 17 22:00 480분 ~22", blocked(night, late, period(17, 17).minutes(480)));
+        assertEquals("과제 19 22:00 480분 ~22", blocked(night, on(19).at("22:00").minutes(60), period(18, 18).minutes(480)));
+        assertEquals("과제 18 22:00 480분 ~22", blocked(night, late, on(18).at("10:00").period(d(18), d(22)).minutes(480)));
     }
 }

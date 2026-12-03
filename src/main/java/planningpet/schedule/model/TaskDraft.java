@@ -45,13 +45,10 @@ public record TaskDraft(Kind kind, String title, Category category, LocalDate da
         return m.problems.isEmpty() ? m.value : this;
     }
 
-    /** 저장하지 않고 창에 보일 합친 값(06 4번, D-146). 저장할 수 있거나 정하지 않은 것이면 null이다. */
+    /** 저장하지 않고 창에 보일 합친 값(06 4번, D-146). 저장할 수 있으면 null이다. */
     TaskDraft blocked(TaskDraft opened, TaskDraft latest) {
         Merged m = merge(opened, latest);
-        boolean sameDay = latest.placed == null && date.equals(opened.date) && date.equals(latest.date);
-        boolean open = m.problems.stream().anyMatch(p -> p.message().equals(m.value.placedProblem())
-                || m.value.dueDate != null && p.field().equals("시작 시각") && !sameDay);
-        return m.problems.isEmpty() || open ? null : m.value;
+        return m.problems.isEmpty() ? null : m.value;
     }
 
     private record Merged(TaskDraft value, List<FieldError> problems) {
@@ -69,7 +66,8 @@ public record TaskDraft(Kind kind, String title, Category category, LocalDate da
         }
         LocalDate kept = latest.placed != null ? latest.placed : latest.date;
         // 시각 고치기 창에는 날짜 칸이 없어, 옮긴 날이 아니면 기간 할 일일 때만 창의 날이다.
-        LocalDate on = time == latest ? kept : timeOnly && !day && opened.dueDate == null && due == null ? first : date;
+        LocalDate on = time == latest ? kept : timeOnly && !day && opened.dueDate == null && due == null ? first
+                : due != null && placed != null ? placed : date;
         if (due != null && time.startTime != null && (on.isBefore(first) || on.isAfter(due))) {
             time = latest.dueDate == null ? null : latest;
             on = kept;
@@ -160,13 +158,7 @@ public record TaskDraft(Kind kind, String title, Category category, LocalDate da
             return "마감일이 시작일보다 전이에요";
         } else if (today != null && dueDate.isBefore(today)) {
             return "마감일이 오늘보다 전이에요";
-        }
-        return placedProblem();
-    }
-
-    /** 시각을 정해 둔 날이 기간 밖이면 그 문장. */
-    private String placedProblem() {
-        if (placed != null && dueDate.isBefore(placed)) {
+        } else if (placed != null && dueDate.isBefore(placed)) {
             return "마감일이 시각을 정해 둔 " + monthDay(placed) + "보다 전이에요";
         } else if (placed != null && date.isAfter(placed)) {
             return "시작일이 시각을 정해 둔 " + monthDay(placed) + "보다 후예요";

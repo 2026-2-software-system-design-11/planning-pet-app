@@ -123,6 +123,34 @@ class BlockedSaveTest {
         assertEquals(List.of("과제 18 22:00 360 18~22", List.of("닫음")), List.of(saved(), closed));
     }
 
+    /** A가 11-18 16:00에 놓았고 B가 기간을 first부터 due까지로 저장한다(S472, S473). */
+    private TaskDialog placedOutside(int first, int due, String problem) throws Exception {
+        start(task("과제", d(16)).period(d(16), d(22)));
+        TaskDialog w = dialog();
+        new Run().save(task("과제", d(18)).period(d(16), d(22)).at("16:00"));
+        Ui.setDate(w.form.date, d(first));
+        Ui.setDate(w.form.due, d(due));
+        w.save.doClick();
+        assertEquals(List.of(d(first), d(due), problem, false, false, List.of()), List.of(Ui.dateOf(w.form.date), Ui.dateOf(w.form.due),
+                w.form.error("마감"), w.form.start.isEnabled(), w.form.timed.isEnabled(), closed));
+        assertEquals("과제 18 16:00 30 16~22", saved());
+        return w;
+    }
+
+    @Test
+    void tTwo54DueBeforePlaced() throws Exception {
+        TaskDialog w = placedOutside(16, 17, "마감일이 시각을 정해 둔 11/18(수)보다 전이에요");
+        Ui.setDate(w.form.due, d(19));
+        w.save.doClick();
+        assertEquals(List.of("과제 18 16:00 30 16~19", List.of("닫음")), List.of(saved(), closed));
+    }
+
+    @Test
+    void tTwo54StartAfterPlaced() throws Exception {
+        placedOutside(20, 22, "시작일이 시각을 정해 둔 11/18(수)보다 후예요").cancel.doClick();
+        assertEquals(List.of("과제 18 16:00 30 16~22", List.of("닫음")), List.of(saved(), closed));
+    }
+
     @Test
     void tTwo53PeriodOff() throws Exception {
         TaskDialog w = periodOn();
