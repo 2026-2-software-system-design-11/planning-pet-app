@@ -1,0 +1,248 @@
+package planningpet.usage.store;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTimeout;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.ZonedDateTime;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
+import java.util.stream.IntStream;
+import java.util.stream.LongStream;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import planningpet.usage.UsageFile;
+import planningpet.usage.model.Event;
+
+/** 쓰는 스레드(D-160, 06 37번). */
+class FileUsageLogTest {
+    private static final RunInfo INFO = new RunInfo("1.0.4", "macos", "installer", false);
+    private static final FileUsageLog.Limits QUICK = new FileUsageLog.Limits(20, 60_000, 10_000, 10_000);
+    @TempDir
+    Path data;
+    private final FakeDisk disk = new FakeDisk();
+
+    /** 볼 때마다 10초가 지난 시계. 남은 자리, 실패할 쓰기의 수, 멈춘 쓰기, 디스크까지 보낸 횟수를 둔다. */
+    static final class FakeDisk extends RunFile.Disk {
+        final AtomicInteger forced = new AtomicInteger();
+        final AtomicInteger fails = new AtomicInteger();
+        final CountDownLatch stuck = new CountDownLatch(1);
+        volatile boolean stick;
+        volatile long usable = RunFile.ROOM;
+        private long nanos;
+
+        @Override
+        void write(FileChannel ch, ByteBuffer text) throws IOException {
+            if (stick) {
+                try {
+                    stuck.await();
+                } catch (InterruptedException e) {
+                    throw new IOException(e);
+                }
+            }
+            if (fails.getAndUpdate(n -> Math.max(0, n - 1)) > 0) {
+                super.write(ch, text.slice(0, text.limit() / 2));
+                throw new IOException("쓰기 실패");
+            }
+            super.write(ch, text);
+        }
+
+        @Override
+        void force(FileChannel ch) {
+            forced.incrementAndGet();
+        }
+
+        @Override
+        long usable(Path folder) {
+            return usable;
+        }
+
+        @Override
+        long nanos() {
+            nanos += 10_000_000_000L;
+            return nanos;
+        }
+    }
+
+    private FileUsageLog open(FileUsageLog.Limits limits) {
+        return FileUsageLog.open(data, Clock.systemUTC(), INFO, limits, disk);
+    }
+
+    private static void add(FileUsageLog log, String name) {
+        log.add(ZonedDateTime.now(), Event.of(name));
+    }
+
+    private List<Path> files() throws IOException {
+        try (Stream<Path> all = Files.list(data.resolve("usage"))) {
+            return all.filter(p -> p.toString().endsWith(".jsonl")).toList();
+        }
+    }
+
+    private UsageFile read() throws IOException {
+        return UsageFile.read(files().stream().findFirst().orElseThrow(IOException::new));
+    }
+
+    private boolean wrote(Predicate<UsageFile> what) {
+        try {
+            return what.test(read());
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    private static void until(BooleanSupplier done) throws InterruptedException {
+        for (int i = 0; i < 2_000 && !done.getAsBoolean(); i++) {
+            Thread.sleep(5);
+        }
+        assertTrue(done.getAsBoolean());
+    }
+
+    private static List<Long> oneTo(long n) {
+        return LongStream.rangeClosed(1, n).boxed().toList();
+    }
+
+    @Test
+    void T_USE_5_numberedInOrder() throws IOException {
+        FileUsageLog log = open(QUICK);
+        List.of("a", "b", "c").forEach(n -> add(log, n));
+        log.close();
+        log.close();
+        add(log, "late");
+        UsageFile f = read();
+        assertEquals(List.of(oneTo(3), List.of("a", "b", "c")), List.of(f.seqs(), f.events().stream().map(e -> e.get("e")).toList()));
+        assertEquals(List.of(3L, 0L, 0L), List.of(f.end().get("last"), f.end().get("lost"), f.end().get("write_failures")));
+        assertEquals(1, disk.forced.get());
+    }
+
+    /** 여러 스레드가 함께 불러도 순번이 빠지지 않고 파일의 차례가 순번의 차례다. */
+    @Test
+    void manyThreads() throws Exception {
+        FileUsageLog log = open(QUICK);
+        List<Thread> all = IntStream.range(0, 4).mapToObj(i -> new Thread(() -> IntStream.range(0, 1_000).forEach(n -> add(log, "x")))).toList();
+        all.forEach(Thread::start);
+        for (Thread t : all) {
+            t.join();
+        }
+        log.close();
+        assertEquals(oneTo(4_000), read().seqs());
+    }
+
+    /** 쓰다 끊기면 들고 있다가 이어 쓴다. */
+    @Test
+    void failedWritesAreKept() throws Exception {
+        disk.fails.set(3);
+        FileUsageLog log = open(QUICK);
+        add(log, "a");
+        add(log, "b");
+        until(() -> disk.fails.get() == 0);
+        log.close();
+        UsageFile f = read();
+        assertEquals(List.of(oneTo(2), 3L), List.of(f.seqs(), f.end().get("write_failures")));
+    }
+
+    @Test
+    void T_USE_6_writesOnceTheFolderCanBeWritten() throws Exception {
+        Files.createFile(data.resolve("usage"));
+        FileUsageLog log = open(QUICK);
+        add(log, "a");
+        Thread.sleep(100);
+        assertTrue(Files.isRegularFile(data.resolve("usage")));
+        Files.delete(data.resolve("usage"));
+        until(() -> Files.isDirectory(data.resolve("usage")));
+        add(log, "b");
+        log.close();
+        assertEquals(oneTo(2), read().seqs());
+    }
+
+    /** 끝까지 쓸 수 없으면 기록이 없고, 부른 쪽은 아무것도 겪지 않는다. */
+    @Test
+    void neverWritable() throws IOException {
+        Files.writeString(data.resolve("usage"), "남의 글");
+        FileUsageLog log = open(QUICK);
+        add(log, "a");
+        log.close();
+        assertEquals("남의 글", Files.readString(data.resolve("usage")));
+    }
+
+    /** 들고 있을 수를 넘으면 새로 온 것을 버리고 센다. 그 순번은 빈다. */
+    @Test
+    void heldUpToALimit() throws Exception {
+        disk.usable = 0;
+        FileUsageLog log = open(new FileUsageLog.Limits(20, 10, 10_000, 3));
+        for (int i = 0; i < 5; i++) {
+            add(log, "x");
+        }
+        disk.usable = RunFile.ROOM;
+        until(() -> disk.forced.get() > 0);
+        add(log, "x");
+        log.close();
+        UsageFile f = read();
+        assertEquals(List.of(1L, 2L, 3L, 6L), f.seqs());
+        assertEquals(List.of(6L, 2L, 0L), List.of(f.end().get("last"), f.end().get("lost"), f.end().get("write_failures")));
+    }
+
+    /** 창을 숨긴 뒤와 쉬는 동안에만 디스크까지 보낸다. 쉬는 동안은 한 번이다. */
+    @Test
+    void forcedWhenHiddenOrIdle() throws Exception {
+        FileUsageLog busy = open(QUICK);
+        add(busy, "x");
+        until(() -> wrote(f -> !f.events().isEmpty()));
+        assertEquals(0, disk.forced.get());
+        add(busy, "window_hidden");
+        until(() -> disk.forced.get() == 1);
+        busy.close();
+        assertEquals(2, disk.forced.get());
+        try (FileUsageLog idle = open(new FileUsageLog.Limits(20, 50, 10_000, 10))) {
+            add(idle, "x");
+            until(() -> disk.forced.get() == 3);
+            Thread.sleep(200);
+            assertEquals(3, disk.forced.get());
+        }
+    }
+
+    /** 디스크가 멈춰도 부른 스레드는 기다리지 않고, 닫기는 정한 만큼만 기다린다. */
+    @Test
+    void stuckDiskDoesNotHoldTheCaller() throws Exception {
+        disk.stick = true;
+        FileUsageLog log = open(new FileUsageLog.Limits(20, 60_000, 100, 10));
+        assertTimeout(Duration.ofSeconds(2), () -> IntStream.range(0, 1_000).forEach(i -> add(log, "x")));
+        assertTimeout(Duration.ofSeconds(2), log::close);
+        add(log, "late"); // 닫은 뒤에는 쓰지도 세지도 않는다.
+        disk.stuck.countDown();
+        until(() -> wrote(f -> f.end() != null));
+        log.close();
+        assertEquals(List.of(oneTo(10), 990L), List.of(read().seqs(), read().end().get("lost")));
+    }
+
+    @Test
+    void T_USE_7_twoRunsTogether() throws IOException {
+        FileUsageLog one = open(QUICK);
+        FileUsageLog two = FileUsageLog.open(data, Clock.systemUTC(), INFO, QUICK, new FakeDisk());
+        add(one, "a");
+        add(two, "b");
+        one.close();
+        two.close();
+        Set<Object> installs = new HashSet<>();
+        Set<Object> runs = new HashSet<>();
+        for (Path p : files()) {
+            UsageFile f = UsageFile.read(p);
+            installs.add(f.heads().get(0).get("install_id"));
+            runs.add(f.heads().get(0).get("run_id"));
+            assertEquals(oneTo(1), f.seqs());
+        }
+        assertEquals(List.of(2, 1, 2), List.of(files().size(), installs.size(), runs.size()));
+    }
+}
