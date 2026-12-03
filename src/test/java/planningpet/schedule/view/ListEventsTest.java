@@ -69,6 +69,21 @@ class ListEventsTest {
         assertEquals(Map.of("row_count", 3L, "other_app_count", 1L), log.only("done_row_settled"));
     }
 
+    /** 접고 편 것과 그때 묶음의 줄 수. 접으면 보이는 줄의 수가 준다. */
+    @Test
+    void folded() {
+        TaskRows rows = rows();
+        data.getBook().find("가").finish(DAY, 10, 10, null);
+        data.getBook().find("나").finish(DAY, 10, 10, null);
+        rows.resort.run();
+        assertEquals(3, rows.visible());
+        rows.doneHead.doClick(0);
+        assertEquals(1, rows.visible());
+        rows.doneHead.doClick(0);
+        assertEquals(List.of(Map.of("folded", true, "done_count", 2L), Map.of("folded", false, "done_count", 2L)), log.all("done_group_folded"));
+        assertEquals(3, rows.visible());
+    }
+
     private TaskRows rows() {
         RewardController reward = new RewardController(data, new AppController(data, new MemoryStore(), e -> { }));
         TaskRows rows = new TaskRows(data, reward, t -> { }, t -> { }, (t, day, at) -> { });
