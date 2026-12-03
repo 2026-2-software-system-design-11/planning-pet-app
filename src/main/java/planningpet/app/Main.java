@@ -35,6 +35,7 @@ import planningpet.app.model.DataStore;
 import planningpet.app.model.Examples;
 import planningpet.app.model.LoadResult;
 import planningpet.app.model.LoadResult.Reason;
+import planningpet.app.model.RunEvents;
 import planningpet.app.model.Tour;
 import planningpet.app.model.TourState;
 import planningpet.app.store.ErrorLog;
@@ -438,7 +439,7 @@ public final class Main {
             Shell shell) {
         Tray tray = new Tray(app, clock, shell::front);
         app.setQuit(() -> shell.exit(0));
-        shell.quitKey(app::quit);
+        shell.quitKey(() -> app.quit(RunEvents.Via.QUIT_KEY));
         boolean trayOn = shell.tray(tray);
         shell.onMinimizedClose(() -> AppWindow.close(app, trayOn, shell::hide, tray::notice));
         shell.signal(() -> { }); // 고르기 창일 때의 신호는 15번을 부르지 않는다(E-ONE-5).
@@ -649,7 +650,7 @@ public final class Main {
             }
         });
         app.setQuit(() -> shell.exit(0)); // 끝내기는 오류가 아니다(docs/porting/tray.md).
-        shell.quitKey(app::quit);
+        shell.quitKey(() -> app.quit(RunEvents.Via.QUIT_KEY));
         boolean trayOn = shell.tray(tray);
         shell.main(window.root(), notes, () -> {
             schedule.windowClosed();

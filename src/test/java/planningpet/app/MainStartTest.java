@@ -36,6 +36,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -67,6 +68,7 @@ import planningpet.app.model.DataStore;
 import planningpet.app.model.Examples;
 import planningpet.app.model.LoadResult;
 import planningpet.app.model.LoadResult.Reason;
+import planningpet.app.model.RunEvents;
 import planningpet.app.store.ErrorLog;
 import planningpet.app.store.SqliteDataStore;
 import planningpet.app.view.Tray;
@@ -449,6 +451,21 @@ class MainStartTest {
         Main.start(store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, false);
         tray.menu().get("끝내기").run();
         assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "앞으로", "저장", "타이머", "끝내기 0"), calls);
+    }
+
+    /** 끝내는 길마다 app_quit 하나다. */
+    @Test
+    void everyWayOutIsRecorded() {
+        for (RunEvents.Via via : RunEvents.Via.values()) {
+            MemoryUsageLog log = new MemoryUsageLog();
+            Main.start(null, store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, false, new Usage(CLOCK, log));
+            (switch (via) {
+                case TRAY -> tray.menu().get("끝내기");
+                case QUIT_KEY -> quitKey;
+                case CLOSE_NO_TRAY -> closing;
+            }).run();
+            assertEquals(Map.of("via", via.name().toLowerCase(Locale.ROOT)), log.only("app_quit"));
+        }
     }
 
     @Test
