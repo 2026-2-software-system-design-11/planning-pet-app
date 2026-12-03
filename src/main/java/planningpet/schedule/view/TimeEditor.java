@@ -11,9 +11,11 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.BiPredicate;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -45,7 +47,7 @@ import planningpet.schedule.model.Typed;
  * S5f다(docs/porting/schedule.md S5e). 두 칸에 쳐 넣은 글은 TypedField로 읽어 그 칸 묶음 바로 아래에 글을 보인다(D-98,
  * docs/porting/typed.md C1f).
  */
-public final class TimeEditor {
+public final class TimeEditor extends LiveWindow {
     private static final List<String> FIELDS = List.of("시작 시각", "걸리는 시간");
     /**
      * 빨간 글이 뜬 뒤로는 두 칸이 바뀔 때마다 다시 검사해 맞으면 지운다(O4, D-43의 입력 창과 같은 꼴). 거짓이면 프로토타입처럼 다음
@@ -97,6 +99,12 @@ public final class TimeEditor {
     /** of로 연 창의 저장이 묻는 겹침(D-87)과 반복 사본의 범위(D-42). 물음 창은 askClear처럼 창 위에 뜬다. 검사는 답을 바꿔 넣는다. */
     Predicate<Overlap> askOverlap = o -> TaskDialog.askOverlap(panel, o);
     Function<Task, EditScope> askScope = t -> TaskDialog.chooseScope(panel, t);
+    /** 다른 앱이 저장한 최신 값. 지웠으면 null이다. of가 넣는다. */
+    private Supplier<Task> latest = () -> null;
+    /** 막혀서 합친 값을 보인 창은 칸을 따라가지 않는다(D-146). */
+    private boolean held;
+    /** 다른 앱이 바꾼 시작이나 걸리는 시간이 이 창에 보이는가. 이 창이 바꾸지 않았으면 겹침을 묻지 않는다(S355, S382). */
+    private boolean followed;
     /** 창을 닫는다. 띄우는 쪽(S5f)이 넣는다. */
     Runnable close = () -> { };
 
@@ -214,7 +222,7 @@ public final class TimeEditor {
         if (problem != null) {
             checked = true;
             error.setText(problem);
-        } else if (onSave.test(task, draft())) {
+        } else if (work(() -> onSave.test(task, draft()))) {
             close.run();
         }
     }
@@ -225,6 +233,45 @@ public final class TimeEditor {
             String problem = check();
             error.setText(problem == null ? " " : problem);
         }
+    }
+
+    private void fill(int at) {
+        ((SpinnerListModel) start.getModel()).setList(Times.values(at));
+        start.setValue(Times.value(at));
+    }
+
+    /**
+     * 시작 시각과 걸리는 시간 칸만 따라간다. 날짜는 따라가지 않고 저장할 때 합친다(S356, S357). 빠진 시각은 보이지 않고, 기간을 켜거나 끈
+     * 일은 두 칸 모두 그대로다(D-146).
+     */
+    @Override
+    void follow() {
+        Task live = latest.get();
+        if (live == null || held) {
+            return;
+        }
+        TaskDraft was = opened;
+        TaskDraft now = stored(live);
+        TaskDraft mine = draft();
+        boolean toggled = (now.dueDate() == null) != (was.dueDate() == null);
+        boolean startKept = toggled || TaskForm.typing(start) || now.startTime() == null || !mine.date().equals(was.date());
+        TaskDraft to = mine.follow(noDue(was), noDue(now), startKept, toggled || TaskForm.typing(minutes));
+        opened = draft(was.date(), was.dueDate(), to.startMinute(), to.durationMinutes()).seen(to.seen());
+        if (opened.equals(was)) {
+            return;
+        }
+        followed |= opened.moves(was) || was.durationMinutes() > opened.durationMinutes();
+        if (!Objects.equals(opened.startMinute(), was.startMinute())) {
+            fill(opened.startMinute());
+        }
+        if (opened.durationMinutes() != was.durationMinutes()) {
+            minutes.setValue(opened.durationMinutes());
+        }
+        relayout.run();
+    }
+
+    private TaskDraft noDue(TaskDraft d) {
+        return draft(d.date(), null, d.startMinute(), d.durationMinutes()).seen(d.seen());
     }
 
     /** 다른 앱이 바꾼 날짜와 그 실제 시각을 보인다(S304, S357). "밤 4시"로 옮긴 날은 옮기기 전 날에서 다시 센다. */
@@ -239,9 +286,9 @@ public final class TimeEditor {
     /** 다른 앱이 바꾼 값과 합쳐 저장할 수 없는 값과 빨간 글을 보인다(D-146). 다음 저장은 지금의 최신 값과 견준다. */
     private void show(TaskDraft merged, Task latest) {
         LocalDate shown = draft().date();
+        held = true;
         opened = stored(latest);
-        ((SpinnerListModel) start.getModel()).setList(Times.values(merged.startMinute()));
-        start.setValue(Times.value(merged.startMinute()));
+        fill(merged.startMinute());
         if ((int) minutes.getValue() != merged.durationMinutes()) {
             minutes.setValue(merged.durationMinutes());
         }
@@ -255,8 +302,11 @@ public final class TimeEditor {
 
     /** 시각 빼기 단추. 반복 사본이 아니면 묻지 않고 ONLY_THIS다. 범위 물음에서 취소하면 아무것도 하지 않고 창이 남는다(D-72). */
     private void clear() {
-        EditScope scope = task.getSeriesId() == null ? EditScope.ONLY_THIS : askClear.apply(task);
-        if (scope != null && onClear.test(task, scope)) {
+        boolean cleared = work(() -> {
+            EditScope scope = task.getSeriesId() == null ? EditScope.ONLY_THIS : askClear.apply(task);
+            return scope != null && onClear.test(task, scope);
+        });
+        if (cleared) {
             close.run();
         }
     }
@@ -271,7 +321,7 @@ public final class TimeEditor {
             LocalDate[] canceled = new LocalDate[1]; // 취소한 물음의 날
             boolean saved = tasks.update(t, e[0].opened, d, o -> {
                 LocalDate in = tasks.savedDay(t, e[0].opened, d);
-                boolean insert = e[0].askOverlap.test(o);
+                boolean insert = e[0].followed && !d.moves(e[0].opened) || e[0].askOverlap.test(o);
                 canceled[0] = insert ? null : in;
                 return insert;
             }, () -> e[0].askScope.apply(t));
@@ -285,6 +335,7 @@ public final class TimeEditor {
             }
             return saved;
         }, tasks::clearTime);
+        e[0].latest = () -> tasks.latest(task);
         return e[0];
     }
 
