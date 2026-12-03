@@ -789,7 +789,7 @@
 | `ShopController.toggle` | 놓았으면 true, 치웠으면 false |
 | `SettingsController`의 설정 넷 | 바꾸기 전 값 |
 | `PetController.choose`, `adopt` | 만들거나 데려온 종류 |
-| `PetController.select`, `step` | 앞의 고른 펫 |
+| `PetController.select`, `step` | 앞의 고른 펫(`activePet`의 종류). 파일의 `activeKind`가 비었으면 첫 펫이다 |
 | `PetController.rename`, `pose`, `applyWear` | 앞의 이름, 자세, 장신구 |
 | `TaskController.clearTime`, `delete` | `TaskDiff`(더한 일, 지운 일, 고친 일의 앞과 뒤. 모두 그때의 사본) |
 | `TaskController.clearSamples` | `Cleared`(지운 예시의 수, 고쳐서 남은 예시의 수) |
@@ -1137,13 +1137,13 @@
 | T-STAT-10 (`D-91 한 주 시작이 일요일이면`) | 한 주 시작 일요일, 일정 없음 | 오늘이 든 주, 2026년 11월 `trend` | 주간 11-15~11-21. 월간 다섯 칸(11-01~11-07, 11-08~11-14, 11-15~11-21, 11-22~11-28, 11-29~11-30) |
 | T-STAT-9 (`D-65 기간 할 일은 마감 날에 센다`) | 오늘 11-17. 할 일 P 11-09, 마감 11-16(끝내지 않음). Q 11-16, 마감 11-22(끝내지 않음). R 11-10, 마감 11-20을 11-16에 끝냄(`doneDay` 11-16) | 이번 주와 지난주 `rate` | 이번 주 1 / 2, 50%(P와 R은 11-16, Q는 앞날). 지난주(11-09~11-15) 0 / 0 |
 
-## 30. `Change<PetKind> PetController.adopt(PetKind kind, String name)`, `select(PetKind kind)`, `step(int delta)`, `rename(PetKind kind, String name)`, `pose(PetKind kind, Pose pose)`
+## 30. `Change<PetKind> PetController.adopt(PetKind kind, String name)`, `select(PetKind kind, PetEvents.Via via)`, `step(int delta)`, `rename(PetKind kind, String name)`, `pose(PetKind kind, Pose pose)`
 
 펫을 데려오고, 고른 펫을 바꾸고, 이름과 자세를 바꾼다(D-48, D-50, D-56, D-57).
 
 - **쓰는 곳**: UC-17(첫 실행의 반려동물 고르기 창은 같은 클래스의 `choose(kind, name, examples)`가 22번 한 번 안에서 펫을 만들고, `examples`면 31번 `Examples.fill`을 부른다. 그때 `tourDay`를 오늘로 한다(D-153). 이름은 D-27 규칙이고 펫 말은 하지 않는다. 첫 말은 15번 `FIRST_RUN`이다), UC-20(`adopt`), UC-21(`select`는 나의 방의 펫 칩과 펫 탭, 캐릭터 창의 펫 탭, `step`은 캐릭터 창 큰 펫 양옆 화살표, D-80), UC-22(`pose`), UC-23(`rename`)
 - **출력**: 22번 "변경의 결과". 그 종류가 이미 있으면 그대로다. 저장하는 사이 다른 실행이 그 종류를 데려왔으면 바꾸지 않아 그대로이고 창을 닫는다(22번)
-- **하는 일**: 모두 22번으로 감싼다.
+- **하는 일**: 모두 22번으로 감싼다. 바뀐 것이 저장되면 37번으로 남긴다([events-e](../data/events-e.md)). `via`는 펫을 고른 길이고 기록에만 쓴다.
   - 펫 말: `adopt`는 16번 `ADOPTED`, `select`(와 `step`)는 `SELECTED`, `rename`은 `RENAMED`를 말한다(D-62). 이름을 바꾼 펫이 최신 값에서 고른 펫이 아니면 홈에 없으므로 말하지 않고 앞의 말이 남는다.
   - `adopt`는 그 종류의 펫이 없을 때 경험치 0, 앉기 자세, 기본 목걸이인 펫을 만들어 `pets`에 넣고 `activeKind`로 한다. 이름은 D-27 규칙(앞뒤 공백을 지우고 10자까지, 비우면 나비, 바둑이)이다.
   - `select`는 그 종류의 펫이 있고 지금 고른 펫이 아니면 `activeKind`를 바꾼다. `step`은 `pets` 순서에서 앞(-1)이나 다음(+1) 펫을 고르고 끝에서 처음으로 돈다.

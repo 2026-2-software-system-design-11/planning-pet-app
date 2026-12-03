@@ -13,11 +13,13 @@ import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
+import planningpet.common.view.Pill;
 import planningpet.common.view.ThemeOn;
 import planningpet.home.view.PetCard;
 import planningpet.pet.controller.PetController;
 import planningpet.pet.model.Bubble;
 import planningpet.pet.model.PetKind;
+import planningpet.pet.model.PetState;
 import planningpet.pet.model.Slot;
 import planningpet.usage.MemoryUsageLog;
 
@@ -124,6 +126,22 @@ class CharacterEventsTest {
         s.rename.doClick(0);
         assertEquals(List.of(answer("leave_wear", "cancel"), answer("leave_wear", "closed"), answer("leave_wear", "discard"),
                 answer("leave_wear", "yes"), answer("rename", "cancel"), answer("rename", "yes")), log.without("seconds", "prompt_answered"));
+    }
+
+    /** 나의 방의 칩과 탭, 캐릭터 창의 탭과 화살표는 길이 다르다. 고른 펫을 다시 눌러도 없다. */
+    @Test
+    void selectedVia() {
+        data.addPet(new PetState(PetKind.DOG, "바둑이"));
+        PetScreen room = new PetScreen(data, app, pets);
+        ((Pill) room.chips.getComponent(1)).doClick(0);
+        ((Pill) room.chips.getComponent(1)).doClick(0);
+        ((Pill) room.petTabs.getComponent(0)).doClick(0);
+        CharacterScreen s = new CharacterDialog(data, pets).screen;
+        s.opened(false);
+        ((Pill) s.petTabs.getComponent(1)).doClick(0);
+        s.nextPet.doClick(0);
+        assertEquals(List.of(Map.of("pet_kind", "dog", "via", "chip"), Map.of("pet_kind", "cat", "via", "panel_tab"),
+                Map.of("pet_kind", "dog", "via", "char_tab"), Map.of("pet_kind", "cat", "via", "arrow")), log.all("pet_selected"));
     }
 
     private static Map<String, Object> answer(String prompt, String answer) {
