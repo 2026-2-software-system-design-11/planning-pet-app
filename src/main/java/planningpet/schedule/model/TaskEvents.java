@@ -1,5 +1,6 @@
 package planningpet.schedule.model;
 
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
@@ -8,18 +9,23 @@ import planningpet.app.model.AppData;
 import planningpet.usage.model.Event;
 import planningpet.usage.model.Ref;
 
-/** 일정을 넣고 고친 것의 사용 기록(docs/data/events-c.md, events-d.md). 저장한 뒤에 부르고 data는 저장한 값이다. */
+/** 일정을 넣고 고치고 지운 것의 사용 기록(docs/data/events-c.md, events-d.md). 저장한 뒤에 부르고 data는 저장한 값이다. */
 public final class TaskEvents {
     private TaskEvents() {
     }
 
     /** 바꾼 길. CLEAR_TIME은 시각 빼기, UNDO는 끌어 놓기의 되돌리기, COVERED는 덮은 칸의 되돌리기다. */
-    public enum Via { QUICK_ADD, DIALOG, TIME_EDITOR, CLEAR_TIME, DRAG, UNDO, COVERED, AUTO_PLACE }
+    public enum Via { QUICK_ADD, DIALOG, TIME_EDITOR, CLEAR_TIME, DRAG, UNDO, COVERED, AUTO_PLACE, ROW_TRASH, MENU }
 
     /** 바꾼 길과 그 창이나 자동 배치 묶음의 값, 연 길과 자리. 모르는 것은 null이다. */
     public record Way(Via via, Ref ref, DialogEvents.By by) {
         public Way(Via via) {
             this(via, null, null);
+        }
+
+        /** 줄의 휴지통이나 메뉴에서 지운 것. */
+        public static Way delete(DialogEvents.By by) {
+            return new Way(by.from() == DialogEvents.From.MENU ? Via.MENU : Via.ROW_TRASH, null, by);
         }
 
         private Event on(Event e) {
@@ -71,6 +77,17 @@ public final class TaskEvents {
             e = e.with("start_shift_minutes", after.startMinute() - before.startMinute());
         }
         return before.period() && after.period() ? e.with("due_shift_days", ChronoUnit.DAYS.between(before.getDueDate(), after.getDueDate())) : e;
+    }
+
+    /** removed는 지운 사본이고 비지 않았다. id의 일이 없으면 첫 일이다. */
+    public static Event deleted(AppData data, Way way, DeleteScope scope, List<Task> removed, String id) {
+        Task t = removed.stream().filter(x -> x.getId().equals(id)).findFirst().orElse(removed.get(0));
+        LocalDate today = data.today();
+        Event e = way.on(ref(data, "task_deleted", t)).with("place", way.by == null ? null : way.by.place())
+                .with("scope", t.getSeriesId() == null ? null : scope).with("deleted_count", removed.size()).with("was_done", t.isDone())
+                .with("had_reward", t.getRewardPoints() > 0).with("kind", t.getKind()).with("minutes", t.getDurationMinutes())
+                .with("is_period", t.period());
+        return t.timed() || !t.period() ? e.with("date_offset_days", ChronoUnit.DAYS.between(today, t.getDate())) : e;
     }
 
     private static Event ref(AppData data, String name, Task t) {

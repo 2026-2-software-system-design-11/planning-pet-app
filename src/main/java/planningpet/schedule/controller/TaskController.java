@@ -270,10 +270,19 @@ public final class TaskController {
 
     /** UC-06, 06 5번. 확인과 범위는 부르는 쪽이 먼저 묻는다(seq-uc06). 저장에 실패하면 change가 되돌리고 알린다. 펫은 말하지 않는다. */
     public Change<TaskDiff> delete(Task task, DeleteScope scope) {
+        return delete(task, scope, new TaskEvents.Way(TaskEvents.Via.DIALOG));
+    }
+
+    /** way는 지운 길이고 기록만 한다. */
+    public Change<TaskDiff> delete(Task task, DeleteScope scope, TaskEvents.Way way) {
         TaskBook book = data.getBook();
         return app.make(DELETE, () -> {
             Task live = book.find(task.getId()); // 다른 실행이 되살린 일은 새 객체다(D-130).
             return TaskDiff.of(book, () -> book.delete(live != null ? live : task, scope)).orNull();
+        }, diff -> {
+            if (!diff.removed().isEmpty()) {
+                data.usage().record(() -> TaskEvents.deleted(data, way, scope, diff.removed(), task.getId()));
+            }
         });
     }
 
