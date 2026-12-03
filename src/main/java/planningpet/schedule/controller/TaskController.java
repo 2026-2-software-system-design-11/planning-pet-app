@@ -206,19 +206,21 @@ public final class TaskController {
             return at[0].why();
         }
         EditScope scope = at[0].task().getSeriesId() == null ? EditScope.ONLY_THIS : chooseScope.get();
-        Task[] placed = new Task[1];
+        String[] said = new String[1];
         if (scope == null || !change(PLACE, overlap, ask, () -> (at[0] = drop(held, day, minute)).overlap(), () -> {
             if (at[0].can()) {
                 book.keep(at[0].task(), scope);
-                placed[0] = book.placeAt(at[0].task(), day, at[0].start(), scope);
+                Task placed = book.placeAt(at[0].task(), day, at[0].start(), scope);
+                // 변경 뒤의 데이터는 앞의 값일 수 있다(D-153).
+                said[0] = placed == null ? null : md(placed.getDate()) + " " + book.timeText(placed) + "에 놓았어요";
             }
         })) {
             return null;
         }
         int start = at[0].start();
-        return placed[0] == null ? at[0].why() : Math.max(0, minute) / 30 * 30 > start
+        return said[0] == null ? at[0].why() : Math.max(0, minute) / 30 * 30 > start
                 ? "다음 날 04:00까지 끝나야 해서 " + Task.hhmm(start) + (start >= Task.DAY ? "(다음 날)" : "") + "에 놓았어요"
-                : md(placed[0].getDate()) + " " + book.timeText(placed[0]) + "에 놓았어요";
+                : said[0];
     }
 
     /** 최신 값의 일(지워졌으면 잡아 둔 일), 놓을 수 있는가와 없는 까닭 글(없으면 null), 놓을 시작, 겹침. */
