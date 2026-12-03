@@ -18,7 +18,9 @@ import java.time.ZonedDateTime;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -130,6 +132,16 @@ class FileUsageLogTest {
         return f.events().stream().map(e -> e.get("e")).filter(e -> !e.equals("collection_reported")).toList();
     }
 
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> reports(UsageFile f) {
+        return f.events().stream().filter(e -> e.get("e").equals("collection_reported")).map(e -> new TreeMap<>((Map<String, Object>) e.get("p")))
+                .map(p -> (Map<String, Object>) p).toList();
+    }
+
+    private static Map<String, Object> report(String cause, long from, long to, long dropped, Object retry, long kb) {
+        return new TreeMap<>(Map.of("cause", cause, "seq_from", from, "seq_to", to, "pending", 0L, "dropped", dropped, "retry", retry, "file_kb", kb));
+    }
+
     private static void until(BooleanSupplier done) throws InterruptedException {
         for (int i = 0; i < 2_000 && !done.getAsBoolean(); i++) {
             Thread.sleep(5);
@@ -150,7 +162,9 @@ class FileUsageLogTest {
         add(log, "late");
         UsageFile f = read();
         assertEquals(List.of(oneTo(3), List.of("a", "b", "c")), List.of(added(f), names(f)));
-        assertEquals(List.of(0L, 0L), List.of(f.end().get("lost"), f.end().get("write_failures")));
+        assertEquals(List.of(4L, 0L, 0L), List.of(f.end().get("last"), f.end().get("lost"), f.end().get("write_failures")));
+        assertEquals(List.of(report("close", 1, 3, 0, 0L, 0)), reports(f));
+        assertEquals(oneTo(4), f.seqs());
         assertEquals(1, disk.forced.get());
     }
 
@@ -219,8 +233,11 @@ class FileUsageLogTest {
         add(log, "x");
         log.close();
         UsageFile f = read();
-        assertEquals(List.of(1L, 2L, 3L), added(f).subList(0, 3));
-        assertEquals(List.of(4, 2L, 0L), List.of(added(f).size(), f.end().get("lost"), f.end().get("write_failures")));
+        assertEquals(List.of(1L, 2L, 3L, 6L, 7L, 8L), f.seqs());
+        assertEquals(List.of(8L, 2L, 0L), List.of(f.end().get("last"), f.end().get("lost"), f.end().get("write_failures")));
+        Object retry = reports(f).get(0).get("retry");
+        assertTrue((long) retry >= 2, "다시 해 본 수 " + retry);
+        assertEquals(List.of(report("recovered", 1, 5, 2, retry, 0), report("close", 6, 7, 0, 0L, 0)), reports(f));
     }
 
     /** 쓰다가, 디스크까지 보내다가 난 Error는 쓰는 스레드를 멈추지 않는다. */
@@ -250,13 +267,14 @@ class FileUsageLogTest {
             FileUsageLog log = open(QUICK);
             add(log, "x");
             until(() -> wrote(f -> f.events().size() == 1));
-            disk.errors.set(1);
+            disk.errors.set(2); // 알림과 끝 줄
             log.close();
         } finally {
             Thread.setDefaultUncaughtExceptionHandler(was);
         }
         assertEquals(List.of(), out);
         assertNull(read().end());
+        assertEquals(oneTo(1), read().seqs());
     }
 
     /** 창을 숨긴 뒤와 쉬는 동안에만 디스크까지 보낸다. 쉬는 동안은 한 번이다. */
