@@ -1,0 +1,187 @@
+package planningpet.common.view;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.awt.event.MouseEvent;
+import java.util.ArrayList;
+import java.util.List;
+import javax.swing.JButton;
+import javax.swing.JRootPane;
+import javax.swing.SwingUtilities;
+import org.junit.jupiter.api.Test;
+
+/** 짧은 글(06 36번). 창 없이 창 내용 1000x680에 두고 시계를 손으로 옮긴다. */
+class ShortNotesTest {
+    private static final String DELETED = "다른 창에서 지운 할 일이에요";
+    private static final String TIME = "다른 창에서 15:00으로 바꾼 것을 16:00으로 바꿨어요";
+    private static final String PLACED = "다른 창에서 지워서 놓을 할 일이 없어요";
+    private final List<String> heard = new ArrayList<>();
+    private long now = 7_000_000_000L;
+    private final ShortNotes notes = new ShortNotes(() -> now);
+    private final JRootPane root = new JRootPane();
+
+    ShortNotesTest() {
+        notes.on(root);
+        Snap.layOut(root, 1000, 680);
+    }
+
+    /** 지금부터 seconds초 뒤. */
+    private void after(double seconds) {
+        now += Math.round(seconds * 1e9);
+        notes.tick();
+    }
+
+    /** 보이는 글, 아래부터. 놓인 자리가 가운데이고 바로 위인지도 본다. */
+    private List<String> texts() {
+        int bottom = root.getHeight() - 12;
+        for (ShortNotes.Note n : notes.notes) {
+            int w = n.getPreferredSize().width;
+            int h = n.getPreferredSize().height;
+            assertEquals(List.of((root.getWidth() - w) / 2, bottom - h, w, h), List.of(n.getX(), n.getY(), n.getWidth(), n.getHeight()));
+            bottom -= h;
+        }
+        assertEquals(notes.notes.size() + 1, root.getLayeredPane().getComponentCount(), "창 내용과 글뿐이다");
+        assertEquals(!notes.notes.isEmpty(), notes.timer.isRunning());
+        return notes.notes.stream().map(n -> n.text.getText()).toList();
+    }
+
+    @Test
+    void T_SN_1_place() throws Exception {
+        notes.show(DELETED);
+        assertEquals(List.of(DELETED), texts());
+        assertEquals(668, notes.notes.get(0).getBounds().getMaxY());
+        Snap.layOut(root, 1201, 720);
+        SwingUtilities.invokeAndWait(() -> { });
+        assertEquals(List.of(DELETED), texts());
+        assertEquals(708, notes.notes.get(0).getBounds().getMaxY());
+    }
+
+    @Test
+    void T_SN_2_time() {
+        assertTrue(notes.timer.getDelay() <= 100, "0.1초 안에 없어진다");
+        notes.show(DELETED);
+        after(4.999);
+        assertEquals(List.of(DELETED), texts());
+        after(0.001);
+        assertEquals(List.of(), texts());
+        button(TIME);
+        after(9.999);
+        assertEquals(List.of(TIME), texts());
+        after(0.001);
+        assertEquals(List.of(), texts());
+    }
+
+    /** 누르면 그때 보이는 글의 수를 적는 단추 있는 글. */
+    private void button(String text) {
+        notes.show(text, "되돌리기", () -> heard.add(text + " " + notes.notes.size()));
+    }
+
+    @Test
+    void T_SN_3_stack() {
+        button(TIME);
+        after(3);
+        notes.show(DELETED);
+        after(1);
+        notes.show(PLACED);
+        assertEquals(List.of(TIME, DELETED, PLACED), texts());
+        after(4);
+        assertEquals(List.of(TIME, PLACED), texts());
+        after(1);
+        assertEquals(List.of(TIME), texts());
+        button(PLACED);
+        after(1);
+        assertEquals(List.of(PLACED), texts());
+        after(9);
+        assertEquals(List.of(), texts());
+    }
+
+    @Test
+    void T_SN_4_lowerGoesFirst() {
+        button(TIME);
+        after(8);
+        notes.show(DELETED);
+        after(1.999);
+        assertEquals(List.of(TIME, DELETED), texts());
+        after(0.001);
+        assertEquals(List.of(DELETED), texts());
+        after(2.999);
+        assertEquals(List.of(DELETED), texts());
+        after(0.001);
+        assertEquals(List.of(), texts());
+    }
+
+    @Test
+    void T_SN_5_sameText() {
+        notes.show(DELETED);
+        notes.show(PLACED);
+        after(2);
+        notes.show(DELETED);
+        assertEquals(List.of(DELETED, PLACED), texts());
+        after(3);
+        assertEquals(List.of(DELETED), texts());
+        after(2);
+        assertEquals(List.of(), texts());
+        button(DELETED);
+        button(DELETED);
+        notes.show(DELETED);
+        assertEquals(List.of(DELETED, DELETED, DELETED), texts());
+    }
+
+    @Test
+    void T_SN_6_mouse() {
+        notes.show(DELETED);
+        notes.show(PLACED);
+        button(TIME);
+        after(3);
+        ShortNotes.Note under = notes.notes.get(0);
+        Input.mouse(under, MouseEvent.MOUSE_ENTERED);
+        Input.mouse(notes.notes.get(2).button, MouseEvent.MOUSE_ENTERED);
+        after(12);
+        assertEquals(List.of(DELETED, TIME), texts());
+        Input.mouse(under, MouseEvent.MOUSE_EXITED);
+        Input.mouse(notes.notes.get(1).button, MouseEvent.MOUSE_EXITED);
+        after(4.999);
+        assertEquals(List.of(DELETED, TIME), texts());
+        after(0.001);
+        assertEquals(List.of(TIME), texts());
+        after(5);
+        assertEquals(List.of(), texts());
+    }
+
+    @Test
+    void T_SN_8_hold() {
+        button(TIME);
+        after(3);
+        notes.hold(() -> {
+            after(10);
+            assertEquals("답", notes.hold(() -> "답"));
+            assertTrue(notes.held());
+            after(10);
+        });
+        assertFalse(notes.held());
+        assertThrows(IllegalStateException.class, () -> notes.hold((Runnable) () -> {
+            after(20);
+            throw new IllegalStateException();
+        }));
+        after(6.999);
+        assertEquals(List.of(TIME), texts());
+        after(0.001);
+        assertEquals(List.of(), texts());
+    }
+
+    @Test
+    void T_SN_7_button() {
+        button(TIME);
+        button(PLACED);
+        notes.show(DELETED);
+        assertEquals(List.of("되돌리기", "되돌리기"), notes.notes.stream().filter(n -> n.button.getParent() != null).map(n -> n.button.getText()).toList());
+        JButton first = notes.notes.get(0).button;
+        first.doClick(0);
+        first.doClick(0);
+        assertEquals(List.of(PLACED, DELETED), texts());
+        assertEquals(List.of(TIME + " 2"), heard);
+    }
+}
