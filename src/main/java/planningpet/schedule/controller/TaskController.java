@@ -53,6 +53,8 @@ public final class TaskController {
     private BooleanSupplier fromHome = () -> true;
     /** 일정 입력 창의 저장이 덮은 칸을 받는 곳(D-148). 처음은 아무것도 하지 않는다. */
     private Consumer<Covered> onCovered = c -> { };
+    /** 창이 넣은 시각이 다른 앱이 바꾼 기간 밖이라 넣지 않고 저장했음을 받는 곳(S298). 처음은 아무것도 하지 않는다. */
+    private Runnable onTimeLeft = () -> { };
 
     public TaskController(AppData data, AppController app) {
         this.data = data;
@@ -68,6 +70,7 @@ public final class TaskController {
 
     public void setFromHome(BooleanSupplier fromHome) { this.fromHome = fromHome; }
     public void setOnCovered(Consumer<Covered> onCovered) { this.onCovered = onCovered; }
+    public void setOnTimeLeft(Runnable onTimeLeft) { this.onTimeLeft = onTimeLeft; }
 
     /**
      * UC-03, 06 3번. 검사(2번)를 통과하지 않으면 묻지도 바꾸지도 않는다. 겹치면 ask에 묻고(D-87) 넣기가 아니면 바꾸지 않는다. 넣으면
@@ -141,16 +144,21 @@ public final class TaskController {
         }
         Covered[] covered = new Covered[1];
         boolean[] written = new boolean[1];
+        boolean[] left = new boolean[1];
         boolean saved = change(UPDATE, overlap, ask, () -> sample && app.over() || book.blocked(task, opened, draft) != null ? null : book.overlap(task, opened, draft),
                 () -> {
                     boolean gone = sample && app.over(); // 다른 실행이 처음부터 시작해 없어진 예시는 쓰지 않고 참이다.
                     written[0] = gone || book.blocked(task, opened, draft) == null; // 묻는 사이 합친 값을 저장할 수 없게 되었으면 쓰지 않는다.
                     if (written[0] && !gone) {
+                        left[0] = book.leavesTime(task, opened, draft);
                         covered[0] = book.save(task, opened, draft, scope);
                     }
                 });
         if (saved && covered[0] != null) {
             onCovered.accept(covered[0]);
+        }
+        if (saved && left[0]) {
+            onTimeLeft.run();
         }
         return saved && written[0];
     }

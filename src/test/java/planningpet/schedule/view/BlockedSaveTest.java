@@ -43,6 +43,8 @@ class BlockedSaveTest {
     private final List<String> closed = new ArrayList<>();
     private Run b;
     private boolean failing;
+    /** 새 기간 밖이라 넣지 않은 시각을 알린 수. */
+    private int left;
 
     /** failing이면 저장이 실패하는 to. */
     private DataStore failing(DataStore to) {
@@ -70,6 +72,8 @@ class BlockedSaveTest {
     private void start(Tasks.Spec first) throws Exception {
         new SqliteDataStore(folder, Apps.clock(NOW)).save(Apps.data(NOW, first.task()));
         b = new Run();
+        left = 0;
+        b.tasks.setOnTimeLeft(() -> left++);
     }
 
     private static Tasks.Spec night(String title) {
@@ -391,7 +395,7 @@ class BlockedSaveTest {
         new Run().save(task("과제", d(16)).period(d(16), d(17)).minutes(60));
         w.form.start.setValue("22:00");
         w.save.doClick();
-        assertEquals(List.of("과제 16 null 60 16~17", List.of("닫음")), List.of(saved(), closed));
+        assertEquals(List.of("과제 16 null 60 16~17", List.of("닫음"), 1), List.of(saved(), closed, left));
     }
 
     /** 비운 시각은 다른 앱이 놓은 시각도 뺀다(S562). 빈 칸의 날은 시작일을 막지 않는다. */
@@ -828,5 +832,40 @@ class BlockedSaveTest {
         failing = false;
         w.delete.doClick();
         assertEquals(List.of(List.of(), List.of("닫음")), List.of(new SqliteDataStore(folder, Apps.clock(NOW)).load().data().getBook().getTasks(), closed));
+    }
+
+    /** other 뒤에 B가 시각 없는 11-18의 일에 시각 고치기 창으로 16:00을 저장한다. 저장된 값과 알린 수. */
+    private String timed(Runnable other) throws Exception {
+        start(task("과제", d(18)));
+        TimeEditor w = TimeEditor.of(b.task, d(18), LocalDateTime.parse(NOW), b.tasks);
+        other.run();
+        w.start.setValue("16:00");
+        w.save.doClick();
+        return saved() + " 알림 " + left;
+    }
+
+    /** 이 창이 넣은 시각이 다른 앱의 새 기간 밖이면 저장한 뒤 알린다(S298, S561, S572). */
+    @Test
+    void T_TWO_120_timeLeft() throws Exception {
+        assertEquals("과제 20 null 30 20~22 알림 1", timed(() -> new Run().save(task("과제", d(20)).period(d(20), d(22)))));
+        assertEquals("과제 21 10:00 30 20~22 알림 1", timed(() -> new Run().save(task("과제", d(21)).period(d(20), d(22)).at("10:00"))));
+        assertEquals("과제 18 16:00 30 16~22 알림 0", timed(() -> new Run().save(task("과제", d(16)).period(d(16), d(22)))));
+        assertEquals("과제 20 null 30 20~22 알림 0", timed(() -> {
+            Run a = new Run();
+            a.save(task("과제", d(20)).period(d(20), d(22)));
+            new RewardController(a.data, a.app).complete(a.task);
+        }));
+        start(task("과제", d(18)).at("14:00"));
+        TaskDialog w = dialog();
+        new Run().save(task("과제", d(20)).period(d(20), d(22)));
+        w.form.title.setText("보고서");
+        w.save.doClick();
+        assertEquals("보고서 20 null 30 20~22 알림 0", saved() + " 알림 " + left);
+        start(task("과제", d(18)));
+        TimeEditor e = TimeEditor.of(b.task, d(18), LocalDateTime.parse(NOW), b.tasks);
+        new Run().save(task("과제", d(20)).period(d(20), d(22)));
+        failing = true;
+        e.save.doClick();
+        assertEquals("과제 20 null 30 20~22 알림 0", saved() + " 알림 " + left);
     }
 }
