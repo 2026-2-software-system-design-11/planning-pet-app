@@ -20,7 +20,7 @@ package planningpet.schedule.controller {
     + placeAt(task : Task, day : LocalDate, minute : int, ask : Predicate<Overlap>, chooseScope : Supplier<EditScope>) : String
     + undoPlace() : String
     + canUndoCovered(c : Covered) : boolean
-    + undoCovered(c : Covered) : String
+    + undoCovered(c : Covered, ask : Predicate<Overlap>) : String
     + delete(task : Task, scope : DeleteScope) : void
     + latest(task : Task) : Task
     + applyPlacement(p : Placement) : Applied
