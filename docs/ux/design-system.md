@@ -68,7 +68,7 @@
 
 ## 3. 글꼴
 
-앱에 넣은 Pretendard(`prototype/assets/fonts/`, 본 구현은 `src/main/resources/planningpet/fonts/`(D-112), SIL Open Font License 1.1, 라이선스는 `Pretendard-LICENSE.txt`)를 쓴다. 운영체제마다 글꼴이 달라 화면이 달라 보이던 것을 없애고, 예시의 굵은 제목과 숫자를 내려고 넣었다. 파일을 못 읽으면 맑은 고딕, 그다음 Apple SD Gothic Neo로 간다.
+앱에 넣은 Pretendard(`src/main/resources/planningpet/fonts/`(D-112), SIL Open Font License 1.1, 라이선스는 `Pretendard-LICENSE.txt`)를 쓴다. 운영체제마다 글꼴이 달라 화면이 달라 보이던 것을 없애고, 예시의 굵은 제목과 숫자를 내려고 넣었다. 파일을 못 읽으면 맑은 고딕, 그다음 Apple SD Gothic Neo로 간다.
 
 굵기는 네 가지이고 `Theme`의 함수로 고른다.
 
@@ -113,7 +113,7 @@
 
 ## 6. 그림
 
-2026-11-23에 나의 방 예시의 화풍으로 모두 바꿨다(#115). 예전 수채 그림(`planning-pet`의 `cats.png`, `furniture-cutout.png`, `landscape.png`)은 화풍이 섞이지 않게 지웠다. 파일마다 생성, 예시에서 잘라 냄, 손으로 그림 가운데 어느 길로 만들었는지는 `prototype/assets/PROMPTS.md`에 있다.
+2026-11-23에 나의 방 예시의 화풍으로 모두 바꿨다(#115). 예전 수채 그림(`planning-pet`의 `cats.png`, `furniture-cutout.png`, `landscape.png`)은 화풍이 섞이지 않게 지웠다. 파일마다 생성, 예시에서 잘라 냄, 손으로 그림 가운데 어느 길로 만들었는지는 [design/room-prompts.md](../../design/room-prompts.md)에 있다.
 
 | 파일 | 내용 | 쓰는 곳 |
 |---|---|---|
@@ -157,7 +157,7 @@
 
 ## 8. 아직 생성 그림이 아닌 것
 
-2026-11-23 생성 할당량이 막혀 아래는 손으로 그렸다. 예시 카드에서 잘라 냈던 조명과 액자, 손으로 그렸던 러그는 2026-11-24에, 잘라 낸 임시 그림이던 우드 침대와 캣타워는 2026-12-02에 생성 그림으로 바꿨다(#208). 목록과 다시 만들 문장은 `prototype/assets/PROMPTS.md` "다시 생성할 목록"에 있다. 바꿀 때는 같은 파일 이름으로 넣는다. 나의 방 펫 패널 초상은 이제 104로 정해져 있어 예전의 초상 상한(220)은 없다.
+2026-11-23 생성 할당량이 막혀 아래는 손으로 그렸다. 예시 카드에서 잘라 냈던 조명과 액자, 손으로 그렸던 러그는 2026-11-24에, 잘라 낸 임시 그림이던 우드 침대와 캣타워는 2026-12-02에 생성 그림으로 바꿨다(#208). 목록과 다시 만들 문장은 [design/room-prompts.md](../../design/room-prompts.md) "다시 생성할 목록"에 있다. 바꿀 때는 같은 파일 이름으로 넣는다. 나의 방 펫 패널 초상은 이제 104로 정해져 있어 예전의 초상 상한(220)은 없다.
 
 - 책상, 소파: 손으로 그려 그림자가 한 단뿐이다.
 
