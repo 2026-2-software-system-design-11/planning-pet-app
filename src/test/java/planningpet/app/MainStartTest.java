@@ -19,6 +19,7 @@ import java.awt.Toolkit;
 import java.awt.event.MouseEvent;
 import java.io.IOException;
 import java.lang.reflect.Field;
+import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -1548,6 +1549,33 @@ class MainStartTest {
             assertEquals("끝내기 0", calls.get(calls.size() - 1));
         }
         assertEquals(List.of(), new SqliteDataStore(folder, CLOCK).load().data().getPets());
+    }
+
+    /** 고르기 창이 뜬 까닭(#790). 켤 때 펫이 없는 파일과, 켜져 있다가 처음부터 시작한 것이다. */
+    @Test
+    void eventsOfReason() throws Exception {
+        AppData none = saved();
+        none.clearPets();
+        none.setActiveKind(null);
+        assertEquals("reopened", reason(MemoryUsageLog.on(none, CLOCK), () -> Main.start(store(LoadResult.loaded(none), false), folder, CLOCK, shell, false)));
+        run();
+        pick.examples.doClick();
+        SqliteDataStore file = new SqliteDataStore(folder, CLOCK);
+        LoadResult read = file.load();
+        MemoryUsageLog log = MemoryUsageLog.on(read.data(), CLOCK);
+        DataStore loaded = (DataStore) Proxy.newProxyInstance(DataStore.class.getClassLoader(), new Class<?>[] {DataStore.class},
+                (p, m, args) -> m.getName().equals("load") ? read : m.invoke(file, args));
+        Main.start(loaded, folder, CLOCK, shell, false);
+        answer = 0;
+        assertEquals("start_over", reason(log, () -> tourEnd().doClick()));
+    }
+
+    /** show로 뜬 고르기 창이 남기는 까닭. */
+    private Object reason(MemoryUsageLog log, Runnable show) throws Exception {
+        show.run();
+        SwingUtilities.invokeAndWait(() -> { });
+        pick.shown(new Rectangle(9, 9), 1);
+        return log.only("onboarding_shown").get("reason");
     }
 
     /** "둘러보기 끝내기"에서 취소, 예시만 지우기, 처음부터 시작하기(D-153). */
