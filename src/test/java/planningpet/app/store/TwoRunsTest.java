@@ -1085,6 +1085,46 @@ class TwoRunsTest {
         assertEquals(List.of(), covered(night, plan().at("21:00").minutes(420), plan().at("22:00").minutes(60)));
     }
 
+    /** 시각 고치기 창, 이후 반복 모두, 지운 일, 저장 실패는 알리지 않는다. */
+    @Test
+    void E_TWO_20_notTold() throws IOException {
+        List<Covered> told = new ArrayList<>();
+        Tasks.Spec at = plan().at("14:00");
+        start(0, at.task());
+        b.tasks.setOnCovered(told::add);
+        window(a, at, plan().at("15:00"));
+        editor(b, at, plan().at("16:00"));
+        daily();
+        b.tasks.setOnCovered(told::add);
+        window(a, copy(18), copy(18).at("20:00"));
+        save(b, b.task("가"), copy(18), copy(18).at("21:00"), false, EditScope.THIS_AND_AFTER);
+        start(0, at.task());
+        b.tasks.setOnCovered(told::add);
+        Task held = b.task("가");
+        a.tasks.delete(a.task("가"), DeleteScope.ONLY_THIS);
+        save(b, held, at, plan().at("16:00"), false, EditScope.ONLY_THIS);
+        assertEquals(List.of("가 기타 18 16:00 30 "), plans());
+        start(0, at.task());
+        window(a, at, plan().at("15:00"));
+        b.store.refresh(b.data);
+        TaskController failing = new TaskController(b.data, new AppController(b.data, new DataStore() {
+            @Override
+            public LoadResult load() {
+                return b.store.load();
+            }
+
+            @Override
+            public void save(AppData data) throws IOException {
+                throw new IOException("저장 실패");
+            }
+        }, errors::add));
+        failing.setOnCovered(told::add);
+        assertFalse(failing.update(b.task("가"), draft(at, false), draft(plan().at("16:00"), false), o -> true, () -> EditScope.ONLY_THIS));
+        assertEquals(List.of("일정 수정 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
+        errors.clear();
+        assertEquals(List.of(), told);
+    }
+
     /** 매일 19:00인 사본 셋. id는 "가", "가19", "가20"이다. */
     private void daily() throws IOException {
         start(0, copy(18).id("가").task(), copy(19).id("가19").task(), copy(20).id("가20").task());
