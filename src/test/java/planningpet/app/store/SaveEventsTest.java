@@ -4,8 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.DayOfWeek;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import planningpet.app.controller.AppController;
@@ -19,6 +21,11 @@ import planningpet.pet.model.PetEvents;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.Pose;
+import planningpet.pet.model.Slot;
+import planningpet.pet.model.WearId;
+import planningpet.settings.controller.SettingsController;
+import planningpet.shop.controller.ShopController;
+import planningpet.shop.model.ItemId;
 import planningpet.usage.MemoryUsageLog;
 
 /** 저장의 사용 기록(D-161, docs/data). 바뀐 것이 저장된 때만이고 앞 값은 파일의 최신 값이다. 한 파일을 읽은 두 실행 A와 B다. */
@@ -33,11 +40,15 @@ class SaveEventsTest {
     private static final class Run {
         final MemoryUsageLog log;
         final PetController pets;
+        final ShopController shop;
+        final SettingsController settings;
 
         Run(AppData data, DataStore store) {
             log = MemoryUsageLog.on(data, Apps.clock(NOW));
             AppController app = new AppController(data, store, e -> { });
             pets = new PetController(data, app);
+            shop = new ShopController(data, app);
+            settings = new SettingsController(data, app, null);
         }
     }
 
@@ -58,6 +69,13 @@ class SaveEventsTest {
         MemoryStore store = new MemoryStore();
         store.failing = true;
         return new Run(data, store);
+    }
+
+    private static AppData cushion(boolean owned) {
+        AppData data = Apps.data(NOW);
+        data.setPoints(100);
+        data.setOwnedItems(owned ? Set.of(ItemId.CUSHION) : Set.of());
+        return data;
     }
 
     private static AppData twoPets() {
@@ -138,5 +156,91 @@ class SaveEventsTest {
         Run full = failing(twoPets());
         full.pets.pose(PetKind.CAT, Pose.SING);
         assertEquals(List.of(), full.log.all("pose_changed"));
+    }
+
+    /** 입은 것은 저장한 뒤의 파일의 것이다. 최신 값과 같으면 없고 모두 벗으면 빈 목록이다. */
+    @Test
+    void wearApplied() throws IOException {
+        start(twoPets());
+        Map<Slot, WearId> bare = Map.of(Slot.NECK, WearId.BASIC_NECKLACE);
+        Map<Slot, WearId> dressed = Map.of(Slot.HAT, WearId.CROWN, Slot.NECK, WearId.RIBBON_NECKLACE);
+        a.pets.applyWear(PetKind.CAT, bare, dressed, PetEvents.WearVia.APPLY_BUTTON);
+        b.pets.applyWear(PetKind.CAT, bare, dressed, PetEvents.WearVia.APPLY_BUTTON);
+        assertEquals(List.of(), b.log.all("wear_applied"));
+        b.pets.applyWear(PetKind.CAT, dressed, Map.of(), PetEvents.WearVia.LEAVE_PROMPT);
+        assertEquals(List.of(Map.of("pet_kind", "cat", "worn", List.of("ribbon_necklace", "crown"), "via", "apply_button")),
+                a.log.all("wear_applied"));
+        assertEquals(List.of(Map.of("pet_kind", "cat", "worn", List.of(), "via", "leave_prompt")), b.log.all("wear_applied"));
+        Run full = failing(twoPets());
+        full.pets.applyWear(PetKind.CAT, bare, dressed, PetEvents.WearVia.APPLY_BUTTON);
+        assertEquals(List.of(), full.log.all("wear_applied"));
+    }
+
+    /** 이미 샀거나 모자라거나 저장하지 못했으면 없다. */
+    @Test
+    void bought() throws IOException {
+        start(cushion(false));
+        a.shop.buy(ItemId.CUSHION);
+        b.shop.buy(ItemId.CUSHION);
+        b.shop.buy(ItemId.SOFA);
+        assertEquals(List.of(Map.of("item", "cushion", "price", 50L, "balance_after", 50L, "catalog_size", 13L)), a.log.all("item_bought"));
+        assertEquals(List.of(), b.log.all("item_bought"));
+        Run full = failing(cushion(false));
+        full.shop.buy(ItemId.CUSHION);
+        assertEquals(List.of(), full.log.all("item_bought"));
+    }
+
+    /** 다른 앱이 먼저 되팔았으면 없다. */
+    @Test
+    void sold() throws IOException {
+        start(cushion(true));
+        a.shop.sell(ItemId.CUSHION);
+        b.shop.sell(ItemId.CUSHION);
+        assertEquals(List.of(Map.of("item", "cushion", "price", 50L, "balance_after", 150L)), a.log.all("item_sold"));
+        assertEquals(List.of(), b.log.all("item_sold"));
+        Run full = failing(cushion(true));
+        full.shop.sell(ItemId.CUSHION);
+        assertEquals(List.of(), full.log.all("item_sold"));
+    }
+
+    /** 다른 앱이 먼저 놓았으면 없다. 사며 저절로 놓인 것도 없다. */
+    @Test
+    void placed() throws IOException {
+        start(cushion(true));
+        a.shop.toggle(ItemId.CUSHION);
+        b.shop.toggle(ItemId.CUSHION);
+        assertEquals(List.of(), b.log.all("item_placed"));
+        b.shop.toggle(ItemId.CUSHION);
+        b.shop.buy(ItemId.BONE);
+        assertEquals(List.of(Map.of("item", "cushion", "action", "placed", "placed_count", 1L)), a.log.all("item_placed"));
+        assertEquals(List.of(Map.of("item", "cushion", "action", "removed", "placed_count", 0L)), b.log.all("item_placed"));
+        Run full = failing(cushion(true));
+        full.shop.toggle(ItemId.CUSHION);
+        assertEquals(List.of(), full.log.all("item_placed"));
+    }
+
+    /** 앞 값은 파일의 것이다. 이미 그 값이거나 저장하지 못했으면 없다. */
+    @Test
+    void settingChanged() throws IOException {
+        start(Apps.data(NOW));
+        a.settings.setCalendarFixed(true);
+        b.settings.setCalendarFixed(true);
+        a.settings.setListClickTime(true);
+        a.settings.setReduceMotion(true);
+        a.settings.setWeekStart(DayOfWeek.SUNDAY);
+        b.settings.setWeekStart(DayOfWeek.SUNDAY);
+        assertEquals(List.of(), b.log.all("setting_changed"));
+        b.settings.setWeekStart(DayOfWeek.MONDAY);
+        assertEquals(List.of(turnedOn("calendar_fixed"), turnedOn("list_click"), turnedOn("reduce_motion"),
+                Map.of("key", "week_start", "from", "monday", "to", "sunday", "ok", true)), a.log.all("setting_changed"));
+        assertEquals(List.of(Map.of("key", "week_start", "from", "sunday", "to", "monday", "ok", true)), b.log.all("setting_changed"));
+        Run full = failing(Apps.data(NOW));
+        full.settings.setReduceMotion(true);
+        full.settings.setWeekStart(DayOfWeek.SUNDAY);
+        assertEquals(List.of(), full.log.all("setting_changed"));
+    }
+
+    private static Map<String, Object> turnedOn(String key) {
+        return Map.of("key", key, "from", false, "to", true, "ok", true);
     }
 }

@@ -15,6 +15,8 @@ public final class ShopEvents {
     /** 분류 탭. 화면의 차례다. */
     public enum Category { ALL, FURNITURE, DECOR, TOY, ETC }
 
+    private enum Put { PLACED, REMOVED }
+
     private enum FoundBy { SEARCH, CATEGORY, ALL }
 
     /** value는 메뉴나 분류이고 화살표면 null이다. cards는 보이는 카드의 수다. */
@@ -28,6 +30,23 @@ public final class ShopEvents {
 
     public static Event previewToggled(boolean on) {
         return Event.of("preview_toggled").with("on", on);
+    }
+
+    /** 산 뒤의 data다. */
+    public static Event bought(AppData data, ItemId item) {
+        return Event.of("item_bought").with("item", item).with("price", Shop.price(item)).with("balance_after", data.getPoints())
+                .with("catalog_size", ItemId.values().length);
+    }
+
+    /** 되판 뒤의 data다. got은 돌려준 포인트다. */
+    public static Event sold(AppData data, ItemId item, int got) {
+        return Event.of("item_sold").with("item", item).with("price", got).with("balance_after", data.getPoints());
+    }
+
+    /** 놓거나 치운 뒤의 data다. */
+    public static Event placed(AppData data, ItemId item, boolean on) {
+        return Event.of("item_placed").with("item", item).with("action", on ? Put.PLACED : Put.REMOVED)
+                .with("placed_count", data.getPlacedItems().size());
     }
 
     /** searching은 검색 칸에 글이 있는가이다. */
