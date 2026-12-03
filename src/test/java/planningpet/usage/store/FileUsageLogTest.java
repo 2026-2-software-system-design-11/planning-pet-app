@@ -220,6 +220,7 @@ class FileUsageLogTest {
         FileUsageLog log = open(new FileUsageLog.Limits(20, 60_000, 100, 10));
         assertTimeout(Duration.ofSeconds(2), () -> IntStream.range(0, 1_000).forEach(i -> add(log, "x")));
         assertTimeout(Duration.ofSeconds(2), log::close);
+        add(log, "late"); // 닫은 뒤에는 쓰지도 세지도 않는다.
         disk.stuck.countDown();
         until(() -> wrote(f -> f.end() != null));
         log.close();
