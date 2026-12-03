@@ -64,7 +64,7 @@ class HomeControllerTest {
         home.pick(d(19));
         String first = app.getBubble().getLine();
         home.pick(d(18));
-        assertEquals("11월 19일은 할 일이 없어. 기간 할 일 1개가 있어.|오늘은 할 일이 없어. E사 지원서는 22일까지야, 4일 남았어. 새 말 2"
+        assertEquals("11월 19일에 하기로 한 일은 없어. 기간 할 일 1개가 있어.|오늘 하기로 한 일은 없어. E사 지원서는 22일까지야, 4일 남았어. 새 말 2"
                 + " 세는 날 2026-11-18 알림 2 저장 0", first + "|" + said());
     }
 

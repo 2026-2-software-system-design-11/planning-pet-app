@@ -27,7 +27,10 @@ public final class Tray {
     static final int DAY_MS = 500;
     /** 05 그 밖의 창과 알림의 처음 창 닫기 안내(06 25번). */
     static final String NOTICE = "플래닝펫은 트레이에서 계속 알림을 보내요";
+    /** attach가 돌려준 것 가운데 알림이나 아이콘 누르기. */
+    static final String CLICK = "누르기";
     private final AppController app;
+    /** 첫 화면의 트레이면 null이다. */
     private final DayWatcher watcher;
     private final AppWindow window;
     private final MainScreen home;
@@ -39,6 +42,8 @@ public final class Tray {
     BiConsumer<String, String> notify = (title, text) -> { };
     /** 30초마다 날 바뀜을 본 뒤 지금을 받는다. Main이 일정관리의 지금 시각선 옮기기를 넣는다(06 19번). */
     public Consumer<LocalDateTime> onTick = now -> { };
+    /** 운영체제에 단 아이콘. 달지 않았으면 null이다. */
+    private Port port;
     /** 마지막으로 띄운 일정 시작 알림의 할 일 날짜. 그 뒤 첫 사건을 알림 누르기로 본다. */
     private LocalDate alerted;
 
@@ -52,10 +57,23 @@ public final class Tray {
         dayTimer = new Timer(DAY_MS, e -> watcher.tick(LocalDateTime.now(clock)));
     }
 
+    /** 돌아간 첫 화면의 트레이(D-153). 일정 시작 알림만 보내고, 열기와 알림 누르기는 첫 화면을 앞으로 가져오기만 한다. 날 바뀜은 보지 않는다. */
+    public Tray(AppController app, Clock clock, Runnable front) {
+        this(app, null, clock, null, null, front);
+    }
+
     /** 타이머를 켠다. Main이 메인 창을 띄우고 15번을 부른 뒤 켠다(docs/porting/main.md). */
     public void start() {
         timer.start();
-        dayTimer.start();
+        if (watcher != null) {
+            dayTimer.start();
+        }
+    }
+
+    /** 타이머를 멈춘다. 아이콘은 그대로이고 다음 트레이가 takeOver로 이어받는다. */
+    public void stop() {
+        timer.stop();
+        dayTimer.stop();
     }
 
     Timer timer() { return timer; }
@@ -63,7 +81,9 @@ public final class Tray {
 
     /** 날 바뀜을 먼저 보고 보낼 일정 시작 알림을 띄운다. 알림의 날은 할 일의 date다(D-77로 다음 날 시작해도 목록이 있는 날). */
     void tick(LocalDateTime now) {
-        watcher.tick(now);
+        if (watcher != null) {
+            watcher.tick(now);
+        }
         onTick.accept(now);
         for (Reminder r : app.dueReminders(now)) {
             notify.accept(r.title(), r.text());
@@ -78,7 +98,7 @@ public final class Tray {
     void clicked() {
         LocalDate day = alerted;
         alerted = null;
-        if (day == null) {
+        if (day == null || watcher == null) {
             open();
             return;
         }
@@ -94,26 +114,59 @@ public final class Tray {
         notify.accept("플래닝펫", NOTICE);
     }
 
+    /** 트레이 아이콘 하나가 사건을 넘기는 곳. 앱이 첫 화면으로 돌아가고 다시 시작해도 아이콘을 떼지 않고 받는 트레이만 바꾼다(D-153). */
+    private static final class Port {
+        Tray now;
+        BiConsumer<String, String> notify;
+    }
+
+    /** 새 아이콘의 사건을 이 트레이가 받는다. notify는 그 아이콘의 알림이다. 메뉴와 누르기가 부를 것을 돌려준다. */
+    Map<String, Runnable> attach(BiConsumer<String, String> notify) {
+        Port p = new Port();
+        p.now = this;
+        p.notify = notify;
+        port = p;
+        this.notify = notify;
+        Map<String, Runnable> events = new LinkedHashMap<>();
+        menu().keySet().forEach(name -> events.put(name, () -> p.now.menu().get(name).run()));
+        events.put(CLICK, () -> p.now.clicked());
+        return events;
+    }
+
+    /** before가 단 아이콘을 이어받는다. 달지 않았으면 거짓이다. */
+    public boolean takeOver(Tray before) {
+        port = before.port;
+        if (port == null) {
+            return false;
+        }
+        port.now = this;
+        notify = port.notify;
+        return true;
+    }
+
     /** 아이콘과 메뉴를 운영체제 트레이에 단다. 달면 true다. 화면에 아이콘이 생겨 검사하지 않는다(docs/porting/tray.md 3절). */
     public boolean install() {
         if (!SystemTray.isSupported()) {
             return false;
         }
         PopupMenu popup = new PopupMenu();
-        menu().forEach((name, run) -> {
+        TrayIcon icon = new TrayIcon(AppIcon.image(64), AppWindow.TITLE, popup);
+        Map<String, Runnable> events = attach((title, text) -> icon.displayMessage(title, text, TrayIcon.MessageType.NONE));
+        Runnable click = events.remove(CLICK);
+        events.forEach((name, run) -> {
             MenuItem item = new MenuItem(name);
             item.addActionListener(e -> run.run());
             popup.add(item);
         });
-        TrayIcon icon = new TrayIcon(AppIcon.image(64), AppWindow.TITLE, popup);
         icon.setImageAutoSize(true);
-        icon.addActionListener(e -> clicked());
+        icon.addActionListener(e -> click.run());
         try {
             SystemTray.getSystemTray().add(icon);
         } catch (AWTException e) {
+            port = null;
+            notify = (title, text) -> { };
             return false;
         }
-        notify = (title, text) -> icon.displayMessage(title, text, TrayIcon.MessageType.NONE);
         return true;
     }
 
@@ -127,6 +180,8 @@ public final class Tray {
 
     private void open() {
         front.run();
-        app.onWindowShown();
+        if (watcher != null) {
+            app.onWindowShown();
+        }
     }
 }

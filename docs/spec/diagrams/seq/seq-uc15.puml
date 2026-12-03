@@ -23,8 +23,16 @@ else 4c 이미 가진 아이템이다
   note right of ShopPanel : 가격 자리에 "보유 중",\n"구매하기" 대신 "방에 놓기"나 "방에서 치우기"
   ref over ShopPanel, ShopController : UC-16 아이템 놓기와 치우기
 else 기본 흐름
+  opt 5c 구매하기 위에 마우스가 있는 사이 다른 앱이 샀다
+    note right of ShopPanel : 마우스가 나갈 때까지 "구매하기". 누르면 창 없이\n"다른 창에서 이미 산 {아이템}{이에요/예요}"(D-157).\n아래는 하지 않는다
+  end
   사용자 -> ShopPanel : "구매하기" 누르기
   note right of ShopPanel : 창 "아이템 사기" "{아이템}{을/를} {값}P에 살까요?\n남는 포인트 {남는 포인트}P"
+  loop 5b 창이 떠 있는 동안 0.5초마다
+    ShopPanel -> ShopController : latest()
+    ShopController -> AppController : peek()
+    note right of ShopPanel : 남는 포인트를 다시 쓴다. 모자라면\n"{포인트}P 모자라요. {까닭}"이고 구매하기가 흐리다(D-157)
+  end
   alt 5a 취소
     사용자 -> ShopPanel : "취소" 누르거나 창 닫기
     note right of ShopPanel : 아무것도 사지 않는다
@@ -34,6 +42,16 @@ else 기본 흐름
     ShopController -> AppController : change(what, edit)
     AppController -> ShopController : edit()
     ShopController -> Shop : buy(item)
+    opt 6a 그 사이 다른 앱이 포인트를 써서 모자란다
+      note right of Shop : NOT_ENOUGH. 사지 않는다
+      ShopPanel -> Shop : spentText(opened, now)
+      note right of ShopPanel : "{포인트}P 모자라요"와 까닭의 짧은 글(D-149).\n아래는 하지 않는다
+    end
+    opt 6b 그 사이 다른 앱이 같은 아이템을 샀다
+      note right of Shop : ALREADY_OWNED. 사지 않는다
+      ShopPanel -> Shop : boughtText(item)
+      note right of ShopPanel : "다른 창에서 이미 산 {아이템}{이에요/예요}"(D-157).\n아래는 하지 않는다
+    end
     note right of Shop : BOUGHT. 가격만큼 포인트를 빼고\nownedItems와 placedItems에 넣는다
     ShopController -> PetTalk : say(BOUGHT, ...)
     ShopController -> AppController : sayInRoom(line)

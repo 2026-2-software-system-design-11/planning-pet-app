@@ -24,6 +24,12 @@ public final class Words {
         return hasBatchim(word) ? withBatchim : without;
     }
 
+    /** 마지막 글자를 읽을 때 받침이 없거나 ㄹ 받침(일, 칠, 팔도)이면 "로", 아니면 "으로". */
+    public static String ro(String word) {
+        char last = word.charAt(word.length() - 1);
+        return hasBatchim(word) && "178".indexOf(last) < 0 && (last - 0xAC00) % 28 != 8 ? "으로" : "로";
+    }
+
     /** 15자를 넘으면 앞 14자 뒤에 "…". 글자 수는 코드 포인트로 센다(06 읽는 법). */
     public static String shortTitle(String title) {
         if (title.codePointCount(0, title.length()) <= 15) {

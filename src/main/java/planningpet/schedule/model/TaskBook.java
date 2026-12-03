@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /** 일정 다루기(06 3~7번). 앱 데이터의 일정 목록, 넣은 순 번호, 앱의 오늘을 받아 다룬다. */
@@ -24,6 +25,10 @@ public final class TaskBook {
     private PlaceUndo undo = new PlaceUndo(List.of());
     /** 지금 변경이 하는 놓기의 되돌리기. 없으면 null. */
     private PlaceUndo placing;
+    /** 덮은 칸의 되돌리기(D-148). 저장한 뒤 covering이 들어오고, 이 앱이 그 칸을 또 바꾸면 버린다(S417). */
+    private List<CoveredUndo> covers = List.of();
+    /** 지금 변경이 덮은 칸의 되돌리기. 없으면 null. */
+    private CoveredUndo covering;
 
     /** nextSeq는 앱 데이터의 다음 넣은 순 번호를 하나 꺼내고 늘린다. today는 앱의 오늘이다(못 끝낸 계획, D-67). */
     public TaskBook(List<Task> tasks, LongSupplier nextSeq, Supplier<LocalDate> today) {
@@ -139,18 +144,35 @@ public final class TaskBook {
                 : new Overlap(o.other(), o.minutes(), o.other().getDate().equals(draft.date()));
     }
 
-    /** 창의 저장이 들어갈 날(기간 할 일이면 놓일 날). 겹침 물음에서 취소한 창이 보일 날이다(06 3번, S304). */
+    /** 저장하지 않고 창에 보일 합친 값(06 4번, D-146). 저장할 수 있으면 null이다. 저장이 고치지 않는 지운 일과 끝낸 일(시각 고치기 창)도 null이다. */
+    public TaskDraft blocked(Task task, TaskDraft opened, TaskDraft draft) {
+        Task live = find(task.getId());
+        return live == null || draft.timeOnly() && live.isDone() ? null : draft.blocked(opened, TaskDraft.of(live, today.get()));
+    }
+
+    /** 저장하면 창이 넣은 시각이 새 기간 밖이라 들어가지 않는가(S298, S561, S572). 저장이 고치지 않는 일이면 거짓이다. */
+    public boolean leavesTime(Task task, TaskDraft opened, TaskDraft draft) {
+        Task live = find(task.getId());
+        return live != null && !(draft.timeOnly() && live.isDone()) && draft.leavesTime(opened, TaskDraft.of(live, today.get()));
+    }
+
+    /** 창의 저장이 들어갈 날(기간 할 일이면 놓일 날, 기간을 켠 창이면 첫날). 겹침 물음에서 취소한 창이 보일 날이다(06 3번, S304). */
     public LocalDate savedDay(Task task, TaskDraft opened, TaskDraft draft) {
         Task live = find(task.getId());
         if (live == null) {
             return draft.date();
         }
         TaskDraft merged = draft.onto(opened, TaskDraft.of(live, today.get()));
-        return merged.placed() != null ? merged.placed() : merged.date();
+        return merged.placed() != null && draft.dueDate() == null ? merged.placed() : merged.date();
     }
 
     /** 한 날의 겹침. 두 일정은 서로의 끝이 서로의 시작보다 늦을 때만 겹친다(18번과 같다). */
     private Overlap overlapOn(LocalDate day, int start, int minutes, Task self) {
+        return overlapOn(day, start, minutes, self, t -> true);
+    }
+
+    /** counts인 일정만 본다. */
+    Overlap overlapOn(LocalDate day, int start, int minutes, Task self, Predicate<Task> counts) {
         int end = start + minutes;
         // D-94: 실제 시각으로 본다. 앞날 일정은 24시간을 빼고, 다음 날 일정은 더해 잰다.
         Overlap best = null;
@@ -161,7 +183,7 @@ public final class TaskBook {
                 int s = t.startMinute() + off;
                 int e = t.endMinute() + off;
                 boolean earlier = s < bestStart || s == bestStart && t.getSeq() < best.other().getSeq();
-                if (t != self && s < end && start < e && earlier) {
+                if (t != self && s < end && start < e && earlier && counts.test(t)) {
                     best = new Overlap(t, Math.min(end, e) - Math.max(start, s), shift == 0);
                     bestStart = s;
                 }
@@ -188,7 +210,9 @@ public final class TaskBook {
             live.setStart(null, false); // 수정 창에서 뺀 시각은 다른 앱이 놓은 기간 할 일에서도 빠진다.
         }
         update(draft.timeOnly() && (live == null || live.isDone()) ? now.copy() : live, merged, scope);
-        return scope == EditScope.ONLY_THIS && merged != draft ? Covered.of(now.getId(), opened, draft, latest, TaskDraft.of(now, today.get())) : null;
+        Covered c = merged != draft ? Covered.of(now.getId(), opened, draft, latest, TaskDraft.of(now, today.get())) : null;
+        covering = c == null ? null : new CoveredUndo(c, draft.timeOnly(), now, this);
+        return c;
     }
 
     /**
@@ -353,19 +377,29 @@ public final class TaskBook {
         placing = new PlaceUndo(kept);
     }
 
-    /** edit를 하고, 저장한 뒤에 부를 것을 돌려준다(07). 놓기였으면 그 되돌리기로 바꾸고, 돌릴 날이 edit 때문에 없어졌으면 버린다(D-138). */
+    /** edit를 하고, 저장한 뒤에 부를 것을 돌려준다(07). 놓기였으면 그 되돌리기로 바꾸고, 돌릴 날이 edit 때문에 없어졌으면 버린다(D-138). 덮은 칸도 같다(D-148). */
     public Runnable watchUndo(Runnable edit) {
         boolean had = undo.any(this);
         PlaceUndo old = undo;
         Map<String, PlaceUndo.Spot> before = old.now(this);
         placing = null;
+        List<CoveredUndo> kept = new ArrayList<>(covers);
+        Map<CoveredUndo, CoveredUndo.Now> were = new HashMap<>();
+        covers.forEach(u -> were.put(u, u.now(this)));
+        covering = null;
         edit.run();
+        kept.removeIf(u -> u.touched(were.get(u), u.now(this)));
+        if (covering != null) {
+            kept.add(covering);
+        }
+        covering = null;
         Map<String, PlaceUndo.Spot> after = old.now(this);
         PlaceUndo next = placing != null ? placing : had && !undo.any(this) ? new PlaceUndo(List.of()) : undo;
         placing = null;
         return () -> {
             undo = next;
             old.own(before, after);
+            covers = kept;
         };
     }
 
@@ -379,6 +413,25 @@ public final class TaskBook {
         String text = undo.undo(this);
         placing = new PlaceUndo(List.of());
         return text;
+    }
+
+    /** 덮은 칸을 되돌릴 수 있는가. 다른 앱의 변경으로는 없어지지 않는다(D-148). */
+    public boolean canUndoCovered(Covered c) {
+        return covers.stream().anyMatch(u -> u.covered == c);
+    }
+
+    /** 덮은 칸을 되돌리면 새로 겹치는 일, 없으면 null이다(S554). */
+    public Overlap coveredOverlap(Covered c) {
+        return covers.stream().filter(u -> u.covered == c).findFirst().map(u -> u.overlap(this)).orElse(null);
+    }
+
+    /** 06 4번 덮은 칸의 되돌리기(D-148). 되돌리지 않은 것을 알리는 글, 없으면 null을 돌려준다. */
+    public String undoCovered(Covered c) {
+        CoveredUndo.Plan p = covers.stream().filter(u -> u.covered == c).findFirst().map(u -> u.plan(this)).orElse(null);
+        if (p != null && p.next() != null) {
+            find(c.id()).setFrom(p.next());
+        }
+        return p == null ? null : p.text();
     }
 
     /**
@@ -397,6 +450,12 @@ public final class TaskBook {
     /** 지운 일정 가운데 보상을 받았던 것. 바꿀 수 없는 목록이다. */
     public List<Task> getDeletedRewarded() {
         return Collections.unmodifiableList(deletedRewarded);
+    }
+
+    /** 받은 보상의 기록을 모두 지운다. 끝낸 일은 끝낸 채다(06 31번 처음부터 시작하기, D-153). */
+    public void forgetRewards() {
+        deletedRewarded.clear();
+        tasks.forEach(Task::forgetReward);
     }
 
     /**

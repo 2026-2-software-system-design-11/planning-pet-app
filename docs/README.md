@@ -9,15 +9,17 @@ docs/
 ├── README.md        이 파일. 목차와 폴더 규칙
 ├── decisions.md     결정 기록(D-번호). 모든 폴더의 문서가 가리킨다
 ├── spec/            제출 양식의 문서(01~07). 파일 이름 앞 번호가 양식 순서다
-│   └── diagrams/    spec 문서의 그림 원본(.puml)과 그림(.png)
-│       ├── usecase/ 03의 유스케이스 다이어그램
-│       ├── seq/     04의 시퀀스 다이어그램. 공통 꾸밈은 seq-common.iuml
-│       ├── ui/      05의 화면 그림. 공통 부품은 ui-common.iuml
-│       └── class/   07의 클래스 다이어그램. 공통 꾸밈은 class-common.iuml
+│   ├── diagrams/    spec 문서의 그림 원본(.puml)과 그림(.png)
+│   │   ├── usecase/ 03의 유스케이스 다이어그램
+│   │   ├── seq/     04의 시퀀스 다이어그램. 공통 꾸밈은 seq-common.iuml
+│   │   ├── ui/      05의 화면 그림. 공통 부품은 ui-common.iuml
+│   │   └── class/   07의 클래스 다이어그램. 공통 꾸밈은 class-common.iuml
+│   └── screens/     05가 거는 지금 앱의 화면 그림. 창 없이 그렸다
 ├── ux/              사용자와 화면 경험. 페르소나, 유저플로우, 디자인 시스템
 ├── research/        결정의 근거가 된 조사와 측정
 ├── qa/              QA 결과, 사용성 자동 규칙, 수동 확인 목록, 결정 정리 점검
 │   └── blind/       블라인드 예측 검사. 설명은 README
+│       ├── prompts/ 예측, 판정, 평가에 쓴 지시문과 번호 대응
 │       ├── round1/  1차 실제 동작, 판정, 잠근 예측과 결과
 │       └── round2/  2차 실제 동작, 판정, 05 대조, 10원칙 평가, 잠근 예측과 결과
 └── porting/         프로토타입을 본 구현으로 옮기는 방법과 순서(README), 단위마다의 기록
@@ -30,8 +32,8 @@ docs/
 - 그림은 그 그림을 쓰는 문서 폴더의 `diagrams/` 아래, 파일 이름 앞머리(`usecase`, `seq`, `ui`, `class`)와 같은 이름의 폴더에 원본과 함께 둔다. 공통 꾸밈(`*-common.iuml`)은 그것을 include하는 그림과 같은 폴더에 둔다.
 - 블라인드 검사를 다시 돌리면 `qa/blind/`에 `round3/`을 만든다. 잠근 파일의 이름은 sha256 기록과 맞춰야 하므로 바꾸지 않는다.
 - 본 구현으로 옮기는 단위의 기록은 `porting/`에 두고 [porting/README.md](porting/README.md) 1절 표의 "기록" 칸에 잇는다.
-- `qa/prototype-flows.md`와 `qa/rules.md`는 `prototype/qa.sh`가 만든다. 손으로 고치지 않는다.
-- 문서를 옮기면 그 문서를 가리키는 링크와 함께 스크립트(`prototype/`), 테스트(`ThemeTest`는 디자인 시스템을 읽는다), 자바 주석 속 경로도 고친다.
+- `qa/prototype-flows.md`와 `qa/rules.md`는 지운 프로토타입의 검사가 만든 기록이다. 고치지 않는다.
+- 문서를 옮기면 그 문서를 가리키는 링크와 함께 테스트(`ThemeTest`는 디자인 시스템을 읽는다), 자바 주석 속 경로도 고친다.
 
 ## 목차
 

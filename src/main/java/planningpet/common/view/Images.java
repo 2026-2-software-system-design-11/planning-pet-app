@@ -14,7 +14,7 @@ import planningpet.pet.model.WearId;
 import planningpet.shop.model.ItemId;
 
 /**
- * 디자인 시스템 6절의 그림. 모두 나의 방 예시(2026-11-23)의 카툰 셀 채색 한 벌이다. 만든 방법은 prototype/assets/PROMPTS.md에 있다.
+ * 디자인 시스템 6절의 그림. 모두 나의 방 예시(2026-11-23)의 카툰 셀 채색 한 벌이다. 만든 방법은 design/room-prompts.md에 있다.
  * 없으면 null을 돌려주고 부르는 쪽이 그리지 않는다. 창 바탕, 캐릭터 창의 큰 펫 무대와 장신구 카드, 나의 방이 쓰는 것만 옮겼고, 다른 그림은
  * 그것을 쓰는 화면의 단위가 더한다(docs/porting/character.md S8c2, S8d2, room.md S7b).
  */

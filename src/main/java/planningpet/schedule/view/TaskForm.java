@@ -1,8 +1,10 @@
 package planningpet.schedule.view;
 
+import java.awt.Color;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.text.ParseException;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -12,12 +14,14 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Supplier;
 import javax.swing.AbstractButton;
 import javax.swing.ButtonGroup;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
+import javax.swing.JFormattedTextField;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
@@ -30,6 +34,7 @@ import javax.swing.SpinnerDateModel;
 import javax.swing.SpinnerListModel;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.text.JTextComponent;
 import planningpet.common.model.AppDay;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
@@ -127,13 +132,24 @@ final class TaskForm {
     /** 반복 사본을 고치는 중(기간 칸은 꺼진 채 비활성, D-65). */
     private final boolean copy;
     /** 수정하는 기간 할 일에 시각을 정해 둔 날. 마감은 이 날보다 전일 수 없다(D-99). 아니면 null. */
-    private final LocalDate placed;
+    private LocalDate placed;
     /** 마감이 지나도 끝내지 못한 기간 할 일을 고치는 중. 받지 않는 일이라 날짜와 마감을 바꾸지 않는다(D-99). lockIfPastDue가 정한다. */
     private boolean pastDue;
+    /** 기간을 켠 채 흐리게 보이는 시작 시각도 값이면 그 시각을 놓을 날(D-146, S468, S474). 기간을 끈 동안은 값이 아니다(S489). */
+    private LocalDate held;
+    /** held가 있는 창이 보인 시작일. 바꾸지 않고 기간을 끄면 날짜 칸은 놓을 날이다(S541). */
+    private LocalDate heldFirst;
+    /** 시작일 칸의 날이 곧 놓을 날이고 그날이 마감보다 후라 막힌 창(S542)인가. 그때만 놓을 날이 늘 시작일 칸을 따른다(S600). */
+    private boolean heldAtStart;
+    /** 막힌 창에서 기간을 끌 때의 시작일과 끈 뒤의 날짜 칸. 날짜를 두고 다시 켜면 그 시작일로 돌아온다(S564, S584). */
+    private LocalDate offFirst;
+    private LocalDate offDay;
+    /** 흐린 시작 칸의 글자색. 값이 없으면 투명하게 그려 칸을 비운다(S539). */
+    private final Color startDim = startField().getDisabledTextColor();
     /** 수정하는 일정. 추가 창이면 null. */
     private final Task stored;
     /** 끝낸 일을 고치는 중. 마감을 오늘 전으로 두어도 막지 않는다(D-99). */
-    private final boolean doneTask;
+    private boolean doneTask;
     /** sync 안에서 칸 값을 바꿀 때 다시 sync하지 않는다. */
     private boolean syncing;
     private int row;
@@ -344,11 +360,17 @@ final class TaskForm {
         if (period.isSelected()) {
             if (timedBeforePeriod == null) {
                 timedBeforePeriod = timed.isSelected();
+                holdAgain();
             }
             timed.setSelected(false);
         } else if (timedBeforePeriod != null) {
             timed.setSelected(timedBeforePeriod);
             timedBeforePeriod = null;
+            if (held != null) {
+                offFirst = Ui.dateOf(date);
+                offDay = offFirst.equals(heldFirst) ? heldDay() : offFirst;
+                Ui.setDate(date, offDay);
+            }
         }
         if (isFixed) {
             timed.setSelected(true);
@@ -365,6 +387,7 @@ final class TaskForm {
         timed.setEnabled(!isFixed && !period.isSelected());
         timed.setToolTipText(period.isSelected() ? "기간 할 일의 시각은 목록에서 정해요" : null);
         start.setEnabled(timed.isSelected());
+        startField().setDisabledTextColor(emptied() ? new Color(0, true) : startDim);
         period.setEnabled(periodAllowed && !pastDue);
         period.setToolTipText(isFixed ? "기간은 할 일만 정할 수 있어요" : pastDue ? LOCKED : null);
         lockHint.setVisible(pastDue);
@@ -480,17 +503,157 @@ final class TaskForm {
             }
             how = Repeat.weekly(picked.toArray(DayOfWeek[]::new));
         }
-        Integer s = startTime();
+        boolean holds = held != null && period.isSelected() && !emptied();
+        Integer s = holds ? (Integer) Times.minuteOf(start.getValue()) : startTime();
         return new TaskDraft(fixed.isSelected() ? Kind.FIXED : Kind.TASK, title.getText(),
                 Category.values()[category.getSelectedIndex()], Ui.dateOf(date), period.isSelected() ? Ui.dateOf(due) : null,
                 s == null ? null : LocalTime.of(s % Task.DAY / 60, s % 60), (int) minutes.getValue(), memo.getText(), how,
-                how == null ? null : Ui.dateOf(repeatEnd), s != null && s >= Task.DAY, placed, today(), editing);
+                how == null ? null : Ui.dateOf(repeatEnd), s != null && s >= Task.DAY, holds ? heldDay() : held != null ? null : placed,
+                today(), editing);
+    }
+
+    /** 막힌 창에서 끈 기간을 다시 켰다. 끈 사이 날짜를 바꿨으면 그날에 놓는다(S540). */
+    private void holdAgain() {
+        if (held == null) {
+            return;
+        }
+        if (Ui.dateOf(date).equals(offDay)) {
+            Ui.setDate(date, offFirst);
+        } else {
+            LocalDate last = Ui.dateOf(due);
+            boolean pulled = !heldAtStart && held.isAfter(last); // 켤 때의 마감이 놓을 날보다 전이다(S598).
+            held = Ui.dateOf(date);
+            heldAtStart = !pulled && held.isAfter(last);
+            heldFirst = held;
+        }
+    }
+
+    /** 기간을 켠 채 저장하면 놓을 날. heldAtStart가 아니면 시작일이 held보다 후일 때만 옮기고(S563, S573) 마감은 보지 않는다(S582). */
+    private LocalDate heldDay() {
+        LocalDate first = Ui.dateOf(date);
+        return heldAtStart || held.isBefore(first) ? first : held;
+    }
+
+    /** 막힌 창에서 기간을 끈 사이 시작 시각을 비우고 다시 켰는가(S539). */
+    boolean emptied() {
+        return held != null && period.isSelected() && Boolean.FALSE.equals(timedBeforePeriod);
+    }
+
+    private JTextField startField() {
+        return ((JSpinner.DefaultEditor) start.getEditor()).getTextField();
     }
 
     /** 다른 앱이 바꾼 날짜를 보인다(S304). 시작 시각은 새 날짜를 따라가지 않는다. */
     void follow(LocalDate day) {
         startTouched |= timed.isSelected();
+        if (period.isSelected()) {
+            heldFirst = day;
+        }
         Ui.setDate(date, day);
+    }
+
+    /** 떠 있는 동안 다른 앱이 바꾼 칸을 따라간 열 때의 값이고 바뀐 칸을 보인다(S249). 쳐 넣는 중인 칸과 시각을 쥔 창의 자리는 둔다. */
+    TaskDraft follow(TaskDraft opened, TaskDraft latest, boolean done) {
+        TaskDraft now = draft().follow(opened, latest, held != null || typing(date) || typing(due) || typing(start), held != null || typing(minutes));
+        if (now.equals(opened) && done == doneTask) {
+            return opened;
+        }
+        doneTask = done; // 끝낸 일의 마감은 오늘 전일 수 있다(D-99).
+        syncing = true;
+        if (!now.title().equals(opened.title())) {
+            fillKeeping(title, now.title());
+        }
+        if (now.category() != opened.category()) {
+            category.setSelectedItem(now.category().label());
+        }
+        if (!now.date().equals(opened.date())) {
+            Ui.setDate(date, now.date());
+        }
+        if (now.dueDate() != null && !now.dueDate().equals(opened.dueDate())) {
+            dueTouched = true;
+            Ui.setDate(due, now.dueDate());
+        }
+        boolean toggled = (now.dueDate() == null) != (opened.dueDate() == null);
+        if (toggled) {
+            period.setSelected(now.dueDate() != null);
+            timedBeforePeriod = null;
+        }
+        if (toggled || !Objects.equals(now.seen(), opened.seen())) {
+            timed.setSelected(now.startTime() != null);
+            startTouched = now.seen() != null;
+            if (startTouched) {
+                ((SpinnerListModel) start.getModel()).setList(Times.values(now.seen()));
+                start.setValue(Times.value(now.seen()));
+            }
+        }
+        placed = now.placed();
+        if (now.durationMinutes() != opened.durationMinutes()) {
+            minutes.setValue(now.durationMinutes());
+        }
+        if (!now.memo().equals(opened.memo())) {
+            fillKeeping(memo, now.memo());
+        }
+        syncing = false;
+        sync();
+        return now;
+    }
+
+    /** 친 글자가 아직 칸의 값이 되지 않았는가. */
+    static boolean typing(JSpinner s) {
+        JFormattedTextField f = ((JSpinner.DefaultEditor) s.getEditor()).getTextField();
+        try {
+            return !f.getText().equals(f.getFormatter().valueToString(s.getValue()));
+        } catch (ParseException e) {
+            return true;
+        }
+    }
+
+    /** 커서 자리를 두고 글을 바꾼다. */
+    private static void fillKeeping(JTextComponent c, String text) {
+        int at = c.getCaretPosition();
+        c.setText(text);
+        c.setCaretPosition(Math.min(at, text.length()));
+    }
+
+    /** 다른 앱이 바꾼 칸과 합친 값을 보인다(D-146). 저장해 둔 값처럼 시작 시각과 마감은 날짜를 따라가지 않는다. */
+    void show(TaskDraft d, Task latest) {
+        syncing = true;
+        placed = latest.period() && latest.timed() ? latest.getDate() : null;
+        boolean stays = placed != null && placed.equals(d.placed()) && d.startMinute() == latest.startMinute();
+        boolean empty = emptied() && d.dueDate() != null && d.startTime() == null;
+        if (!empty) {
+            held = d.startTime() == null || stays ? null : d.placed();
+        } else if (held.isBefore(d.date()) || held.isAfter(d.dueDate())) {
+            held = d.date();
+        }
+        heldFirst = d.date();
+        heldAtStart = heldFirst.equals(held) && held.isAfter(d.dueDate());
+        doneTask = latest.isDone();
+        if (nightFrom != null) { // 합친 날짜는 옮기기 전 날로 돌아가지 않는다.
+            nightFrom = null;
+            startTyped.clear();
+        }
+        title.setText(d.title());
+        category.setSelectedItem(d.category().label());
+        Ui.setDate(date, d.date());
+        period.setSelected(d.dueDate() != null);
+        if (d.dueDate() != null) {
+            dueTouched = true;
+            Ui.setDate(due, d.dueDate());
+        }
+        timedBeforePeriod = held != null ? !empty : null;
+        timed.setSelected(d.dueDate() == null && d.startTime() != null);
+        startTouched = d.startTime() != null;
+        if (startTouched) {
+            ((SpinnerListModel) start.getModel()).setList(Times.values(d.startMinute()));
+            start.setValue(Times.value(d.startMinute()));
+        }
+        if ((int) minutes.getValue() != d.durationMinutes()) {
+            minutes.setValue(d.durationMinutes());
+        }
+        memo.setText(d.memo());
+        syncing = false;
+        sync();
     }
 
     /**

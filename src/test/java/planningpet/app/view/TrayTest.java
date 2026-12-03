@@ -1,6 +1,7 @@
 package planningpet.app.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
@@ -11,6 +12,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import javax.swing.JPanel;
 import javax.swing.Timer;
 import org.junit.jupiter.api.Test;
@@ -237,5 +239,57 @@ class TrayTest {
         assertEquals(List.of(List.of("앞으로"), Tasks.d(16)), List.of(List.copyOf(got), data.getLastOpenDay()));
         tray.menu().get("끝내기").run();
         assertEquals(List.of("앞으로", "끝냄"), got);
+    }
+
+    /** 첫 화면의 트레이가 같은 아이콘을 이어받는다. 알림이 오고, 열기와 알림 누르기는 창을 앞으로만 가져온다(S524). 다시 시작하면 또 이어받는다. */
+    @Test
+    void E_TRAY_12_firstScreenKeepsIcon() {
+        open(stats());
+        Map<String, Runnable> icon = tray.attach((title, text) -> got.add(title + " " + text));
+        AppData left = data.copy();
+        left.clearPets();
+        AppController next = new AppController(left, new MemoryStore(), e -> { });
+        Tray first = new Tray(next, Apps.clock("2026-11-16T14:50"), () -> got.add("첫 화면 앞으로"));
+        assertTrue(first.takeOver(tray));
+        first.tick(AT_1450);
+        icon.get(Tray.CLICK).run();
+        icon.get("열기").run();
+        assertEquals(List.of(ALERT, "첫 화면 앞으로", "첫 화면 앞으로"), got);
+        assertEquals("", next.getBubble().getLine());
+        int[] quit = {0};
+        next.setQuit(() -> quit[0]++);
+        icon.get("끝내기").run();
+        assertEquals(1, quit[0]);
+        got.clear();
+        assertTrue(tray.takeOver(first));
+        icon.get("열기").run();
+        assertEquals(List.of("앞으로"), got);
+    }
+
+    /** 켜 둔 채 돌아온 첫 화면은 앞서 보낸 알림을 다시 보내지 않는다. 아이콘을 달지 못했으면 이어받을 것이 없다. */
+    @Test
+    void E_TRAY_13_alertNotRepeated() {
+        open(stats());
+        tray.tick(AT_1450);
+        AppController next = new AppController(data.copy(), new MemoryStore(), e -> { });
+        next.keepSent(app);
+        Tray first = new Tray(next, Apps.clock("2026-11-16T14:50"), () -> { });
+        assertFalse(first.takeOver(tray));
+        first.notify = tray.notify;
+        first.tick(AT_1450.plusSeconds(30));
+        assertEquals(List.of(ALERT), got);
+    }
+
+    @Test
+    void E_TRAY_14_timers() {
+        open();
+        Tray first = new Tray(app, Apps.clock("2026-11-16T14:50"), () -> { });
+        first.start();
+        assertEquals(List.of(true, false), List.of(first.timer().isRunning(), first.dayTimer().isRunning()));
+        tray.start();
+        for (Tray t : List.of(first, tray)) {
+            t.stop();
+            assertEquals(List.of(false, false), List.of(t.timer().isRunning(), t.dayTimer().isRunning()));
+        }
     }
 }

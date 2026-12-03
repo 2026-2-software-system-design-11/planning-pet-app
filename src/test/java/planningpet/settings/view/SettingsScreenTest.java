@@ -144,6 +144,16 @@ class SettingsScreenTest {
         assertEquals(folder.toAbsolutePath().toString(), ((JLabel) s.open.getParent().getComponent(0)).getText());
     }
 
+    /** 오류 창은 alerting으로 띄운다(D-153, S579). */
+    @Test
+    void eSet7AlertGoesThroughAlerting() {
+        os.refuse = new IOException("액세스가 거부되었습니다.");
+        SettingsScreen s = new SettingsScreen(data, new SettingsController(data, new AppController(data, store, errors::add), os), os, folder);
+        s.alerting = dialog -> alerts.add("띄움");
+        s.autostart.doClick();
+        assertEquals(List.of("띄움"), alerts);
+    }
+
     @Test
     void eSet9OpenFailsShowsCopyablePath() {
         SettingsScreen s = screen();
@@ -217,7 +227,7 @@ class SettingsScreenTest {
             }
         }
         assertEquals(List.of("실행 및 데이터", "일정 및 달력 환경", "데이터 정리 및 앱 정보"), sections);
-        assertEquals(List.of("시작", "데이터 위치", "달력 표시", "켜면 수업·회의 같은 고정 일정도 홈 달력 칸의 수에 들어가요",
+        assertEquals(List.of("시작", "데이터 위치", "달력 표시", "켜면 수업, 회의 같은 고정 일정도 홈 달력 칸의 수에 들어가요",
                 "한 주 시작", "달력, 일정관리, 통계의 한 주가 이 요일부터 시작해요", "목록 누르기", LIST_HINT, "예시 일정", "움직임", MOTION_HINT, "버전", "v" + SettingsScreen.VERSION),
                 labels);
     }
@@ -322,5 +332,20 @@ class SettingsScreenTest {
         data.setReduceMotion(true);
         Motion m = new AppWindow(data, new AppController(data, store, errors::add)).motion();
         assertEquals(List.of(true, true), List.of(screen().reduceMotion.isSelected(), m.reduced()));
+    }
+
+    /** 둘러보는 중에는 "예시 일정" 줄이 없고 카드의 부제가 다르다(S497, S522). */
+    @Test
+    void E_TOUR_7_touringHidesSampleRow() {
+        SettingsScreen s = screen();
+        s.samples = () -> 3;
+        s.touring = () -> true;
+        s.refresh();
+        assertEquals(List.of(false, false, "현재 설치된 버전을 확인해요"),
+                List.of(s.sampleLabel.isVisible(), s.sampleRow.isVisible(), s.infoSubtitle.getText()));
+        s.touring = () -> false;
+        s.refresh();
+        assertEquals(List.of(true, true, "예시 일정 정리와 현재 설치된 버전을 확인해요"),
+                List.of(s.sampleLabel.isVisible(), s.sampleRow.isVisible(), s.infoSubtitle.getText()));
     }
 }

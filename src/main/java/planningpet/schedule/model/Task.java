@@ -125,6 +125,11 @@ public final class Task {
     public void unfinish() {
         done = false;
         doneDay = null;
+        forgetReward();
+    }
+
+    /** 받은 보상만 지운다. 끝낸 일은 끝낸 채다(06 31번). */
+    void forgetReward() {
         rewardPoints = 0;
         rewardExp = 0;
         rewardDay = null;

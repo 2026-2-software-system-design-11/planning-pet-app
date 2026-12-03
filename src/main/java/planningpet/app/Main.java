@@ -2,36 +2,52 @@ package planningpet.app;
 
 import java.awt.Component;
 import java.awt.Desktop;
+import java.awt.Dialog;
 import java.awt.Frame;
+import java.awt.Rectangle;
+import java.awt.Toolkit;
 import java.awt.Window;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.awt.event.WindowListener;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
+import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import planningpet.app.controller.AppController;
 import planningpet.app.controller.DayWatcher;
+import planningpet.app.controller.TourController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.DataStore;
 import planningpet.app.model.Examples;
 import planningpet.app.model.LoadResult;
 import planningpet.app.model.LoadResult.Reason;
+import planningpet.app.model.Tour;
+import planningpet.app.model.TourState;
 import planningpet.app.store.ErrorLog;
 import planningpet.app.store.SqliteDataStore;
 import planningpet.app.view.AppWindow;
+import planningpet.app.view.Busy;
 import planningpet.app.view.LockDialog;
+import planningpet.app.view.TourDialog;
 import planningpet.app.view.Tray;
 import planningpet.app.view.UnreadableDialog;
 import planningpet.common.view.AppIcon;
 import planningpet.common.view.Motion;
 import planningpet.common.view.Press;
+import planningpet.common.view.ShortNotes;
 import planningpet.common.view.Theme;
 import planningpet.home.controller.HomeController;
 import planningpet.home.view.MainScreen;
@@ -47,8 +63,9 @@ import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DefaultDates;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.Screen;
-import planningpet.schedule.model.Task;
+import planningpet.schedule.model.AutoPlacer;
 import planningpet.schedule.view.AutoPlaceDialog;
+import planningpet.schedule.view.CoveredNotes;
 import planningpet.schedule.view.ScheduleScreen;
 import planningpet.schedule.view.TaskDialog;
 import planningpet.schedule.view.TaskRows;
@@ -60,6 +77,8 @@ import planningpet.stats.view.StatsScreen;
 
 /** 진입점. 실행 인자로 데이터 폴더를 정하고 클래스를 만들어 잇는다(07 실행 모드). */
 public final class Main {
+    /** 둘러보기 끝내기를 따라가는 사이. 1초 안에 같은 상태가 된다(06 31번, D-153). */
+    static final int WATCH_MS = 500;
     static final String NO_DATA_DIR = "--data-dir 뒤에 폴더 경로를 넣어 주세요";
 
     private Main() {
@@ -95,11 +114,14 @@ public final class Main {
         /** 못 읽음 창을 띄우고 확인이나 닫기를 누를 때까지 기다린다. */
         void unreadable(Reason reason, Path file);
 
-        /** 고르기 창을 띄운다. 닫기 버튼을 누르면 closed를 부른다. */
-        void pick(PickDialog pick, Runnable closed);
+        /** 고르기 창을 띄운다. shown이 거짓이면 만들기만 하고 front가 띄운다(D-153). 닫기 버튼을 누르면 closed를 부른다. */
+        void pick(PickDialog pick, boolean shown, Runnable closed);
 
-        /** 메인 창을 만들기만 한다. 띄우는 일은 front다. 닫기 버튼은 closing을 부른다(06 25번). */
-        void main(JComponent root, Runnable closing);
+        /** 메인 창을 만들고 그 위에 짧은 글(D-147)을 둔다. 띄우는 일은 front다. 닫기 버튼은 closing을 부른다(06 25번). */
+        void main(JComponent root, ShortNotes notes, Runnable closing);
+
+        /** 메인 창을 없앤다(D-153). 최소화되어 있으면 빈 창을 남겨 펼칠 때 지금 창을 띄운다(S569). 크기와 자리는 다음 메인 창이 이어 쓴다(S507). 트레이 아이콘은 그대로다. */
+        void closeMain();
 
         /** 메인 창을 숨긴다. */
         void hide();
@@ -107,11 +129,35 @@ public final class Main {
         /** macOS Cmd+Q에 quit를 잇는다. 그 기능이 없는 운영체제(Windows)에서는 잇지 않는다. */
         void quitKey(Runnable quit);
 
-        /** 트레이 아이콘과 메뉴를 단다. 달았으면 true다(06 25번). */
+        /** 트레이 아이콘과 메뉴를 단다. 앞서 달았으면 그 아이콘을 이어받는다(D-153). 달았으면 true다(06 25번). */
         boolean tray(Tray tray);
 
         /** 30초 타이머를 켠다. */
         void timer(Tray tray);
+
+        /** 0.5초마다 tick을 부른다. 앞서 부르던 것은 그만 부른다(D-153). */
+        void watch(Runnable tick);
+
+        /** 일정 입력 창, 시각 고치기 창, 저장 실패 창, 설정의 오류 창이 떠 있는가. */
+        boolean input();
+
+        /** 그 밖의 막는 창(물음 창, 결과 창, 캐릭터 창)이 떠 있는가. 고르기 창은 아니다. */
+        boolean asking();
+
+        /** 마우스 단추를 누르고 있거나(끌기를 포함) 메뉴나 펼친 목록이 떠 있는가(D-157). */
+        boolean busy();
+
+        /** asking의 창을 모두 고르지 않은 채 닫는다. */
+        void closeAsks();
+
+        /** 최소화된 채 남은 빈 창이 있는가. */
+        boolean minimized();
+
+        /** 최소화된 채 남은 빈 창의 닫기 버튼에 closing을 잇는다(S580). 새 메인 창을 만들면 그 창의 닫기가 된다. */
+        void onMinimizedClose(Runnable closing);
+
+        /** 지금 창이 보이는가. 트레이에 숨었거나 최소화되어 있으면 거짓이다. */
+        boolean visible();
 
         /** 캐릭터 창을 앱 창 위에 띄운다. dress면 꾸미기 탭으로 연다(D-58, D-93). */
         void character(CharacterDialog character, boolean dress);
@@ -122,11 +168,14 @@ public final class Main {
         /** 일정 입력 창을 메인 창 내용 가운데에 띄우고 닫힐 때까지 기다린다(05 일정 입력 창, 프로토타입 TaskDialog.open). */
         void task(TaskDialog task);
 
-        /** 휴지통의 삭제 확인 창을 메인 창 내용 가운데에 띄우고 고른 범위를 돌려준다. 취소나 닫기는 null이다(D-41, D-42). */
-        DeleteScope confirmDelete(Task task);
+        /** 휴지통의 삭제 확인 창을 메인 창 내용 가운데에 띄우고 고른 단추의 번호를 돌려준다(TaskDialog.confirmDelete의 ask). */
+        int confirmDelete(JOptionPane pane);
 
         /** 예시 지우기 확인 창에 question을 묻고 지우기를 골랐으면 참이다(06 31번, docs/porting/examples.md C5c). */
         boolean confirmSamples(String question);
+
+        /** 둘러보기 끝내기 창에 question을 묻고 고른 단추의 번호를 돌려준다. keep은 가운데 단추의 글이다(D-153). */
+        int endTour(String question, String keep);
 
         /** 시각 고치기 창을 누른 단추 anchor 아래에 띄우고 닫힐 때까지 기다린다(05 시각 고치기 창, 프로토타입 TimeEditor.open). */
         void time(TimeEditor time, Component anchor);
@@ -136,6 +185,9 @@ public final class Main {
 
         /** 저장 실패 창을 띄운다(AppController의 errors). */
         void saveFailed(String text);
+
+        /** 확인만 있는 오류 창을 dialog로 띄우고 닫힐 때까지 기다린다(S579). */
+        void alert(Runnable dialog);
 
         /** 앱을 끝낸다. */
         void exit(int code);
@@ -154,23 +206,94 @@ public final class Main {
         /** 메인 창의 내용. 데려오기 창을 그 가운데에 띄운다(프로토타입 app.root). */
         private JComponent root;
         private Runnable shown = () -> { };
+        /** 트레이 아이콘을 받는 트레이. */
+        private Tray tray;
+        private Runnable tick = () -> { };
+        private final Busy busy = new Busy();
+        /** tick이 막는 창을 띄워도 타이머는 멎지 않게 뒤로 넘긴다. */
+        private final Timer watch = new Timer(WATCH_MS, e -> SwingUtilities.invokeLater(() -> tick.run()));
+        /** 최소화된 채 비운 메인 창. 없으면 null이다(S569). */
+        private JFrame folded;
+        private Runnable minimizedClose = () -> { };
+        /** 떠 있는 입력 창과 확인만 있는 오류 창의 수. */
+        private int inputs;
+        /** 없앤 메인 창의 크기와 자리. 처음이면 null이다. */
+        private Rectangle bounds;
+        private int state;
 
         public void unchecked(IOException failure, Path file) { LockDialog.show(null, failure, file); }
         public void unreadable(Reason reason, Path file) { UnreadableDialog.show(null, reason, file); }
         public void signal(Runnable shown) { this.shown = shown; }
 
-        public void pick(PickDialog pick, Runnable closed) {
+        public void pick(PickDialog pick, boolean shown, Runnable closed) {
             JDialog dialog = pick.dialog(closed);
             front = dialog;
-            dialog.setVisible(true);
+            if (shown) {
+                dialog.setVisible(true);
+            }
         }
 
-        public void main(JComponent root, Runnable closing) {
+        public void main(JComponent root, ShortNotes notes, Runnable closing) {
             this.root = root;
-            front = AppWindow.frame(root, closing);
+            minimizedClose = closing;
+            JFrame frame = AppWindow.frame(root, closing);
+            if (bounds != null) {
+                frame.setBounds(bounds);
+                frame.setExtendedState(state);
+            }
+            notes.on(frame.getRootPane());
+            front = frame;
         }
 
-        public void hide() { front.setVisible(false); }
+        public void closeMain() {
+            bounds = front.getBounds();
+            state = front instanceof Frame f ? f.getExtendedState() & ~Frame.ICONIFIED : Frame.NORMAL;
+            if (front instanceof JFrame f && f.isVisible() && iconified()) {
+                fold(f);
+            } else {
+                front.dispose();
+            }
+        }
+
+        private boolean iconified() {
+            return front instanceof Frame f && (f.getExtendedState() & Frame.ICONIFIED) != 0;
+        }
+
+        /** 펼치면 두 번째 실행의 신호처럼 지금 창을 띄우고, 닫으면 앱 창의 닫기다(S580). 펼칠 때 앞의 홈이 보이지 않게 비운다. */
+        private void fold(JFrame f) {
+            folded = f;
+            f.getLayeredPane().removeAll();
+            f.setContentPane(new JPanel());
+            for (WindowListener l : f.getWindowListeners()) {
+                f.removeWindowListener(l);
+            }
+            f.addWindowListener(new WindowAdapter() {
+                @Override
+                public void windowDeiconified(WindowEvent e) {
+                    signalled();
+                }
+
+                @Override
+                public void windowClosing(WindowEvent e) {
+                    minimizedClose.run();
+                }
+            });
+        }
+
+        public boolean minimized() { return folded != null; }
+        public void onMinimizedClose(Runnable closing) { minimizedClose = closing; }
+
+        private void unfold() {
+            if (folded != null) {
+                folded.dispose();
+                folded = null;
+            }
+        }
+
+        public void hide() {
+            unfold();
+            front.setVisible(false);
+        }
 
         public void quitKey(Runnable quit) {
             if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_QUIT_HANDLER)) {
@@ -181,29 +304,65 @@ public final class Main {
         /** 신호를 받으면 Swing 스레드에서 부른다(02 UC-01 1a). */
         void signalled() {
             if (front != null) {
+                Runnable then = shown; // 숨은 고르기 창은 front가 시작할 때까지 기다린다. 그때의 shown은 새 앱 창의 것이다.
                 front();
-                shown.run();
+                then.run();
             }
         }
 
         /** 내려 둔 창도 펴서 보이고 앞으로 가져온다. */
         public void front() {
+            unfold();
             if (front instanceof Frame f) {
                 f.setExtendedState(f.getExtendedState() & ~Frame.ICONIFIED);
             }
             front.setVisible(true);
             front.toFront();
         }
-        public boolean tray(Tray tray) { return tray.install(); }
+        public boolean tray(Tray next) {
+            boolean on = tray == null ? next.install() : next.takeOver(tray);
+            tray = next;
+            return on;
+        }
         public void timer(Tray tray) { tray.start(); }
+        public void watch(Runnable tick) {
+            this.tick = tick;
+            if (!watch.isRunning()) {
+                Toolkit.getDefaultToolkit().addAWTEventListener(busy, Busy.EVENTS);
+            }
+            watch.start();
+        }
+
+        private void input(Runnable show) {
+            inputs++;
+            try {
+                show.run();
+            } finally {
+                inputs--;
+            }
+        }
+
+        public boolean input() { return inputs > 0; }
+        public boolean asking() { return !asks().isEmpty(); }
+        public boolean busy() { return busy.now(); }
+        public void closeAsks() { asks().forEach(Window::dispose); }
+        public boolean visible() { return front.isVisible() && !iconified(); }
+
+        private List<Window> asks() {
+            return Arrays.stream(Window.getWindows())
+                    .filter(w -> w instanceof Dialog d && d.isModal() && d.isVisible() && d != front).toList();
+        }
+
         public void character(CharacterDialog character, boolean dress) { character.open(front, dress); }
         public void adopt(AdoptDialog adopt, JOptionPane pane) { adopt.show(root, pane); }
-        public void task(TaskDialog task) { task.dialog(root).setVisible(true); }
-        public DeleteScope confirmDelete(Task task) { return TaskDialog.confirmDelete(root, task); }
+        public void task(TaskDialog task) { input(() -> task.dialog(root).setVisible(true)); }
+        public int confirmDelete(JOptionPane pane) { return TaskDialog.chooseDelete(root, pane); }
         public boolean confirmSamples(String question) { return TaskDialog.confirmSamples(root, question); }
-        public void time(TimeEditor time, Component anchor) { time.dialog(root, anchor).setVisible(true); }
+        public int endTour(String question, String keep) { return TourDialog.choose(root, question, keep); }
+        public void time(TimeEditor time, Component anchor) { input(() -> time.dialog(root, anchor).setVisible(true)); }
         public void autoPlace(AutoPlaceDialog autoPlace) { autoPlace.dialog(root).setVisible(true); }
-        public void saveFailed(String text) { AppWindow.saveFailed(text); }
+        public void saveFailed(String text) { alert(() -> AppWindow.saveFailed(text)); }
+        public void alert(Runnable dialog) { input(dialog); }
         public void exit(int code) { System.exit(code); }
     }
 
@@ -228,57 +387,131 @@ public final class Main {
                 shell.unreadable(result.reason(), folder.resolve(SqliteDataStore.FILE));
                 shell.exit(1);
             }
-            case FIRST_RUN -> {
-                // 07 seq-uc01: 첫 실행은 빈 AppData이고 고르기 창과 메인 창이 controller 하나를 같이 쓴다(docs/porting/main.md).
-                AppData data = new AppData(clock);
-                AppController app = new AppController(data, store, shell::saveFailed);
-                // 고르기 창도 앱의 Motion(처음 값 꺼짐)으로 누름이 움직이고 메인 창이 이어 쓴다(motion-spec.md 9.2절, #720).
-                Motion motion = Motion.swing(false);
-                Press.use(motion);
-                PickDialog pick = new PickDialog();
-                // 고르기 창을 마친 사람에게는 메인 창을 띄운다(docs/porting/tray.md).
-                pick.onStart(new PetController(data, app), data, () -> open(data, app, folder, clock, shell, false, motion));
-                shell.pick(pick, () -> shell.exit(0)); // 프로토타입 Main처럼 0으로 끝낸다. 저장한 것이 없다.
+            case FIRST_RUN -> pick(new AppData(clock), store, folder, clock, shell);
+            case LOADED -> {
+                AppData data = result.data();
+                if (data.getPets().isEmpty()) { // 처음부터 시작한 뒤 첫 화면을 닫은 파일(D-153)
+                    back(data, new AppController(data, store, shell::saveFailed), true, "", store, folder, clock, shell);
+                } else {
+                    open(data, new AppController(data, store, shell::saveFailed), store, folder, clock, shell, autostart,
+                            Motion.swing(data.isReduceMotion()), "");
+                }
             }
-            case LOADED -> open(result.data(), new AppController(result.data(), store, shell::saveFailed), folder, clock, shell, autostart,
-                    Motion.swing(result.data().isReduceMotion()));
         }
+    }
+
+    /** 첫 실행. 빈 AppData이고 고르기 창과 메인 창이 controller 하나를 같이 쓴다(07 seq-uc01, docs/porting/main.md). */
+    private static void pick(AppData data, DataStore store, Path folder, Clock clock, Shell shell) {
+        pick(data, new AppController(data, store, shell::saveFailed), true, () -> { }, "", store, folder, clock, shell);
+    }
+
+    /**
+     * 돌아간 첫 화면(D-153). data에는 남은 일정이 있고 펫이 없다. 남은 일정의 알림이 오고 트레이 아이콘이 있다(S524). 앱 창이 숨어 있었으면
+     * shown이 거짓이고 열기에 띄운다(S531). typed는 앞 앱 창의 빠른 추가 칸의 글이다(S532).
+     */
+    private static void back(AppData data, AppController app, boolean shown, String typed, DataStore store, Path folder, Clock clock,
+            Shell shell) {
+        Tray tray = new Tray(app, clock, shell::front);
+        app.setQuit(() -> shell.exit(0));
+        shell.quitKey(app::quit);
+        boolean trayOn = shell.tray(tray);
+        shell.onMinimizedClose(() -> AppWindow.close(app, trayOn, shell::hide, tray::notice));
+        shell.signal(() -> { }); // 고르기 창일 때의 신호는 15번을 부르지 않는다(E-ONE-5).
+        shell.timer(tray);
+        pick(data, app, shown, tray::stop, typed, store, folder, clock, shell);
+    }
+
+    /**
+     * 고르기 창. 펫이 생기면 picked를 부르고 메인 창을 띄운다(docs/porting/tray.md). 닫으면 0으로 끝낸다(프로토타입 Main). 다른 실행이 먼저
+     * 시작했으면 1초 안에 창을 닫고 메인 창을 띄운다(S270). 숨은 고르기 창이면 메인 창도 숨긴 채다.
+     */
+    private static void pick(AppData data, AppController app, boolean shown, Runnable picked, String typed, DataStore store,
+            Path folder, Clock clock, Shell shell) {
+        // 고르기 창도 앱의 Motion으로 누름이 움직이고 메인 창이 이어 쓴다(motion-spec.md 9.2절, #720).
+        Motion motion = Motion.swing(data.isReduceMotion());
+        Press.use(motion);
+        PickDialog pick = new PickDialog();
+        BiConsumer<Boolean, Boolean> start = (hidden, joined) -> {
+            picked.run();
+            if (joined) {
+                app.join();
+            }
+            ShortNotes notes = open(data, app, store, folder, clock, shell, hidden, motion, typed);
+            if (joined) {
+                joined(data, notes);
+            }
+        };
+        pick.onStart(new PetController(data, app), data, joined -> start.accept(false, joined));
+        shell.watch(() -> {
+            TourState now = store.tour();
+            if (now != null && now.pets() && !shell.input() && !shell.asking()) {
+                boolean hidden = !shell.visible();
+                app.peek();
+                pick.closeIfPicked(data, () -> start.accept(hidden, true));
+            }
+        });
+        shell.pick(pick, shown, () -> shell.exit(0));
+    }
+
+    /** 다른 실행이 시작한 펫의 종류를 짧은 글로 알린다(S270). */
+    private static void joined(AppData data, ShortNotes notes) {
+        notes.show("다른 창에서 " + data.getPets().get(0).getKind().label() + "로 시작했어요");
     }
 
     /**
      * 메인 창과 30초 타이머. 차례는 프로토타입 create와 main과 같다. 화면의 refresh는 Theme.clear보다 먼저 건다(home.md S3ac,
-     * settings.md S10b). 설정은 이 컴퓨터의 운영체제 등록을 읽는다. 트레이를 먼저 달아야 창 닫기가 트레이 지원을 안다.
+     * settings.md S10b). 설정은 이 컴퓨터의 운영체제 등록을 읽는다. 트레이를 먼저 달아야 창 닫기가 트레이 지원을 안다. 앱 창의 짧은 글을 돌려준다.
      */
-    private static void open(AppData data, AppController app, Path folder, Clock clock, Shell shell, boolean autostart, Motion motion) {
+    private static ShortNotes open(AppData data, AppController app, DataStore store, Path folder, Clock clock, Shell shell, boolean autostart,
+            Motion motion, String typed) {
         data.onError(new ErrorLog(folder, clock, SettingsScreen.VERSION)::record); // 오류를 낸 화면만 옛 값이다(D-128)
         AppWindow window = new AppWindow(data, app, motion); // 움직임 시계는 앱에 하나(D-122)
         Press.use(window.motion()); // 누름 반응(#720)도 같은 시계를 쓴다
-        PetMood.use(new PetMood(data, app.getBubble(), window.motion())); // 펫 표정의 상황(D-127). 첫 브리핑보다 먼저 건다
+        ShortNotes notes = new ShortNotes();
+        PetMood mood = new PetMood(data, app.getBubble(), window.motion());
+        PetMood.use(mood); // 펫 표정의 상황(D-127). 첫 브리핑보다 먼저 건다
         RewardController reward = new RewardController(data, app);
         MainScreen home = new MainScreen(data, app, new HomeController(data, app), reward);
         // 펫이 보이는 곳(홈 카드, 캐릭터 창, 일정관리, 나의 방)은 앱의 움직임 시계로 숨쉰다(design-system.md 11절, #721).
         home.motion(window.motion());
+        home.onGone = () -> notes.show("다른 창에서 지운 할 일이에요");
+        app.setRead(() -> {
+            mood.read();
+            home.read();
+        });
         // 남은 예시(06 31번)는 데이터만 읽어 센다. "예시 지우기"는 아래에서 설정과 같은 clearSamples를 잇는다(docs/porting/examples.md).
-        home.samples = () -> !Examples.samples(data).isEmpty();
+        home.samples = () -> !Tour.on(data) && !Examples.samples(data).isEmpty(); // 둘러보는 중에는 둘러보기 끝내기가 있다(D-153)
         window.watch(home::refresh);
         window.addScreen("홈", "오늘도 계획을 세우고, 조금씩 성장해요!", home);
+        // 여러 줄 짧은 글은 홈에서만 달력 카드 쪽이다. 화면을 옮기면 다시 놓는다(06 36번).
+        notes.beside(() -> window.current().equals("홈") ? home.calendarEdge(window.root()) : null);
+        window.watch(notes::place);
         // 캐릭터 창(D-58)의 화면은 데이터 변경에 스스로 다시 그린다(docs/porting/character.md S8e). 홈 펫 카드는 상태 탭으로 열고
         // (D-59, D-80), 나의 방(S7)의 장신구 칸과 "{이름} 꾸미기"는 같은 여는 함수에 꾸미기 탭(true)을 넘긴다(D-83, D-93).
         CharacterDialog character = new CharacterDialog(data, new PetController(data, app));
         character.motion(window.motion());
-        Consumer<Boolean> openCharacter = dress -> shell.character(character, dress);
+        character.busy = shell::busy;
+        Consumer<Boolean> openCharacter = dress -> notes.hold(() -> character.during(() -> shell.character(character, dress)));
         home.openCharacter = () -> openCharacter.accept(false);
         // 일정 입력 창(docs/porting/task-dialog.md S4m). "일정 추가"는 06 14번 forAdd의 메인 날, 연필과 두 번 누르기와 메뉴 "수정"은 그
         // 일정의 날짜로 연다(프로토타입 TaskController.add, edit).
         TaskController tasks = new TaskController(data, app);
         tasks.setFromHome(() -> window.current().equals("홈")); // 일정관리에서 넣은 말은 홈 말풍선에만(D-94, 프로토타입 fromHome)
-        home.openAdd = day -> shell.task(new TaskDialog(data, clock, tasks, null, DefaultDates.forAdd(Screen.MAIN, day, null, data.today())));
+        home.openAdd = day -> notes.hold(() -> shell.task(
+                new TaskDialog(data, clock, tasks, null, DefaultDates.forAdd(Screen.MAIN, day, null, data.today()))));
         // 빠른 추가는 같은 add로 넣는다. 겹침 물음은 입력 창과 같지만 시각이 없어 불리지 않는다(docs/porting/quick-add.md C4a).
         home.onQuickAdd = d -> tasks.add(d, o -> TaskDialog.askOverlap(home, o));
-        home.onEdit = t -> shell.task(new TaskDialog(data, clock, tasks, t, t.getDate()));
+        // 다른 앱의 저장을 덮었으면 창이 닫힌 뒤 짧은 글과 되돌리기를 보인다(D-148).
+        CoveredNotes covered = new CoveredNotes(tasks, notes, o -> TaskDialog.askOverlap(window.root(), o));
+        window.watch(covered::refresh);
+        // 떠 있는 동안 건드리지 않은 칸이 다른 앱의 저장을 따라간다(D-157).
+        home.onEdit = t -> covered.open(() -> {
+            TaskDialog edit = new TaskDialog(data, clock, tasks, t, t.getDate());
+            edit.during(shell::busy, () -> shell.task(edit));
+        });
         // 휴지통은 확인과 범위를 먼저 묻고 취소면 지우지 않는다(seq-uc06, 프로토타입 TaskController.delete).
         home.onDelete = t -> {
-            DeleteScope scope = shell.confirmDelete(t);
+            DeleteScope scope = notes.hold(() -> TaskDialog.confirmDelete(t, () -> tasks.latest(t), shell::confirmDelete));
             if (scope != null) {
                 tasks.delete(t, scope);
             }
@@ -287,7 +520,10 @@ public final class Main {
         // 전인 기간 할 일은 열지 않는다(프로토타입 TaskController.editTime).
         TaskRows.TimeOpener openTime = (t, day, at) -> {
             if (TimeEditor.opens(t, day, data.today())) {
-                shell.time(TimeEditor.of(t, day, LocalDateTime.now(clock), tasks), at);
+                covered.open(() -> {
+                    TimeEditor time = TimeEditor.of(t, day, LocalDateTime.now(clock), tasks);
+                    time.during(shell::busy, () -> shell.time(time, at));
+                });
             }
         };
         home.onTime = openTime;
@@ -298,11 +534,19 @@ public final class Main {
         schedule.onEdit = home.onEdit;
         schedule.onDelete = home.onDelete;
         schedule.onTime = openTime;
-        schedule.openAdd = day -> shell.task(new TaskDialog(data, clock, tasks, null, day));
+        schedule.openAdd = day -> notes.hold(() -> shell.task(new TaskDialog(data, clock, tasks, null, day)));
         // 결과 창의 안은 누른 때 계산하고 띄우기만 펫의 고민 뒤로 늦춘다(D-122, docs/porting/auto-place-dialog.md #718).
         schedule.openAutoPlace = start -> {
             AutoPlaceDialog plan = AutoPlaceDialog.of(data, start, LocalDateTime.now(clock), tasks, schedule::showPlaced);
-            schedule.think(() -> shell.autoPlace(plan));
+            schedule.think(() -> {
+                if (!app.over()) { // 고민하는 사이 첫 화면이 되었으면 띄우지 않는다(D-153).
+                    notes.hold(() -> plan.during(() -> shell.autoPlace(plan))); // 떠 있는 동안 다른 앱을 따라간다(D-157).
+                    String why = AutoPlacer.goneText(plan.gone()); // 놓을 일이 없어 닫은 까닭(D-150)
+                    if (why != null) {
+                        notes.show(why);
+                    }
+                }
+            });
         };
         // 목록 줄을 시간표에 놓으면 controller가 놓고, 글 상자의 "되돌리기"가 되돌린다. 겹침과 범위는 일정 입력 창과 같은 물음 창이다
         // (docs/porting/drag.md C2b, 프로토타입 TaskRows의 control.drop).
@@ -318,7 +562,9 @@ public final class Main {
         PetScreen room = new PetScreen(data, app, new PetController(data, app));
         room.motion(window.motion());
         room.openCharacter = () -> openCharacter.accept(true);
-        room.showAdopt = shell::adopt;
+        room.showAdopt = (d, pane) -> notes.hold(() -> shell.adopt(d, pane));
+        room.hold(notes::hold);
+        room.onNote(notes::show);
         window.watch(room::refresh);
         window.addScreen("나의 방", "나만의 공간을 꾸미고, 반려동물과 함께 시간을 보내요!", room, room.headRight());
         // 통계(docs/porting/stats-screen.md S9k). 머리 오른쪽은 기간 단추 줄(D-47)이고, 통계 화면일 때 창 바탕에 자는 고양이를 그린다.
@@ -332,11 +578,17 @@ public final class Main {
         OsAutostart os = OsAutostart.here();
         SettingsScreen settings = new SettingsScreen(data, new SettingsController(data, app, os), os, folder);
         settings.shown = () -> window.current().equals("설정");
+        settings.alerting = shell::alert;
+        settings.touring = () -> Tour.on(data);
         settings.samples = () -> Examples.samples(data).size();
         // 홈 띠와 설정의 "예시 지우기"는 같은 확인 창을 거쳐 controller가 지운다(docs/porting/examples.md C5c).
         Runnable clearSamples = () -> tasks.clearSamples(shell::confirmSamples);
         home.clearSamples = clearSamples;
         settings.clearSamples = clearSamples;
+        // 둘러보기 끝내기(06 31번, D-153). 예시만 지우기는 더 묻지 않는다(S517).
+        TourController tour = new TourController(data, app);
+        window.touring = () -> Tour.on(data);
+        window.onTourEnd = () -> tour.end(shell::endTour, () -> tasks.clearSamples(question -> true));
         window.watch(settings::refresh);
         window.addScreen("설정", "플래닝펫을 내게 맞게 바꿔요.", settings);
         window.onQuickFocus = home::focusQuickAdd;
@@ -351,19 +603,39 @@ public final class Main {
         Theme.clear(window.root());
         Tray tray = new Tray(app, watcher, clock, window, home, shell::front);
         tray.onTick = schedule::tickNow;
+        home.type(typed);
+        // 처음부터 시작했다(D-153). 앱 창을 버리고 첫 화면으로 간다. 값은 듣는 곳이 없는 사본이다. 입력 창을 닫기 전에 다른 실행이 또 시작했으면
+        // 그 펫의 새 앱 창이다.
+        TourWatch watch = new TourWatch(data, app, store, shell, home::follow, latest -> {
+            boolean shown = shell.visible();
+            tray.stop();
+            notes.clear();
+            shell.closeMain();
+            AppController next = new AppController(latest, store, shell::saveFailed);
+            next.keepSent(app);
+            if (latest.getPets().isEmpty()) {
+                back(latest, next, shown, home.typed(), store, folder, clock, shell);
+            } else {
+                next.join();
+                joined(latest, open(latest, next, store, folder, clock, shell, !shown, Motion.swing(latest.isReduceMotion()), home.typed()));
+            }
+        });
         app.setQuit(() -> shell.exit(0)); // 끝내기는 오류가 아니다(docs/porting/tray.md).
         shell.quitKey(app::quit);
         boolean trayOn = shell.tray(tray);
-        shell.main(window.root(), () -> {
+        shell.main(window.root(), notes, () -> {
             schedule.windowClosed();
             window.close(trayOn, shell::hide, tray::notice);
         });
-        if (!autostart || !trayOn) { // 트레이가 없으면 창 없이 남지 않는다(페르소나 투표 전 잠정, docs/porting/tray.md).
+        // 트레이가 없으면 창 없이 남지 않는다(페르소나 투표 전 잠정, docs/porting/tray.md). 최소화된 창이 남아 있으면 그대로다(S581).
+        if (!autostart || !trayOn && !shell.minimized()) {
             shell.front();
             app.onWindowShown();
         }
         shell.signal(app::onWindowShown); // 고르기 창일 때의 신호는 15번을 부르지 않는다(E-ONE-5).
         shell.timer(tray);
+        shell.watch(watch::tick);
+        return notes;
     }
 
     /** 데이터 폴더. --data-dir 뒤에 경로가 없으면 IllegalArgumentException. 모르는 인자는 무시한다. */

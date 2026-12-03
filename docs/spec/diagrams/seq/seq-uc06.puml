@@ -12,6 +12,7 @@ alt 반복 사본이 아니다
 else 2a 반복 사본이다
   note right of TaskRows : 선택 창 "'{제목}'{은/는} 반복 일정이에요."\n이 일정만, 이후 반복 모두, 취소
 end
+note right of TaskRows : 떠 있는 동안 0.5초마다 latest(task).\n다른 앱이 끝냈으면 글을 바꾼다(D-145)
 alt 3a 취소
   사용자 -> TaskRows : "취소" 누르기
   note right of TaskRows : 아무것도 지우지 않는다

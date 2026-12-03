@@ -53,6 +53,8 @@ public final class TaskController {
     private BooleanSupplier fromHome = () -> true;
     /** 일정 입력 창의 저장이 덮은 칸을 받는 곳(D-148). 처음은 아무것도 하지 않는다. */
     private Consumer<Covered> onCovered = c -> { };
+    /** 창이 넣은 시각이 다른 앱이 바꾼 기간 밖이라 넣지 않고 저장했음을 받는 곳(S298). 처음은 아무것도 하지 않는다. */
+    private Runnable onTimeLeft = () -> { };
 
     public TaskController(AppData data, AppController app) {
         this.data = data;
@@ -60,8 +62,25 @@ public final class TaskController {
         this.talk = new PetTalk(data);
     }
 
+    /** 떠 있는 삭제 창이 보는 그 일의 최신 값(06 5번, D-145). 지워졌으면 null이다. */
+    public Task latest(Task task) {
+        app.peek();
+        return data.getBook().find(task.getId());
+    }
+
+    /** 떠 있는 자동 배치 결과 창이 보는 안. at에 만든 안 p의 줄이 최신 값과 맞거나 놓을 일이 없으면 null, 어긋나면 다시 계산한 안이다(S263). */
+    public Placement latest(Placement p, LocalDateTime at) {
+        app.peek();
+        if (AutoPlacer.fits(p, data.getBook(), at)) {
+            return null;
+        }
+        Placement next = AutoPlacer.place(data.getBook(), p.weekStart(), data.now());
+        return next.count() > 0 ? next : null;
+    }
+
     public void setFromHome(BooleanSupplier fromHome) { this.fromHome = fromHome; }
     public void setOnCovered(Consumer<Covered> onCovered) { this.onCovered = onCovered; }
+    public void setOnTimeLeft(Runnable onTimeLeft) { this.onTimeLeft = onTimeLeft; }
 
     /**
      * UC-03, 06 3번. 검사(2번)를 통과하지 않으면 묻지도 바꾸지도 않는다. 겹치면 ask에 묻고(D-87) 넣기가 아니면 바꾸지 않는다. 넣으면
@@ -73,7 +92,10 @@ public final class TaskController {
         if (!draft.validate().isEmpty()) {
             return false;
         }
-        Overlap overlap = data.getBook().overlap(draft, null);
+        if (data.getTourDay() != null) { // 다른 실행이 방금 처음부터 시작했을 수 있다(S567).
+            app.refresh();
+        }
+        Overlap overlap = app.saveBook().overlap(draft, null);
         if (overlap != null && !ask.test(overlap)) {
             return false;
         }
@@ -99,29 +121,76 @@ public final class TaskController {
      * 그 다음 반복 사본일 때만 chooseScope에 범위를 묻는다(seq-uc05, D-42). 넣기가 아니거나 범위가 null(취소)이면 바꾸지 않는다.
      * 반복 사본이 아니면 ONLY_THIS다. 고쳤으면 참이고, 저장에 실패해 되돌렸으면 거짓이다(06 22번 출력). 펫은 말하지 않는다(프로토타입 save).
      * 겹침은 최신 값에서 저장될 자리로 잰다(S304). opened는 창을 열 때의 값이다(D-131). 다른 실행이 지운 일이면 수정 창의 저장은 되살린다(06 22번).
+     * 다른 실행이 처음부터 시작했으면 예시는 되살리지 않고 참이다(D-153).
+     * 다른 실행이 바꾼 칸과 합친 값을 저장할 수 없으면 묻지 않고 거짓이다(blocked, D-146).
      */
     public boolean update(Task task, TaskDraft opened, TaskDraft draft, Predicate<Overlap> ask,
             Supplier<EditScope> chooseScope) {
         if (!draft.validate().isEmpty()) {
             return false;
         }
+        boolean sample = data.getSampleIds().contains(task.getId());
         app.refresh();
+        if (sample && app.over()) { // 남지 않을 저장이라 묻지 않는다(S578).
+            return true;
+        }
+        if (blocked(task, opened, draft) != null) {
+            return false;
+        }
         TaskBook book = data.getBook();
-        Overlap overlap = book.overlap(task, opened, draft);
+        Overlap overlap = app.saveBook().overlap(task, opened, draft);
         if (overlap != null && !ask.test(overlap)) {
             return false;
+        }
+        if (sample && overlap != null) {
+            app.refresh();
+            if (app.over()) { // 겹침을 묻는 사이에 없어졌다.
+                return true;
+            }
         }
         EditScope scope = task.getSeriesId() == null ? EditScope.ONLY_THIS : chooseScope.get();
         if (scope == null) {
             return false;
         }
         Covered[] covered = new Covered[1];
-        boolean saved = change(UPDATE, overlap, ask, () -> book.overlap(task, opened, draft),
-                () -> covered[0] = book.save(task, opened, draft, scope));
+        boolean[] written = new boolean[1];
+        boolean[] left = new boolean[1];
+        boolean saved = change(UPDATE, overlap, ask, () -> sample && app.over() || book.blocked(task, opened, draft) != null ? null : book.overlap(task, opened, draft),
+                () -> {
+                    boolean gone = sample && app.over(); // 다른 실행이 처음부터 시작해 없어진 예시는 쓰지 않고 참이다.
+                    written[0] = gone || book.blocked(task, opened, draft) == null; // 묻는 사이 합친 값을 저장할 수 없게 되었으면 쓰지 않는다.
+                    if (written[0] && !gone) {
+                        left[0] = book.leavesTime(task, opened, draft);
+                        covered[0] = book.save(task, opened, draft, scope);
+                    }
+                });
         if (saved && covered[0] != null) {
             onCovered.accept(covered[0]);
         }
-        return saved;
+        if (saved && left[0]) {
+            onTimeLeft.run();
+        }
+        return saved && written[0];
+    }
+
+    /** update가 저장하지 않았을 때 창에 보일 합친 값(06 4번, D-146). 다른 까닭이면 null이다. 파일의 값으로 보고 change 밖에서 부른다. */
+    public TaskDraft blocked(Task task, TaskDraft opened, TaskDraft draft) {
+        return app.saveBook().blocked(task, opened, draft);
+    }
+
+    /** 저장하지 않은 창의 시각이 새 기간 밖이라 다음에 보일 값에서 빠지는가(S572). blocked와 같은 값으로 본다. */
+    public boolean leavesTime(Task task, TaskDraft opened, TaskDraft draft) {
+        return app.saveBook().leavesTime(task, opened, draft);
+    }
+
+    /** 앞서 막힌 창에서 빠진 시각을 넣지 않은 채 저장했음을 알린다(S572). */
+    public void timeLeft() {
+        onTimeLeft.run();
+    }
+
+    /** 그 일의 파일의 값. 막힌 창의 다음 저장이 견주고(06 4번) 삭제한 창이 지워졌는지 본다(S571). 지워졌으면 null이다. */
+    public Task stored(Task task) {
+        return app.saveBook().find(task.getId());
     }
 
     /** 답한 겹침 overlap이 변경 안의 최신 값 now에서도 같거나 없으면 edit를 저장한다. 달라졌으면 저장하지 않고 ask에 다시 묻는다(S304). */
@@ -192,19 +261,21 @@ public final class TaskController {
             return at[0].why();
         }
         EditScope scope = at[0].task().getSeriesId() == null ? EditScope.ONLY_THIS : chooseScope.get();
-        Task[] placed = new Task[1];
+        String[] said = new String[1];
         if (scope == null || !change(PLACE, overlap, ask, () -> (at[0] = drop(held, day, minute)).overlap(), () -> {
             if (at[0].can()) {
                 book.keep(at[0].task(), scope);
-                placed[0] = book.placeAt(at[0].task(), day, at[0].start(), scope);
+                Task placed = book.placeAt(at[0].task(), day, at[0].start(), scope);
+                // 변경 뒤의 데이터는 앞의 값일 수 있다(D-153).
+                said[0] = placed == null ? null : md(placed.getDate()) + " " + book.timeText(placed) + "에 놓았어요";
             }
         })) {
             return null;
         }
         int start = at[0].start();
-        return placed[0] == null ? at[0].why() : Math.max(0, minute) / 30 * 30 > start
+        return said[0] == null ? at[0].why() : Math.max(0, minute) / 30 * 30 > start
                 ? "다음 날 04:00까지 끝나야 해서 " + Task.hhmm(start) + (start >= Task.DAY ? "(다음 날)" : "") + "에 놓았어요"
-                : md(placed[0].getDate()) + " " + book.timeText(placed[0]) + "에 놓았어요";
+                : said[0];
     }
 
     /** 최신 값의 일(지워졌으면 잡아 둔 일), 놓을 수 있는가와 없는 까닭 글(없으면 null), 놓을 시작, 겹침. */
@@ -241,6 +312,26 @@ public final class TaskController {
         return app.change(UNDO_PLACE, () -> text[0] = data.getBook().undoPlace()) ? text[0] : null;
     }
 
+    /** 덮은 칸을 되돌릴 수 있는가. 이 앱이 그 칸을 또 바꾸거나 끝내거나 지우면 거짓이다(S417). */
+    public boolean canUndoCovered(Covered c) {
+        return data.getBook().canUndoCovered(c);
+    }
+
+    /**
+     * 06 4번 덮은 칸의 되돌리기(D-148). 덮은 칸만 다른 앱의 값으로 한다. 되돌리면 새로 겹치는 일이 있으면 ask에 묻고 취소면 그대로다(S554).
+     * 되돌리지 않은 것을 알리는 글, 없거나 저장에 실패하면 null을 돌려준다.
+     */
+    public String undoCovered(Covered c, Predicate<Overlap> ask) {
+        app.refresh();
+        TaskBook book = data.getBook();
+        Overlap overlap = book.coveredOverlap(c);
+        if (!book.canUndoCovered(c) || overlap != null && !ask.test(overlap)) {
+            return null;
+        }
+        String[] text = new String[1];
+        return change(UNDO_PLACE, overlap, ask, () -> book.coveredOverlap(c), () -> text[0] = book.undoCovered(c)) ? text[0] : null;
+    }
+
     private static String md(LocalDate d) {
         return d.getMonthValue() + "/" + d.getDayOfMonth();
     }
@@ -248,7 +339,7 @@ public final class TaskController {
     /**
      * 06 31번 예시 지우기(D-74, D-94). 남은 예시가 없으면 묻지 않고 0이다. 있으면 confirm에 물음 글(고친 예시가 있으면 그 수의 꼬리)을
      * 묻고 취소면 0이다. 지우기면 change 하나 안에서 최신 값의 남은 예시를 다시 골라(06 22번) 하나씩 지우고 sampleIds와
-     * sampleLooks를 비운 뒤 펫이 SAMPLES_CLEARED를 말한다. 남은 예시가 없으면 아무것도 바꾸지 않는다. 받은 보상은 그대로다(D-19). 지운 수를 돌려주고, 저장에 실패해 되돌렸으면 0이다(S4 O1).
+     * sampleLooks, 둘러보기를 시작한 날(D-153)을 비운 뒤 펫이 SAMPLES_CLEARED를 말한다. 남은 예시가 없으면 아무것도 바꾸지 않는다. 받은 보상은 그대로다(D-19). 지운 수를 돌려주고, 저장에 실패해 되돌렸으면 0이다(S4 O1).
      */
     public int clearSamples(Predicate<String> confirm) {
         List<Task> list = Examples.samples(data);
@@ -269,6 +360,7 @@ public final class TaskController {
             }
             left.forEach(t -> data.getBook().delete(t, DeleteScope.ONLY_THIS));
             data.setSamples(Set.of(), Map.of());
+            data.setTourDay(null);
             app.say(talk.say(Situation.SAMPLES_CLEARED), null);
         });
         return saved ? left.size() : 0;

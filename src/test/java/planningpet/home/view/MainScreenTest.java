@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static planningpet.schedule.model.Tasks.d;
 
 import java.awt.Color;
 import java.awt.Component;
@@ -51,6 +52,7 @@ import planningpet.schedule.model.Category;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Task;
+import planningpet.schedule.model.Tasks;
 import planningpet.schedule.model.TaskDraft;
 import planningpet.schedule.view.TaskRows;
 
@@ -215,7 +217,7 @@ class MainScreenTest {
         assertEquals(4, m.quickButton.getParent().getComponentCount());
         assertTrue(m.quick.getWidth() > 0 && m.quick.getHeight() >= 40);
         JLabel hint = (JLabel) m.quick.getParent().getComponent(2);
-        assertEquals("Enter로 바로 추가 · 시간 칩으로 예상 소요 시간을 원클릭 선택 " + Theme.font(11) + " " + Theme.INK_SUB + " 4",
+        assertEquals("Enter로 바로 추가, 시간 칩으로 예상 소요 시간을 원클릭 선택 " + Theme.font(11) + " " + Theme.INK_SUB + " 4",
                 hint.getText().replace(". 예: 내일 오후 3시 팀 회의", "") + " " + hint.getFont() + " " + hint.getForeground() + " "
                         + hint.getInsets().left);
     }
@@ -245,7 +247,7 @@ class MainScreenTest {
         m.calendar.next.doClick();
         press(m, 3);
         got.add(m.listTitle.getText());
-        assertEquals(List.of("11월 14일 (토) 할 일 · 오늘", "11월 15일 (일) 할 일", "11월 16일 (월) 할 일", "11월 1일 (일) 할 일",
+        assertEquals(List.of("11월 14일 (토) 할 일, 오늘", "11월 15일 (일) 할 일", "11월 16일 (월) 할 일", "11월 1일 (일) 할 일",
                 "11월 30일 (월) 할 일", "11월 18일 (수) 할 일", "12월 1일 (화) 할 일", "1월 3일 (일) 할 일"), got);
     }
 
@@ -264,7 +266,7 @@ class MainScreenTest {
         assertEquals("11월 15일 (일) 할 일 아직 일정이 없어요. 작은 계획을 추가해 보세요.", m.listTitle.getText() + " " + rows(m.rows));
         m.calendar.prev.doClick();
         press(m, 14);
-        assertEquals("11월 14일 (토) 할 일 · 오늘 " + first, m.listTitle.getText() + " " + rows(m.rows));
+        assertEquals("11월 14일 (토) 할 일, 오늘 " + first, m.listTitle.getText() + " " + rows(m.rows));
     }
 
     /** 일정 시작 알림을 누르면 Tray가 부르는 날 고르기. 그 날의 달로 옮기고 목록을 그 날로 바꾼다(docs/porting/tray.md E-TRAY-3). */
@@ -324,7 +326,7 @@ class MainScreenTest {
         JCheckBox c = (JCheckBox) ((JPanel) ((JPanel) m.rows.getComponent(4)).getComponent(0)).getComponent(0);
         c.doClick();
         m.rows.settle();
-        assertEquals("11월 14일 (토) 할 일 · 오늘 [ ] 보고서 / 시각 없는 할 일 / [ ] 토익 공부 / [ ] 새 일 / 끝낸 일 2개 / [x] 빨래 / [x] C",
+        assertEquals("11월 14일 (토) 할 일, 오늘 [ ] 보고서 / 시각 없는 할 일 / [ ] 토익 공부 / [ ] 새 일 / 끝낸 일 2개 / [x] 빨래 / [x] C",
                 m.listTitle.getText() + " " + rows(m.rows));
         assertEquals(0, opaque(m.rows));
         noText(m);
@@ -470,6 +472,61 @@ class MainScreenTest {
             m.showDay(LocalDate.of(2026, 11, day));
             assertEquals("마감 임박 3 [ ] A / [ ] B / [ ] E", pill(m, "마감 임박").getText() + " " + rows(m.rows));
         }
+    }
+
+    /** 막대의 글 가운데 name으로 시작하는 것. 남은 할 일과 예상은 한 줄의 두 글이다. */
+    private static String bar(Container c, String name) {
+        for (Component k : c.getComponents()) {
+            String text = k instanceof JLabel l && l.getText() != null && l.getText().startsWith(name) ? l.getText()
+                    : k instanceof Container in ? bar(in, name) : "";
+            if (!text.isEmpty()) {
+                return text;
+            }
+        }
+        return "";
+    }
+
+    private static List<String> counts(MainScreen m) {
+        return List.of(bar(m, "남은 할 일 "), bar(m, "예상 "), bar(m, "달성 "), pill(m, "전체").getText(), pill(m, "미완료").getText());
+    }
+
+    /** 06 T-LIST-16: 막대의 남은 할 일과 예상은 "기간 안에 할 일"도 센다(D-151). 시각을 정한 기간 할 일은 한 번만 센다. */
+    @Test
+    void tList16CountsPeriod() {
+        for (int i = 0; i < 7; i++) {
+            task("할 일" + i, 11, 14, i == 0 ? "09:00" : null, 30, false);
+        }
+        tasks.add(Tasks.task("놓음", d(14)).seq(8).at("16:00").minutes(30).period(d(10), d(17)).task());
+        for (int i = 0; i < 3; i++) {
+            task("끝" + i, 11, 14, null, 30, true);
+            task("뒤" + i, 11, 16, null, 30, false);
+        }
+        for (String title : List.of("기간", "기간 둘")) {
+            tasks.add(Tasks.task(title, d(10)).seq(tasks.size() + 1).minutes(60).period(d(10), d(17)).task());
+        }
+        MainScreen m = screen();
+        data.changed();
+        assertEquals(List.of("남은 할 일 10건", "예상 6시간", "달성 3/11 (27%)", "전체 13", "미완료 10"), counts(m));
+        m.showDay(d(16));
+        assertEquals(List.of("남은 할 일 5건", "예상 3시간 30분", "달성 0/3 (0%)", "전체 5", "미완료 5"), counts(m));
+    }
+
+    /** 06 T-LIST-17: 그날 일이 시각 없는 기간 할 일뿐이면 막대 오른쪽이 비고, 하나도 없으면 "일정 없음"이다(D-151). */
+    @Test
+    void tList17OnlyPeriod() {
+        for (String title : List.of("기간", "기간 둘")) {
+            tasks.add(Tasks.task(title, d(10)).seq(tasks.size() + 1).minutes(60).period(d(10), d(17)).task());
+        }
+        MainScreen m = screen();
+        data.changed();
+        for (int day : new int[] {14, 15}) {
+            m.showDay(d(day));
+            assertEquals(List.of("남은 할 일 2건", "예상 2시간", "", "전체 2", "미완료 2"), counts(m));
+            assertEquals("", bar(m, "일정 없음"));
+        }
+        m.showDay(d(25));
+        assertEquals(List.of("남은 할 일 0건", "예상 0분", "", "전체 0", "미완료 0"), counts(m));
+        assertEquals("일정 없음", bar(m, "일정 없음"));
     }
 
     /** "마감 임박"을 누르고 마감이 가까운 기간 할 일 둘 가운데 하나를 끝내 내려보낸 홈 화면. */
@@ -792,5 +849,25 @@ class MainScreenTest {
         m.addButton.doClick();
         assertEquals(List.of("수정 보고서", "삭제 보고서", "시각 보고서 2026-11-14 true", "예시 지우기", "캐릭터 창", "일정 추가 2026-11-14",
                 "일정 추가 2026-11-18"), heard);
+    }
+
+    @Test
+    void quickAddPlaceholderMatchesOsShortcut() {
+        base();
+        String prev = System.getProperty("os.name");
+        try {
+            System.setProperty("os.name", "Mac OS X");
+            assertEquals("할 일을 쓰고 Enter (⌘K)", screen().quick.placeholder());
+            System.setProperty("os.name", "Windows 11");
+            assertEquals("할 일을 쓰고 Enter (Ctrl+K)", screen().quick.placeholder());
+            System.setProperty("os.name", "Linux");
+            assertEquals("할 일을 쓰고 Enter (Ctrl+K)", screen().quick.placeholder());
+        } finally {
+            if (prev == null) {
+                System.clearProperty("os.name");
+            } else {
+                System.setProperty("os.name", prev);
+            }
+        }
     }
 }

@@ -5,6 +5,7 @@ import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -20,6 +21,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JToggleButton;
+import javax.swing.SwingUtilities;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import planningpet.app.controller.AppController;
@@ -54,10 +56,11 @@ public final class MainScreen extends JPanel {
 
     private final AppData data;
     final CalendarPanel calendar;
+    private final Card calendarCard = new Card(new BorderLayout());
     final TaskRows rows;
     final PetCard pet;
     final JLabel listTitle = new JLabel();
-    final RoundField quick = new RoundField(Icons.Kind.PENCIL, "할 일을 쓰고 Enter (⌘K)");
+    final RoundField quick = new RoundField(Icons.Kind.PENCIL, "할 일을 쓰고 Enter (" + Ui.shortcutPrefix() + "K)");
     final JButton quickButton = new JButton("추가");
     final JButton addButton = new JButton("일정 추가");
     final JButton sampleButton = new JButton("예시 지우기");
@@ -89,6 +92,8 @@ public final class MainScreen extends JPanel {
     public Predicate<TaskDraft> onQuickAdd = d -> false;
     public Consumer<Task> onEdit = t -> { };
     public Consumer<Task> onDelete = t -> { };
+    /** 다른 앱이 지운 줄을 체크했다(S259). */
+    public Runnable onGone = () -> { };
     public TaskRows.TimeOpener onTime = (t, day, at) -> { };
 
     public MainScreen(AppData data, AppController app, HomeController home, RewardController reward) {
@@ -97,6 +102,8 @@ public final class MainScreen extends JPanel {
         calendar = new CalendarPanel(data, home, app);
         rows = new TaskRows(data, reward, t -> onEdit.accept(t), t -> onDelete.accept(t), (t, day, at) -> onTime.open(t, day, at));
         rows.resort = this::refresh;
+        rows.gone = () -> onGone.run();
+        rows.mouse = () -> rows.isShowing() ? rows.getMousePosition(true) : null;
         pet = new PetCard(data, app.getBubble(), () -> openCharacter.run());
 
         Card list = new Card(new BorderLayout(0, 8));
@@ -140,7 +147,6 @@ public final class MainScreen extends JPanel {
         list.add(scroll, BorderLayout.CENTER);
         list.add(quickAdd(), BorderLayout.SOUTH);
 
-        Card calendarCard = new Card(new BorderLayout());
         calendarCard.setBorder(BorderFactory.createEmptyBorder(12, 14, 12, 14));
         calendarCard.add(calendar);
         add(pet);
@@ -148,9 +154,34 @@ public final class MainScreen extends JPanel {
         add(list);
     }
 
+    /** 달력 카드의 보이는 테두리 자리, in 기준. 여러 줄 짧은 글이 맞춰 놓인다(06 36번). */
+    public Rectangle calendarEdge(Component in) {
+        Rectangle r = SwingUtilities.convertRectangle(this, calendarCard.getBounds(), in);
+        return new Rectangle(r.x + 1, r.y + 1, r.width - 3, r.height - 5);
+    }
+
     /** 펫 카드가 앱의 Motion 시계로 숨쉰다(design-system.md 11절). */
     public void motion(Motion m) {
         pet.motion(m);
+    }
+
+    /** 다른 실행의 값을 읽었다(D-157). */
+    public void read() {
+        rows.read();
+    }
+
+    /** 마우스가 목록 밖으로 나갔으면 줄을 놓는다. */
+    public void follow() {
+        rows.follow();
+    }
+
+    /** 빠른 추가 칸의 글. 다른 실행이 처음부터 시작해 앱 창을 새로 만들 때 이어 준다(D-153). */
+    public String typed() {
+        return quick.getText();
+    }
+
+    public void type(String text) {
+        quick.setText(text);
     }
 
     /** Cmd/Ctrl+K 단축키: 빠른 추가 칸으로 바로 포커스. */
@@ -181,6 +212,7 @@ public final class MainScreen extends JPanel {
         summaryRemain.setForeground(Theme.INK);
         summaryTime.setFont(Theme.font(12));
         summaryTime.setForeground(Theme.INK_SUB);
+        summaryTime.setBorder(BorderFactory.createEmptyBorder(0, 9, 0, 0));
         summaryRate.setFont(Theme.bold(12));
         summaryRate.setForeground(Theme.TASK_TEXT);
         JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
@@ -307,7 +339,7 @@ public final class MainScreen extends JPanel {
         quickButton.setBorder(BorderFactory.createEmptyBorder(8, 16, 8, 16));
         right.add(quickButton);
 
-        JLabel hint = new JLabel("Enter로 바로 추가 · 시간 칩으로 예상 소요 시간을 원클릭 선택");
+        JLabel hint = new JLabel("Enter로 바로 추가, 시간 칩으로 예상 소요 시간을 원클릭 선택");
         hint.setForeground(Theme.INK_SUB);
         hint.setFont(Theme.font(11));
         hint.setBorder(BorderFactory.createEmptyBorder(0, 4, 0, 0));
@@ -380,7 +412,7 @@ public final class MainScreen extends JPanel {
     public void refresh() {
         LocalDate date = calendar.selected();
         note();
-        String todayTag = date.equals(data.today()) ? " · 오늘" : "";
+        String todayTag = date.equals(data.today()) ? ", 오늘" : "";
         listTitle.setText(date.getMonthValue() + "월 " + date.getDayOfMonth() + "일 ("
                 + WEEK.charAt(date.getDayOfWeek().getValue() - 1) + ") 할 일" + todayTag);
         DayPlan full = data.getBook().dayPlan(date);
@@ -391,18 +423,21 @@ public final class MainScreen extends JPanel {
         allTasks.addAll(full.untimed());
         int totalCount = allTasks.size();
         int doneCount = (int) allTasks.stream().filter(Task::isDone).count();
-        int remainCount = totalCount - doneCount;
-        int remainMinutes = allTasks.stream().filter(t -> !t.isDone()).mapToInt(Task::getDurationMinutes).sum();
+        // 남은 할 일과 예상은 "기간 안에 할 일"도 세고 달성은 세지 않는다(D-151).
+        int remainCount = totalCount - doneCount + full.period().size();
+        int remainMinutes = Stream.concat(allTasks.stream().filter(t -> !t.isDone()), full.period().stream())
+                .mapToInt(Task::getDurationMinutes).sum();
         List<Task> dueSoon = data.getBook().dueSoon();
 
         summaryRemain.setText("남은 할 일 " + remainCount + "건");
-        summaryTime.setText("·  " + formatDuration(remainMinutes));
-        int pct = totalCount == 0 ? 0 : (int) Math.round(doneCount * 100.0 / totalCount);
-        summaryRate.setText(totalCount == 0 ? "일정 없음" : "달성 " + doneCount + "/" + totalCount + " (" + pct + "%)");
-
+        summaryTime.setText(formatDuration(remainMinutes));
         int allWithPeriod = totalCount + full.period().size();
+        int pct = totalCount == 0 ? 0 : (int) Math.round(doneCount * 100.0 / totalCount);
+        summaryRate.setText(allWithPeriod == 0 ? "일정 없음" : totalCount == 0 ? ""
+                : "달성 " + doneCount + "/" + totalCount + " (" + pct + "%)");
+
         filterAll.setText("전체 " + allWithPeriod);
-        filterOpen.setText("미완료 " + (remainCount + (int) full.period().stream().filter(t -> !t.isDone()).count()));
+        filterOpen.setText("미완료 " + remainCount);
         filterDue.setText("마감 임박 " + dueSoon.stream().filter(t -> !t.isDone()).count());
 
         // "마감 임박"은 고른 날과 관계없다(D-140). 나머지는 그날 목록을 거른다(D-133).

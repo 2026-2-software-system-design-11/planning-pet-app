@@ -7,19 +7,28 @@ package planningpet.schedule.view {
   class TaskRows
   class TaskDialog
   class TimeEditor
+  class CoveredNotes
   class AutoPlaceDialog
 }
 package planningpet.schedule.controller {
   class TaskController {
     + add(draft : TaskDraft, ask : Predicate<Overlap>) : boolean
     + update(task : Task, opened : TaskDraft, draft : TaskDraft, ask : Predicate<Overlap>, chooseScope : Supplier<EditScope>) : boolean
+    + blocked(task : Task, opened : TaskDraft, draft : TaskDraft) : TaskDraft
     + savedDay(task : Task, opened : TaskDraft, draft : TaskDraft) : LocalDate
     + setOnCovered(onCovered : Consumer<Covered>) : void
+    + setOnTimeLeft(onTimeLeft : Runnable) : void
+    + leavesTime(task : Task, opened : TaskDraft, draft : TaskDraft) : boolean
+    + timeLeft() : void
     + clearTime(task : Task, scope : EditScope) : boolean
     + placeAt(task : Task, day : LocalDate, minute : int, ask : Predicate<Overlap>, chooseScope : Supplier<EditScope>) : String
     + undoPlace() : String
+    + canUndoCovered(c : Covered) : boolean
+    + undoCovered(c : Covered, ask : Predicate<Overlap>) : String
     + delete(task : Task, scope : DeleteScope) : void
+    + latest(task : Task) : Task
     + applyPlacement(p : Placement) : Applied
+    + latest(p : Placement, at : LocalDateTime) : Placement
     + clearSamples(confirm : Predicate<String>) : int
   }
 }
@@ -37,6 +46,7 @@ package planningpet.schedule.model {
     {static} + place(book : TaskBook, weekStart : LocalDate, now : LocalDateTime) : Placement
     {static} + fits(p : Placement, book : TaskBook, now : LocalDateTime) : boolean
     {static} + gone(p : Placement, book : TaskBook, now : LocalDateTime) : Set<Gone>
+    {static} + goneText(gone : Set<Gone>) : String
     {static} + reason(task : Task, book : TaskBook, weekStart : LocalDate, now : LocalDateTime) : String
   }
   class TimetableLayout {
@@ -66,6 +76,7 @@ ScheduleScreen *-- TaskRows
 ScheduleScreen ..> TaskController
 TaskDialog ..> TaskController
 TimeEditor ..> TaskController
+CoveredNotes ..> TaskController
 AutoPlaceDialog ..> TaskController
 TaskDialog ..> DefaultDates
 TaskDialog ..> Typed

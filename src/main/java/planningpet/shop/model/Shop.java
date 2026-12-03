@@ -2,8 +2,14 @@ package planningpet.shop.model;
 
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import planningpet.app.model.AppData;
+import planningpet.common.model.Words;
+import planningpet.schedule.model.Task;
 
 /** 상점(06 20번): 아이템과 가격, 분류, 사기, 되팔기, 찾기, 방 꾸미기 만족도. 포인트와 아이템은 펫 둘이 함께 쓴다(D-48). */
 public final class Shop {
@@ -59,6 +65,44 @@ public final class Shop {
         data.setOwnedItems(without(data.getOwnedItems(), item));
         data.setPlacedItems(without(data.getPlacedItems(), item));
         return price;
+    }
+
+    /** 구매 확인 창을 띄울 때의 값 opened와 지금 값을 견줘 다른 앱이 포인트를 줄인 까닭의 짧은 글(D-149). 줄지 않았으면 null이다. */
+    public static String spentText(AppData opened, AppData now) {
+        int lost = opened.getPoints() - now.getPoints();
+        if (lost <= 0) {
+            return null;
+        }
+        List<ItemId> bought = now.getOwnedItems().stream().filter(i -> !opened.getOwnedItems().contains(i)).toList();
+        boolean one = now.getOwnedItems().containsAll(opened.getOwnedItems()) && !earned(opened, now);
+        String why = "포인트가 바뀌어";
+        if (one && bought.isEmpty()) {
+            why = "체크를 풀어"; // 포인트가 줄어드는 길은 사기와 체크 풀기뿐이다.
+        } else if (one && bought.size() <= 2 && lost == bought.stream().mapToInt(Shop::price).sum()) {
+            String first = bought.get(0).label();
+            String last = bought.get(bought.size() - 1).label();
+            why = (bought.size() == 2 ? first + Words.josa(first, "과", "와") + " " : "") + last + Words.josa(last, "을", "를") + " 사서";
+        }
+        return "다른 창에서 " + why + " 지금 " + now.getPoints() + "P예요";
+    }
+
+    /** 다른 앱에서 이미 산 아이템을 또 사려 할 때의 짧은 글(S262). */
+    public static String boughtText(ItemId item) {
+        String name = item.label();
+        return "다른 창에서 이미 산 " + name + Words.josa(name, "이에요", "예요");
+    }
+
+    /** 그 사이 출석했거나 할 일을 끝내 포인트를 얻었는가. */
+    private static boolean earned(AppData opened, AppData now) {
+        Map<String, Integer> had = paid(opened);
+        return !Objects.equals(opened.getAttendanceDay(), now.getAttendanceDay())
+                || paid(now).entrySet().stream().anyMatch(e -> e.getValue() > had.getOrDefault(e.getKey(), 0));
+    }
+
+    /** 일정의 id마다 받은 포인트. 지운 일도 있다. */
+    private static Map<String, Integer> paid(AppData data) {
+        return Stream.concat(data.getBook().getTasks().stream(), data.getBook().getDeletedRewarded().stream())
+                .collect(Collectors.toMap(Task::getId, Task::getRewardPoints, Integer::sum));
     }
 
     private static Set<ItemId> without(Set<ItemId> items, ItemId item) {

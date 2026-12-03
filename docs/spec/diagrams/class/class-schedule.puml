@@ -49,9 +49,12 @@ package planningpet.schedule.model {
     - today : LocalDate
     - editing : boolean
     - timeOnly : boolean
+    - seen : Integer
     + validate() : List<FieldError>
     {static} + of(task : Task, today : LocalDate) : TaskDraft
     + onto(opened : TaskDraft, latest : TaskDraft) : TaskDraft
+    + follow(opened : TaskDraft, latest : TaskDraft, placeKept : boolean, minutesKept : boolean) : TaskDraft
+    + moves(opened : TaskDraft) : boolean
   }
   class Overlap <<record>> {
     - other : Task
@@ -64,6 +67,15 @@ package planningpet.schedule.model {
     - columns : Set<Column>
     - other : TaskDraft
     - mine : TaskDraft
+    + lines() : List<String>
+    + button() : String
+  }
+  class CoveredUndo {
+    - covered : Covered
+    - saved : Map<Column, Object>
+    - places : Map<String, Object>
+    + plan(book : TaskBook) : Plan
+    + overlap(book : TaskBook) : Overlap
   }
   class PlaceUndo {
     - days : List<Day>
@@ -74,9 +86,12 @@ package planningpet.schedule.model {
     - nextSeq : LongSupplier
     - today : Supplier<LocalDate>
     - undo : PlaceUndo
+    - covers : List<CoveredUndo>
     + add(draft : TaskDraft) : List<Task>
     + overlap(draft : TaskDraft, self : Task) : Overlap
     + overlap(task : Task, opened : TaskDraft, draft : TaskDraft) : Overlap
+    + blocked(task : Task, opened : TaskDraft, draft : TaskDraft) : TaskDraft
+    + leavesTime(task : Task, opened : TaskDraft, draft : TaskDraft) : boolean
     + savedDay(task : Task, opened : TaskDraft, draft : TaskDraft) : LocalDate
     + save(task : Task, opened : TaskDraft, draft : TaskDraft, scope : EditScope) : Covered
     + update(task : Task, draft : TaskDraft, scope : EditScope) : void
@@ -86,6 +101,9 @@ package planningpet.schedule.model {
     + watchUndo(edit : Runnable) : Runnable
     + canUndoPlace() : boolean
     + undoPlace() : String
+    + canUndoCovered(c : Covered) : boolean
+    + coveredOverlap(c : Covered) : Overlap
+    + undoCovered(c : Covered) : String
     + dropRange(task : Task, today : LocalDate) : List<LocalDate>
     + dropStart(minute : int, durationMinutes : int) : int
     + delete(task : Task, scope : DeleteScope) : void
@@ -101,6 +119,8 @@ package planningpet.schedule.model {
 }
 TaskBook *-- "0..*" Task : tasks
 TaskBook *-- "1" PlaceUndo : undo
+TaskBook *-- "0..*" CoveredUndo : covers
+CoveredUndo --> "1" Covered : covered
 TaskBook ..> TaskDraft
 TaskBook ..> Overlap
 TaskBook ..> Covered

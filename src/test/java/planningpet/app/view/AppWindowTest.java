@@ -2,6 +2,8 @@ package planningpet.app.view;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
 import java.awt.Container;
@@ -24,6 +26,7 @@ import javax.swing.JToggleButton;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,6 +43,8 @@ import planningpet.common.view.NavRail;
 import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
+import planningpet.pet.model.PetKind;
+import planningpet.pet.model.PetState;
 import planningpet.pet.view.PetArt;
 
 /**
@@ -134,6 +139,7 @@ class AppWindowTest {
 
     @Test
     void eWin7PressAttend() {
+        data.addPet(new PetState(PetKind.CAT, "나비"));
         AppWindow w = window();
         int[] heard = {0};
         data.onChange(() -> heard[0]++);
@@ -145,6 +151,7 @@ class AppWindowTest {
 
     @Test
     void eWin10AttendNotSaved() {
+        data.addPet(new PetState(PetKind.CAT, "나비"));
         AppWindow w = window();
         data.setPoints(30);
         data.changed();
@@ -432,5 +439,47 @@ class AppWindowTest {
     @Test
     void eClose6NoTrayQuits() {
         assertEquals(List.of("끝내기"), close(false));
+    }
+
+    /** 둘러보는 중에만 "설정" 바로 아래에 같은 줄 모양의 단추가 있다. 메뉴 고르기는 전과 같다(D-153). */
+    @Test
+    void E_TOUR_6_endButton() {
+        AppWindow w = window();
+        for (String name : List.of("홈", "일정관리", "나의 방", "통계", "설정")) {
+            w.addScreen(name, "", new JPanel());
+        }
+        Snap.layOut(w.root(), 1000, 680);
+        assertFalse(w.tourEnd.getParent().isVisible());
+        int[] pressed = {0};
+        w.onTourEnd = () -> pressed[0]++;
+        w.touring = () -> true;
+        data.changed();
+        for (String name : List.of("홈", "일정관리", "나의 방", "통계", "설정")) {
+            w.show(name);
+            Snap.layOut(w.root(), 1000, 680);
+            JToggleButton last = settingsMenu(w.root());
+            Rectangle row = SwingUtilities.convertRectangle(last.getParent(), last.getBounds(), w.root());
+            Rectangle end = SwingUtilities.convertRectangle(w.tourEnd.getParent(), w.tourEnd.getBounds(), w.root());
+            assertEquals(new Rectangle(row.x, row.y + row.height + 4, row.width, row.height), end);
+            assertTrue(w.tourEnd.getPreferredSize().width <= end.width, "글이 잘리지 않는다");
+            assertEquals(name, w.current());
+        }
+        w.tourEnd.doClick();
+        assertEquals(List.of(1, "설정"), List.of(pressed[0], w.current()));
+        w.touring = () -> false;
+        data.changed();
+        assertFalse(w.tourEnd.getParent().isVisible());
+    }
+
+    /** 메뉴의 마지막 줄 "설정". */
+    private static JToggleButton settingsMenu(Container c) {
+        for (Component k : c.getComponents()) {
+            JToggleButton b = k instanceof JToggleButton t && t.getText().equals("설정") ? t
+                    : k instanceof Container n ? settingsMenu(n) : null;
+            if (b != null) {
+                return b;
+            }
+        }
+        return null;
     }
 }

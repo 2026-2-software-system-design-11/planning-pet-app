@@ -11,12 +11,14 @@ import java.awt.Window;
 import java.awt.event.KeyEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.util.function.BooleanSupplier;
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JPanel;
 import javax.swing.JRootPane;
 import javax.swing.KeyStroke;
+import javax.swing.Timer;
 import javax.swing.WindowConstants;
 import planningpet.app.model.AppData;
 import planningpet.common.view.AppIcon;
@@ -32,15 +34,45 @@ import planningpet.pet.controller.PetController;
 public final class CharacterDialog {
     /** 안의 내용(오른쪽 카드 420, 꾸미기 탭의 장신구 칸과 꾸미기 적용)이 들어가는 최소 크기(D-93). */
     static final Dimension MIN = new Dimension(800, 580);
+    /** 다른 앱의 저장을 보는 사이. 두 번이 1초 안이다(D-157). */
+    private static final int WATCH_MS = 500;
+    private final PetController pets;
     final CharacterScreen screen;
+    /** 마우스 단추를 누르고 있는가. 그동안 읽지 않는다. */
+    public BooleanSupplier busy = () -> false;
+    /** 떠 있는 동안만 다른 앱의 저장을 따라간다(S271). */
+    final Timer watch = new Timer(WATCH_MS, e -> follow());
 
     public CharacterDialog(AppData data, PetController pets) {
+        this.pets = pets;
         screen = new CharacterScreen(data, pets);
     }
 
     /** 큰 펫이 앱의 Motion 시계로 숨쉰다(design-system.md 11절). 창을 닫으면 펫이 안 보여 시계에서 빠진다. */
     public void motion(Motion m) {
         screen.breath.use(m);
+    }
+
+    private void follow() {
+        if (!busy.getAsBoolean() && !screen.asking) {
+            pets.latest();
+            screen.follow();
+        }
+    }
+
+    /** 창을 띄우고 닫힐 때까지 다른 앱의 저장을 따라간다(D-157). */
+    public void during(Runnable open) {
+        watch.start();
+        try {
+            open.run();
+        } finally {
+            watch.stop();
+        }
+    }
+
+    /** 다른 앱의 저장을 보고 있는지. 앱에서 여는 검사가 본다. */
+    public boolean watching() {
+        return watch.isRunning();
     }
 
     /** D-93: 앱 창의 3분의 2쯤이고 MIN보다 작아지지 않는다. */

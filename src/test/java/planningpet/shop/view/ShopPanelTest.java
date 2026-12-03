@@ -14,21 +14,27 @@ import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 import javax.swing.Icon;
+import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
+import planningpet.app.model.DataStore;
+import planningpet.app.model.LoadResult;
 import planningpet.app.model.MemoryStore;
 import planningpet.common.view.Icons;
 import planningpet.common.view.Images;
@@ -39,6 +45,7 @@ import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
 import planningpet.shop.controller.ShopController;
 import planningpet.shop.model.ItemId;
+import planningpet.shop.model.Shop;
 
 /**
  * 나의 방 상점 칸(분류 탭, 검색 칸, 카드 줄, 왼쪽 메뉴, 미리보기 칸, 포인트 얻는 법, 단추가 하는 일). 번호는 docs/porting/room.md S7e,
@@ -68,6 +75,80 @@ class ShopPanelTest {
             pane = p;
             return answer;
         };
+    }
+
+    /** 구매 확인 창은 hold 안에서 띄우고, 고른 답대로 산다(06 36번 T-SN-9). */
+    @Test
+    void tSn9HoldsWhileAsking() {
+        answer(1);
+        shop.hold = dialog -> {
+            asked.add("멈춤");
+            dialog.run();
+            asked.add("다시");
+        };
+        press(40, ItemId.BONE);
+        assertEquals(List.of("멈춤", "아이템 사기: 뼈다귀를 40P에 살까요? 남는 포인트 0P", "다시"), asked);
+        assertTrue(data.getOwnedItems().contains(ItemId.BONE));
+    }
+
+    /** 확인 창이 떠 있는 동안 다른 앱이 other를 한 뒤 answer를 고른다. 확인 창의 글, 닫힌 뒤의 짧은 글, 빨간 글, 포인트. */
+    private List<Object> meanwhile(int points, int answer, Consumer<Shop> other) {
+        List<String> order = new ArrayList<>();
+        shop.hold = dialog -> {
+            dialog.run();
+            order.add("닫힘");
+        };
+        shop.onNote = order::add;
+        shop.ask = (title, p) -> {
+            other.accept(new Shop(data));
+            order.add((String) p.getMessage());
+            return answer;
+        };
+        shop.select(null);
+        press(points, ItemId.PLANT);
+        return List.of(order, shop.lack.getText(), data.getPoints());
+    }
+
+    /** 다른 앱이 먼저 사서 모자라면 닫힌 뒤 까닭이 짧은 글로 보인다(S260). */
+    @Test
+    void T_SHOP_18_noteWhenSpentByOther() {
+        assertEquals(List.of(List.of("화분을 80P에 살까요? 남는 포인트 40P", "닫힘", "다른 창에서 러그를 사서 지금 20P예요"), "60P 모자라요", 20),
+                meanwhile(120, 1, s -> s.buy(ItemId.RUG)));
+        assertEquals(List.of(false, Set.of(ItemId.RUG)), List.of(shop.action.isEnabled(), data.getOwnedItems()));
+    }
+
+    /** 앱 하나, 넉넉함, 취소, 저장 실패는 글이 없다. 이미 산 것이면 그 글을 보인다(설문 55의 정해진 것 6). */
+    @Test
+    void T_SHOP_19_noNote() {
+        String asked = "화분을 80P에 살까요? 남는 포인트 ";
+        assertEquals(List.of(List.of(asked + "40P", "닫힘"), " ", 20), meanwhile(120, 0, s -> s.buy(ItemId.RUG)));
+        data.setOwnedItems(Set.of());
+        store.failing = true;
+        assertEquals(List.of(List.of(asked + "40P", "닫힘"), " ", 120), meanwhile(120, 1, s -> { }));
+        store.failing = false;
+        assertEquals(List.of(List.of(asked + "120P", "닫힘"), " ", 20), meanwhile(200, 1, s -> s.buy(ItemId.RUG)));
+        data.setOwnedItems(Set.of());
+        assertEquals(List.of(List.of(asked + "0P", "닫힘"), " ", 0), meanwhile(80, 1, s -> { }));
+        data.setOwnedItems(Set.of());
+        assertEquals(List.of(List.of(asked + "40P", "닫힘", "다른 창에서 이미 산 화분이에요"), " ", 40), meanwhile(120, 1, s -> s.buy(ItemId.PLANT)));
+    }
+
+    /** 잠금을 얻지 못하면 buy가 값 없이 돌아온다. 저장 실패만 알리고 짧은 글은 없다. */
+    @Test
+    void T_SHOP_21_noNoteWhenLocked() {
+        shop = new ShopPanel(data, new ShopController(data, new AppController(data, new DataStore() {
+            @Override
+            public LoadResult load() { return LoadResult.firstRun(); }
+
+            @Override
+            public void save(AppData d) { }
+
+            @Override
+            public void change(AppData d, Runnable edit) throws IOException { throw new IOException("잠겨 있다"); }
+        }, errors::add)));
+        assertEquals(List.of(List.of("화분을 80P에 살까요? 남는 포인트 40P", "닫힘"), "60P 모자라요", 20),
+                meanwhile(120, 1, s -> s.buy(ItemId.RUG)));
+        assertEquals(List.of("아이템 사기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
     }
 
     /** points 포인트로 item을 고르고 동작 단추를 누른다. */
@@ -218,6 +299,40 @@ class ShopPanelTest {
         assertEquals(plain.toString(), tabWidths());
         Snap.layOut(row, need, 30);
         assertEquals(withIcons, tabWidths());
+    }
+
+    /** 분류 탭 다섯이 글 전체로 사이 gap을 두고 한 줄에 들고 줄 밖으로 나가지 않는다. */
+    private void assertTabsInRow(int gap) {
+        int right = 0;
+        for (Pill p : shop.tabs) {
+            assertEquals(List.of(right + gap, 0, p.getPreferredSize().width), List.of(p.getX(), p.getY(), p.getWidth()));
+            assertTrue(p.getFontMetrics(p.getFont()).stringWidth(p.getText()) + 12 <= p.getWidth(), p.getText());
+            right = p.getX() + p.getWidth();
+        }
+        assertTrue(right <= shop.tabs[0].getParent().getWidth(), right + " / " + shop.tabs[0].getParent().getWidth());
+    }
+
+    /** D-155: 글만 남겨도 다섯이 들지 않으면 양옆 여백을 줄이고 사이를 3으로 해 한 줄에 둔다. 744, 760은 창 안 984, 1000의 상점 칸 폭이다. */
+    @Test
+    void E_SHOP_26_smallestKeepsFiveTabs() {
+        for (int[] w : new int[][] {{744, 38}, {760, 42}}) {
+            Snap.layOut(shop, w[0], 236);
+            assertTabsInRow(3);
+            assertEquals(w[1], shop.tabs[0].getWidth());
+        }
+        JPanel row = (JPanel) shop.tabs[0].getParent();
+        int plain = 0;
+        for (String t : ShopPanel.TABS) {
+            plain += new Pill(t, null, 12).getPreferredSize().width + 5;
+        }
+        Snap.layOut(row, plain, 30);
+        assertTabsInRow(5);
+        assertEquals(new Pill("전체", null, 12).getPreferredSize().width, shop.tabs[0].getWidth());
+        Snap.layOut(row, plain - 1, 30);
+        assertTabsInRow(3);
+        Snap.layOut(row, plain + 200, 30);
+        assertTabsInRow(5);
+        assertEquals(new Pill("전체", null, 12).getPreferredSize().width + 24, shop.tabs[0].getWidth());
     }
 
     @Test
@@ -545,6 +660,54 @@ class ShopPanelTest {
                 guide.getText());
         guide.setBounds(0, 0, need, 30);
         assertEquals(text, guide.getText());
+    }
+
+    /** D-155: 첫 문장이 한 줄에 안 들어가면 "(하루 20번까지)," 뒤에서 나눈다. 두 줄이 다 보인다. 744, 760은 창 안 984, 1000의 상점 칸 폭이다. */
+    @Test
+    void E_SHOP_27_smallestShowsWholeGuide() {
+        JLabel guide = guide();
+        java.awt.FontMetrics fm = guide.getFontMetrics(guide.getFont());
+        String late = "<html>포인트 얻는 법: 할 일과 고정 일정 끝내기 +10P(하루 20번까지), 출석 +20P.<br>끝내면 경험치도 10 올라요</html>";
+        String early = "<html>포인트 얻는 법: 할 일과 고정 일정 끝내기 +10P(하루 20번까지),<br>출석 +20P. 끝내면 경험치도 10 올라요</html>";
+        int sentence = fm.stringWidth("포인트 얻는 법: 할 일과 고정 일정 끝내기 +10P(하루 20번까지), 출석 +20P.") + 19;
+        guide.setBounds(0, 0, sentence, 30);
+        assertEquals(late, guide.getText());
+        guide.setBounds(0, 0, sentence - 1, 30);
+        assertEquals(early, guide.getText());
+        for (int w : new int[] {1200, 744, 760, 880, 1200, 744}) {
+            Snap.layOut(shop, w, 236);
+            assertEquals(w == 1200 ? guide.getToolTipText() : w == 880 ? late : early, guide.getText());
+            int lines = 0;
+            for (String line : guide.getText().replaceAll("</?html>", "").split("<br>")) {
+                assertTrue(fm.stringWidth(line) + 19 <= guide.getWidth(), line);
+                lines++;
+            }
+            assertTrue(guide.getHeight() >= lines * fm.getHeight(), w + ": " + guide.getHeight());
+            assertEquals(236 - 12, guide.getY() + guide.getHeight() + guide.getParent().getY());
+        }
+    }
+
+    /** D-155: 동작 단추는 "방에서 치우기"가 줄지 않는 폭이고 취소가 남는 폭이다. 단추 글이 바뀌어도 같은 폭이다. */
+    @Test
+    void E_PREV_9_actionShowsWholeText() {
+        data.setOwnedItems(Set.of(ItemId.CUSHION, ItemId.PLANT));
+        data.setPlacedItems(Set.of(ItemId.CUSHION));
+        List<String> texts = new ArrayList<>();
+        for (ItemId item : List.of(ItemId.CUSHION, ItemId.PLANT, ItemId.SOFA)) {
+            shop.select(item);
+            Snap.layOut(shop.previewCard, 206, 214);
+            texts.add(shop.action.getText());
+            assertEquals(List.of(186, 72, 106), List.of(shop.action.getParent().getWidth(), shop.cancel.getWidth(), shop.action.getWidth()));
+            assertEquals(List.of(0, 80), List.of(shop.cancel.getX(), shop.action.getX()));
+            for (JButton b : List.of(shop.cancel, shop.action)) {
+                Rectangle in = SwingUtilities.calculateInnerArea(b, null);
+                String shown = SwingUtilities.layoutCompoundLabel(b, b.getFontMetrics(b.getFont()), b.getText(), b.getIcon(),
+                        b.getVerticalAlignment(), b.getHorizontalAlignment(), b.getVerticalTextPosition(),
+                        b.getHorizontalTextPosition(), in, new Rectangle(), new Rectangle(), b.getIconTextGap());
+                assertEquals(b.getText(), shown);
+            }
+        }
+        assertEquals(List.of("방에서 치우기", "방에 놓기", "구매하기"), texts);
     }
 
     @Test

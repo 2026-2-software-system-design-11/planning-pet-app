@@ -31,6 +31,11 @@ public final class PetController {
         this.talk = new PetTalk(data);
     }
 
+    /** 떠 있는 캐릭터 창이 다른 실행의 저장을 읽는다(06 28번, D-157). 잠겨 있으면 다음에 읽는다. */
+    public void latest() {
+        app.peek();
+    }
+
     /** D-27: 앞뒤 공백을 지우고 10자까지, 비우면 고양이는 나비, 강아지는 바둑이. choose, adopt, rename이 같이 쓴다. */
     static String nameOf(PetKind kind, String name) {
         String n = name.strip();
@@ -41,19 +46,24 @@ public final class PetController {
 
     /**
      * UC-17. 첫 펫을 넣고 고른다. 최신 값에 펫이 이미 있으면 아무것도 하지 않는다(06 22번, D-130). examples면 예시로 둘러보기이고 같은 change 안에서 오늘과 이번 주에
-     * 맞춘 예시 일정을 넣어 저장에 실패하면 함께 되돌아간다(D-74, 06 31번). 말하지 않는다(첫 말은 15번 FIRST_RUN).
+     * 맞춘 예시 일정과 시작한 날(D-153)을 넣어 저장에 실패하면 함께 되돌아간다(D-74, 06 31번). 말하지 않는다(첫 말은 15번 FIRST_RUN).
+     * 펫을 만들어 저장했으면 참이다.
      */
-    public void choose(PetKind kind, String name, boolean examples) {
-        app.change("반려동물 고르기", () -> {
+    public boolean choose(PetKind kind, String name, boolean examples) {
+        boolean[] made = new boolean[1];
+        boolean saved = app.change("반려동물 고르기", () -> {
             if (!data.getPets().isEmpty()) {
                 return;
             }
+            made[0] = true;
             data.addPet(new PetState(kind, nameOf(kind, name)));
             data.setActiveKind(kind);
             if (examples) {
                 Examples.fill(data);
+                data.setTourDay(data.today());
             }
         });
+        return saved && made[0];
     }
 
     /**
@@ -66,7 +76,7 @@ public final class PetController {
             return false;
         }
         app.change("펫 데려오기", () -> {
-            if (data.pet(kind) != null) {
+            if (data.pet(kind) != null || data.getPets().isEmpty()) { // 다른 실행이 처음부터 시작했으면 첫 펫은 고르기 창이 만든다(D-153)
                 return;
             }
             PetState pet = new PetState(kind, nameOf(kind, name));
@@ -88,6 +98,9 @@ public final class PetController {
             return;
         }
         app.change("고른 펫 바꾸기", () -> {
+            if (data.pet(kind) == null) { // 다른 실행이 처음부터 시작했다(D-153)
+                return;
+            }
             data.setActiveKind(kind);
             app.say(talk.say(Situation.SELECTED), data.today());
         });
@@ -102,15 +115,25 @@ public final class PetController {
         select(all.get(Math.floorMod(all.indexOf(data.activePet()) + delta, all.size())).getKind());
     }
 
-    /** UC-23(D-57). D-27 규칙으로 이름을 바꾸고 그 펫이 RENAMED를 메인 말풍선에 말한다(D-62). 종류는 바꾸지 않는다. */
+    /**
+     * UC-23(D-57). D-27 규칙으로 이름을 바꾸고 그 펫이 RENAMED를 메인 말풍선에 말한다(D-62). 고른 펫이 아니면 홈에 없어 말하지 않는다.
+     * name이 null이면 칸을 건드리지 않은 것이라 최신 이름이 남는다(S249). 종류는 바꾸지 않는다.
+     */
     public void rename(PetKind kind, String name) {
-        PetState pet = data.pet(kind);
-        if (pet == null) { // 그 종류의 펫이 없으면 select처럼 아무것도 하지 않는다. 프로토타입은 NullPointerException이다(E-PET-25)
+        if (data.pet(kind) == null) { // 그 종류의 펫이 없으면 select처럼 아무것도 하지 않는다. 프로토타입은 NullPointerException이다(E-PET-25)
             return;
         }
         app.change("펫 이름 바꾸기", () -> {
-            pet.setName(nameOf(kind, name));
-            app.say(talk.say(Situation.RENAMED, pet), null);
+            PetState pet = data.pet(kind);
+            if (pet == null) { // 다른 실행이 처음부터 시작했다(D-153)
+                return;
+            }
+            if (name != null) {
+                pet.setName(nameOf(kind, name));
+            }
+            if (data.getActiveKind() == kind) {
+                app.say(talk.say(Situation.RENAMED, pet), null);
+            }
         });
     }
 
@@ -134,6 +157,9 @@ public final class PetController {
         }
         return app.change("펫 꾸미기", () -> {
             PetState pet = data.pet(kind);
+            if (pet == null) { // 다른 실행이 처음부터 시작했다(D-153)
+                return;
+            }
             int level = Level.of(pet.getExp()).getLevel();
             Map<Slot, WearId> saved = pet.getWear();
             Map<Slot, WearId> wear = new EnumMap<>(Slot.class);
