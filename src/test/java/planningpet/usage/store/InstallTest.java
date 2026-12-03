@@ -9,6 +9,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.BrokenBarrierException;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.locks.LockSupport;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -35,6 +40,44 @@ class InstallTest {
         assertEquals(List.of(first.id(), first.salt()), List.of(second.id(), second.salt()));
         assertEquals(List.of(Install.FILE), names());
         assertNotEquals(Install.fresh().salt(), Install.fresh().salt());
+    }
+
+    @Test
+    void togetherAllGetTheSame() throws Exception {
+        for (boolean linked : new boolean[] {true, false}) {
+            Files.deleteIfExists(file());
+            Set<String> seen = ConcurrentHashMap.newKeySet();
+            CyclicBarrier start = new CyclicBarrier(8);
+            CyclicBarrier linking = new CyclicBarrier(8);
+            Install.Linker none = (link, existing) -> {
+                wait(linking); // 모두 파일이 없음을 본 뒤에 만든다.
+                throw new UnsupportedOperationException();
+            };
+            List<Thread> all = IntStream.range(0, 8).mapToObj(i -> new Thread(() -> {
+                try {
+                    wait(start);
+                    Install got = linked ? Install.fresh().open(folder, "run" + i)
+                            : Install.fresh().open(folder, "run" + i, none, () -> LockSupport.parkNanos(20_000_000));
+                    seen.add(got.id() + got.salt() + (got.state() == Install.State.MEMORY));
+                } catch (Exception e) {
+                    seen.add(e.toString());
+                }
+            })).toList();
+            all.forEach(Thread::start);
+            for (Thread t : all) {
+                t.join();
+            }
+            assertEquals(1, seen.size(), seen.toString());
+            assertEquals(List.of(Install.FILE), names());
+        }
+    }
+
+    private static void wait(CyclicBarrier barrier) throws IOException {
+        try {
+            barrier.await();
+        } catch (InterruptedException | BrokenBarrierException e) {
+            throw new IOException(e);
+        }
     }
 
     @Test
