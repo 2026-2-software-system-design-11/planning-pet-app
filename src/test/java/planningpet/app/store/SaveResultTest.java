@@ -7,6 +7,7 @@ import static planningpet.schedule.model.Tasks.task;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import planningpet.app.controller.AppController;
@@ -22,6 +23,9 @@ import planningpet.reward.model.Uncompleted;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.Task;
+import planningpet.shop.controller.ShopController;
+import planningpet.shop.model.BuyResult;
+import planningpet.shop.model.ItemId;
 
 /** 06 22번 "변경의 결과". 저장 실패, 저장했으나 최신 값에서 그대로, 바뀜을 부르는 쪽이 가른다. 한 파일을 읽은 두 실행 A와 B이고 화면은 없다. */
 class SaveResultTest {
@@ -36,11 +40,13 @@ class SaveResultTest {
         final AppData data;
         final AppController app;
         final RewardController reward;
+        final ShopController shop;
 
         Run(AppData data, DataStore store) {
             this.data = data;
             app = new AppController(data, store, e -> { });
             reward = new RewardController(data, app);
+            shop = new ShopController(data, app);
         }
 
         Task task(String id) {
@@ -69,6 +75,14 @@ class SaveResultTest {
 
     private static AppData todos() {
         return Apps.data(NOW, task("가", d(16)).task(), task("나", d(16)).task());
+    }
+
+    private static AppData cushion(boolean placed) {
+        AppData data = Apps.data(NOW);
+        data.setPoints(100);
+        data.setOwnedItems(Set.of(ItemId.CUSHION));
+        data.setPlacedItems(placed ? Set.of(ItemId.CUSHION) : Set.of());
+        return data;
     }
 
     private static String how(Change<?> c) {
@@ -116,5 +130,21 @@ class SaveResultTest {
         assertEquals(List.of("실패", "실패"), List.of(how(full.reward.attend()), how(full.reward.complete(full.task("가")))));
         full.task("나").finish(d(16), 0, 0, null);
         assertEquals("실패", how(full.reward.uncomplete(full.task("나"))));
+    }
+
+    /** 다른 앱이 먼저 사거나 되팔거나 놓았으면 그대로다. 저장에 실패하면 산 것도 판 것도 아니다. */
+    @Test
+    void T_SAVE_11_shop() throws IOException {
+        start(cushion(false));
+        assertEquals(new Change<>(false, true), a.shop.toggle(ItemId.CUSHION));
+        assertEquals("그대로", how(b.shop.toggle(ItemId.CUSHION)));
+        assertEquals(new Change<>(false, false), b.shop.toggle(ItemId.CUSHION));
+        assertEquals(new Change<>(false, 50), a.shop.sell(ItemId.CUSHION));
+        assertEquals(List.of("그대로", "그대로"), List.of(how(b.shop.toggle(ItemId.CUSHION)), how(b.shop.sell(ItemId.CUSHION))));
+        a.shop.buy(ItemId.CUSHION);
+        assertEquals(BuyResult.Outcome.ALREADY_OWNED, b.shop.buy(ItemId.CUSHION).outcome());
+        Run full = failing(cushion(true));
+        assertEquals(List.of("실패", "실패"), List.of(how(full.shop.toggle(ItemId.CUSHION)), how(full.shop.sell(ItemId.CUSHION))));
+        assertEquals(new BuyResult(BuyResult.Outcome.NOT_SAVED, 0), full.shop.buy(ItemId.RUG));
     }
 }
