@@ -7,6 +7,7 @@ import static planningpet.schedule.model.Tasks.task;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,6 +17,7 @@ import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.schedule.controller.TaskController;
+import planningpet.schedule.model.Covered;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
@@ -88,5 +90,18 @@ class TaskTwoRunsEventsTest {
         assertEquals(List.of(true, List.of(), 0L, 900L, "없음"),
                 of(b.log.only("task_updated"), "revived", "changed", "series_affected", "start_after", "date_shift_days"));
         assertEquals(List.of(), b.log.all("task_added"));
+    }
+
+    @Test
+    void covered() {
+        List<Covered> covered = new ArrayList<>();
+        b.tasks.setOnCovered(covered::add);
+        TaskDraft opened = b.opened();
+        a.save(a.opened(), 13);
+        b.save(opened, 14);
+        b.tasks.undoCovered(covered.get(0), o -> true);
+        b.tasks.undoCovered(covered.get(0), o -> true);
+        assertEquals(List.of(List.of("dialog", 60L), List.of("covered", -60L)),
+                b.log.all("task_updated").stream().map(m -> of(m, "via", "start_shift_minutes")).toList());
     }
 }
