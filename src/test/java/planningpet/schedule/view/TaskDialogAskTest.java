@@ -149,7 +149,7 @@ class TaskDialogAskTest {
         Task open = todo("통계 과제").task();
         AtomicReference<Task> now = new AtomicReference<>(todo("통계 과제").done(DAY).task());
         List<String> shown = new ArrayList<>();
-        assertEquals(DeleteScope.ONLY_THIS, TaskDialog.confirmDelete(open, now::get, pane -> {
+        assertEquals(DeleteScope.ONLY_THIS, TaskDialog.confirmDelete(data, null, open, now::get, pane -> {
             shown.add(PaneText.changed(pane));
             now.set(open);
             shown.add(PaneText.changed(pane));
@@ -204,7 +204,7 @@ class TaskDialogAskTest {
         assertEquals(Arrays.asList(DeleteScope.ONLY_THIS, DeleteScope.THIS_AND_AFTER, null, null),
                 IntStream.of(0, 1, 2, -1).mapToObj(a -> TaskDialog.deleteScope(copy, a)).toList());
         assertThrows(HeadlessException.class, () -> TaskDialog.chooseScope(data, null, null, copy));
-        assertThrows(HeadlessException.class, () -> TaskDialog.confirmDelete(one, () -> one, pane -> TaskDialog.chooseDelete(null, pane)));
+        assertThrows(HeadlessException.class, () -> TaskDialog.confirmDelete(data, null, one, () -> one, pane -> TaskDialog.chooseDelete(null, pane)));
     }
 
     @Test
@@ -223,17 +223,20 @@ class TaskDialogAskTest {
         Ref ref = Ref.fresh(Ref.Kind.DIALOG);
         for (int n : new int[] {0, 1, -1}) {
             TaskDialog.overlap(data, ref, () -> n);
+            TaskDialog.confirmDelete(data, ref, task("과제", false), () -> null, pane -> n);
+            TaskDialog.confirmSamples(data, () -> n);
         }
         for (int n : new int[] {0, 1, 2, -1}) {
             TaskDialog.scope(data, ref, Prompt.SCOPE_EDIT, () -> n);
+            TaskDialog.confirmDelete(data, ref, task("운동", true), () -> null, pane -> n);
         }
         List<Map<String, Object>> all = log.all("prompt_answered");
         Map<Object, List<Object>> got = all.stream().collect(Collectors.groupingBy(m -> m.get("prompt"),
                 Collectors.mapping(m -> m.get("answer"), Collectors.toList())));
         List<Object> yes = List.of("yes", "cancel", "closed");
         List<Object> scope = List.of("only_this", "following", "cancel", "closed");
-        assertEquals(Map.of("overlap", yes, "scope_edit", scope), got);
-        all.forEach(m -> assertEquals(ref, m.get("dialog_ref")));
+        assertEquals(Map.of("overlap", yes, "delete", yes, "samples", yes, "scope_edit", scope, "scope_delete", scope), got);
+        all.forEach(m -> assertEquals("samples".equals(m.get("prompt")) ? null : ref, m.get("dialog_ref")));
     }
 
     @Test
@@ -249,6 +252,6 @@ class TaskDialogAskTest {
         }
         assertEquals(List.of(0, 1, -1), got);
         // 창 없이는 띄우려 할 때 창을 만들지 못한다.
-        assertThrows(HeadlessException.class, () -> TaskDialog.confirmSamples(null, q));
+        assertThrows(HeadlessException.class, () -> TaskDialog.chooseSamples(null, q));
     }
 }

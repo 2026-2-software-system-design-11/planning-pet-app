@@ -277,7 +277,7 @@ public final class TaskDialog extends LiveWindow {
 
     /** 삭제 단추. S4a의 확인과 범위를 묻고 취소면 남는다. 지웠으면 닫고, 저장에 실패해 일정이 남았으면 창도 남는다(DELETE_FAIL_STAYS). */
     private void delete() {
-        DeleteScope s = confirmDelete(editing, () -> tasks.latest(editing), confirm);
+        DeleteScope s = confirmDelete(data, ref, editing, () -> tasks.latest(editing), confirm);
         if (s == null) {
             return;
         }
@@ -314,9 +314,12 @@ public final class TaskDialog extends LiveWindow {
      * 삭제 확인(D-41). 반복 사본이면 범위도 묻는다. 취소나 창 닫기는 null이고 TaskController.delete를 부르지 않는다. 떠 있는 동안 latest로
      * 그 일의 최신 값을 보고 닫히면 멈춘다(D-145).
      */
-    public static DeleteScope confirmDelete(Task task, Supplier<Task> latest, ToIntFunction<JOptionPane> ask) {
+    public static DeleteScope confirmDelete(AppData data, Ref dialog, Task task, Supplier<Task> latest, ToIntFunction<JOptionPane> ask) {
         JOptionPane pane = deletePane(task);
-        return deleteScope(task, watched(watch(follow(pane, task, latest)), () -> ask.applyAsInt(pane)));
+        boolean series = task.getSeriesId() != null;
+        return deleteScope(task, Prompts.ask(data, series ? Prompt.SCOPE_DELETE : Prompt.DELETE, null, dialog,
+                () -> watched(watch(follow(pane, task, latest)), () -> ask.applyAsInt(pane)),
+                series ? SCOPE_ANSWERS : new Answer[] {Answer.YES, Answer.CANCEL}));
     }
 
     /** confirmDelete의 ask. 확인 창을 띄우고 고른 단추의 번호를 돌려준다. */
@@ -390,8 +393,13 @@ public final class TaskDialog extends LiveWindow {
     }
 
     /** 예시 지우기 확인(D-74, 06 31번). 지우기를 고르면 참이고 취소나 창 닫기는 거짓이다. TaskController.clearSamples의 confirm으로 넘긴다. */
-    public static boolean confirmSamples(Component parent, String question) {
-        return choose(parent, SAMPLES, samplesPane(question)) == 0;
+    public static boolean confirmSamples(AppData data, IntSupplier show) {
+        return Prompts.ask(data, Prompt.SAMPLES, null, null, show, Answer.YES, Answer.CANCEL) == 0;
+    }
+
+    /** confirmSamples의 show. 확인 창을 띄우고 고른 단추의 번호를 돌려준다. */
+    public static int chooseSamples(Component parent, String question) {
+        return choose(parent, SAMPLES, samplesPane(question));
     }
 
     /** 예시 지우기 창 내용. 글은 clearSamples가 만든 물음이고 처음 골라 둔 단추는 취소다(프로토타입 Chooser). */
