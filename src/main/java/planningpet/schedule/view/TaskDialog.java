@@ -48,7 +48,7 @@ import planningpet.schedule.model.TaskDraft;
  * 창과 알림)은 고른 답을 07의 값으로 바꿔 controller에 넘긴다(docs/porting/task-dialog.md S4a, S4l). 예시 지우기 확인 창도 같은 꼴이다
  * (docs/porting/examples.md C5c).
  */
-public final class TaskDialog {
+public final class TaskDialog extends LiveWindow {
     static final String OVERLAP = "시간이 겹쳐요";
     static final String SCOPE = "반복 일정 저장";
     static final String DELETE = "일정 삭제";
@@ -83,10 +83,6 @@ public final class TaskDialog {
     ToIntFunction<JOptionPane> confirm;
     /** 창을 닫는다. dialog가 넣는다. */
     Runnable close = () -> { };
-    /** 떠 있는 동안 따라가는 타이머. 추가 창이거나 띄우기 전이면 null이다. */
-    Timer live;
-    /** 저장이나 삭제가 묻거나 쓰는 동안이다. 그 사이 칸과 열 때의 값을 바꾸지 않는다. */
-    private boolean working;
     /** 다른 앱이 바꾼 자리나 걸리는 시간이 이 창에 보이는가. 이 창이 바꾸지 않았으면 겹침을 묻지 않는다(S355, S382). */
     private boolean followed;
     /** 막힌 창이 다시 보일 때 이 창의 시각이 새 기간 밖이라 빠졌는가. 빠졌으면 shown이 그때 보인 시작이다(S572). */
@@ -219,40 +215,23 @@ public final class TaskDialog {
         return saved;
     }
 
-    /** show가 창을 띄우고 닫힐 때까지 다른 앱의 저장을 따라간다(S249). busy면 다음에 읽는다. 추가 창은 읽지 않는다. */
+    /** 추가 창은 읽지 않는다. */
+    @Override
     public void during(BooleanSupplier busy, Runnable show) {
         if (editing == null) {
             show.run();
-            return;
+        } else {
+            super.during(busy, show);
         }
-        live = watch(() -> {
-            if (!working && !busy.getAsBoolean()) {
-                follow();
-            }
-        });
-        watched(live, () -> {
-            show.run();
-            return 0;
-        });
     }
 
-    /** 다른 앱이 저장한 값을 건드리지 않은 칸에 보인다(S249). 지운 일이면 그대로다. */
+    @Override
     void follow() {
         Task live = tasks.latest(editing);
         if (live != null) {
             TaskDraft was = opened;
             opened = form.follow(was, TaskDraft.of(live, data.today()));
             followed |= opened.moves(was) || was.durationMinutes() > opened.durationMinutes();
-        }
-    }
-
-    /** 저장이나 삭제를 하는 동안 다른 앱을 따라가지 않는다. */
-    private boolean work(BooleanSupplier act) {
-        working = true;
-        try {
-            return act.getAsBoolean();
-        } finally {
-            working = false;
         }
     }
 
