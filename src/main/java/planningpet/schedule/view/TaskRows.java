@@ -165,7 +165,7 @@ public final class TaskRows extends JPanel implements Scrollable {
         doneHead.addActionListener(e -> {
             doneFolded = !doneFolded;
             int done = drawn.getOrDefault("done", List.of()).size();
-            data.usage().record(() -> ListEvents.folded(doneFolded, done));
+            data.usage().record(() -> ListEvents.folded(ListPlace.HOME, doneFolded, done));
             resort.run();
         });
     }
