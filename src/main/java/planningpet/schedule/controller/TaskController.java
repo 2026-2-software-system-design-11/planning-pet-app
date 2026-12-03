@@ -141,10 +141,10 @@ public final class TaskController {
         }
         Covered[] covered = new Covered[1];
         boolean[] written = new boolean[1];
-        boolean saved = change(UPDATE, overlap, ask, () -> sample && app.over() || blocked(task, opened, draft) != null ? null : book.overlap(task, opened, draft),
+        boolean saved = change(UPDATE, overlap, ask, () -> sample && app.over() || book.blocked(task, opened, draft) != null ? null : book.overlap(task, opened, draft),
                 () -> {
                     boolean gone = sample && app.over(); // 다른 실행이 처음부터 시작해 없어진 예시는 쓰지 않고 참이다.
-                    written[0] = gone || blocked(task, opened, draft) == null; // 묻는 사이 합친 값을 저장할 수 없게 되었으면 쓰지 않는다.
+                    written[0] = gone || book.blocked(task, opened, draft) == null; // 묻는 사이 합친 값을 저장할 수 없게 되었으면 쓰지 않는다.
                     if (written[0] && !gone) {
                         covered[0] = book.save(task, opened, draft, scope);
                     }
@@ -155,9 +155,14 @@ public final class TaskController {
         return saved && written[0];
     }
 
-    /** update가 저장하지 않았을 때 창에 보일 합친 값(06 4번, D-146). 다른 까닭이면 null이다. */
+    /** update가 저장하지 않았을 때 창에 보일 합친 값(06 4번, D-146). 다른 까닭이면 null이다. 파일의 값으로 보고 change 밖에서 부른다. */
     public TaskDraft blocked(Task task, TaskDraft opened, TaskDraft draft) {
-        return data.getBook().blocked(task, opened, draft);
+        return app.saveBook().blocked(task, opened, draft);
+    }
+
+    /** 그 일의 파일의 값. 막힌 창의 다음 저장이 견주고(06 4번) 삭제한 창이 지워졌는지 본다(S571). 지워졌으면 null이다. */
+    public Task stored(Task task) {
+        return app.saveBook().find(task.getId());
     }
 
     /** 답한 겹침 overlap이 변경 안의 최신 값 now에서도 같거나 없으면 edit를 저장한다. 달라졌으면 저장하지 않고 ask에 다시 묻는다(S304). */

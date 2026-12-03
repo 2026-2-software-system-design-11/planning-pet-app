@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static planningpet.schedule.model.Tasks.d;
+import static planningpet.schedule.model.Tasks.task;
 
 import java.awt.Component;
 import java.awt.Container;
@@ -53,6 +55,7 @@ import planningpet.pet.view.PickDialog;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.Task;
+import planningpet.schedule.view.AutoPlaceDialog;
 import planningpet.schedule.view.ScheduleScreen;
 import planningpet.settings.view.SettingsScreen;
 
@@ -69,6 +72,7 @@ class TourTwoAppsTest {
     private PickDialog pick;
     private Runnable watch;
     private Tray tray;
+    private AutoPlaceDialog plan;
     private Runnable signalled;
     private boolean input;
     private boolean asking;
@@ -128,7 +132,10 @@ class TourTwoAppsTest {
                 }
                 case "hide" -> call("숨기기");
                 case "alert" -> call("알리는 창");
-                case "autoPlace" -> call("결과 창");
+                case "autoPlace" -> {
+                    plan = (AutoPlaceDialog) args[0];
+                    yield call("결과 창");
+                }
                 case "endTour" -> {
                     whileAsked.run();
                     yield answer;
@@ -672,6 +679,57 @@ class TourTwoAppsTest {
             tick();
             String card = parts(root, PetCard.class).get(0).getAccessibleContext().getAccessibleDescription();
             assertTrue(card.endsWith(examples ? ", 오늘 할 일 3개 남았어." : ", 오늘은 할 일이 없어."), card);
+            Files.delete(folder.resolve(SqliteDataStore.FILE));
+        }
+    }
+
+    /** 자동 배치 결과 창이 떠 있는 동안 다른 앱이 처음부터 시작했어도 적용은 예외 없이 저장하고 첫 화면이다(T-TOUR-7). */
+    @Test
+    void E_TOUR_48_applyAfterStartOver() throws Exception {
+        touring();
+        Other a = new Other();
+        assertTrue(new TaskController(a.data, a.app).add(task("빵 사기", d(24)).draft(), o -> true));
+        quick().setText("통계 과제"); // B가 "빵 사기"를 읽는다.
+        quick().postActionEvent();
+        parts(root, ScheduleScreen.class).get(0).openAutoPlace.accept(d(23));
+        a.app.refresh();
+        assertTrue(a.tour.startOver());
+        parts(plan.content(), JButton.class).stream().filter(b -> b.getText().equals("적용")).findFirst().orElseThrow().doClick();
+        tick();
+        assertEquals("결과 창", calls.remove(0));
+        assertEquals(FIRST, calls);
+        assertTrue(file().getBook().getTasks().stream().filter(t -> t.getTitle().equals("빵 사기")).findFirst().orElseThrow().timed());
+    }
+
+    /** 먼저 시작한 앱의 첫 말이 아직 저장되지 않았어도 B는 평소의 말을 한다(S594). A의 첫 말은 그대로다. */
+    @Test
+    void E_TOUR_49_usualLineBeforeFirstLine() throws Exception {
+        for (String way : List.of("읽음", "누름", "열기", "또 시작")) {
+            Main.start(counting(), folder, clock, shell, false);
+            visible = !way.equals("열기");
+            if (way.equals("또 시작")) {
+                pick.examples.doClick();
+                input = true;
+                new Other().tour.startOver();
+                tick();
+            }
+            AppData first = way.equals("또 시작") ? new Other().data : new AppData(clock);
+            AppController a = new AppController(first, new SqliteDataStore(folder, clock), calls::add);
+            new PetController(first, a).choose(PetKind.CAT, "", false);
+            input = false;
+            if (way.equals("누름")) {
+                pick.start.doClick();
+            } else {
+                tick();
+            }
+            if (way.equals("열기")) {
+                tray.menu().get("열기").run();
+            }
+            String card = parts(root, PetCard.class).get(0).getAccessibleContext().getAccessibleDescription();
+            assertTrue(card.endsWith(", 오늘은 할 일이 없어."), way + " " + card);
+            a.onWindowShown();
+            assertEquals("처음 만났네! 나는 나비야. 수업부터 넣어 볼까?", a.getBubble().getLine());
+            assertEquals(List.of(clock.now.toLocalDate(), 1), List.of(file().getLastOpenDay(), file().getStreak()));
             Files.delete(folder.resolve(SqliteDataStore.FILE));
         }
     }
