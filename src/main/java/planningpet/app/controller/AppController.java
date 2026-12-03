@@ -196,7 +196,6 @@ public final class AppController {
         }
         if (saved && !missed.isEmpty()) {
             told = missed.last();
-            bubble.setCountedDay(missed.last());
             missed.clear();
         }
         if (saved) {
@@ -289,6 +288,7 @@ public final class AppController {
             Runnable latest = brief(situation, today); // 목록과 같은 최신 값의 말이다(D-130).
             new Visits(data).recordOpen(today);
             latest.run();
+            bubble.setBriefedDay(today);
         });
         if (saved) {
             told = today;

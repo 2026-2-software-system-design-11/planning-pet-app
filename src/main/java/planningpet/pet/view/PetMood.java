@@ -31,7 +31,7 @@ public final class PetMood {
     private PetKind leveled;
     private int leveledLines;
     private String leveledLine;
-    private LocalDate opened;
+    private LocalDate briefed;
     private long briefAt = Long.MIN_VALUE;
     private int lines;
     private long lineAt = Long.MIN_VALUE;
@@ -44,7 +44,7 @@ public final class PetMood {
         this.data = data;
         this.bubble = bubble;
         this.motion = motion;
-        opened = data.getLastOpenDay();
+        briefed = bubble.getBriefedDay();
         lines = bubble.getNewLines();
         data.getPets().forEach(p -> levels.put(p.getKind(), Level.of(p.getExp())));
         data.onChange(this::sync);
@@ -108,11 +108,9 @@ public final class PetMood {
                 stagedAt = Long.MIN_VALUE;
             }
         }
-        if (!Objects.equals(opened, data.getLastOpenDay())) {
-            opened = data.getLastOpenDay();
-            if (!Objects.equals(opened, bubble.getCountedDay())) { // 다음 저장이 뒤늦게 센 날은 브리핑이 아니다(D-134)
-                briefAt = motion.now();
-            }
+        if (!Objects.equals(briefed, bubble.getBriefedDay())) {
+            briefed = bubble.getBriefedDay();
+            briefAt = motion.now();
         }
         if (bubble.getNewLines() != lines) {
             lines = bubble.getNewLines();

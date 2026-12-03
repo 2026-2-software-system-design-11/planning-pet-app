@@ -3,6 +3,7 @@ package planningpet.app;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.schedule.model.Tasks.d;
@@ -53,6 +54,7 @@ import planningpet.common.view.Theme;
 import planningpet.home.view.MainScreen;
 import planningpet.home.view.PetCard;
 import planningpet.pet.controller.PetController;
+import planningpet.pet.model.PetFace;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.view.PetMood;
@@ -538,6 +540,18 @@ class TourTwoAppsTest {
         assertEquals(List.of(20L, 10L, 200), List.of(titles().stream().distinct().count(),
                 file().getBook().getTasks().stream().filter(Task::isDone).count(), file().getPoints()));
         assertEquals(List.of("남은 할 일 10건", "<html>보유 포인트 <b>200P</b></html>"), List.of(screens().get(0), screens().get(2)));
+    }
+
+    /** 다른 앱이 먼저 연 날을 읽은 것은 브리핑이 아니다. 걱정 얼굴은 이 앱의 브리핑부터다. */
+    @Test
+    void T_LIVE_14_worriesAtOwnBriefing() throws Exception {
+        Other a = two("가");
+        clock.now = LocalDateTime.parse("2026-11-17T10:00");
+        a.app.onWindowShown();
+        tick();
+        assertNull(PetMood.face(PetKind.CAT, false));
+        SwingUtilities.invokeAndWait(signalled);
+        assertEquals(PetFace.WORRY, PetMood.face(PetKind.CAT, false));
     }
 
     /** 보이는 짧은 글. */
