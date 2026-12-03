@@ -70,6 +70,20 @@ class ShopPanelTest {
         };
     }
 
+    /** 구매 확인 창은 hold 안에서 띄우고, 고른 답대로 산다(06 36번 T-SN-9). */
+    @Test
+    void tSn9HoldsWhileAsking() {
+        answer(1);
+        shop.hold = dialog -> {
+            asked.add("멈춤");
+            dialog.run();
+            asked.add("다시");
+        };
+        press(40, ItemId.BONE);
+        assertEquals(List.of("멈춤", "아이템 사기: 뼈다귀를 40P에 살까요? 남는 포인트 0P", "다시"), asked);
+        assertTrue(data.getOwnedItems().contains(ItemId.BONE));
+    }
+
     /** points 포인트로 item을 고르고 동작 단추를 누른다. */
     private void press(int points, ItemId item) {
         data.setPoints(points);
