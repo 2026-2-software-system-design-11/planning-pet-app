@@ -4,10 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.event.MouseEvent;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import javax.swing.AbstractButton;
 import javax.swing.JCheckBox;
+import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.event.PopupMenuEvent;
 import org.junit.jupiter.api.Test;
@@ -16,9 +20,12 @@ import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
+import planningpet.common.view.CircleButton;
 import planningpet.common.view.Press;
 import planningpet.common.view.ThemeOn;
 import planningpet.reward.controller.RewardController;
+import planningpet.schedule.model.DialogEvents.By;
+import planningpet.schedule.model.DialogEvents.From;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.ListPlace;
 import planningpet.schedule.model.Task;
@@ -84,6 +91,31 @@ class ListEventsTest {
         assertEquals(3, rows.visible());
     }
 
+    /** 창을 연 길과 자리를 넘긴다. 줄을 눌러 시각 단추가 눌린 것과 단추를 누른 것을 가른다. */
+    @Test
+    void openedBy() {
+        List<By> heard = new ArrayList<>();
+        RewardController reward = new RewardController(data, new AppController(data, new MemoryStore(), e -> { }));
+        TaskRows rows = new TaskRows(data, reward, (t, by) -> heard.add(by), t -> { }, (t, day, at, by) -> heard.add(by));
+        Task t = data.getBook().find("가");
+        JPanel home = rows.row(t, "", null, DAY);
+        JPanel week = rows.row(t, null, DAY, DAY);
+        for (JPanel row : List.of(home, week)) {
+            for (Component c : List.of(row, find(row, CircleButton.class), find(row, TimePill.class), row)) {
+                data.setListClickTime(heard.size() % 4 == 3);
+                if (c instanceof AbstractButton b) {
+                    b.doClick(0);
+                } else {
+                    c.dispatchEvent(new MouseEvent(c, MouseEvent.MOUSE_CLICKED, 0, 0, 5, 5, data.isListClickTime() ? 1 : 2, false, MouseEvent.BUTTON1));
+                }
+            }
+        }
+        assertEquals(List.of(new By(From.DOUBLE_CLICK, ListPlace.HOME), new By(From.PENCIL, ListPlace.HOME),
+                new By(From.HOME_PILL, ListPlace.HOME), new By(From.ROW_CLICK, ListPlace.HOME),
+                new By(From.DOUBLE_CLICK, ListPlace.SCHEDULE_LIST), new By(From.PENCIL, ListPlace.SCHEDULE_LIST),
+                new By(From.SCHEDULE_CLOCK, ListPlace.SCHEDULE_LIST), new By(From.ROW_CLICK, ListPlace.SCHEDULE_LIST)), heard);
+    }
+
     private TaskRows rows() {
         RewardController reward = new RewardController(data, new AppController(data, new MemoryStore(), e -> { }));
         TaskRows rows = new TaskRows(data, reward, (t, by) -> { }, t -> { }, (t, day, at, by) -> { });
@@ -104,6 +136,16 @@ class ListEventsTest {
                 return b;
             }
             JCheckBox in = x instanceof Container k ? find(k, t) : null;
+            if (in != null) {
+                return in;
+            }
+        }
+        return null;
+    }
+
+    private static <T extends Component> T find(Container c, Class<T> type) {
+        for (Component x : c.getComponents()) {
+            T in = type.isInstance(x) ? type.cast(x) : x instanceof Container k ? find(k, type) : null;
             if (in != null) {
                 return in;
             }
