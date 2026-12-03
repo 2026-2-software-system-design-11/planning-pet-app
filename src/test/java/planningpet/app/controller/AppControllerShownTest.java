@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import planningpet.app.model.AppData;
 import planningpet.app.model.DataStore;
 import planningpet.app.model.LoadResult;
+import planningpet.app.model.Visits;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.schedule.model.Category;
@@ -28,6 +29,8 @@ class AppControllerShownTest {
     private int saves;
     private int heard;
     private boolean failing;
+    /** 다음에 읽을 때 다른 앱이 저장해 둔 마지막으로 연 날. 없으면 null이다. */
+    private LocalDate other;
     private final List<String> errors = new ArrayList<>();
 
     void at(int day, int hour, LocalDate last, int streak) {
@@ -40,6 +43,14 @@ class AppControllerShownTest {
         data.onChange(() -> heard++);
         app = new AppController(data, new DataStore() {
             public LoadResult load() { return LoadResult.firstRun(); }
+            public boolean refreshNow(AppData d) {
+                boolean read = other != null;
+                if (read) {
+                    new Visits(d).recordOpen(other);
+                }
+                other = null;
+                return read;
+            }
             public void save(AppData d) throws IOException {
                 if (failing) {
                     throw new IOException("디스크가 찼다");
@@ -147,6 +158,32 @@ class AppControllerShownTest {
         shown("오늘 할 일 1개 남았어. 내일 '빨래'가 있어.", d(16), 6);
         app.change("일정 삭제", () -> data.getBook().delete(data.getBook().getTasks().get(0), DeleteScope.ONLY_THIS));
         assertEquals("오늘은 할 일이 없어. 내일 '빨래'가 있어.", app.getBubble().getLine());
+    }
+
+    private void otherOpened(int day) {
+        other = d(day);
+        app.peek();
+    }
+
+    /** 다른 앱이 먼저 열어 저장한 것을 읽었어도 이 앱도 한 번 브리핑한다(S243). */
+    @Test
+    void T_LIVE_1_briefAfterOther() {
+        at(16, 10, d(15), 5);
+        otherOpened(16);
+        shown("오늘은 할 일이 없어. 아래 칸에 하나 적어 볼까?", d(16), 6);
+        shown("오늘은 할 일이 없어.", d(16), 6);
+    }
+
+    /** 트레이에 있던 사이 다른 앱을 날마다 썼으면 브리핑이고, 다른 앱도 오늘 처음 열었으면 오랜만이다. */
+    @Test
+    void T_LIVE_2_daysSinceOther() {
+        at(16, 10, d(8), 4);
+        otherOpened(15);
+        otherOpened(16);
+        shown("오늘은 할 일이 없어. 아래 칸에 하나 적어 볼까?", d(16), 2);
+        at(16, 10, d(8), 4);
+        otherOpened(16);
+        shown("오랜만이야! 다시 와서 반가워.", d(16), 1);
     }
 
     @Test

@@ -128,6 +128,22 @@ class TwoRunsTest {
         assertEquals(6, new Run().data.getStreak());
     }
 
+    /** 브리핑하기 전에 이 앱이 저장하며 다른 앱의 것을 읽었어도 브리핑한다. 그 뒤에 켠 앱은 평소의 말이다(S241, S243). */
+    @Test
+    void T_LIVE_5_briefAfterOwnSave() throws IOException {
+        AppData first = Apps.data(NOW);
+        first.setLastOpenDay(d(15));
+        first.setStreak(5);
+        start(first);
+        a.app.onWindowShown();
+        b.app.change("설정", () -> { });
+        b.app.onWindowShown();
+        assertEquals("오늘은 할 일이 없어. 아래 칸에 하나 적어 볼까?", b.app.getBubble().getLine());
+        Run c = new Run();
+        c.app.onWindowShown();
+        assertEquals(List.of("오늘은 할 일이 없어.", 6), List.of(c.app.getBubble().getLine(), new Run().data.getStreak()));
+    }
+
     /** 다른 앱이 오늘 브리핑한 뒤 저장에 실패해도 앞에서 만든 브리핑을 보인다. */
     @Test
     void E_TWO_4_briefingKeptWhenSaveFails() throws Exception {

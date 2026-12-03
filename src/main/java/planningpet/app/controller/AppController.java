@@ -7,6 +7,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.List;
 import java.util.NavigableSet;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Consumer;
@@ -50,6 +51,10 @@ public final class AppController {
     /** 처음부터 시작한 것을 보았다. 그 뒤 다른 실행이 또 시작해도 이 앱 창은 앞사람의 것이다(D-153). */
     private boolean gone;
     private boolean joined;
+    /** 이 앱이 마지막으로 브리핑한 날. 처음은 켤 때(다른 실행이 시작한 펫이면 그때) 파일의 마지막으로 연 날이다(D-157). */
+    private LocalDate told;
+    /** 마지막으로 연 날이 바뀌기 전의 값. 다른 실행이 오늘 먼저 열었을 때 쓴다(D-157). */
+    private LocalDate openedBefore;
     /** 이번 실행에서 보낸 일정 시작 알림. 저장하지 않는다(06 17번). */
     private final Set<ReminderKey> sent = new HashSet<>();
 
@@ -59,6 +64,7 @@ public final class AppController {
         this.errors = errors;
         this.talk = new PetTalk(data);
         this.homeDay = data::today;
+        told = data.getLastOpenDay();
     }
 
     public Bubble getBubble() { return bubble; }
@@ -71,7 +77,10 @@ public final class AppController {
     public void keepSent(AppController before) { sent.addAll(before.sent); }
 
     /** 다른 실행이 시작한 펫의 앱 창이다. 처음 만난 말은 그 앱이 한다(S594). */
-    public void join() { joined = true; }
+    public void join() {
+        joined = true;
+        told = data.getLastOpenDay();
+    }
 
     /** 다른 실행이 처음부터 시작한 것을 파일에서 보았다(app.TourWatch, D-153). 데이터는 읽지 않고 ended를 한 번 부른다. */
     public void startedOver() {
@@ -116,6 +125,13 @@ public final class AppController {
         return latest.getBook();
     }
 
+    /** 읽거나 저장하기 전의 마지막으로 연 날이 was였다. */
+    private void opened(LocalDate was) {
+        if (!Objects.equals(was, data.getLastOpenDay())) {
+            openedBefore = was;
+        }
+    }
+
     private AppData shown() {
         return ended == null ? null : data.copy();
     }
@@ -135,7 +151,9 @@ public final class AppController {
         String list = talk.listKey(day);
         saidAtHome = false;
         AppData before = shown();
+        LocalDate opened = data.getLastOpenDay();
         if (read.test(data)) {
+            opened(opened);
             if (!over()) {
                 recount(bubble.getNewLines(), day, list);
             }
@@ -156,6 +174,7 @@ public final class AppController {
         saidAtHome = false;
         boolean saved = true;
         AppData before = shown();
+        LocalDate opened = data.getLastOpenDay();
         Runnable[] kept = new Runnable[1];
         try {
             store.change(data, () -> {
@@ -172,8 +191,11 @@ public final class AppController {
         } catch (IOException e) {
             bubble.restore(said);
             saved = false;
+        } finally {
+            opened(opened);
         }
         if (saved && !missed.isEmpty()) {
+            told = missed.last();
             bubble.setCountedDay(missed.last());
             missed.clear();
         }
@@ -250,11 +272,12 @@ public final class AppController {
         }
         windowVisible = true;
         LocalDate today = data.today();
-        LocalDate before = data.getLastOpenDay();
-        if (today.equals(before)) {
+        LocalDate last = data.getLastOpenDay();
+        if (today.equals(last) && today.equals(told)) {
             say(talk.say(Situation.USUAL), today);
             return;
         }
+        LocalDate before = today.equals(last) ? openedBefore : last;
         Situation situation = before == null ? joined ? Situation.USUAL : Situation.FIRST_RUN
                 : ChronoUnit.DAYS.between(before, today) >= 8 ? Situation.WELCOME_BACK : Situation.BRIEFING;
         Runnable shown = brief(situation, today);
@@ -267,7 +290,9 @@ public final class AppController {
             new Visits(data).recordOpen(today);
             latest.run();
         });
-        if (!saved) { // 저장에 실패해 되돌렸어도 브리핑은 보인다(02 UC-01 4a).
+        if (saved) {
+            told = today;
+        } else { // 저장에 실패해 되돌렸어도 브리핑은 보인다(02 UC-01 4a).
             missed.add(today);
             shown.run();
             data.changed();
