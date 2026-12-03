@@ -34,6 +34,10 @@ public final class RewardController {
         this.app = app;
         this.rewards = new Rewards(data);
         this.talk = new PetTalk(data);
+        data.onChange(() -> doneAt.keySet().removeIf(id -> { // 다른 앱이 풀었으면 뒤에 끝낸 것은 이 앱이 끝낸 것이 아니다.
+            Task t = data.getBook().find(id);
+            return t == null || !t.isDone();
+        }));
     }
 
     /** 06 11번. 오늘 처음이면 20P를 주고 펫이 ATTENDED를 말한다. 이미 했거나 다른 실행이 처음부터 시작해 펫이 없으면 아무것도 바꾸지 않는다. 결과는 받은 포인트다. */
