@@ -59,6 +59,7 @@ import planningpet.common.view.Theme;
 import planningpet.home.controller.HomeController;
 import planningpet.home.view.MainScreen;
 import planningpet.pet.controller.PetController;
+import planningpet.pet.model.OnboardingEvents;
 import planningpet.pet.view.AdoptDialog;
 import planningpet.pet.view.CharacterDialog;
 import planningpet.pet.view.PetIcon;
@@ -438,7 +439,7 @@ public final class Main {
                 AppData data = result.data();
                 data.useUsage(usage);
                 if (data.getPets().isEmpty()) { // 처음부터 시작한 뒤 첫 화면을 닫은 파일(D-153)
-                    back(data, new AppController(data, store, shell::saveFailed), true, "", store, folder, clock, shell);
+                    back(data, new AppController(data, store, shell::saveFailed), OnboardingEvents.Reason.REOPENED, true, "", store, folder, clock, shell);
                 } else {
                     open(data, new AppController(data, store, shell::saveFailed), store, folder, clock, shell, autostart,
                             Motion.swing(data.isReduceMotion()), "");
@@ -449,15 +450,15 @@ public final class Main {
 
     /** 첫 실행. 빈 AppData이고 고르기 창과 메인 창이 controller 하나를 같이 쓴다(07 seq-uc01, docs/porting/main.md). */
     private static void pick(AppData data, DataStore store, Path folder, Clock clock, Shell shell) {
-        pick(data, new AppController(data, store, shell::saveFailed), true, () -> { }, "", store, folder, clock, shell);
+        pick(data, new AppController(data, store, shell::saveFailed), OnboardingEvents.Reason.FIRST_RUN, true, () -> { }, "", store, folder, clock, shell);
     }
 
     /**
      * 돌아간 첫 화면(D-153). data에는 남은 일정이 있고 펫이 없다. 남은 일정의 알림이 오고 트레이 아이콘이 있다(S524). 앱 창이 숨어 있었으면
      * shown이 거짓이고 열기에 띄운다(S531). typed는 앞 앱 창의 빠른 추가 칸의 글이다(S532).
      */
-    private static void back(AppData data, AppController app, boolean shown, String typed, DataStore store, Path folder, Clock clock,
-            Shell shell) {
+    private static void back(AppData data, AppController app, OnboardingEvents.Reason reason, boolean shown, String typed, DataStore store,
+            Path folder, Clock clock, Shell shell) {
         Tray tray = new Tray(app, clock, shell::front);
         app.setQuit(() -> shell.exit(0));
         shell.quitKey(() -> app.quit(RunEvents.Via.QUIT_KEY));
@@ -465,19 +466,20 @@ public final class Main {
         shell.onMinimizedClose(() -> AppWindow.close(app, trayOn, shell::hide, tray::notice));
         shell.signal(() -> { }); // 고르기 창일 때의 신호는 15번을 부르지 않는다(E-ONE-5).
         shell.timer(tray);
-        pick(data, app, shown, tray::stop, typed, store, folder, clock, shell);
+        pick(data, app, reason, shown, tray::stop, typed, store, folder, clock, shell);
     }
 
     /**
      * 고르기 창. 펫이 생기면 picked를 부르고 메인 창을 띄운다(docs/porting/tray.md). 닫으면 0으로 끝낸다(프로토타입 Main). 다른 실행이 먼저
      * 시작했으면 1초 안에 창을 닫고 메인 창을 띄운다(S270). 숨은 고르기 창이면 메인 창도 숨긴 채다.
      */
-    private static void pick(AppData data, AppController app, boolean shown, Runnable picked, String typed, DataStore store,
-            Path folder, Clock clock, Shell shell) {
+    private static void pick(AppData data, AppController app, OnboardingEvents.Reason reason, boolean shown, Runnable picked, String typed,
+            DataStore store, Path folder, Clock clock, Shell shell) {
         // 고르기 창도 앱의 Motion으로 누름이 움직이고 메인 창이 이어 쓴다(motion-spec.md 9.2절, #720).
         Motion motion = Motion.swing(data.isReduceMotion());
         Press.use(motion);
         PickDialog pick = new PickDialog();
+        pick.record(data.usage(), reason);
         BiConsumer<Boolean, Boolean> start = (hidden, joined) -> {
             picked.run();
             if (joined) {
@@ -664,13 +666,16 @@ public final class Main {
             AppController next = new AppController(latest, store, shell::saveFailed);
             next.keepSent(app);
             if (latest.getPets().isEmpty()) {
-                back(latest, next, shown, home.typed(), store, folder, clock, shell);
+                back(latest, next, OnboardingEvents.Reason.START_OVER, shown, home.typed(), store, folder, clock, shell);
             } else {
                 next.join();
                 joined(latest, open(latest, next, store, folder, clock, shell, !shown, Motion.swing(latest.isReduceMotion()), home.typed()));
             }
         });
-        app.setQuit(() -> shell.exit(0)); // 끝내기는 오류가 아니다(docs/porting/tray.md).
+        app.setQuit(() -> { // 끝내기는 오류가 아니다(docs/porting/tray.md).
+            home.quitting();
+            shell.exit(0);
+        });
         shell.quitKey(() -> app.quit(RunEvents.Via.QUIT_KEY));
         boolean trayOn = shell.tray(tray);
         shell.main(window.root(), notes, () -> {
