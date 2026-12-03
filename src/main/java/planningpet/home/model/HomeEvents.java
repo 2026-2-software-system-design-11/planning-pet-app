@@ -10,6 +10,10 @@ public final class HomeEvents {
     /** 날짜를 고른 길. */
     public enum Via { CELL, TODAY }
 
+    public static Event chipPicked(int minutes) {
+        return Event.of("quick_chip_picked").with("minutes", minutes);
+    }
+
     /** days는 오늘부터의 날짜 차이고 지난 날이 음수다. */
     public static Event datePicked(Via via, long days) {
         return Event.of("date_picked").with("via", via).with("days_from_today", days);

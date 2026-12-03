@@ -34,6 +34,7 @@ import planningpet.common.view.RoundField;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.home.controller.HomeController;
+import planningpet.home.model.HomeEvents;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.model.DayPlan;
 import planningpet.schedule.model.DefaultDates;
@@ -254,7 +255,12 @@ public final class MainScreen extends JPanel {
         b.setFont(Theme.bold(11));
         b.setBorder(BorderFactory.createEmptyBorder(5, 8, 5, 8));
         b.setToolTipText("빠른 추가 기본 소요 시간을 " + minutes + "분으로 정해요");
-        b.addActionListener(e -> quickMinutes = minutes);
+        b.addActionListener(e -> {
+            if (quickMinutes != minutes) {
+                quickMinutes = minutes;
+                data.usage().record(() -> HomeEvents.chipPicked(minutes));
+            }
+        });
         return b;
     }
 
