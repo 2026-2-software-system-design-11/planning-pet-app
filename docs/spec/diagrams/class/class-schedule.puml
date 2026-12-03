@@ -68,6 +68,11 @@ package planningpet.schedule.model {
     + lines() : List<String>
     + button() : String
   }
+  class CoveredUndo {
+    - covered : Covered
+    - saved : Map<Column, Object>
+    + plan(book : TaskBook) : Plan
+  }
   class PlaceUndo {
     - days : List<Day>
   }
@@ -77,6 +82,7 @@ package planningpet.schedule.model {
     - nextSeq : LongSupplier
     - today : Supplier<LocalDate>
     - undo : PlaceUndo
+    - covers : List<CoveredUndo>
     + add(draft : TaskDraft) : List<Task>
     + overlap(draft : TaskDraft, self : Task) : Overlap
     + overlap(task : Task, opened : TaskDraft, draft : TaskDraft) : Overlap
@@ -90,6 +96,8 @@ package planningpet.schedule.model {
     + watchUndo(edit : Runnable) : Runnable
     + canUndoPlace() : boolean
     + undoPlace() : String
+    + canUndoCovered(c : Covered) : boolean
+    + undoCovered(c : Covered) : String
     + dropRange(task : Task, today : LocalDate) : List<LocalDate>
     + dropStart(minute : int, durationMinutes : int) : int
     + delete(task : Task, scope : DeleteScope) : void
@@ -105,6 +113,8 @@ package planningpet.schedule.model {
 }
 TaskBook *-- "0..*" Task : tasks
 TaskBook *-- "1" PlaceUndo : undo
+TaskBook *-- "0..*" CoveredUndo : covers
+CoveredUndo --> "1" Covered : covered
 TaskBook ..> TaskDraft
 TaskBook ..> Overlap
 TaskBook ..> Covered

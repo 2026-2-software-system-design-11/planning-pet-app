@@ -19,6 +19,8 @@ package planningpet.schedule.controller {
     + clearTime(task : Task, scope : EditScope) : boolean
     + placeAt(task : Task, day : LocalDate, minute : int, ask : Predicate<Overlap>, chooseScope : Supplier<EditScope>) : String
     + undoPlace() : String
+    + canUndoCovered(c : Covered) : boolean
+    + undoCovered(c : Covered) : String
     + delete(task : Task, scope : DeleteScope) : void
     + latest(task : Task) : Task
     + applyPlacement(p : Placement) : Applied
