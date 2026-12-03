@@ -62,7 +62,7 @@ else 통과했다
     TaskController -> TaskDialog : chooseScope()
     note right of TaskDialog : 이 일정만, 이후 반복 모두, 취소.\n취소하면 창으로 돌아간다
   end
-  TaskController -> AppController : change(what, edit)
+  TaskController -> AppController : make(what, edit)
   AppController -> TaskController : edit()
   note right of TaskBook : 저장될 자리가 또 달라져 다른 겹침이 있으면\n저장하지 않고 그것을 다시 묻는다
   TaskController -> TaskBook : save(task, opened, draft, scope)
