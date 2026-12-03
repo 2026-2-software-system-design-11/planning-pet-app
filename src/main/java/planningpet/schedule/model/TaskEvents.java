@@ -90,12 +90,12 @@ public final class TaskEvents {
         return t.timed() || !t.period() ? e.with("date_offset_days", ChronoUnit.DAYS.between(today, t.getDate())) : e;
     }
 
-    private static Event ref(AppData data, String name, Task t) {
+    static Event ref(AppData data, String name, Task t) {
         return Event.of(name).with("task_ref", Ref.task(t.getId())).with("series_ref", Ref.series(t.getSeriesId()))
                 .with("is_sample", data.getSampleIds().contains(t.getId()));
     }
 
-    private static List<FormField> changed(Task a, Task b) {
+    static List<FormField> changed(Task a, Task b) {
         List<FormField> out = new ArrayList<>();
         put(out, FormField.TITLE, a.getTitle(), b.getTitle());
         put(out, FormField.CATEGORY, a.getCategory(), b.getCategory());
