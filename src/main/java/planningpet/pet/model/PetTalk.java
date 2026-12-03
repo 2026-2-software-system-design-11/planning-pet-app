@@ -48,9 +48,9 @@ public final class PetTalk {
         if (n > 0) {
             return date + " 할 일은 " + n + "개야.";
         }
-        // D-94: 기간 할 일만 있는 날은 목록에 보이는 기간 할 일 수를 덧붙인다.
+        // D-94, D-156: 기간 할 일만 있는 날은 "하기로 한 일"이 없다고 하고 목록에 보이는 기간 할 일 수를 덧붙인다.
         int period = data.getBook().dayPlan(day).period().size();
-        return date + "은 할 일이 없어." + (period > 0 ? " 기간 할 일 " + period + "개가 있어." : "");
+        return period > 0 ? date + "에 하기로 한 일은 없어. 기간 할 일 " + period + "개가 있어." : date + "은 할 일이 없어.";
     }
 
     /** COMPLETED: 완료 하나가 여러 상황에 들면 STAGE_UP, LEVEL_UP, CAPPED, ALL_DONE, COMPLETED 순으로 앞의 것 하나를 말한다. */
@@ -235,12 +235,12 @@ public final class PetTalk {
         return left() + (period == null ? "" : " " + period);
     }
 
-    /** BRIEFING 1번 문장: 오늘 남은 수. */
+    /** BRIEFING 1번 문장: 오늘 남은 수. 기간 안에 할 일만 있는 날은 "하기로 한 일"이 없다고 한다(D-156). */
     private String left() {
         List<Task> list = checkables(data.today());
         long left = list.stream().filter(t -> !t.isDone()).count();
         if (list.isEmpty()) {
-            return "오늘은 할 일이 없어.";
+            return data.getBook().dayPlan(data.today()).period().isEmpty() ? "오늘은 할 일이 없어." : "오늘 하기로 한 일은 없어.";
         }
         return left > 0 ? "오늘 할 일 " + left + "개 남았어." : "오늘 할 일은 다 끝냈어!";
     }
