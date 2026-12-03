@@ -382,7 +382,7 @@ public final class TaskBook {
         covers.forEach(u -> were.put(u, u.now(this)));
         covering = null;
         edit.run();
-        kept.removeIf(u -> CoveredUndo.touched(were.get(u), u.now(this)));
+        kept.removeIf(u -> u.touched(were.get(u), u.now(this)));
         if (covering != null) {
             kept.add(covering);
         }

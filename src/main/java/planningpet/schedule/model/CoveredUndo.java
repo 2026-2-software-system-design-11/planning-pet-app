@@ -43,10 +43,12 @@ final class CoveredUndo {
         return t == null ? null : new Now(values(t), t.isDone());
     }
 
-    /** 이 앱의 변경이 덮은 칸을 바꾸거나 끝내거나 지웠는가(S417). */
-    static boolean touched(Now before, Now after) {
-        return before != null
-                && (after == null || !before.values().equals(after.values()) || after.done() && !before.done());
+    /** 이 앱의 변경이 덮은 칸을 바꾸거나 끝내거나 지웠는가(S417). 다른 앱이 지운 일을 되살렸으면 저장한 값과 견준다. */
+    boolean touched(Now before, Now after) {
+        if (before == null) {
+            return after != null && !after.values().equals(saved);
+        }
+        return after == null || !before.values().equals(after.values()) || after.done() && !before.done();
     }
 
     /** 되돌린 값(되돌리지 않으면 null)과 남은 것을 알리는 글(없으면 null). */

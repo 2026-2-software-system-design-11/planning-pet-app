@@ -351,6 +351,21 @@ class CoveredUndoTest {
         undone("그 사이 다른 창에서 21:00으로 바꿔서" + KEPT, "가 기타 18 21:00 180");
     }
 
+    /** 다른 앱이 지운 일을 이 앱이 되살리며 덮은 칸을 바꾸면 되돌리기가 없다(S417). 바꾸지 않았으면 되돌린다. */
+    @Test
+    void T_TWO_117_revived() throws IOException {
+        for (String to : List.of("18:00", "16:00")) {
+            start(at("14:00"));
+            assertTrue(a.save(at("14:00"), at("15:00")) && b.save(at("14:00"), at("16:00")));
+            Task held = b.task("가");
+            a.tasks.delete(a.task("가"), DeleteScope.ONLY_THIS);
+            assertTrue(b.tasks.update(held, draft(at("16:00"), false), draft(at(to).memo("초안"), false), o -> true, () -> EditScope.ONLY_THIS));
+            assertEquals(to.equals("16:00"), b.tasks.canUndoCovered(c));
+            assertNull(undo());
+            assertEquals(List.of("가 기타 18 " + (to.equals("16:00") ? "15:00" : to) + " 30 초안"), plans());
+        }
+    }
+
     /** 저장하기 전에 이미 끝낸 일은 끝낸 채 되돌린다(S547). */
     @Test
     void T_TWO_116_doneBefore() throws IOException {
