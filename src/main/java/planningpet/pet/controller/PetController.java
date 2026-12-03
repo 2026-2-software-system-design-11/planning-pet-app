@@ -67,7 +67,7 @@ public final class PetController {
             return false;
         }
         app.change("펫 데려오기", () -> {
-            if (data.pet(kind) != null) {
+            if (data.pet(kind) != null || data.getPets().isEmpty()) { // 다른 실행이 처음부터 시작했으면 첫 펫은 고르기 창이 만든다(D-153)
                 return;
             }
             PetState pet = new PetState(kind, nameOf(kind, name));
@@ -89,6 +89,9 @@ public final class PetController {
             return;
         }
         app.change("고른 펫 바꾸기", () -> {
+            if (data.pet(kind) == null) { // 다른 실행이 처음부터 시작했다(D-153)
+                return;
+            }
             data.setActiveKind(kind);
             app.say(talk.say(Situation.SELECTED), data.today());
         });
@@ -135,6 +138,9 @@ public final class PetController {
         }
         return app.change("펫 꾸미기", () -> {
             PetState pet = data.pet(kind);
+            if (pet == null) { // 다른 실행이 처음부터 시작했다(D-153)
+                return;
+            }
             int level = Level.of(pet.getExp()).getLevel();
             Map<Slot, WearId> saved = pet.getWear();
             Map<Slot, WearId> wear = new EnumMap<>(Slot.class);
