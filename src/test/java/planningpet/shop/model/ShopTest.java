@@ -13,6 +13,7 @@ import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import planningpet.app.model.AppData;
@@ -296,5 +297,12 @@ class ShopTest {
         assertEquals(List.of(), find("전체", "", true));
         data.setOwnedItems(Set.of(CUSHION, RUG));
         assertEquals(List.of("러그"), find("장식", "", true));
+    }
+
+    /** 이미 산 아이템의 글. 조사는 이름 마지막 글자의 받침을 따른다(S262). */
+    @Test
+    void T_LIVE_34_boughtText() {
+        assertEquals(List.of("다른 창에서 이미 산 뼈다귀예요", "다른 창에서 이미 산 쿠션이에요", "다른 창에서 이미 산 털실 공이에요", "다른 창에서 이미 산 러그예요"),
+                Stream.of(ItemId.BONE, ItemId.CUSHION, ItemId.YARN_BALL, ItemId.RUG).map(Shop::boughtText).toList());
     }
 }

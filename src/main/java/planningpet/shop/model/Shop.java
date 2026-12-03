@@ -86,6 +86,12 @@ public final class Shop {
         return "다른 창에서 " + why + " 지금 " + now.getPoints() + "P예요";
     }
 
+    /** 다른 앱에서 이미 산 아이템을 또 사려 할 때의 짧은 글(S262). */
+    public static String boughtText(ItemId item) {
+        String name = item.label();
+        return "다른 창에서 이미 산 " + name + Words.josa(name, "이에요", "예요");
+    }
+
     /** 그 사이 출석했거나 할 일을 끝내 포인트를 얻었는가. */
     private static boolean earned(AppData opened, AppData now) {
         Map<String, Integer> had = paid(opened);
