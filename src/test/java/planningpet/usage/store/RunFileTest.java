@@ -2,6 +2,7 @@ package planningpet.usage.store;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -15,6 +16,7 @@ import java.nio.file.StandardOpenOption;
 import java.time.ZonedDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -156,5 +158,42 @@ class RunFileTest {
         Files.delete(folder());
         assertTrue(run.write(events(1)));
         assertEquals(List.of(1L), read().seqs());
+    }
+
+    private void deleteAll() throws IOException {
+        try (Stream<Path> all = Files.list(folder())) {
+            for (Path p : all.toList()) {
+                Files.delete(p);
+            }
+        }
+        Files.delete(folder());
+    }
+
+    /** 켜 둔 사이 폴더를 지우면 같은 이름과 같은 설치 값으로 다시 만든다. */
+    @Test
+    void deletedWhileOpen() throws IOException {
+        open().write(events(1));
+        Object id = head(read(), 0, "install_id");
+        String install = Files.readString(folder().resolve(Install.FILE));
+        deleteAll();
+        run.write(events(2));
+        run.write(events(3));
+        UsageFile f = read();
+        assertEquals(List.of(1, List.of(2L, 3L), id, true), List.of(f.heads().size(), f.seqs(), head(f, 0, "install_id"), head(f, 0, "reopened")));
+        assertEquals(install, Files.readString(folder().resolve(Install.FILE)));
+    }
+
+    /** 다시 만드는 사이 다른 앱이 다른 설치 값을 두었으면 덮지 않고, 이 실행의 값도 바꾸지 않는다. */
+    @Test
+    void anotherInstallValueWhileDeleted() throws IOException {
+        open().write(events(1));
+        Object id = head(read(), 0, "install_id");
+        deleteAll();
+        Files.createDirectory(folder());
+        Install theirs = Install.fresh().open(folder(), "other");
+        run.write(events(2));
+        assertEquals(List.of(id, "memory"), List.of(head(read(), 0, "install_id"), head(read(), 0, "install_state")));
+        assertNotEquals(id, theirs.id());
+        assertEquals(theirs.id(), Install.fresh().open(folder(), "other2").id());
     }
 }

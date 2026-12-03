@@ -58,8 +58,9 @@ final class RunFile implements Closeable {
     private Install install = Install.fresh();
     private FileChannel ch;
     private boolean locked;
-    /** 이 열기에서 머리를 썼는가. */
+    /** 이 열기에서 머리를 썼는가, 이 실행에서 머리를 쓴 적이 있는가. */
     private boolean head;
+    private boolean opened;
     /** 앞선 쓰기가 가운데서 끊겼을 수 있는가. */
     private boolean cut;
     private boolean room;
@@ -108,18 +109,30 @@ final class RunFile implements Closeable {
         return room;
     }
 
-    /** 없으면 만들고 머리를 쓴다. */
+    /** 없으면 만들고, 켜 둔 사이 지워졌으면 같은 이름으로 다시 만든다. 이름에 실행 값이 있어 있는 파일은 이 실행의 것이다. */
     private void open() throws IOException {
+        if (ch != null && (!ch.isOpen() || Files.notExists(file))) {
+            close();
+        }
         if (ch == null) {
-            install = install.open(folder, runId);
-            ch = FileChannel.open(file, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+            keep(install.open(folder, runId));
+            ch = FileChannel.open(file, opened ? StandardOpenOption.CREATE : StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+            ch.position(ch.size());
+            cut = ch.size() > 0;
             locked = lock();
         }
         if (!head) {
             boolean internal = Files.exists(folder.resolve("internal"));
-            put(Lines.run(new Lines.Run(install, runId, started, info, internal, locked, false)));
+            put(Lines.run(new Lines.Run(install, runId, started, info, internal, locked, opened)));
             head = true;
+            opened = true;
         }
+    }
+
+    /** 실행 동안 설치 값은 바뀌지 않는다. 다시 만드는 사이 다른 앱이 다른 값을 두었으면 들고 있던 값을 이 실행만의 값으로 쓴다. */
+    private void keep(Install found) {
+        boolean theirs = opened && !found.id().equals(install.id());
+        install = theirs ? new Install(install.id(), install.salt(), Install.State.MEMORY) : found;
     }
 
     /** 프로세스가 죽으면 운영체제가 놓는다. */
