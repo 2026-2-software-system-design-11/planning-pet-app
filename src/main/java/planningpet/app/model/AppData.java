@@ -42,6 +42,7 @@ public final class AppData {
     private boolean reduceMotion;
     private final Set<String> sampleIds = new LinkedHashSet<>();
     private final Map<String, SampleLook> sampleLooks = new LinkedHashMap<>();
+    private LocalDate tourDay;
     private DayOfWeek weekStart = DayOfWeek.MONDAY;
     private final List<Runnable> listeners = new ArrayList<>();
     /** 알림을 받는 곳이 낸 오류를 받는다. 넣지 않으면 그대로 던져 화면 하나만 세운 검사가 놓치지 않는다(07 오류 기록). */
@@ -90,6 +91,8 @@ public final class AppData {
     public boolean isReduceMotion() { return reduceMotion; }
     public Set<String> getSampleIds() { return Collections.unmodifiableSet(sampleIds); }
     public Map<String, SampleLook> getSampleLooks() { return Collections.unmodifiableMap(sampleLooks); }
+    /** 예시로 둘러보기를 시작한 앱 날짜(D-153). 바로 시작했거나 예시를 지웠으면 null이다. */
+    public LocalDate getTourDay() { return tourDay; }
     public DayOfWeek getWeekStart() { return weekStart; }
 
     // 값 하나를 넣는 메서드. 저장의 읽기(07 저장 형식)가 쓰고, 규칙은 그 규칙을 옮기는 단위가 이것을 부르는 메서드로 더한다.
@@ -114,6 +117,7 @@ public final class AppData {
         sampleLooks.clear();
         sampleLooks.putAll(looks);
     }
+    public void setTourDay(LocalDate day) { tourDay = day; }
     public void setWeekStart(DayOfWeek weekStart) { this.weekStart = weekStart; }
 
     private static <T> void replace(Set<T> mine, Set<T> values) {
@@ -177,6 +181,7 @@ public final class AppData {
         listClickTime = from.listClickTime;
         reduceMotion = from.reduceMotion;
         setSamples(from.sampleIds, from.sampleLooks);
+        tourDay = from.tourDay;
         weekStart = from.weekStart;
     }
 

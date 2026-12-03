@@ -198,11 +198,13 @@ class SqliteDataStoreTest {
     void T_STORE_7_olderVersionUpgradesWithCopy() throws Exception {
         byte[] v1 = v1File();
         AppData data = Filled.data(CLOCK);
-        data.setReduceMotion(false); // 형식 2에 생긴 값은 06 처음 값으로 채운다(D-122).
+        data.setReduceMotion(false); // 형식 2와 3에 생긴 값은 06 처음 값으로 채운다(D-122, D-153).
+        data.setTourDay(null);
         for (int i = 0; i < 2; i++) {
             assertEquals(Filled.values(data), Filled.values(reload()));
         }
-        assertEquals("2 0", value("SELECT (SELECT user_version FROM pragma_user_version) || ' ' || reduce_motion FROM app"));
+        assertEquals("3 0 NULL",
+                value("SELECT (SELECT user_version FROM pragma_user_version) || ' ' || reduce_motion || ' ' || quote(tour_day) FROM app"));
         assertArrayEquals(v1, Files.readAllBytes(copyV1()));
     }
 
@@ -513,7 +515,7 @@ class SqliteDataStoreTest {
     void E_STORE_23_unreadableAfterUpgrade() throws Exception {
         byte[] v1 = v1File();
         List<Schema.Step> unreadable = List.of(db -> {
-            Schema.STEPS.get(0).apply(db);
+            Schema.upgrade(db, 1, Schema.STEPS);
             db.createStatement().execute("DROP TABLE sample");
         });
         assertEquals(LoadResult.unreadable(LoadResult.Reason.UPGRADE_FAILED),
@@ -574,16 +576,22 @@ class SqliteDataStoreTest {
                 day, false);
     }
 
-    /** 모든 값을 채운 데이터를 형식 1 파일(app 표에 reduce_motion이 없음)로 저장하고 그 바이트를 돌려준다. */
+    /** 모든 값을 채운 데이터를 형식 1 파일(app 표에 reduce_motion과 tour_day가 없음)로 저장하고 그 바이트를 돌려준다. */
     private byte[] v1File() throws Exception {
         store().save(Filled.data(CLOCK));
+        sql("ALTER TABLE app DROP COLUMN tour_day");
         sql("ALTER TABLE app DROP COLUMN reduce_motion");
         sql("PRAGMA user_version = 1");
         return Files.readAllBytes(file());
     }
 
     private Path copyV1() {
-        return folder.resolve("planningpet.v1.db");
+        return copy(1);
+    }
+
+    /** 형식 version 파일을 옮기기 전에 남긴 사본. */
+    private Path copy(int version) {
+        return folder.resolve("planningpet.v" + version + ".db");
     }
 
     /** 데이터 파일에 물은 값 하나. */
