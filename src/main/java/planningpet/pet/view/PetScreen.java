@@ -40,6 +40,10 @@ import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.pet.controller.PetController;
 import planningpet.pet.model.Bond;
+import planningpet.pet.model.PetEvents;
+import planningpet.pet.model.PetEvents.From;
+import planningpet.pet.model.PetEvents.Place;
+import planningpet.pet.model.PetEvents.Tab;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.Slot;
@@ -340,7 +344,11 @@ public final class PetScreen extends JPanel {
             String n = names[i];
             group.add(infoTabs[i]);
             tabRow.add(infoTabs[i]);
-            infoTabs[i].addActionListener(e -> tabCards.show(tabBody, n));
+            Tab t = Tab.values()[i];
+            infoTabs[i].addActionListener(e -> {
+                tabCards.show(tabBody, n);
+                data.usage().record(() -> PetEvents.tabViewed(Place.PANEL, t));
+            });
         }
         infoTabs[1].setSelected(true);
         for (JLabel l : new JLabel[] {stateText, infoText}) {
@@ -354,12 +362,18 @@ public final class PetScreen extends JPanel {
         dressButton.setFont(Theme.bold(12));
         dressButton.setIcon(Icons.icon(Icons.Kind.GAMEPAD, 16, Theme.ICON));
         dressButton.setBorder(BorderFactory.createEmptyBorder(6, 10, 8, 10));
-        dressButton.addActionListener(e -> openCharacter.run());
+        dressButton.addActionListener(e -> openDress(From.DRESS_BUTTON));
         JPanel lower = new JPanel(lowerRows);
         lower.add(tabRow, BorderLayout.NORTH);
         lower.add(tabBody, BorderLayout.CENTER);
         lower.add(dressButton, BorderLayout.SOUTH);
         return lower;
+    }
+
+    /** 캐릭터 창을 꾸미기 탭으로 연다. 창이 닫힐 때까지 돌아오지 않아 기록이 앞이다. */
+    private void openDress(From from) {
+        data.usage().record(() -> PetEvents.opened(from, Tab.DRESS));
+        openCharacter.run();
     }
 
     /** 펫 pet의 장신구 칸 하나: 입은 장신구 그림, 없으면 칸 아이콘. 누르면 캐릭터 창을 꾸미기 탭으로 연다(D-93). */
@@ -399,7 +413,7 @@ public final class PetScreen extends JPanel {
         b.setFocusPainted(false);
         b.setToolTipText(slot.label() + ": " + (worn == null ? "안 입었어요" : worn.label()));
         b.setPreferredSize(new Dimension(56, 58));
-        b.addActionListener(e -> openCharacter.run());
+        b.addActionListener(e -> openDress(From.SLOT));
         return b;
     }
 

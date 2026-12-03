@@ -1,0 +1,37 @@
+package planningpet.pet.model;
+
+import planningpet.usage.model.Event;
+
+/** 펫과 캐릭터 창의 사용 기록(docs/data/events-e.md). */
+public final class PetEvents {
+    private PetEvents() {
+    }
+
+    /** 캐릭터 창을 연 길. */
+    public enum From { HOME_CARD, HOME_KEY, SLOT, DRESS_BUTTON }
+
+    /** 캐릭터 창과 펫 패널의 탭. 화면의 차례다. */
+    public enum Tab { STATUS, DRESS, INFO }
+
+    public enum Place { DIALOG, PANEL }
+
+    private enum Action { ON, OFF }
+
+    public static Event opened(From from, Tab tab) {
+        return Event.of("character_opened").with("from", from).with("tab", tab);
+    }
+
+    public static Event tabViewed(Place place, Tab tab) {
+        return Event.of("character_tab_viewed").with("place", place).with("tab", tab);
+    }
+
+    public static Event slotPicked(Slot slot) {
+        return Event.of("wear_slot_picked").with("slot", slot);
+    }
+
+    /** on이면 입혀 봤고 아니면 벗겨 봤다. */
+    public static Event wearTried(WearId wear, PetKind kind, boolean on) {
+        return Event.of("wear_tried").with("wear_id", wear).with("slot", Wardrobe.slotOf(wear)).with("pet_kind", kind)
+                .with("action", on ? Action.ON : Action.OFF);
+    }
+}

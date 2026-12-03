@@ -48,6 +48,9 @@ import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.pet.controller.PetController;
 import planningpet.pet.model.Bond;
+import planningpet.pet.model.PetEvents;
+import planningpet.pet.model.PetEvents.Place;
+import planningpet.pet.model.PetEvents.Tab;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.Pose;
@@ -163,6 +166,8 @@ final class CharacterScreen extends JPanel {
 
     /** 물음 창이 떠 있는가. 그동안 다른 앱의 저장을 읽지 않는다(D-157). */
     boolean asking;
+    /** 창을 열며 앱이 탭을 고르는 중인가. 그동안 탭 누름을 기록하지 않는다. */
+    private boolean opening;
     /** 떠 있는 이름 변경 창의 칸. 없으면 null이다. */
     private JTextField naming;
     /** 이름 변경 창을 열 때의 이름이나 다른 앱을 따라간 이름. 칸이 이것과 같으면 건드리지 않은 것이다(S249). */
@@ -241,6 +246,9 @@ final class CharacterScreen extends JPanel {
             t.addActionListener(e -> {
                 tabCards.show(tabBody, t.getText());
                 apply.setVisible(t == tabs[1]);
+                if (!opening) {
+                    data.usage().record(() -> PetEvents.tabViewed(Place.DIALOG, Tab.values()[Arrays.asList(tabs).indexOf(t)]));
+                }
             });
         }
         tabs[0].setSelected(true);
@@ -276,6 +284,9 @@ final class CharacterScreen extends JPanel {
             b.setIconTextGap(8);
             b.setBorder(BorderFactory.createEmptyBorder(6, 10, 8, 10));
             b.addActionListener(e -> {
+                if (slot != s) {
+                    data.usage().record(() -> PetEvents.slotPicked(s));
+                }
                 slot = s;
                 refresh();
             });
@@ -297,12 +308,14 @@ final class CharacterScreen extends JPanel {
     /** 장신구 카드를 누르면 입혀 보고, 입혀 보는 카드면 벗겨 본다(D-51). 저장하지 않는다. */
     private void tryOn(WearId w) {
         Slot s = Wardrobe.slotOf(w);
-        if (draft.get(s) == w) {
-            draft.remove(s);
-        } else {
+        boolean on = draft.get(s) != w;
+        if (on) {
             draft.put(s, w);
+        } else {
+            draft.remove(s);
         }
         refresh();
+        data.usage().record(() -> PetEvents.wearTried(w, pet().getKind(), on));
     }
 
     private static JComponent text(JLabel l) {
@@ -321,7 +334,12 @@ final class CharacterScreen extends JPanel {
         draftKind = null;
         Pill tab = tabs[dress ? 1 : 0];
         if (!tab.isSelected()) {
-            tab.doClick(0);
+            opening = true;
+            try {
+                tab.doClick(0);
+            } finally {
+                opening = false;
+            }
         }
         refresh();
         Theme.clear(this);
