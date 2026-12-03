@@ -3,6 +3,7 @@ package planningpet.schedule.controller;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -56,6 +57,9 @@ public final class TaskController {
     private final PetTalk talk;
     /** 넣는 화면이 홈인지(D-90, D-94). Main이 앱 창의 지금 화면으로 넣고 처음은 홈이다(docs/porting/schedule.md S5g). */
     private BooleanSupplier fromHome = () -> true;
+    /** 마지막으로 놓은 일과 그때. 사용 기록에만 쓴다. */
+    private String placedId;
+    private LocalDateTime placedAt;
     /** 일정 입력 창의 저장이 덮은 칸을 받는 곳(D-148). 처음은 아무것도 하지 않는다. */
     private Consumer<Covered> onCovered = c -> { };
     /** 창이 넣은 시각이 다른 앱이 바꾼 기간 밖이라 넣지 않고 저장했음을 받는 곳(S298). 처음은 아무것도 하지 않는다. */
@@ -325,7 +329,13 @@ public final class TaskController {
                     said[0] = placed == null ? null : md(placed.getDate()) + " " + book.timeText(placed) + "에 놓았어요";
                 });
             }
-        }, () -> updated(new TaskEvents.Way(TaskEvents.Via.DRAG), scope, diff[0], held.getId()));
+        }, () -> {
+            if (at[0].can()) {
+                placedId = held.getId();
+                placedAt = data.now();
+            }
+            updated(new TaskEvents.Way(TaskEvents.Via.DRAG), scope, diff[0], held.getId());
+        });
         if (how != How.SAVED) {
             return TaskSave.of(how).drop(how == How.CANCELED ? PlaceEvents.Outcome.OVERLAP_CANCEL : PlaceEvents.Outcome.SAVE_FAILED);
         }
@@ -374,8 +384,17 @@ public final class TaskController {
     public TaskSave undoPlace() {
         TaskBook book = data.getBook();
         String[] text = new String[1];
+        if (book.canUndoPlace()) {
+            data.usage().record(() -> PlaceEvents.acted(PlaceEvents.Note.PLACE_UNDO));
+        }
         Change<TaskDiff> made = app.make(UNDO_PLACE, () -> TaskDiff.of(book, () -> text[0] = book.undoPlace()),
-                diff -> updated(new TaskEvents.Way(TaskEvents.Via.UNDO), null, diff, null));
+                diff -> {
+                    updated(new TaskEvents.Way(TaskEvents.Via.UNDO), null, diff, null);
+                    if (!diff.isEmpty() && placedId != null) {
+                        data.usage().record(() -> PlaceEvents.undone(placedId, diff.edited().size(),
+                                Math.max(0, ChronoUnit.SECONDS.between(placedAt, data.now()))));
+                    }
+                });
         return made.failed() ? TaskSave.of(How.NOT_SAVED) : new TaskSave(How.SAVED, made.value()).with(text[0]);
     }
 
@@ -385,10 +404,18 @@ public final class TaskController {
     }
 
     /**
-     * 06 4번 덮은 칸의 되돌리기(D-148). 덮은 칸만 다른 앱의 값으로 한다. 되돌리면 새로 겹치는 일이 있으면 ask에 묻고 취소면 그대로다(S554).
+     * 06 4번 덮은 칸의 되돌리기(D-148). 덮은 칸만 다른 앱의 값으로 한다. 되돌리면 새로 겹치는 일이 있으면 answer에 묻고 취소면 그대로다(S554).
      * 되돌리지 않은 것을 알리는 글, 없거나 저장에 실패하면 글이 null이다.
      */
-    public TaskSave undoCovered(Covered c, Predicate<Overlap> ask) {
+    public TaskSave undoCovered(Covered c, Predicate<Overlap> answer) {
+        if (canUndoCovered(c)) {
+            data.usage().record(() -> PlaceEvents.acted(PlaceEvents.Note.COVERED));
+        }
+        boolean[] again = new boolean[1];
+        Predicate<Overlap> ask = o -> {
+            again[0] = true;
+            return answer.test(o);
+        };
         app.refresh();
         TaskBook book = data.getBook();
         Overlap overlap = book.coveredOverlap(c);
@@ -402,7 +429,12 @@ public final class TaskController {
         TaskDiff[] diff = new TaskDiff[1];
         How how = change(UNDO_PLACE, overlap, ask, () -> book.coveredOverlap(c),
                 () -> diff[0] = TaskDiff.of(book, () -> text[0] = book.undoCovered(c)),
-                () -> updated(new TaskEvents.Way(TaskEvents.Via.COVERED), null, diff[0], null));
+                () -> {
+                    updated(new TaskEvents.Way(TaskEvents.Via.COVERED), null, diff[0], null);
+                    if (!diff[0].isEmpty()) {
+                        data.usage().record(() -> PlaceEvents.coveredUndone(diff[0].edited().get(0), again[0]));
+                    }
+                });
         return how == How.SAVED ? new TaskSave(how, diff[0]).with(text[0]) : TaskSave.of(how);
     }
 
