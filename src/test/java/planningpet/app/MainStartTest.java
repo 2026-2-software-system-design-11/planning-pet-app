@@ -42,6 +42,7 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JRootPane;
 import javax.swing.JSpinner;
 import javax.swing.JTextField;
 import javax.swing.JToggleButton;
@@ -66,6 +67,7 @@ import planningpet.common.view.Input;
 import planningpet.common.view.Motion;
 import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.RoundField;
+import planningpet.common.view.ShortNotes;
 import planningpet.common.view.Snap;
 import planningpet.common.view.StatCard;
 import planningpet.common.view.Motion;
@@ -131,6 +133,17 @@ class MainStartTest {
     private boolean clearSamples;
     /** 이 검사가 화면의 오류를 일부러 내는지. */
     private boolean broken;
+    private ShortNotes notes;
+    /** 짧은 글의 시간을 멈추고 띄운 창. */
+    private final List<String> stopped = new ArrayList<>();
+
+    private void window(String name) {
+        calls.add(name);
+        if (notes.held()) {
+            stopped.add(name);
+        }
+    }
+
     private final Main.Shell shell = new Main.Shell() {
         public void unchecked(IOException e, Path f) { calls.add("확인 못함 창 " + e.getMessage() + " " + f.getFileName()); }
 
@@ -149,8 +162,9 @@ class MainStartTest {
             }
         }
 
-        public void main(JComponent r, Runnable c) {
+        public void main(JComponent r, ShortNotes n, Runnable c) {
             root = r;
+            notes = n;
             closing = c;
             calls.add("메인 창");
         }
@@ -174,36 +188,36 @@ class MainStartTest {
 
         public void character(CharacterDialog c, boolean dress) {
             character = c;
-            calls.add("캐릭터 창 " + dress);
+            window("캐릭터 창 " + dress);
         }
 
         public void adopt(AdoptDialog d, JOptionPane pane) {
-            calls.add("데려오기 창 " + parts(pane, JLabel.class).get(0).getText());
+            window("데려오기 창 " + parts(pane, JLabel.class).get(0).getText());
         }
 
         public void task(TaskDialog t) {
             task = t;
-            calls.add("입력 창");
+            window("입력 창");
         }
 
         public DeleteScope confirmDelete(Task t) {
-            calls.add("삭제 확인 " + t.getTitle() + " " + t.getDate());
+            window("삭제 확인 " + t.getTitle() + " " + t.getDate());
             return deleteScope;
         }
 
         public boolean confirmSamples(String question) {
-            calls.add("예시 확인 " + question);
+            window("예시 확인 " + question);
             return clearSamples;
         }
 
         public void time(TimeEditor t, Component anchor) {
             time = t;
-            calls.add("시각 창");
+            window("시각 창");
         }
 
         public void autoPlace(AutoPlaceDialog a) {
             autoPlace = a;
-            calls.add("결과 창");
+            window("결과 창");
         }
 
         public void saveFailed(String text) { calls.add(text); }
@@ -865,6 +879,37 @@ class MainStartTest {
         menu().get(0).doClick();
         assertTrue(Arrays.equals(home, stats));
         assertTrue(Arrays.equals(home, sideBottom()));
+    }
+
+    /** 창을 띄운 동안만 짧은 글의 시간을 멈춘다. 다른 화면으로 옮기거나 앱 창을 닫아도 글은 남는다(06 36번 T-SN-9). 처음에는 글이 없다. */
+    @Test
+    void tSn9ShortNotesWired() {
+        trayOn = true;
+        MainScreen home = home(saved(task("보고서", d(16)).task()));
+        JRootPane pane = new JRootPane();
+        pane.setContentPane(root);
+        notes.on(pane);
+        ScheduleScreen schedule = parts(root, ScheduleScreen.class).get(0);
+        for (Container screen : List.of(home, schedule)) {
+            List.of("일정 추가", "수정", "삭제", "시각 정하기").forEach(name -> button(screen, name).doClick(0));
+        }
+        menu().get(1).doClick();
+        button(schedule, "자동 배치").doClick();
+        home.openCharacter.run();
+        parts(root, PetScreen.class).get(0).openCharacter.run();
+        parts(root, JButton.class).stream().filter(b -> "펫 데려오기".equals(b.getToolTipText())).findFirst().orElseThrow().doClick(0);
+        List<String> four = List.of("입력 창", "입력 창", "삭제 확인 보고서 2026-11-16", "시각 창");
+        List<String> all = new ArrayList<>(four);
+        all.addAll(four);
+        all.addAll(List.of("결과 창", "캐릭터 창 false", "캐릭터 창 true", "데려오기 창 강아지 데려오기"));
+        assertEquals(all, stopped);
+        assertFalse(notes.held());
+        assertEquals(1, pane.getLayeredPane().getComponentCount());
+        notes.show("다른 창에서 지운 할 일이에요");
+        menu().get(2).doClick();
+        closing.run();
+        assertFalse(notes.held());
+        assertEquals(2, pane.getLayeredPane().getComponentCount());
     }
 
     /** 메뉴의 통계를 누를 때마다 주간 이번 주로 돌아간다(O1 잠정, stats-screen.md E-SPER-7, S9k E-MAIN-32). */
