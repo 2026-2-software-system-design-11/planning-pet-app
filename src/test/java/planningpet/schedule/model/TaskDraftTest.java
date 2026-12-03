@@ -393,4 +393,11 @@ class TaskDraftTest {
                 day(11, 15), false, null, null, false);
         assertEquals(List.of("제목: 제목을 써 주세요", "반복: 반복 끝나는 날이 날짜보다 전이에요"), errors(d));
     }
+
+    /** 날짜나 시각만 바꾼 값도 창을 열 때 놓여 있던 시각을 안다(D-148). */
+    @Test
+    void seenStays() {
+        TaskDraft d = Tasks.task("과제", day(11, 16)).draft().seen(600);
+        assertEquals(List.of(600, 600), List.of(d.on(day(11, 17)).seen(), d.at(LocalTime.MIN).seen()));
+    }
 }
