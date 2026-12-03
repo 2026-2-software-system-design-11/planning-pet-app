@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.event.MouseEvent;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -35,6 +36,7 @@ class ShopLiveTest {
     private Run b;
     private ShopPanel shop;
     private JOptionPane pane;
+    private boolean over;
     private final List<String> notes = new ArrayList<>();
     private final List<String> errors = new ArrayList<>();
 
@@ -54,6 +56,7 @@ class ShopLiveTest {
         a = new Run();
         b = new Run();
         shop = new ShopPanel(b.data, b.shop);
+        shop.over = () -> over;
         shop.onNote = notes::add;
         notes.clear();
         shop.select(item);
@@ -151,5 +154,97 @@ class ShopLiveTest {
             assertEquals(lines, parts(pane, JLabel.class));
         });
         assertEquals(List.of(List.of("다른 창에서 이미 산 화분이에요"), 40), List.of(notes, b.data.getPoints()));
+    }
+
+    /** 다른 앱이 산 것을 읽는다. 앱 창의 0.5초와 같다. */
+    private void read() {
+        b.app.peek();
+    }
+
+    private void leave() {
+        over = false;
+        MouseEvent e = new MouseEvent(shop.action, MouseEvent.MOUSE_EXITED, 0, 0, -1, -1, 0, false);
+        Arrays.stream(shop.action.getMouseListeners()).forEach(l -> l.mouseExited(e));
+    }
+
+    /** 단추의 글, 켜짐, 이름 옆의 글. */
+    private List<Object> action() {
+        return List.of(shop.action.getText(), shop.action.isEnabled(), shop.previewPrice.getText());
+    }
+
+    /** 마우스가 구매하기 위에 있으면 나갈 때까지 단추가 그대로다(S262). */
+    @Test
+    void T_LIVE_35_heldUntilLeave() throws IOException {
+        start(120, ItemId.BONE);
+        over = true;
+        a.shop.buy(ItemId.BONE);
+        read();
+        assertEquals(List.of("구매하기", true, "보유 중"), action());
+        a.shop.buy(ItemId.RUG); // 다른 것이 바뀌어도 그대로다.
+        a.shop.buy(ItemId.YARN_BALL);
+        read();
+        assertEquals(List.of("구매하기", true, "보유 중"), action());
+        leave();
+        assertEquals(List.of("방에서 치우기", true, "보유 중"), action());
+        over = true;
+        read();
+        assertEquals("방에서 치우기", shop.action.getText());
+        assertEquals(List.of(), notes);
+    }
+
+    /** 그 사이 누르면 확인 창 없이 짧은 글이 보이고 방에서 치우기로 바뀐다. 방에서 빠지지 않는다(S262). */
+    @Test
+    void T_LIVE_36_pressedWhileHeld() throws IOException {
+        start(120, ItemId.BONE);
+        over = true;
+        a.shop.buy(ItemId.BONE);
+        read();
+        ask(1, () -> notes.add("확인 창"));
+        assertEquals(List.of("다른 창에서 이미 산 뼈다귀예요"), notes);
+        assertEquals(List.of("방에서 치우기", true, "보유 중"), action());
+        assertTrue(new Run().data.getPlacedItems().contains(ItemId.BONE));
+        shop.action.doClick();
+        assertFalse(new Run().data.getPlacedItems().contains(ItemId.BONE));
+        assertEquals(1, notes.size());
+    }
+
+    /** 이 앱이 산 것, 마우스가 밖, 다른 아이템, 되판 것, 모자라게 된 것은 붙잡지 않는다. 확인 창이 떠 있는 사이 산 것도 같다. */
+    @Test
+    void T_LIVE_37_notHeld() throws IOException {
+        start(120, ItemId.BONE);
+        over = true;
+        ask(1, () -> { });
+        assertEquals("방에서 치우기", shop.action.getText());
+        start(120, ItemId.BONE);
+        over = false;
+        a.shop.buy(ItemId.BONE);
+        read();
+        assertEquals("방에서 치우기", shop.action.getText());
+        over = true;
+        start(120, ItemId.BONE);
+        ask(0, () -> {
+            a.shop.buy(ItemId.BONE);
+            tick();
+            assertEquals("방에서 치우기", shop.action.getText());
+        });
+        start(120, ItemId.BONE);
+        a.shop.buy(ItemId.BONE);
+        read();
+        shop.select(ItemId.CUSHION);
+        assertEquals("방에 놓기", shop.action.getText());
+        shop.select(ItemId.BONE);
+        assertEquals("방에서 치우기", shop.action.getText());
+        start(120, ItemId.BONE);
+        a.shop.buy(ItemId.BONE);
+        read();
+        a.shop.sell(ItemId.BONE);
+        read();
+        assertEquals(List.of("구매하기", true, "40P"), action());
+        ask(1, () -> { });
+        assertEquals(List.of("방에서 치우기", List.of()), List.of(shop.action.getText(), notes));
+        start(120, ItemId.PLANT);
+        a.shop.buy(ItemId.RUG);
+        read();
+        assertEquals(List.of("구매하기", false, "80P"), action());
     }
 }
