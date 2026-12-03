@@ -21,6 +21,12 @@ import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
+import java.util.logging.StreamHandler;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import javax.swing.JComponent;
@@ -36,12 +42,14 @@ import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
 import planningpet.common.view.Card;
+import planningpet.common.view.Input;
 import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DeleteScope;
+import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Placement.Gone;
 import planningpet.schedule.model.Task;
@@ -84,12 +92,133 @@ class AutoPlaceDialogTest {
         Task a = task("A", d(18)).minutes(60).task();
         String[] at = {"2026-11-18T10:07"};
         AutoPlaceDialog w = moving(at, a, task("수업", d(18)).kind(Kind.FIXED).at("09:00").minutes(120).task());
+        long[] t = clock(w);
         at[0] = "2026-11-18T13:37";
         w.apply.doClick();
         assertEquals(List.of(List.of(), 0, false, List.of(List.of("A", "11월 18일", "13:40 ~ 14:40", "60분")), "11월 18일 13:40부터 11월 22일" + TAIL),
                 List.of(calls, store.saves, a.timed(), rows(w), w.head.getText()));
+        after(w, t, 1500);
         w.apply.doClick();
         assertEquals(List.of(List.of(List.of(a), "닫음"), 1, "13:40"), List.of(calls, store.saves, a.getStartTime().toString()));
+    }
+
+    /** w의 새 표를 재는 시계(나노초). 새 표가 보이기 전에 바꿔 넣는다. */
+    private static long[] clock(AutoPlaceDialog w) {
+        long[] t = {0};
+        w.nanos = () -> t[0];
+        return t;
+    }
+
+    /** 시계가 millis 흐른 뒤 창의 타이머가 부르는 일을 한다. */
+    private static void after(AutoPlaceDialog w, long[] t, int millis) {
+        t[0] += millis * 1_000_000L;
+        w.listen();
+    }
+
+    /** 13:57에 자소서 초안 120분과 통계 과제 60분의 창을 연다. 적용을 누르기 전에 자소서 초안이 60분으로 바뀐다. */
+    private AutoPlaceDialog changed(long[][] t) {
+        return changed(t, w -> { });
+    }
+
+    /** changed와 같되 적용을 누르기 앞서 before를 한다. */
+    private AutoPlaceDialog changed(long[][] t, Consumer<AutoPlaceDialog> before) {
+        calls.clear();
+        Task essay = task("자소서 초안", d(18)).minutes(120).task();
+        AutoPlaceDialog w = moving(new String[] {"2026-11-18T13:57"}, essay, task("통계 과제", d(18)).seq(2).minutes(60).task());
+        t[0] = clock(w);
+        minutes(essay, 60);
+        before.accept(w);
+        w.apply.doClick();
+        return w;
+    }
+
+    private void minutes(Task t, int minutes) {
+        data.getBook().update(t, task(t.getTitle(), t.getDate()).minutes(minutes).draft(), EditScope.ONLY_THIS);
+    }
+
+    /** 06 T-AUTO-28: 새 표가 보인 뒤 1초까지 적용이 흐리고 듣지 않으며 그 뒤에는 새 표대로 넣는다(S387, S391, S392, S394, S396). */
+    @Test
+    void tAuto28HoldsAfterNewTable() {
+        long[][] t = {null};
+        AutoPlaceDialog w = changed(t);
+        assertEquals(List.of(true, 1000), List.of(w.hold.isRunning(), w.hold.getInitialDelay()));
+        List<List<Object>> rows = rows(w);
+        assertEquals(List.of("14:00 ~ 15:00", "15:00 ~ 16:00"), rows.stream().map(r -> r.get(2)).toList());
+        List<Object> seen = new ArrayList<>();
+        for (int wait : new int[] {0, 300, 300, 400}) {
+            after(w, t[0], wait);
+            seen.add(w.apply.isEnabled());
+            w.apply.doClick();
+        }
+        assertEquals(List.of(List.of(false, false, false, false), List.of(), 0, rows), List.of(seen, calls, store.saves, rows(w)));
+        after(w, t[0], 500);
+        assertEquals(List.of(true, false), List.of(w.apply.isEnabled(), w.hold.isRunning()));
+        w.apply.doClick();
+        assertEquals(List.of(1, "닫음"), List.of(store.saves, calls.get(1)));
+        AutoPlaceDialog closing = changed(t);
+        after(closing, t[0], 300);
+        closing.cancel.doClick();
+        closing.hold.stop();
+        assertEquals(List.of("닫음"), calls);
+    }
+
+    /** 06 T-AUTO-29: 또 새 표가 보이면 1초를 다시 센다. 처음 연 창의 적용은 바로 듣는다. */
+    @Test
+    void tAuto29CountsAgain() {
+        long[][] t = {null};
+        AutoPlaceDialog w = changed(t);
+        after(w, t[0], 1500);
+        minutes(data.getBook().getTasks().get(1), 30);
+        w.apply.doClick();
+        after(w, t[0], 900);
+        assertFalse(w.apply.isEnabled());
+        after(w, t[0], 200);
+        assertEquals(List.of(true, 0, true), List.of(w.apply.isEnabled(), store.saves, moving(new String[] {"2026-11-18T13:57"}, task("빨래", d(18)).task()).apply.isEnabled()));
+    }
+
+    /**
+     * E-APD-13: 적용에 초점이 있었으면 1초 뒤 적용에 초점을 청한다. 초점이 표에 있었거나 취소로 옮겼으면 청하지 않는다.
+     * 창이 없으면 초점을 청해도 옮겨지지 않으므로 자바가 남기는 거절 기록으로 청했는지 본다.
+     */
+    @Test
+    void eApd13FocusBack() {
+        Logger log = Logger.getLogger("java.awt.focus.Component");
+        List<String> asked = new ArrayList<>();
+        Handler heard = new StreamHandler() {
+            @Override
+            public void publish(LogRecord r) {
+                asked.add(r.getMessage());
+            }
+        };
+        log.setLevel(Level.ALL);
+        log.setUseParentHandlers(false);
+        log.addHandler(heard);
+        List<Boolean> seen = new ArrayList<>();
+        try (Input.Focus focus = Input.focus()) {
+            for (String[] c : new String[][] {{"적용", "표"}, {"적용", "취소"}, {"표", "표"}}) {
+                long[][] t = {null};
+                AutoPlaceDialog w = changed(t, v -> pressedWith(focus, v, c[0].equals("적용") ? v.apply : v.table));
+                focus.own(c[1].equals("표") ? w.table : w.cancel);
+                asked.clear();
+                after(w, t[0], 1500);
+                seen.add(asked.contains("requestFocus is not accepted"));
+            }
+        } finally {
+            log.removeHandler(heard);
+            log.setUseParentHandlers(true);
+            log.setLevel(null);
+        }
+        assertEquals(List.of(true, false, false), seen);
+    }
+
+    /** 초점을 owner에 두고 적용이 흐려지면 표로 옮긴다. 실제 창에서 흐려진 단추의 초점이 옮겨 가는 것을 흉내 낸다. */
+    private static void pressedWith(Input.Focus focus, AutoPlaceDialog w, Component owner) {
+        focus.own(owner);
+        w.apply.addPropertyChangeListener("enabled", e -> {
+            if (Boolean.FALSE.equals(e.getNewValue())) {
+                focus.own(w.table);
+            }
+        });
     }
 
     /** 06 T-AUTO-19: 지나지 않은 자리면 바로 들어간다. */
@@ -131,9 +260,12 @@ class AutoPlaceDialogTest {
         String[] at = {"2026-11-18T23:20"};
         AutoPlaceDialog w = moving(at, task("빨래", d(18)).task());
         at[0] = "2026-11-18T23:50";
+        long[] t = clock(w);
         w.apply.doClick();
         assertEquals(List.of(List.of(), List.of(), List.of(line("빨래", "날짜 11/18(수)", "그날 빈 시간이 모자라요")), false, Set.of(), 2),
                 List.of(calls, rows(w), missed(w), w.apply.isEnabled(), w.gone(), w.missed.getParent().getComponentCount()));
+        after(w, t, 1500);
+        assertFalse(w.apply.isEnabled());
     }
 
     /** 06 T-AUTO-23: 놓지 못한 일이 없어진 새 표에는 "놓지 못한 일" 칸이 남지 않는다. */
@@ -163,6 +295,51 @@ class AutoPlaceDialogTest {
         JComponent scroll = (JComponent) SwingUtilities.getAncestorOfClass(JScrollPane.class, w.table);
         assertEquals(List.of(2, new Dimension(560, 32 + 36 * 2), height + 36),
                 List.of(w.table.getRowCount(), scroll.getPreferredSize(), w.content().getPreferredSize().height));
+    }
+
+    private AutoPlaceDialog laundry(String applyAt) {
+        return laundry(applyAt, () -> { });
+    }
+
+    /** 10:09:50에 열어 other가 바꾼 뒤 applyAt에 적용한 빨래의 창. 처음 표는 10:10이다. */
+    private AutoPlaceDialog laundry(String applyAt, Runnable other) {
+        calls.clear();
+        String[] at = {"2026-11-18T10:09:50"};
+        AutoPlaceDialog w = moving(at, task("빨래", d(18)).task());
+        assertEquals("10:10 ~ 10:40", rows(w).get(0).get(2));
+        at[0] = "2026-11-18T" + applyAt;
+        other.run();
+        w.apply.doClick();
+        return w;
+    }
+
+    /** 06 T-AUTO-25, T-AUTO-26: 지난 지 5분이 안 된 자리는 그대로 넣고(S386, S388, S389, S393) 5분이 지나면 새 표다(S390). */
+    @Test
+    void tAuto25And26JustPast() {
+        for (String at : List.of("10:10:05", "10:11:00", "10:13:00", "10:14:30", "10:14:59")) {
+            laundry(at);
+            assertEquals(List.of("10:10", "닫음"), List.of(data.getBook().getTasks().get(0).getStartTime().toString(), calls.get(1)), at);
+        }
+        for (String[] c : new String[][] {{"10:15:30", "10:20 ~ 10:50"}, {"10:15:00", "10:15 ~ 10:45"}}) {
+            AutoPlaceDialog w = laundry(c[0]);
+            assertEquals(List.of(List.of(), false, c[1]), List.of(calls, data.getBook().getTasks().get(0).timed(), rows(w).get(0).get(2)));
+        }
+        AutoPlaceDialog busy = laundry("10:12:00", () -> data.getBook().add(task("회의", d(18)).kind(Kind.FIXED).at("10:30").draft()));
+        assertEquals(List.of(List.of(), false, "11:00 ~ 11:30"), List.of(calls, data.getBook().getTasks().get(0).timed(), rows(busy).get(0).get(2)));
+        AutoPlaceDialog longer = laundry("10:12:00", () -> minutes(data.getBook().getTasks().get(0), 60));
+        assertEquals(List.of(List.of(), false, "10:15 ~ 11:15"), List.of(calls, data.getBook().getTasks().get(0).timed(), rows(longer).get(0).get(2)));
+    }
+
+    /** 06 T-AUTO-27: 줄이 여럿이고 첫 자리만 1분 전에 지났으면 모두 그대로 넣는다(S395). */
+    @Test
+    void tAuto27FirstRowPast() {
+        Task wash = task("빨래", d(18)).task();
+        Task stat = task("통계 과제", d(18)).seq(2).minutes(60).task();
+        String[] at = {"2026-11-18T10:09:50"};
+        AutoPlaceDialog w = moving(at, wash, stat, task("수업", d(18)).seq(3).kind(Kind.FIXED).at("10:40").minutes(140).task());
+        at[0] = "2026-11-18T10:11:00";
+        w.apply.doClick();
+        assertEquals(List.of("10:10", "13:00", "닫음"), List.of(wash.getStartTime().toString(), stat.getStartTime().toString(), calls.get(1)));
     }
 
     /** now에 일정 have가 있는 앱에서 weekStart 주의 결과 창을 만든다. */

@@ -16,6 +16,9 @@ import planningpet.schedule.model.Placement.Gone;
 
 /** 06 18번. 시각 없는 할 일을 보이는 주의 빈 시간에 놓는 안을 만든다. 저장하지 않는다. */
 public final class AutoPlacer {
+    /** 줄의 시작이 지난 지 이 시간이 안 되었으면 적용할 때 어긋난 것으로 보지 않는다(D-143). */
+    static final int GRACE_MINUTES = 5;
+
     private AutoPlacer() {
     }
 
@@ -44,7 +47,7 @@ public final class AutoPlacer {
         LocalDate today = AppDay.of(now);
         Task t = book.find(x.task().getId());
         if (t == null || t.isDone() || !Placement.Was.of(t).equals(x.was()) || !days(t, weekStart, today).contains(x.day())
-                || x.day().atTime(x.start()).isBefore(earliest(now))) {
+                || !now.isBefore(x.day().atTime(x.start()).plusMinutes(GRACE_MINUTES))) {
             return false;
         }
         int from = x.start().getHour() * 60 + x.start().getMinute();

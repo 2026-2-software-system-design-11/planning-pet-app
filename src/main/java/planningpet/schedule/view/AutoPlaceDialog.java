@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.LongSupplier;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
@@ -29,6 +30,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import javax.swing.border.Border;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
@@ -61,6 +63,8 @@ public final class AutoPlaceDialog {
     /** 표 머리 줄과 줄의 높이, 열의 폭(디자인 시스템 10절 자동 배치 결과 창). */
     static final int HEAD_ROW = 32;
     static final int ROW = 36;
+    /** 새 표가 보인 뒤 적용을 듣지 않는 시간(D-143). */
+    static final int HOLD_MILLIS = 1000;
     private static final int[] WIDTHS = {220, 110, 130, 100};
     final JButton cancel = new JButton("취소");
     final JButton apply = new JButton("적용");
@@ -79,6 +83,11 @@ public final class AutoPlaceDialog {
     private Set<Placement.Gone> gone = Set.of();
     /** 표가 바뀌면 창 크기를 다시 맞춘다. 창을 만들면 그 창을 맞춘다. */
     private Runnable refit = () -> { };
+    /** 새 표가 보인 때(shownAt)를 재는 시계와, HOLD_MILLIS 뒤 적용을 다시 켜는 타이머. 검사는 시계를 바꾸고 listen을 부른다. */
+    LongSupplier nanos = System::nanoTime;
+    final Timer hold = new Timer(20, e -> listen());
+    private long shownAt;
+    private boolean refocus;
     /** 창 닫기. 창을 만들면 그 창을 닫는다. */
     Runnable close = () -> { };
 
@@ -111,6 +120,7 @@ public final class AutoPlaceDialog {
         scroll.setOpaque(false);
         scroll.getViewport().setOpaque(false);
         scroll.getColumnHeader().setOpaque(false);
+        hold.setInitialDelay(HOLD_MILLIS);
         apply.putClientProperty(RoundButtonUI.PRIMARY, Boolean.TRUE);
         cancel.addActionListener(e -> close.run());
         apply.addActionListener(e -> {
@@ -119,8 +129,12 @@ public final class AutoPlaceDialog {
             if (done.next() == null) {
                 close.run();
             } else {
+                refocus = apply.isFocusOwner();
                 show(done.next(), data.now());
                 refit.run();
+                apply.setEnabled(false);
+                shownAt = nanos.getAsLong();
+                hold.restart();
             }
         });
         panel.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
@@ -137,6 +151,17 @@ public final class AutoPlaceDialog {
         buttons.add(pair, BorderLayout.EAST);
         panel.add(buttons, BorderLayout.SOUTH);
         show(AutoPlacer.place(data.getBook(), weekStart, now), now);
+    }
+
+    /** 새 표가 보인 지 1초가 지났으면 적용을 다시 듣는다(D-143). 흐려지며 옮겨 간 초점은 적용으로 돌려준다. */
+    void listen() {
+        if (nanos.getAsLong() - shownAt > HOLD_MILLIS * 1_000_000L) {
+            hold.stop();
+            apply.setEnabled(!placement.placed().isEmpty());
+            if (refocus && !cancel.isFocusOwner()) {
+                apply.requestFocusInWindow();
+            }
+        }
     }
 
     /** now에 만든 안 p로 머리 글, 표, "놓지 못한 일" 칸, 적용의 흐림을 다시 놓는다. */
