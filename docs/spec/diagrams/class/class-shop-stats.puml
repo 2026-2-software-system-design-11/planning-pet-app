@@ -7,8 +7,8 @@ package planningpet.shop.view {
 package planningpet.shop.controller {
   class ShopController {
     + buy(item : ItemId) : BuyResult
-    + sell(item : ItemId) : int
-    + toggle(item : ItemId) : void
+    + sell(item : ItemId) : Change<Integer>
+    + toggle(item : ItemId) : Change<Boolean>
     + latest() : void
   }
 }

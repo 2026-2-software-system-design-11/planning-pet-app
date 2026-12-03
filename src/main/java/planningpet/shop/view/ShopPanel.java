@@ -37,6 +37,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import planningpet.app.controller.Change;
 import planningpet.app.model.AppData;
 import planningpet.common.model.Words;
 import planningpet.common.view.AppIcon;
@@ -494,7 +495,7 @@ public final class ShopPanel extends Card {
         if (answer[0] == 1) {
             BuyResult result = controller.buy(selected);
             String why = result == null ? null : switch (result.outcome()) {
-                case BOUGHT -> null;
+                case BOUGHT, NOT_SAVED -> null;
                 case NOT_ENOUGH -> Shop.spentText(opened, data);
                 case ALREADY_OWNED -> Shop.boughtText(selected);
             };
@@ -567,8 +568,8 @@ public final class ShopPanel extends Card {
     }
 
     /**
-     * 되팔기(05 나의 방 입력 항목 13, D-85): 고른 가진 아이템을 산 값 그대로 되팔고 고르기를 푼다. sell이 -1이면 고른 채 둔다(프로토타입과
-     * 같다). 저장에 실패했을 때 sell이 무엇을 돌려줄지와 그때의 고르기는 S4 O1을 기다린다(README.md 나의 방 절 O4).
+     * 되팔기(05 나의 방 입력 항목 13, D-85): 고른 가진 아이템을 산 값 그대로 되팔고 고르기를 푼다. 다른 앱이 먼저 되팔아 바뀐 것이 없으면 고른
+     * 채 둔다(프로토타입과 같다). 저장에 실패했을 때의 고르기는 정하지 않아 푼 채 둔다(README.md 나의 방 절 O4).
      */
     private void sellSelected() {
         ItemId item = selected;
@@ -576,7 +577,8 @@ public final class ShopPanel extends Card {
             return;
         }
         selected = null;
-        if (controller.sell(item) < 0) {
+        Change<Integer> sold = controller.sell(item);
+        if (!sold.failed() && !sold.changed()) {
             selected = item;
         }
         refresh();

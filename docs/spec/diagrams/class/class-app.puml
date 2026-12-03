@@ -45,6 +45,7 @@ package planningpet.app.controller {
     + peek() : void
     + deleted(task : Task) : boolean
     + change(what : String, edit : Runnable) : boolean
+    + make(what : String, edit : Supplier<T>) : Change<T>
     + onWindowShown() : void
     + startedOver() : void
     + over() : boolean
@@ -55,6 +56,11 @@ package planningpet.app.controller {
     + dueReminders(now : LocalDateTime) : List<Reminder>
     + onClose(traySupported : boolean) : CloseAction
     + quit() : void
+  }
+  class Change<T> <<record>> {
+    + failed : boolean
+    + value : T
+    + changed() : boolean
   }
   class DayWatcher {
     - lastDay : LocalDate
@@ -153,6 +159,7 @@ Tray ..> DayWatcher
 AppController --> "1" AppData
 AppController --> "1" DataStore
 AppController --> "1" planningpet.pet.model.Bubble
+AppController ..> Change
 AppController ..> Visits
 AppController ..> planningpet.pet.model.PetTalk
 AppController ..> planningpet.schedule.model.Reminders
