@@ -212,6 +212,8 @@ class MainStartTest {
 
         public boolean asking() { return false; }
 
+        public boolean busy() { return false; }
+
         public void closeAsks() { }
 
         public boolean visible() { return true; }

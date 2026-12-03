@@ -17,8 +17,11 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -52,14 +55,17 @@ import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.view.PetMood;
 import planningpet.pet.view.PickDialog;
+import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.view.AutoPlaceDialog;
 import planningpet.schedule.view.ScheduleScreen;
 import planningpet.settings.view.SettingsScreen;
+import planningpet.shop.controller.ShopController;
+import planningpet.shop.model.ItemId;
 
-/** 앱 A와 B가 한 파일을 쓸 때의 둘러보기 끝내기(D-153, docs/porting/examples.md의 E-TOUR-10~22). B는 Main.start로 연 앱이고 창은 띄우지 않는다. */
+/** 앱 A와 B가 한 파일을 쓸 때의 둘러보기 끝내기(D-153, docs/porting/examples.md의 E-TOUR-10~22)와 다른 앱의 저장을 따라가기(D-157). B는 Main.start로 연 앱이고 창은 띄우지 않는다. */
 class TourTwoAppsTest {
     private static final List<String> FIRST = List.of("메인 창 버림", "Cmd+Q", "트레이", "타이머", "고르기 창");
     @TempDir
@@ -76,6 +82,7 @@ class TourTwoAppsTest {
     private Runnable signalled;
     private boolean input;
     private boolean asking;
+    private boolean busy;
     private boolean visible = true;
     private boolean trayOn = true;
     /** 최소화된 빈 창이 남아 있는가와 그것을 닫을 때의 일. */
@@ -120,6 +127,7 @@ class TourTwoAppsTest {
                 case "saveFailed" -> call((String) args[0]);
                 case "input" -> input;
                 case "asking" -> asking;
+                case "busy" -> busy;
                 case "closeAsks" -> {
                     asking = false;
                     yield call("물음 창 닫기");
@@ -427,6 +435,57 @@ class TourTwoAppsTest {
         AppData file = file();
         assertEquals(List.of(day, day, day, true), List.of(file.getTourDay(), file.getLastOpenDay(), file.getBook().getTasks().stream()
                 .filter(t -> t.getTitle().equals("자소서 초안")).findFirst().orElseThrow().getDate(), tourEnd().getParent().isVisible()));
+    }
+
+    /** 예시를 지운 앱 A와 B. 오늘 할 일 titles가 있고 100P다. 둘러보지 않는다. */
+    private Other two(String... titles) throws Exception {
+        AppData first = Apps.data("2026-11-16T10:00", Arrays.stream(titles).map(t -> task(t, d(16)).task()).toArray(Task[]::new));
+        first.setPoints(100);
+        first.setLastOpenDay(d(16));
+        new SqliteDataStore(folder, clock).save(first);
+        Main.start(counting(), folder, clock, shell, false);
+        calls.clear();
+        return new Other();
+    }
+
+    /** B의 홈 막대의 남은 할 일, 펫 카드의 글, 나의 방의 보유 포인트. */
+    private List<String> screens() {
+        List<String> labels = parts(root, JLabel.class).stream().map(JLabel::getText).filter(Objects::nonNull).toList();
+        return List.of(labels.stream().filter(t -> t.startsWith("남은 할 일 ")).findFirst().orElseThrow(),
+                parts(root, PetCard.class).get(0).getAccessibleContext().getAccessibleDescription(),
+                labels.stream().filter(t -> t.contains("보유 포인트")).findFirst().orElseThrow());
+    }
+
+    /** 다른 앱이 끝내고 산 것이 홈과 나의 방에 0.5초 뒤 보인다. 말은 수만 바뀌고 다 끝나면 바뀐다(S247). */
+    @Test
+    void T_LIVE_9_follows() throws Exception {
+        Other a = two("가", "나");
+        RewardController reward = new RewardController(a.data, a.app);
+        reward.complete(a.data.getBook().getTasks().get(0));
+        tick();
+        assertEquals(List.of("남은 할 일 1건", "나비 Lv. 1, 경험치 10 / 50, 오늘 끝낸 일 1 / 2, 오늘 할 일 1개 남았어.",
+                "<html>보유 포인트 <b>110P</b></html>"), screens());
+        new ShopController(a.data, a.app).buy(ItemId.CUSHION);
+        reward.complete(a.data.getBook().getTasks().get(1));
+        tick();
+        assertEquals(List.of("남은 할 일 0건", "나비 Lv. 1, 경험치 20 / 50, 오늘 끝낸 일 2 / 2, 오늘 할 일은 다 끝냈어!",
+                "<html>보유 포인트 <b>70P</b></html>"), screens());
+    }
+
+    /** 입력 창, 막는 창, 누르는 동안과 메뉴가 떠 있는 동안에는 그대로이고 그 뒤에 보인다. */
+    @Test
+    void T_LIVE_10_waits() throws Exception {
+        Other a = two("가", "나", "다");
+        List<Consumer<Boolean>> blocks = List.of(on -> input = on, on -> asking = on, on -> busy = on);
+        for (int i = 0; i < 3; i++) {
+            blocks.get(i).accept(true);
+            new RewardController(a.data, a.app).complete(a.data.getBook().getTasks().get(i));
+            tick();
+            assertEquals("남은 할 일 " + (3 - i) + "건", screens().get(0));
+            blocks.get(i).accept(false);
+            tick();
+            assertEquals("남은 할 일 " + (2 - i) + "건", screens().get(0));
+        }
     }
 
     /** 보이는 짧은 글. */
