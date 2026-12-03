@@ -51,7 +51,7 @@ class HomeListEventsTest {
     /** 마감 임박에 들지 않는 일을 빠른 추가해 앱이 전체로 돌린 것도 하나다(D-144). */
     @Test
     void filterTurnedByApp() {
-        home.onQuickAdd = d -> new TaskController(data, app).add(d, o -> true).done();
+        home.onQuickAdd = d -> new TaskController(data, app).add(d, o -> true);
         data.onChange(home::refresh);
         button("마감 임박").doClick(0);
         home.quick.setText("새 일");
