@@ -159,7 +159,8 @@ public final class PetController {
      * (프로토타입과 같다). 그 펫의 레벨(10번)에서 열리지 않았거나 칸이 맞지 않는 장신구의 칸은 저장된 값이 남는다(S306). 프로토타입과 일부러
      * 다름: 프로토타입은 빼서 캐릭터 창의 "꾸미기 적용"이 켜진 채 남았다(docs/porting/README.md 4절 S8g).
      */
-    public Change<Map<Slot, WearId>> applyWear(PetKind kind, Map<Slot, WearId> worn, Map<Slot, WearId> chosen) {
+    public Change<Map<Slot, WearId>> applyWear(PetKind kind, Map<Slot, WearId> worn, Map<Slot, WearId> chosen,
+            PetEvents.WearVia via) {
         if (data.pet(kind) == null) {
             return Change.none();
         }
@@ -181,6 +182,6 @@ public final class PetController {
             }
             pet.setWear(wear);
             return saved.equals(wear) ? null : saved;
-        });
+        }, from -> data.usage().record(() -> PetEvents.wearApplied(kind, data.pet(kind).getWear(), via)));
     }
 }
