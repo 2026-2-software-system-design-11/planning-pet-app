@@ -13,25 +13,37 @@ import planningpet.usage.model.UsageLog;
 
 /** 데이터 폴더의 usage에 실행마다 파일 하나로 적는다(D-160). 부른 스레드는 줄에 넣기만 하고 파일은 스레드 하나가 쓴다. */
 public final class FileUsageLog implements UsageLog, AutoCloseable {
-    private static final long CLOSE_MILLIS = 1_000;
+    /** 못 쓴 뒤 다시 하기, 닫을 때 기다리기(ms, 임시). */
+    record Limits(long retry, long close) {
+    }
+
+    private static final Limits LIMITS = new Limits(5_000, 1_000);
     private static final int BATCH = 256;
+    private final Limits limits;
     private final RunFile file;
     private final Thread writer = new Thread(this::run, "사용 기록");
     private final long began = System.nanoTime();
     private final Queue<RunFile.Entry> waiting = new ArrayDeque<>();
     private long seq;
     private boolean closing;
+    /** 쓰는 스레드만 쓴다. */
+    private long failures;
 
     /** 바로 돌아온다. 폴더와 파일은 쓰는 스레드가 만든다. */
     public static FileUsageLog open(Path dataFolder, Clock clock, RunInfo info) {
+        return open(dataFolder, clock, info, LIMITS, new RunFile.Disk());
+    }
+
+    static FileUsageLog open(Path dataFolder, Clock clock, RunInfo info, Limits limits, RunFile.Disk disk) {
         ZonedDateTime started = ZonedDateTime.now(clock);
-        FileUsageLog log = new FileUsageLog(new RunFile(dataFolder.resolve("usage"), UUID.randomUUID().toString(), started, info, new RunFile.Disk()));
+        FileUsageLog log = new FileUsageLog(limits, new RunFile(dataFolder.resolve("usage"), UUID.randomUUID().toString(), started, info, disk));
         log.writer.setDaemon(true);
         log.writer.start();
         return log;
     }
 
-    private FileUsageLog(RunFile file) {
+    private FileUsageLog(Limits limits, RunFile file) {
+        this.limits = limits;
         this.file = file;
     }
 
@@ -54,7 +66,7 @@ public final class FileUsageLog implements UsageLog, AutoCloseable {
             notifyAll();
         }
         try {
-            writer.join(CLOSE_MILLIS);
+            writer.join(limits.close);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
@@ -62,23 +74,22 @@ public final class FileUsageLog implements UsageLog, AutoCloseable {
 
     private void run() {
         try (file) {
-            file.write(List.of());
+            boolean failed = !write(List.of());
             while (true) {
                 List<RunFile.Entry> batch;
                 boolean last;
                 synchronized (this) {
-                    while (!closing && waiting.isEmpty()) {
-                        wait();
-                    }
+                    await(failed);
                     batch = waiting.stream().limit(BATCH).toList();
                     last = closing;
                 }
-                file.write(batch);
-                synchronized (this) {
-                    batch.forEach(e -> waiting.remove());
+                if (failed || !batch.isEmpty()) {
+                    failed = !write(batch);
                 }
-                if (batch.isEmpty() && last) {
-                    end();
+                if (failed ? last : batch.isEmpty() && last) {
+                    if (!failed) {
+                        end();
+                    }
                     return;
                 }
             }
@@ -87,11 +98,46 @@ public final class FileUsageLog implements UsageLog, AutoCloseable {
         }
     }
 
-    private void end() throws IOException {
+    /** 새 이벤트나 닫기를 기다린다. 못 쓴 뒤에는 다시 할 때까지 기다린다. */
+    private void await(boolean failed) throws InterruptedException {
+        long until = System.nanoTime() + limits.retry * 1_000_000;
+        while (!closing && (failed || waiting.isEmpty())) {
+            long left = until - System.nanoTime();
+            if (!failed) {
+                wait();
+            } else if (left > 0) {
+                wait(left / 1_000_000 + 1);
+            } else {
+                return;
+            }
+        }
+    }
+
+    /** 다 썼으면 줄에서 뺀다. 못 썼으면 거짓이고 줄에 그대로 있다. */
+    private boolean write(List<RunFile.Entry> batch) {
+        try {
+            if (!file.write(batch)) {
+                return false;
+            }
+        } catch (IOException | RuntimeException e) {
+            failures++;
+            return false;
+        }
+        synchronized (this) {
+            batch.forEach(e -> waiting.remove());
+        }
+        return true;
+    }
+
+    private void end() {
         long last;
         synchronized (this) {
             last = seq;
         }
-        file.end(last, 0, 0);
+        try {
+            file.end(last, 0, failures);
+        } catch (IOException | RuntimeException e) {
+            failures++;
+        }
     }
 }
