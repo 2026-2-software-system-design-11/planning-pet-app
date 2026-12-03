@@ -5,12 +5,14 @@ import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
 import java.awt.Component;
+import java.awt.Container;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.AbstractButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JToggleButton;
 import javax.swing.JViewport;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -153,6 +155,38 @@ class QuickAddTest {
         m.quick.postActionEvent();
         assertEquals(List.of("", false, 1, 1, "보고서 / 시각 없는 할 일 / 토익 공부 / 새 일"),
                 List.of(m.quick.getText(), m.quickButton.isEnabled(), store.saves, heard, rows(m)));
+    }
+
+    /** c 안의 거르기 단추(글이 name으로 시작). */
+    private static JToggleButton pill(Container c, String name) {
+        for (Component k : c.getComponents()) {
+            JToggleButton b = k instanceof JToggleButton t && t.getText().startsWith(name) ? t : k instanceof Container in ? pill(in, name) : null;
+            if (b != null) {
+                return b;
+            }
+        }
+        return null;
+    }
+
+    /** 거르기 name을 누르고 text를 빠른 추가한 뒤 골라진 거르기와 목록. */
+    private String addUnder(String name, String text) {
+        MainScreen m = screen("2026-11-14T15:23", task("보고서", d(14)).at("10:00").minutes(60).task());
+        pill(m, name).doClick(0);
+        put(m, text);
+        String on = List.of("전체", "미완료", "마감 임박").stream().filter(n -> pill(m, n).isSelected()).toList().toString();
+        return on + " " + rows(m);
+    }
+
+    @Test
+    void tList15QuickAddUnderFilter() {
+        assertEquals("[전체] 보고서 / 시각 없는 할 일 / 새 일", addUnder("마감 임박", "새 일"));
+        assertEquals("[마감 임박] 레포트", addUnder("마감 임박", "11월 16일까지 레포트"));
+        assertEquals("[전체] 보고서 / 기간 안에 할 일 / 레포트", addUnder("마감 임박", "11월 25일까지 레포트"));
+        assertEquals("[마감 임박] 마감이 가까운 할 일이 없어요", addUnder("마감 임박", "내일 오후 3시 팀 회의"));
+        assertEquals("[전체] 보고서 / 시각 없는 할 일 / 운동", addUnder("마감 임박", "매일 운동"));
+        assertEquals("[미완료] 보고서 / 시각 없는 할 일 / 새 일", addUnder("미완료", "새 일"));
+        store.failing = true;
+        assertEquals("[마감 임박] 마감이 가까운 할 일이 없어요", addUnder("마감 임박", "새 일"));
     }
 
     @Test

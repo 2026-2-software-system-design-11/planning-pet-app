@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
@@ -264,6 +265,7 @@ public final class MainScreen extends JPanel {
                 quick.setText("");
                 List<Task> all = data.getBook().getTasks();
                 if (!all.isEmpty()) {
+                    showAdded(all.get(all.size() - 1));
                     rows.reveal(all.get(all.size() - 1));
                 }
             }
@@ -322,6 +324,21 @@ public final class MainScreen extends JPanel {
     /** 칸 글을 06 33번으로 읽은 값(D-118). 읽은 것이 없으면 글 그대로의 제목이다. */
     private Parsed quickParsed() {
         return ScheduleParser.parse(quick.getText(), data.now(), data.getWeekStart());
+    }
+
+    /**
+     * 빠른 추가한 일(반복이면 그 사본)이 "마감 임박"에 들지 않고 고른 날의 "전체"에 들면 "전체"로 돌아간다(D-144). 넣은 일은 끝내지
+     * 않은 일이라 "미완료"에는 늘 든다.
+     */
+    private void showAdded(Task last) {
+        Predicate<Task> added = t -> t == last || last.getSeriesId() != null && last.getSeriesId().equals(t.getSeriesId());
+        DayPlan plan = data.getBook().dayPlan(calendar.selected());
+        if (filter == Filter.DUE && data.getBook().dueSoon().stream().noneMatch(added)
+                && Stream.of(plan.dueToday(), plan.timed(), plan.untimed(), plan.period()).anyMatch(l -> l.stream().anyMatch(added))) {
+            filter = Filter.ALL;
+            filterAll.setSelected(true);
+            refresh();
+        }
     }
 
     private LocalDate quickDay() {
