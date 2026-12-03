@@ -75,12 +75,12 @@
 
 ## form_error_shown
 
-저장을 눌러 빨간 글이 뜬 때. 칸마다 한 건이다. 칸을 고칠 때마다 다시 검사해 보이는 글과 저장 앞에 보이는 마감의 글은 남기지 않는다. 친 글을 받지 않아 저장이 막힌 것은 `typed_value_read`의 `rejected`다.
+저장을 눌러 빨간 글이 뜬 때. 칸마다 한 건이다. 홈 빠른 추가의 빨간 글은 `quick_add_submitted`의 `invalid`이고 여기에 남기지 않는다. 칸을 고칠 때마다 다시 검사해 보이는 글과 저장 앞에 보이는 마감의 글은 남기지 않는다. 친 글을 받지 않아 저장이 막힌 것은 `typed_value_read`의 `rejected`다.
 
 | 속성 | 종류 | 값이나 부호 | 빈 값 | 들어간 앱 버전 |
 |---|---|---|---|---|
-| `dialog_ref` | 가명 | 그 창의 `task_dialog_opened`나 `time_editor_opened`의 값 | 빠른 추가 | 1.0.3 다음 |
-| `place` | 목록 | `quick_add`(빠른 추가), `task_dialog`(추가와 수정 창), `time_editor`(시각 고치기 창) | 없음 | 1.0.3 다음 |
+| `dialog_ref` | 가명 | 그 창의 `task_dialog_opened`나 `time_editor_opened`의 값 | 없음 | 1.0.3 다음 |
+| `place` | 목록 | `task_dialog`(추가와 수정 창), `time_editor`(시각 고치기 창) | 없음 | 1.0.3 다음 |
 | `field` | 목록 | 글이 뜬 칸 | 없음 | 1.0.3 다음 |
 | `message_id` | 목록 | 글의 종류. 아래 표 | 없음 | 1.0.3 다음 |
 | `press_no` | 수 | 그 창에서 저장을 누른 몇 번째인가. 1 이상 | 없음 | 1.0.3 다음 |

@@ -19,6 +19,7 @@ import java.awt.Toolkit;
 import java.awt.event.MouseEvent;
 import java.io.IOException;
 import java.lang.reflect.Field;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -35,7 +36,9 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -67,6 +70,7 @@ import planningpet.app.model.DataStore;
 import planningpet.app.model.Examples;
 import planningpet.app.model.LoadResult;
 import planningpet.app.model.LoadResult.Reason;
+import planningpet.app.model.RunEvents;
 import planningpet.app.store.ErrorLog;
 import planningpet.app.store.SqliteDataStore;
 import planningpet.app.view.Tray;
@@ -180,6 +184,8 @@ class MainStartTest {
 
     private final Main.Shell shell = new Main.Shell() {
         public void unchecked(IOException e, Path f) { calls.add("확인 못함 창 " + e.getMessage() + " " + f.getFileName()); }
+
+        public RunEvents.Environment environment() { return new RunEvents.Environment("14.5", "aarch64", "21.0.9", "ko", 1440, 900, 200, true, 812L); }
 
         public void unreadable(Reason r, Path f) { calls.add("못 읽음 창 " + r + " " + f); }
 
@@ -449,6 +455,56 @@ class MainStartTest {
         Main.start(store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, false);
         tray.menu().get("끝내기").run();
         assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "앞으로", "저장", "타이머", "끝내기 0"), calls);
+    }
+
+    /** 끝내는 길마다 app_quit 하나다. */
+    @Test
+    void everyWayOutIsRecorded() {
+        for (RunEvents.Via via : RunEvents.Via.values()) {
+            MemoryUsageLog log = new MemoryUsageLog();
+            Main.start(null, store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, false, new Usage(CLOCK, log));
+            (switch (via) {
+                case TRAY -> tray.menu().get("끝내기");
+                case QUIT_KEY -> quitKey;
+                case CLOSE_NO_TRAY -> closing;
+            }).run();
+            assertEquals(Map.of("via", via.name().toLowerCase(Locale.ROOT)), log.only("app_quit"));
+        }
+    }
+
+    /** 켤 때마다 app_started 하나다. 창 없이 켜져도 남고, 읽은 데이터의 값을 적는다. */
+    @Test
+    void startIsRecorded() {
+        MemoryUsageLog log = new MemoryUsageLog();
+        AppData data = saved();
+        trayOn = true;
+        Main.start(null, store(LoadResult.loaded(data, 2, true), false), folder, CLOCK, shell, true, new Usage(CLOCK, log));
+        Map<String, Object> p = new HashMap<>(Map.of("load_status", "loaded", "autostart", true, "db_version_before", 2L, "db_upgraded", true,
+                "task_count", (long) data.getBook().getTasks().size(), "start_ms", 812L, "os_version", "14.5", "tray_ok", true));
+        p.putAll(Map.of("arch", "aarch64", "java_version", "21.0.9", "os_language", "ko", "screen_w", 1440L, "screen_h", 900L, "scale_pct", 200L));
+        assertEquals(p, log.only("app_started"));
+        MemoryUsageLog first = new MemoryUsageLog();
+        Main.start(null, store(LoadResult.firstRun(), false), folder, CLOCK, shell, false, new Usage(CLOCK, first));
+        assertEquals(List.of("first_run", 0L), List.of(first.only("app_started").get("load_status"), first.only("app_started").get("task_count")));
+        assertFalse(first.only("app_started").containsKey("db_version_before"));
+    }
+
+    /** 못 읽음과 확인 못함은 창을 띄우기 앞에 적고, 못 읽었으면 app_started도 확인 못함도 없다. */
+    @Test
+    void failedStartIsRecorded() throws Exception {
+        MemoryUsageLog log = new MemoryUsageLog();
+        IOException denied = new AccessDeniedException("planningpet.lock");
+        Main.start(denied, store(LoadResult.unreadable(Reason.NEWER_VERSION, 9), false), folder, CLOCK, shell, false, new Usage(CLOCK, log));
+        assertEquals(List.of("app_start_failed"), log.names());
+        assertEquals(Map.of("reason", "newer_version", "db_version", 9L), log.only("app_start_failed"));
+        MemoryUsageLog one = new MemoryUsageLog();
+        SwingUtilities.invokeAndWait(() -> Main.start(denied, store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, false, new Usage(CLOCK, one)));
+        SwingUtilities.invokeAndWait(() -> { });
+        assertEquals(Map.of("cause", "readonly"), one.only("instance_check_failed"));
+        MemoryUsageLog two = new MemoryUsageLog();
+        SwingUtilities.invokeAndWait(() -> Main.start(new IOException("잠김"), store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, false, new Usage(CLOCK, two)));
+        SwingUtilities.invokeAndWait(() -> { });
+        assertEquals(Map.of("cause", "other"), two.only("instance_check_failed"));
     }
 
     /** 빠른 추가 칸에 글을 쓰다가 앱을 끝낸 것을 기록한다(#792). */
