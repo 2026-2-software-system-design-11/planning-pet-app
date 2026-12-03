@@ -64,6 +64,45 @@ class TourTwoAppsTest {
     /** B가 TourState를 읽은 수. */
     private int reads;
 
+    private final Main.Shell shell = (Main.Shell) Proxy.newProxyInstance(Main.Shell.class.getClassLoader(),
+            new Class<?>[] {Main.Shell.class}, (proxy, method, args) -> switch (method.getName()) {
+                case "main" -> {
+                    root = (JComponent) args[0];
+                    yield call("메인 창");
+                }
+                case "pick" -> {
+                    pick = (PickDialog) args[0];
+                    visible = (boolean) args[1];
+                    yield call("고르기 창" + (visible ? "" : " 숨음"));
+                }
+                case "watch" -> {
+                    watch = (Runnable) args[0];
+                    yield null;
+                }
+                case "timer" -> {
+                    tray = (Tray) args[0];
+                    yield call("타이머");
+                }
+                case "tray" -> call("트레이") == null;
+                case "closeMain" -> call("메인 창 버림");
+                case "quitKey" -> call("Cmd+Q");
+                case "front" -> call("앞으로");
+                case "exit" -> call("끝내기");
+                case "saveFailed" -> call((String) args[0]);
+                case "input" -> input;
+                case "asking" -> asking;
+                case "closeAsks" -> {
+                    asking = false;
+                    yield call("물음 창 닫기");
+                }
+                case "visible" -> visible;
+                case "endTour" -> {
+                    whileAsked.run();
+                    yield answer;
+                }
+                default -> null;
+            });
+
     private Object call(String what) {
         calls.add(what);
         return null;
@@ -83,5 +122,52 @@ class TourTwoAppsTest {
         Press.use(null);
         PetMood.use(null);
         assertFalse(Files.exists(folder.resolve(ErrorLog.FILE)));
+    }
+
+    /** 파일을 읽는 수를 세는 B의 저장소. */
+    private DataStore counting() {
+        SqliteDataStore to = new SqliteDataStore(folder, clock);
+        return new DataStore() {
+            public LoadResult load() { return to.load(); }
+            public boolean refresh(AppData d) { return to.refresh(d); }
+            public boolean refreshNow(AppData d) { return to.refreshNow(d); }
+            public void change(AppData d, Runnable edit) throws IOException { to.change(d, edit); }
+            public void save(AppData d) throws IOException { to.save(d); }
+            public TourState tour() {
+                reads++;
+                return to.tour();
+            }
+        };
+    }
+
+    /** 앱 A. 파일에서 방금 읽었다. */
+    private final class Other {
+        final SqliteDataStore store = new SqliteDataStore(folder, clock);
+        final AppData data = store.load().data();
+        final AppController app = new AppController(data, store, text -> calls.add(text));
+        final TourController tour = new TourController(data, app);
+    }
+
+    /** B가 이름을 비운 채 예시로 둘러보기를 시작했다. */
+    private void touring() {
+        Main.start(counting(), folder, clock, shell, false);
+        pick.examples.doClick();
+        calls.clear();
+        reads = 0;
+    }
+
+    /** 0.5초가 한 번 지남. 뒤로 넘긴 일까지 한다. */
+    private void tick() throws Exception {
+        SwingUtilities.invokeAndWait(watch);
+        SwingUtilities.invokeAndWait(() -> { });
+        SwingUtilities.invokeAndWait(() -> { });
+    }
+
+    private AppData file() {
+        return new SqliteDataStore(folder, clock).load().data();
+    }
+
+    private List<String> titles() {
+        return file().getBook().getTasks().stream().map(Task::getTitle).toList();
     }
 }
