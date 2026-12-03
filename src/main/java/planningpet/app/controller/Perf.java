@@ -10,7 +10,7 @@ import planningpet.app.model.AppData;
 import planningpet.app.model.PerfEvents;
 import planningpet.app.model.PerfEvents.Op;
 
-/** 일마다 걸린 시간을 모은다(docs/data/events-g.md perf_summarized). 화면 스레드에서만 부른다. 모으는 동안에는 남기지 않는다. */
+/** 일마다 걸린 시간을 모은다(docs/data/events-g.md perf_summarized). 화면 스레드에서만 부른다. 기록하지 않으면 모으지 않고, 모으다 난 오류는 밖으로 나가지 않는다(D-161). */
 public final class Perf {
     private final AppData data;
     private final Map<Op, Times> times = new EnumMap<>(Op.class);
@@ -42,7 +42,7 @@ public final class Perf {
 
     /** 하는 데 nanos가 걸렸다. */
     void add(Op op, long nanos) {
-        times.computeIfAbsent(op, o -> new Times()).add(nanos);
+        data.usage().safely(() -> times.computeIfAbsent(op, o -> new Times()).add(nanos));
     }
 
     /** run을 부르고 걸린 시간을 모은다. 던진 것은 세지 않고 그대로 나간다. */
@@ -63,24 +63,30 @@ public final class Perf {
 
     /** 지금까지 모은 일을 요약할 차례에 넣는다. */
     public void due() {
-        due.addAll(times.keySet());
+        data.usage().safely(() -> due.addAll(times.keySet()));
     }
 
     /** 차례가 된 일 하나를 요약해 남기고 비운다. 없으면 아무것도 하지 않는다. */
     public void next() {
         if (!due.isEmpty()) {
-            Op op = due.iterator().next();
-            due.remove(op);
-            int[] micros = times.remove(op).sorted();
-            data.usage().record(() -> PerfEvents.summarized(data, op, micros));
+            data.usage().safely(this::one);
         }
+    }
+
+    private void one() {
+        Op op = due.iterator().next();
+        due.remove(op);
+        int[] micros = times.remove(op).sorted();
+        data.usage().record(() -> PerfEvents.summarized(data, op, micros));
     }
 
     /** 모은 것을 모두 요약해 남긴다. */
     void all() {
-        due();
-        while (!due.isEmpty()) {
-            next();
-        }
+        data.usage().safely(() -> {
+            due.addAll(times.keySet());
+            while (!due.isEmpty()) {
+                one();
+            }
+        });
     }
 }

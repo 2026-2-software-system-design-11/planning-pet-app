@@ -16,6 +16,7 @@ import planningpet.app.model.PerfEvents.Op;
 import planningpet.app.model.RunEvents;
 import planningpet.schedule.model.Tasks;
 import planningpet.usage.MemoryUsageLog;
+import planningpet.usage.model.Usage;
 
 /** 일마다 걸린 시간의 요약(docs/data/events-g.md). */
 class PerfTest {
@@ -96,5 +97,23 @@ class PerfTest {
         assertEquals("app_quit", log.names().get(log.names().size() - 1));
         app.quit(RunEvents.Via.TRAY);
         assertEquals(5, summaries().size());
+    }
+
+    /** 모으다 난 오류와 요약하다 난 오류는 본 일과 끝내기를 막지 않는다. 본 일이 던진 것은 그대로 나간다. */
+    @Test
+    void errorsDoNotStopTheWork() {
+        data.useUsage(new Usage(Apps.clock("2026-11-18T10:00"), log));
+        int[] done = {0};
+        assertEquals("값", perf.time(null, () -> "값"));
+        perf.timed(null, () -> done[0]++).run();
+        assertThrows(IllegalStateException.class, () -> perf.time(Op.STATS, () -> {
+            throw new IllegalStateException();
+        }));
+        perf.add(Op.SAVE, -5 * MS); // 구간이 없는 값이라 요약하다 던진다.
+        perf.add(Op.STATS, MS);
+        app.setQuit(() -> done[0] += 10);
+        app.quit(RunEvents.Via.TRAY);
+        assertEquals(11, done[0]);
+        assertEquals(List.of("app_error", "app_error", "perf_summarized", "app_quit"), log.names());
     }
 }
