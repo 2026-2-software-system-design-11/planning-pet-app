@@ -3,6 +3,7 @@ package planningpet.app;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
 import java.awt.Container;
@@ -16,6 +17,8 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JRootPane;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import org.junit.jupiter.api.AfterEach;
@@ -34,6 +37,7 @@ import planningpet.app.store.SqliteDataStore;
 import planningpet.app.view.Tray;
 import planningpet.common.view.Press;
 import planningpet.common.view.RoundField;
+import planningpet.common.view.ShortNotes;
 import planningpet.common.view.Theme;
 import planningpet.home.view.MainScreen;
 import planningpet.pet.controller.PetController;
@@ -52,6 +56,8 @@ class TourTwoAppsTest {
     private final Apps.Moving clock = new Apps.Moving("2026-11-16T10:00");
     private final List<String> calls = new ArrayList<>();
     private JComponent root;
+    /** 짧은 글(D-147)이 놓이는 판. */
+    private JRootPane pane;
     private PickDialog pick;
     private Runnable watch;
     private Tray tray;
@@ -68,6 +74,8 @@ class TourTwoAppsTest {
             new Class<?>[] {Main.Shell.class}, (proxy, method, args) -> switch (method.getName()) {
                 case "main" -> {
                     root = (JComponent) args[0];
+                    pane = new JRootPane();
+                    ((ShortNotes) args[1]).on(pane);
                     yield call("메인 창");
                 }
                 case "pick" -> {
@@ -380,5 +388,52 @@ class TourTwoAppsTest {
         AppData file = file();
         assertEquals(List.of(day, day, day, true), List.of(file.getTourDay(), file.getLastOpenDay(), file.getBook().getTasks().stream()
                 .filter(t -> t.getTitle().equals("자소서 초안")).findFirst().orElseThrow().getDate(), tourEnd().getParent().isVisible()));
+    }
+
+    /** 보이는 짧은 글. */
+    private List<String> notes() {
+        return parts(pane.getLayeredPane(), JLabel.class).stream().map(JLabel::getText).toList();
+    }
+
+    /** 앱 A가 빈 폴더에서 바로 시작했다. */
+    private void otherStarts(PetKind kind) {
+        AppData data = new AppData(clock);
+        assertTrue(new PetController(data, new AppController(data, new SqliteDataStore(folder, clock), calls::add)).choose(kind, "", false));
+    }
+
+    /** 다른 앱이 먼저 시작했으면 홈에 짧은 글이 있다. 1초 안에 B가 눌렀어도 같다(S270). */
+    @Test
+    void E_TOUR_23_joinedNote() throws Exception {
+        Main.start(counting(), folder, clock, shell, false);
+        pick.dog.doClick();
+        otherStarts(PetKind.CAT);
+        tick();
+        assertEquals(List.of("다른 창에서 고양이로 시작했어요"), notes());
+        Other a = new Other();
+        a.store.change(a.data, () -> {
+            a.data.clearPets();
+            a.data.setActiveKind(null);
+        });
+        Main.start(counting(), folder, clock, shell, false);
+        Other c = new Other();
+        new PetController(c.data, c.app).choose(PetKind.DOG, "", false);
+        pick.start.doClick();
+        assertEquals(List.of("다른 창에서 강아지로 시작했어요"), notes());
+        assertEquals(List.of("바둑이"), file().getPets().stream().map(PetState::getName).toList());
+    }
+
+    /** 스스로 시작했으면 글이 없고, 입력 창을 연 사이 다른 앱이 또 시작했으면 있다. */
+    @Test
+    void E_TOUR_24_noteOnlyWhenJoined() throws Exception {
+        touring();
+        assertEquals(List.of(), notes());
+        input = true;
+        Other a = new Other();
+        a.tour.startOver();
+        tick();
+        new PetController(a.data, a.app).choose(PetKind.DOG, "", true);
+        input = false;
+        tick();
+        assertEquals(List.of("다른 창에서 강아지로 시작했어요"), notes());
     }
 }
