@@ -326,6 +326,8 @@ class BlockedSaveTest {
     void tTwo62Date() throws Exception {
         TaskDialog w = offOn(f -> Ui.setDate(f.date, d(19)));
         assertEquals(List.of("22:00", "다음 날 04:00까지 끝나야 해요"), List.of(w.form.start.getValue(), w.form.errorText()));
+        w.form.period.doClick(0);
+        w.form.period.doClick(0);
         shorter("과제 19 22:00 360 19~22", w, d(19));
     }
 
@@ -356,6 +358,55 @@ class BlockedSaveTest {
         assertEquals("", w.form.errorText());
         w.save.doClick();
         assertEquals(List.of("과제 25 22:00 60 25~27", List.of("닫음")), List.of(saved(), closed));
+    }
+
+    /** 새 기간 밖인 시각은 빠지고 저장된다(S561). */
+    @Test
+    void tTwo65OutsidePeriod() throws Exception {
+        start(night("과제"));
+        TaskDialog w = dialog();
+        new Run().save(task("과제", d(16)).period(d(16), d(17)).minutes(60));
+        w.form.start.setValue("22:00");
+        w.save.doClick();
+        assertEquals(List.of("과제 16 null 60 16~17", List.of("닫음")), List.of(saved(), closed));
+    }
+
+    /** 비운 시각은 다른 앱이 놓은 시각도 뺀다(S562). 빈 칸의 날은 시작일을 막지 않는다. */
+    @Test
+    void tTwo66PlacedTimedOff() throws Exception {
+        for (int day : new int[] {18, 19}) {
+            TaskDialog w = placed();
+            w.form.period.doClick(0);
+            w.form.timed.doClick(0);
+            Ui.setDate(w.form.date, d(day));
+            w.form.period.doClick(0);
+            assertEquals(List.of(0, ""), List.of(TypedFieldTest.field(w.form.start).getDisabledTextColor().getAlpha(), w.form.errorText()));
+            w.save.doClick();
+            assertEquals(List.of("과제 " + day + " null 480 " + day + "~22", List.of("닫음")), List.of(saved(), closed));
+            closed.clear();
+        }
+    }
+
+    /** 기간을 켠 채 바꾼 시작일은 껐다 켜며 바꾼 때와 같다(S563). 되돌리면 놓을 날도 돌아온다. */
+    @Test
+    void tTwo67StartDay() throws Exception {
+        TaskDialog w = periodOn();
+        Ui.setDate(w.form.date, d(19));
+        assertEquals(List.of("22:00", "다음 날 04:00까지 끝나야 해요"), List.of(w.form.start.getValue(), w.form.errorText()));
+        Ui.setDate(w.form.date, d(18));
+        assertEquals(d(18), w.form.draft().placed());
+        Ui.setDate(w.form.date, d(19));
+        shorter("과제 19 22:00 360 19~22", w, d(19));
+    }
+
+    /** 기간을 껐다 그대로 켜면 시작일은 다른 앱의 첫날로 돌아온다(S564). */
+    @Test
+    void tTwo68OffOnFirstDay() throws Exception {
+        TaskDialog w = periodOn(18, task("과제", d(17)).period(d(17), d(22)));
+        w.form.period.doClick(0);
+        assertEquals(d(18), Ui.dateOf(w.form.date));
+        w.form.period.doClick(0);
+        shorter("과제 18 22:00 360 17~22", w, d(17));
     }
 
     @Test

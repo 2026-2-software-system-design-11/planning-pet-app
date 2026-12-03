@@ -376,8 +376,7 @@ final class TaskForm {
         timed.setEnabled(!isFixed && !period.isSelected());
         timed.setToolTipText(period.isSelected() ? "기간 할 일의 시각은 목록에서 정해요" : null);
         start.setEnabled(timed.isSelected());
-        boolean blank = held != null && period.isSelected() && !timedBeforePeriod;
-        startField().setDisabledTextColor(blank ? new Color(0, true) : startDim);
+        startField().setDisabledTextColor(emptied() ? new Color(0, true) : startDim);
         period.setEnabled(periodAllowed && !pastDue);
         period.setToolTipText(isFixed ? "기간은 할 일만 정할 수 있어요" : pastDue ? LOCKED : null);
         lockHint.setVisible(pastDue);
@@ -493,12 +492,14 @@ final class TaskForm {
             }
             how = Repeat.weekly(picked.toArray(DayOfWeek[]::new));
         }
-        boolean holds = held != null && period.isSelected() && Boolean.TRUE.equals(timedBeforePeriod);
+        boolean holds = held != null && period.isSelected() && !emptied();
+        LocalDate first = Ui.dateOf(date);
+        LocalDate on = held != null && first.isAfter(held) ? first : held; // 켠 채 바꾼 시작일이 놓을 날보다 후면 그날이다(S563).
         Integer s = holds ? (Integer) Times.minuteOf(start.getValue()) : startTime();
         return new TaskDraft(fixed.isSelected() ? Kind.FIXED : Kind.TASK, title.getText(),
                 Category.values()[category.getSelectedIndex()], Ui.dateOf(date), period.isSelected() ? Ui.dateOf(due) : null,
                 s == null ? null : LocalTime.of(s % Task.DAY / 60, s % 60), (int) minutes.getValue(), memo.getText(), how,
-                how == null ? null : Ui.dateOf(repeatEnd), s != null && s >= Task.DAY, holds ? held : placed,
+                how == null ? null : Ui.dateOf(repeatEnd), s != null && s >= Task.DAY, holds ? on : held != null ? null : placed,
                 today(), editing);
     }
 
@@ -513,6 +514,11 @@ final class TaskForm {
             held = Ui.dateOf(date);
             heldFirst = held;
         }
+    }
+
+    /** 막힌 창에서 기간을 끈 사이 시작 시각을 비우고 다시 켰는가(S539). */
+    boolean emptied() {
+        return held != null && period.isSelected() && Boolean.FALSE.equals(timedBeforePeriod);
     }
 
     private JTextField startField() {

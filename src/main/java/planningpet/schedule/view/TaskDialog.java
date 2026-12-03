@@ -10,6 +10,7 @@ import java.awt.event.KeyEvent;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
@@ -177,8 +178,9 @@ public final class TaskDialog {
             return tasks.add(draft, ask);
         }
         LocalDate[] canceled = new LocalDate[1]; // 취소한 물음의 날
-        boolean saved = tasks.update(editing, opened, draft, o -> {
-            LocalDate day = tasks.savedDay(editing, opened, draft);
+        TaskDraft base = form.emptied() ? opened.at(LocalTime.MIN) : opened; // 비운 시각은 다른 앱이 놓은 시각도 뺀다(S562).
+        boolean saved = tasks.update(editing, base, draft, o -> {
+            LocalDate day = tasks.savedDay(editing, base, draft);
             boolean insert = ask.test(o);
             canceled[0] = insert ? null : day;
             return insert;
@@ -188,7 +190,7 @@ public final class TaskDialog {
             opened = opened.on(day);
             form.follow(day);
         }
-        TaskDraft merged = saved ? null : tasks.blocked(editing, opened, draft);
+        TaskDraft merged = saved ? null : tasks.blocked(editing, base, draft);
         if (merged != null) { // 다른 앱이 바꾼 칸과 합치면 저장할 수 없다(D-146). 다음 저장은 지금의 최신 값과 견준다.
             editing = data.getBook().find(editing.getId());
             opened = form(data, clock, editing, null).draft();
