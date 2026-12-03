@@ -67,6 +67,7 @@ import planningpet.schedule.model.DialogEvents.By;
 import planningpet.schedule.model.DialogEvents.From;
 import planningpet.schedule.model.Screen;
 import planningpet.schedule.model.AutoPlacer;
+import planningpet.schedule.model.TaskEvents;
 import planningpet.schedule.view.AutoPlaceDialog;
 import planningpet.schedule.view.CoveredNotes;
 import planningpet.schedule.view.ScheduleScreen;
@@ -516,10 +517,10 @@ public final class Main {
             edit.during(shell::busy, () -> shell.task(edit));
         });
         // 휴지통은 확인과 범위를 먼저 묻고 취소면 지우지 않는다(seq-uc06, 프로토타입 TaskController.delete).
-        home.onDelete = t -> {
+        home.onDelete = (t, by) -> {
             DeleteScope scope = notes.hold(() -> TaskDialog.confirmDelete(t, () -> tasks.latest(t), shell::confirmDelete));
             if (scope != null) {
-                tasks.delete(t, scope);
+                tasks.delete(t, scope, TaskEvents.Way.delete(by));
             }
         };
         // 시각 고치기 창(docs/porting/schedule.md S5f). 홈 알약과 일정관리 시계 단추가 같은 여는 함수를 쓰고, 끝낸 일과 창을 연 날이 오늘

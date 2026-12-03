@@ -101,7 +101,7 @@ class TaskPlanTest {
             public LoadResult load() { return LoadResult.firstRun(); }
             public void save(AppData d) { }
         }, e -> { });
-        TaskRows rows = new TaskRows(data, new RewardController(data, app), (t, by) -> { }, t -> { }, (t, d, at, by) -> { });
+        TaskRows rows = new TaskRows(data, new RewardController(data, app), (t, by) -> { }, (t, by) -> { }, (t, d, at, by) -> { });
         app.setRead(rows::read);
         data.onChange(() -> rows.resort.run());
         rows.putClientProperty(AppData.class, data);

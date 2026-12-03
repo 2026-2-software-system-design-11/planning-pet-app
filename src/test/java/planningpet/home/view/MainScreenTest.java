@@ -839,7 +839,7 @@ class MainScreenTest {
         all.run();
         List<String> heard = new ArrayList<>();
         m.onEdit = (t, by) -> heard.add("수정 " + t.getTitle());
-        m.onDelete = t -> heard.add("삭제 " + t.getTitle());
+        m.onDelete = (t, by) -> heard.add("삭제 " + t.getTitle());
         m.onTime = (t, day, at, by) -> heard.add("시각 " + t.getTitle() + " " + day + " " + (at == east.getComponent(0)));
         m.clearSamples = () -> heard.add("예시 지우기");
         m.openCharacter = () -> heard.add("캐릭터 창");
