@@ -80,6 +80,7 @@ C2b 전에 정한 것:
 07 안에서 정한 것과 그 까닭:
 
 - **`DropNote`는 패키지 안 클래스이고 필드와 `close`도 패키지 안이다.** 07은 view 클래스의 이름만 그렸고, 상자를 쓰는 곳(`TimetablePanel`, `ScheduleScreen`)이 모두 `schedule.view` 안이다. 프로토타입은 public 클래스와 public 필드였다. `TimetablePanel`의 `flashTimer()`처럼 테스트는 같은 패키지에서 읽는다.
+- **앱 창의 짧은 글(06 36번, D-147)은 이 상자와 같은 카드와 단추 모양이지만 여백이 다르다.** 짧은 글은 위아래 여백을 상자 2, 단추 4로 두어 높이가 27이다(S492). `DropNote`는 그대로 43이다.
 - **마우스를 뗄 때 상자가 화면에 있는지(`isShowing`)를 먼저 본다.** 프로토타입 `mouseExited`는 `getMousePosition(true)`를 바로 부르는데, 창 없는 검사(`java.awt.headless=true`)에서는 이것이 `HeadlessException`을 던진다. 화면에 보이지 않는(`isShowing`이 거짓인) 부품에는 `getMousePosition`이 늘 null을 돌려주므로(JDK `Component.findUnderMouseInWindow`) 창이 있을 때의 결과는 프로토타입과 같다. 목록 줄의 바탕(task-rows.md, `TaskRows.row`의 `mouseExited`)과 같은 꼴이다.
 - **다른 화면으로 갔는지는 `ScheduleScreen.shown`으로 본다.** 프로토타입은 `"일정관리".equals(app.current())`였다. S5c2가 앱 창이 이 화면을 고른 채인지를 이 함수로 받게 했다([schedule.md](schedule.md) S5c2).
 
