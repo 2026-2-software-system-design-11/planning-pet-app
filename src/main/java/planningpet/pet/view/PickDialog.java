@@ -8,10 +8,12 @@ import java.awt.FontMetrics;
 import java.awt.Frame;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GraphicsConfiguration;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.LayoutManager;
+import java.awt.Rectangle;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.awt.event.WindowListener;
@@ -27,6 +29,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JRootPane;
 import javax.swing.SwingConstants;
+import planningpet.app.controller.Change;
 import planningpet.app.model.AppData;
 import planningpet.common.view.AppIcon;
 import planningpet.common.view.Card;
@@ -36,7 +39,10 @@ import planningpet.common.view.RoundField;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.pet.controller.PetController;
+import planningpet.pet.model.OnboardingEvents;
+import planningpet.pet.model.OnboardingEvents.Outcome;
 import planningpet.pet.model.PetKind;
+import planningpet.usage.model.Usage;
 
 /**
  * 반려동물 고르기 창의 내용(05, UC-17). 첫 실행 때 메인 창보다 먼저 뜬다.
@@ -63,6 +69,10 @@ public final class PickDialog {
     /** 창을 닫는다. 창을 만들면 그 창의 dispose가 된다. 테스트가 바꿔 끼운다. */
     Runnable close = () -> { };
     private boolean done;
+    private Usage usage = Usage.NONE;
+    private OnboardingEvents.Reason reason;
+    /** 화면에 뜬 때(nanoTime). 아직 보이지 않았으면 null이다. */
+    private Long shownAt;
 
     public PickDialog() {
         Ui.limit(name, 10);
@@ -121,15 +131,47 @@ public final class PickDialog {
         examples.addActionListener(e -> pick(pets, data, picked, true));
     }
 
+    /** 이 창을 usage에 기록한다(docs/data/events-a.md). reason은 창이 뜬 까닭이다. */
+    public void record(Usage usage, OnboardingEvents.Reason reason) {
+        this.usage = usage;
+        this.reason = reason;
+    }
+
+    /** 창이 배율 scale인 화면에 처음 보였다. */
+    public void shown(Rectangle screen, double scale) {
+        shownAt = System.nanoTime();
+        usage.record(() -> OnboardingEvents.shown(reason, screen.width, screen.height, (int) Math.round(scale * 100)));
+    }
+
+    private void finished(Outcome outcome) {
+        if (shownAt != null) {
+            usage.record(() -> OnboardingEvents.finished(outcome, kind(), !name.getText().isBlank(),
+                    (System.nanoTime() - shownAt) / 1_000_000_000L));
+        }
+    }
+
+    private PetKind kind() {
+        return dog.isSelected() ? PetKind.DOG : PetKind.CAT;
+    }
+
     private void pick(PetController pets, AppData data, Consumer<Boolean> picked, boolean withExamples) {
-        boolean made = pets.choose(dog.isSelected() ? PetKind.DOG : PetKind.CAT, name.getText(), withExamples).changed();
-        closeIfPicked(data, () -> picked.accept(!made));
+        Change<PetKind> made = pets.choose(kind(), name.getText(), withExamples);
+        if (made.failed()) {
+            finished(Outcome.SAVE_FAILED);
+        }
+        Outcome outcome = !made.changed() ? Outcome.OTHER_APP_FIRST : withExamples ? Outcome.EXAMPLES : Outcome.START;
+        closeIfPicked(data, () -> picked.accept(!made.changed()), outcome);
     }
 
     /** 펫이 생겼으면 창을 닫고 then을 부른다. 다른 실행이 먼저 시작한 때도 부르고(D-153), 한 번만 한다. */
     public void closeIfPicked(AppData data, Runnable then) {
+        closeIfPicked(data, then, Outcome.OTHER_APP_FIRST);
+    }
+
+    private void closeIfPicked(AppData data, Runnable then, Outcome outcome) {
         if (data.activePet() != null && !done) {
             done = true;
+            finished(outcome);
             close.run();
             then.run();
         }
@@ -155,11 +197,18 @@ public final class PickDialog {
         root.setDefaultButton(start);
     }
 
-    /** 닫기 버튼(windowClosing)에서만 closed를 부른다. 바로 시작 뒤의 dispose는 windowClosed만 보낸다. */
-    static WindowListener onClose(Runnable closed) {
+    /** 처음 보인 때(windowOpened)를 기록하고, 닫기 버튼(windowClosing)에서만 closed를 부른다. 바로 시작 뒤의 dispose는 windowClosed만 보낸다. */
+    WindowListener onClose(Runnable closed) {
         return new WindowAdapter() {
             @Override
+            public void windowOpened(WindowEvent e) {
+                GraphicsConfiguration screen = e.getWindow().getGraphicsConfiguration();
+                shown(screen.getBounds(), screen.getDefaultTransform().getScaleX());
+            }
+
+            @Override
             public void windowClosing(WindowEvent e) {
+                finished(Outcome.CLOSED);
                 closed.run();
             }
         };
