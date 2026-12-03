@@ -420,6 +420,15 @@ class TaskPlanTest {
         assertEquals(List.of("C"), titles(rows));
     }
 
+    /** T-LIVE-17: 줄이 없는 목록은 붙잡지 않는다. */
+    @Test
+    void tLive17Empty() {
+        TaskRows rows = plan(day(16).atTime(8, 0), day(16));
+        rows.mouse = () -> new Point(5, 5);
+        otherSaves(rows, () -> ((AppData) rows.getClientProperty(AppData.class)).getBook().add(Tasks.task("A", day(16)).at("09:00").draft()));
+        assertEquals(List.of("A"), titles(rows));
+    }
+
     /** T-LIVE-18: 붙잡은 동안 이 앱에서 누른 줄은 앞처럼 움직이고 다른 앱이 바꾼 줄은 그대로다. */
     @Test
     void tLive18OwnRowsMove() {

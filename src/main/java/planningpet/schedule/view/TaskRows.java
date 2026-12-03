@@ -166,7 +166,7 @@ public final class TaskRows extends JPanel implements Scrollable {
             theirs.addAll(done);
             settleTimer.restart();
         }
-        if (moved && held()) {
+        if (moved && held() && rows().findAny().isPresent()) {
             rows().filter(t -> t != mine && (!lingering.contains(t) || theirs.contains(t))).forEach(pinned::add);
             hidden.clear();
             hidden.addAll(data.getBook().getTasks());
