@@ -154,7 +154,7 @@ class BlockedSaveTest {
         w.form.minutes.setValue(360);
         assertEquals("", w.form.error("시작 시각"));
         w.save.doClick();
-        assertEquals(List.of(then, List.of("닫음")), List.of(saved(), closed));
+        assertEquals(List.of(then, List.of("닫음"), 0), List.of(saved(), closed, left));
     }
 
     @Test
@@ -523,6 +523,37 @@ class BlockedSaveTest {
         w.form.start.setValue("10:00");
         w.save.doClick();
         assertEquals(List.of("과제 21 10:00 360", List.of("닫음"), 0), List.of(saved(), closed, left));
+    }
+
+    /** 이 창이 넣지 않은 시각이 빠지면 알리지 않는다. */
+    @Test
+    void T_TWO_133_otherTime() throws Exception {
+        start(task("과제", d(18)).period(d(18), d(22)).minutes(60));
+        TaskDialog w = dialog();
+        new Run().save(task("과제", d(23)).at("10:00").minutes(60));
+        Ui.setDate(w.form.due, d(21));
+        w.save.doClick();
+        assertEquals(List.of(), closed);
+        Ui.setDate(w.form.due, d(25));
+        w.save.doClick();
+        assertEquals(List.of("과제 23 null 60 23~25", List.of("닫음"), 0), List.of(saved(), closed, left));
+    }
+
+    /** 시각이 빠진 창의 저장이 또 막히면 아직 알리지 않고, 저장한 때 한 번 알린다. */
+    @Test
+    void T_TWO_132_blockedTwice() throws Exception {
+        TaskDialog w = periodOn();
+        new Run().save(task("과제", d(20)).period(d(20), d(22)).minutes(60));
+        Ui.setDate(w.form.due, d(19));
+        w.form.minutes.setValue(360);
+        w.save.doClick();
+        new Run().save(task("과제", d(24)).period(d(24), d(26)).minutes(60));
+        Ui.setDate(w.form.due, d(21));
+        w.save.doClick();
+        assertEquals(List.of(List.of(), 0), List.of(closed, left));
+        Ui.setDate(w.form.due, d(26));
+        w.save.doClick();
+        assertEquals(List.of("과제 24 null 360 24~26", List.of("닫음"), 1), List.of(saved(), closed, left));
     }
 
     /** 시작일을 놓을 날보다 전으로 바꾸면 놓을 날은 그대로다(S573). */
