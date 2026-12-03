@@ -4,8 +4,11 @@ import java.awt.Component;
 import java.awt.Desktop;
 import java.awt.Dialog;
 import java.awt.Frame;
+import java.awt.GraphicsConfiguration;
+import java.awt.GraphicsEnvironment;
 import java.awt.KeyboardFocusManager;
 import java.awt.Rectangle;
+import java.awt.SystemTray;
 import java.awt.Toolkit;
 import java.awt.Window;
 import java.awt.event.WindowAdapter;
@@ -14,6 +17,8 @@ import java.awt.event.WindowListener;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
@@ -36,6 +41,7 @@ import planningpet.app.model.DataStore;
 import planningpet.app.model.Examples;
 import planningpet.app.model.LoadResult;
 import planningpet.app.model.LoadResult.Reason;
+import planningpet.app.model.RunEvents;
 import planningpet.app.model.Tour;
 import planningpet.app.model.TourState;
 import planningpet.app.model.WindowEvents;
@@ -122,6 +128,9 @@ public final class Main {
     interface Shell {
         /** 이미 켜져 있는지 확인하지 못함 창을 띄운다. 앱의 다른 창을 막지 않고, 닫히기를 기다리지 않는다. */
         void unchecked(IOException failure, Path file);
+
+        /** 사용 기록에 적을 이 컴퓨터의 값. */
+        RunEvents.Environment environment();
 
         /** 못 읽음 창을 띄우고 확인이나 닫기를 누를 때까지 기다린다. */
         void unreadable(Reason reason, Path file);
@@ -240,6 +249,16 @@ public final class Main {
         private int state;
 
         public void unchecked(IOException failure, Path file) { LockDialog.show(null, failure, file); }
+
+        public RunEvents.Environment environment() {
+            GraphicsConfiguration screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice().getDefaultConfiguration();
+            Long millis = ProcessHandle.current().info().startInstant().map(t -> Duration.between(t, Instant.now()).toMillis())
+                    .filter(ms -> ms >= 0).orElse(null);
+            return new RunEvents.Environment(System.getProperty("os.version"), System.getProperty("os.arch"), System.getProperty("java.version"),
+                    System.getProperty("user.language"), screen.getBounds().width, screen.getBounds().height,
+                    (int) Math.round(screen.getDefaultTransform().getScaleX() * 100), SystemTray.isSupported(), millis);
+        }
+
         public void unreadable(Reason reason, Path file) { UnreadableDialog.show(null, reason, file); }
         public void signal(Runnable shown) { this.shown = shown; }
 
@@ -408,7 +427,10 @@ public final class Main {
     /** usage에 기록한다(D-161). 처음부터 시작한 뒤의 새 앱 창도 같은 기록을 쓴다. */
     static void start(IOException failure, DataStore store, Path folder, Clock clock, Shell shell, boolean autostart, Usage usage) {
         LoadResult result = store.load();
-        if (failure != null && result.status() != LoadResult.Status.UNREADABLE) {
+        boolean unread = result.status() == LoadResult.Status.UNREADABLE;
+        usage.record(() -> unread ? RunEvents.startFailed(result) : RunEvents.started(result, autostart, shell.environment()));
+        if (failure != null && !unread) {
+            usage.record(() -> RunEvents.instanceCheckFailed(failure));
             // 첫 창을 띄운 뒤에 뜨게 뒤로 넣는다. 고르기 창은 막는 창이라 그 뒤의 문장은 고르기가 끝나야 돈다(07).
             SwingUtilities.invokeLater(() -> shell.unchecked(failure, folder.resolve(SingleInstance.FILE)));
         }
@@ -449,7 +471,7 @@ public final class Main {
             Path folder, Clock clock, Shell shell) {
         Tray tray = new Tray(app, clock, shell::front);
         app.setQuit(() -> shell.exit(0));
-        shell.quitKey(app::quit);
+        shell.quitKey(() -> app.quit(RunEvents.Via.QUIT_KEY));
         boolean trayOn = shell.tray(tray);
         shell.onMinimizedClose(() -> AppWindow.close(app, trayOn, shell::hide, tray::notice));
         shell.signal(() -> { }); // 고르기 창일 때의 신호는 15번을 부르지 않는다(E-ONE-5).
@@ -670,7 +692,7 @@ public final class Main {
             home.quitting();
             shell.exit(0);
         });
-        shell.quitKey(app::quit);
+        shell.quitKey(() -> app.quit(RunEvents.Via.QUIT_KEY));
         boolean trayOn = shell.tray(tray);
         shell.main(window.root(), notes, () -> {
             schedule.windowClosed();

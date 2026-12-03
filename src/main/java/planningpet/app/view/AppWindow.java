@@ -44,6 +44,7 @@ import javax.swing.Timer;
 import planningpet.app.controller.AppController;
 import planningpet.app.controller.CloseAction;
 import planningpet.app.model.AppData;
+import planningpet.app.model.RunEvents;
 import planningpet.app.model.WindowEvents;
 import planningpet.app.model.WindowEvents.Key;
 import planningpet.app.model.WindowEvents.Via;
@@ -148,7 +149,7 @@ public final class AppWindow {
         main.add(center, BorderLayout.CENTER);
         root.add(main, BorderLayout.CENTER);
         root.setPreferredSize(new Dimension(DEFAULT_WIDTH, DEFAULT_HEIGHT));
-        attend.addActionListener(e -> reward.attend());
+        attend.addActionListener(e -> reward.attend(WindowEvents.Screen.of(current)));
         installShortcuts();
         Timer settled = new Timer(500, e -> resized());
         settled.setRepeats(false);
@@ -512,7 +513,7 @@ public final class AppWindow {
     public static void close(AppController app, boolean traySupported, Runnable hide, Runnable notice) {
         CloseAction action = app.onClose(traySupported);
         if (action == CloseAction.QUIT) {
-            app.quit();
+            app.quit(RunEvents.Via.CLOSE_NO_TRAY);
             return;
         }
         hide.run();

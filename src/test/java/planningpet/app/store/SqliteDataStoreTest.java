@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -173,14 +174,14 @@ class SqliteDataStoreTest {
     @Test
     void T_STORE_3_notSqliteFileUntouched() throws IOException {
         Files.writeString(file(), "플래닝펫 파일이 아닌 글");
-        assertUnreadable(LoadResult.Reason.NOT_DATA_FILE);
+        assertUnreadable(LoadResult.Reason.NOT_DATA_FILE, null);
     }
 
     @Test
     void T_STORE_4_newerVersionUntouched() throws Exception {
         store().save(Filled.data(CLOCK));
         sql("PRAGMA user_version = " + (Schema.VERSION + 1));
-        assertUnreadable(LoadResult.Reason.NEWER_VERSION);
+        assertUnreadable(LoadResult.Reason.NEWER_VERSION, Schema.VERSION + 1);
     }
 
     @Test
@@ -193,7 +194,7 @@ class SqliteDataStoreTest {
     @Test
     void E_STORE_10_otherSqliteFileUntouched() throws Exception {
         sql("CREATE TABLE note (body)");
-        assertUnreadable(LoadResult.Reason.NOT_DATA_FILE);
+        assertUnreadable(LoadResult.Reason.NOT_DATA_FILE, 0);
     }
 
     @Test
@@ -208,6 +209,17 @@ class SqliteDataStoreTest {
         assertEquals("3 0 NULL",
                 value("SELECT (SELECT user_version FROM pragma_user_version) || ' ' || reduce_motion || ' ' || quote(tour_day) FROM app"));
         assertArrayEquals(v1, Files.readAllBytes(copyV1()));
+    }
+
+    /** 사용 기록에 적을 형식 번호. 올린 실행만 올렸다고 한다. */
+    @Test
+    void loadTellsVersionAndUpgrade() throws Exception {
+        LoadResult first = store().load();
+        assertNull(first.version());
+        v1File();
+        LoadResult up = store().load();
+        LoadResult again = store().load();
+        assertEquals(List.of(1, true, Schema.VERSION, false), List.of(up.version(), up.upgraded(), again.version(), again.upgraded()));
     }
 
     @Test
@@ -245,7 +257,7 @@ class SqliteDataStoreTest {
             Schema.STEPS.get(0).apply(db);
             throw new SQLException("검사가 낸 실패");
         });
-        assertEquals(LoadResult.unreadable(LoadResult.Reason.UPGRADE_FAILED),
+        assertEquals(LoadResult.unreadable(LoadResult.Reason.UPGRADE_FAILED, 1),
                 new SqliteDataStore(folder, CLOCK, fails).load());
         assertArrayEquals(v1, Files.readAllBytes(file()));
         assertArrayEquals(v1, Files.readAllBytes(copyV1()));
@@ -454,13 +466,15 @@ class SqliteDataStoreTest {
     /** 형식 번호를 본 뒤 잠금을 기다리는 사이 다른 실행이 형식을 올렸으면 다시 올리지 않고 읽는다. */
     @Test
     void E_STORE_19_upgradedByOtherRunWhileWaiting() throws Exception {
-        assertEquals(LoadResult.Status.LOADED, loadWhileUpgradedTo(Schema.VERSION).status());
+        LoadResult got = loadWhileUpgradedTo(Schema.VERSION);
+        assertEquals(LoadResult.Status.LOADED, got.status());
+        assertEquals(List.of(Schema.VERSION, false), List.of(got.version(), got.upgraded())); // 올린 것은 다른 실행이다
     }
 
     /** 다른 실행이 이 앱보다 높은 번호로 올렸으면 처음부터 높은 파일을 열 때와 같다. */
     @Test
     void E_STORE_20_upgradedToNewerWhileWaiting() throws Exception {
-        assertEquals(LoadResult.unreadable(LoadResult.Reason.NEWER_VERSION), loadWhileUpgradedTo(Schema.VERSION + 1));
+        assertEquals(LoadResult.unreadable(LoadResult.Reason.NEWER_VERSION, Schema.VERSION + 1), loadWhileUpgradedTo(Schema.VERSION + 1));
     }
 
     /** 형식 1 파일을 읽는 실행이 잠금을 기다리는 동안 다른 연결이 형식 번호를 version으로 올린다. 그 읽기의 결과다. */
@@ -548,7 +562,7 @@ class SqliteDataStoreTest {
             Schema.upgrade(db, 1, Schema.STEPS);
             db.createStatement().execute("DROP TABLE sample");
         });
-        assertEquals(LoadResult.unreadable(LoadResult.Reason.UPGRADE_FAILED),
+        assertEquals(LoadResult.unreadable(LoadResult.Reason.UPGRADE_FAILED, 1),
                 new SqliteDataStore(folder, CLOCK, unreadable).load());
         assertArrayEquals(v1, Files.readAllBytes(file()));
     }
@@ -643,9 +657,9 @@ class SqliteDataStoreTest {
     }
 
     /** load가 그 이유로 UNREADABLE이고 폴더의 파일과 바이트가 그대로다. */
-    private void assertUnreadable(LoadResult.Reason reason) throws IOException {
+    private void assertUnreadable(LoadResult.Reason reason, Integer version) throws IOException {
         byte[] before = Files.readAllBytes(file());
-        assertEquals(LoadResult.unreadable(reason), store().load());
+        assertEquals(LoadResult.unreadable(reason, version), store().load());
         assertArrayEquals(before, Files.readAllBytes(file()));
         try (Stream<Path> files = Files.list(folder)) {
             assertEquals(List.of(file()), files.toList());
