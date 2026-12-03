@@ -499,7 +499,11 @@ public final class Main {
         // 다른 앱의 저장을 덮었으면 창이 닫힌 뒤 짧은 글과 되돌리기를 보인다(D-148).
         CoveredNotes covered = new CoveredNotes(tasks, notes, o -> TaskDialog.askOverlap(window.root(), o));
         window.watch(covered::refresh);
-        home.onEdit = t -> covered.open(() -> shell.task(new TaskDialog(data, clock, tasks, t, t.getDate())));
+        // 떠 있는 동안 건드리지 않은 칸이 다른 앱의 저장을 따라간다(D-157).
+        home.onEdit = t -> covered.open(() -> {
+            TaskDialog edit = new TaskDialog(data, clock, tasks, t, t.getDate());
+            edit.during(shell::busy, () -> shell.task(edit));
+        });
         // 휴지통은 확인과 범위를 먼저 묻고 취소면 지우지 않는다(seq-uc06, 프로토타입 TaskController.delete).
         home.onDelete = t -> {
             DeleteScope scope = notes.hold(() -> TaskDialog.confirmDelete(t, () -> tasks.latest(t), shell::confirmDelete));

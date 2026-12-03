@@ -147,6 +147,8 @@ class MainStartTest {
     private int answer = -1;
     /** 입력 창이나 시각 고치기 창이 떠 있는 동안 하는 일. */
     private Consumer<JComponent> inWindow = w -> { };
+    /** 누르는 중인지 물은 횟수. */
+    private int busyAsked;
     /** 잠금을 기다리지 않고 읽을 때 다른 실행이 바꾸어 둔 것. */
     private Runnable other = () -> { };
     /** 삭제 확인 창이 떠 있는 동안 하는 일. */
@@ -216,7 +218,10 @@ class MainStartTest {
 
         public boolean asking() { return false; }
 
-        public boolean busy() { return false; }
+        public boolean busy() {
+            busyAsked++;
+            return false;
+        }
 
         public void closeAsks() { }
 
@@ -1092,6 +1097,20 @@ class MainStartTest {
             assertEquals(List.of(), noteTexts());
             fileHas("16 15:00 30");
         }
+    }
+
+    /** 켠 앱에서 연 수정 창이 떠 있는 동안 0.5초 타이머로 다른 앱의 저장을 따라간다(S249). 누르는 중인지 먼저 묻는다. */
+    @Test
+    void T_LIVE_72_editFollows() {
+        AppData data = saved(task("보고서", d(16)).task());
+        MainScreen home = home(data);
+        other = () -> data.getBook().update(data.getBook().getTasks().get(0), task("리포트", d(16)).draft(), EditScope.ONLY_THIS);
+        inWindow = w -> {
+            JTextField title = parts(w, JTextField.class).stream().filter(f -> f.getText().equals("보고서")).findFirst().orElseThrow();
+            calls.add(PaneText.changed(title) + " " + (busyAsked > 0));
+        };
+        button(home, "수정").doClick(0);
+        assertEquals("리포트 true", calls.get(calls.size() - 1));
     }
 
     /** 여러 칸의 글은 칸마다 한 줄이고, 이 앱이 그 칸을 또 저장하면 없어진다(S277, S417). */

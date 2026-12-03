@@ -2,10 +2,13 @@ package planningpet.common.view;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.lang.reflect.InvocationTargetException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 
 /** 물음 창이 보이는 글. 글은 화면과 같은 JLabel에서 읽는다(JOptionPane.getMessage는 처음 글이다). */
 public final class PaneText {
@@ -30,6 +33,19 @@ public final class PaneText {
             throw new IllegalStateException(e);
         }
         return text(pane);
+    }
+
+    /** 칸의 글이 바뀌기를 5초까지 기다린 뒤의 글. */
+    public static String changed(JTextField field) {
+        CountDownLatch done = new CountDownLatch(1);
+        field.getDocument().addUndoableEditListener(e -> done.countDown());
+        try {
+            done.await(5, TimeUnit.SECONDS);
+            SwingUtilities.invokeAndWait(() -> { });
+        } catch (InterruptedException | InvocationTargetException e) {
+            throw new IllegalStateException(e);
+        }
+        return field.getText();
     }
 
     private static void watch(Container in, CountDownLatch done) {
