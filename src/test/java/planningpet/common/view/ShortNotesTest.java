@@ -412,4 +412,25 @@ class ShortNotesTest {
         after(0.001);
         assertEquals(List.of(), texts());
     }
+
+    /** 줄 하나짜리 목록은 한 줄 글과 같은 그림이다. 여러 줄의 손잡이와 마우스와 같은 글도 한 줄 글과 같다. */
+    @Test
+    void T_SN_19_linesActTheSame() {
+        button(TIME);
+        lines(List.of(TIME));
+        Runnable gone = notes.show(THREE, "되돌리기", () -> heard.add("안 부른다"));
+        lines(THREE);
+        Snap.layOut(root, 1000, 680);
+        assertArrayEquals(Snap.pixels(Snap.paint(notes.notes.get(0))), Snap.pixels(Snap.paint(notes.notes.get(1))));
+        gone.run();
+        assertEquals(3, notes.notes.size());
+        Input.mouse(notes.notes.get(2), MouseEvent.MOUSE_ENTERED);
+        after(12);
+        assertEquals(List.of(THREE.get(0)), texts());
+        Input.mouse(notes.notes.get(0), MouseEvent.MOUSE_EXITED);
+        notes.hold(() -> after(20));
+        after(10);
+        assertEquals(List.of(), texts());
+        assertEquals(List.of(), heard);
+    }
 }
