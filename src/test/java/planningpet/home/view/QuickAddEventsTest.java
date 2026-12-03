@@ -15,8 +15,11 @@ import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
 import planningpet.common.view.ThemeOn;
 import planningpet.home.controller.HomeController;
+import planningpet.home.model.HomeEvents;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
+import planningpet.schedule.model.FieldError;
+import planningpet.schedule.model.ScheduleParser;
 import planningpet.usage.MemoryUsageLog;
 
 /** 빠른 추가를 누른 것의 사용 기록(docs/data/events-c.md). 지금은 11-18(수) 10:00이고 15:00에 60분 할 일이 있다. */
@@ -69,6 +72,27 @@ class QuickAddEventsTest {
         assertEquals(List.of(4, 1L), List.of(log.all("quick_add_submitted").size(),
                 log.all("quick_add_submitted").stream().filter(p -> !p.containsKey("compose_seconds")).count()));
         assertEquals(0, log.all("quick_add_submitted").stream().filter(p -> p.containsKey("task_ref")).count());
+    }
+
+    /** 막힌 첫 칸과 글의 종류, 막힌 칸의 수다. 막히지 않은 것에는 없다. */
+    @Test
+    void invalid() {
+        assertEquals(List.of("due", "due_before_today", 1L), wrong(enter("어제까지 보고서")));
+        assertEquals(List.of("start", "start_end", 1L), wrong(enter("오늘 22시 회의 12시간")));
+        ScheduleParser.Reading read = ScheduleParser.read("보고서", data.now(), data.getWeekStart());
+        data.usage().record(() -> HomeEvents.submitted(HomeEvents.Result.INVALID, HomeEvents.SubmitVia.ENTER, read, 30,
+                read.parsed().draft(d(18), 30, d(18)), false, new HomeEvents.Typing(3, false, false, null), null,
+                List.of(new FieldError(FieldError.Id.REPEAT_NO_DAY, "글"), new FieldError(FieldError.Id.TITLE_LONG, "글"))));
+        assertEquals(List.of("repeat", "repeat_no_day", 2L), wrong(log.all("quick_add_submitted").getLast()));
+        overlap = true;
+        Map<String, Object> added = enter("오늘 3시 회의");
+        assertEquals("added", added.get("result"));
+        assertEquals(List.of(), Stream.of("field", "message_id", "error_count").filter(added::containsKey).toList());
+        assertEquals(List.of(), Stream.of("field", "message_id", "error_count").filter(enter("  ")::containsKey).toList());
+    }
+
+    private static List<Object> wrong(Map<String, Object> got) {
+        return List.of(got.get("field"), got.get("message_id"), got.get("error_count"));
     }
 
     /** 무엇을 읽었고 왜 읽지 않았는가, 지금보다 전이라고 알렸는가. */
