@@ -520,7 +520,10 @@ public final class Main {
         // 전인 기간 할 일은 열지 않는다(프로토타입 TaskController.editTime).
         TaskRows.TimeOpener openTime = (t, day, at) -> {
             if (TimeEditor.opens(t, day, data.today())) {
-                covered.open(() -> shell.time(TimeEditor.of(t, day, LocalDateTime.now(clock), tasks), at));
+                covered.open(() -> {
+                    TimeEditor time = TimeEditor.of(t, day, LocalDateTime.now(clock), tasks);
+                    time.during(shell::busy, () -> shell.time(time, at));
+                });
             }
         };
         home.onTime = openTime;
