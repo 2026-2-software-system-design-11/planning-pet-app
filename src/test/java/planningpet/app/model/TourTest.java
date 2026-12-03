@@ -136,6 +136,9 @@ class TourTest {
     @Test
     void T_TOUR_5_doneTaskPaysAgain() {
         Task bread = breadDone();
+        Task edited = Examples.samples(data).stream().filter(t -> t.getTitle().equals("자소서 초안")).findFirst().orElseThrow();
+        data.getBook().update(edited, task("내 자소서", d(18)).draft(), EditScope.ONLY_THIS);
+        assertTrue(Examples.edited(data, edited));
         assertTrue(startOver());
         assertEquals(List.of(bread), data.getBook().getTasks());
         assertEquals(List.of(true, 0, List.of(), List.of()),
