@@ -363,7 +363,7 @@ class TourTwoAppsTest {
         assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "타이머"), calls);
     }
 
-    /** 둘러보는 중과 첫 화면에서만 읽는다. 04:00이 지나면 한 번 더 읽고 만다. */
+    /** 둘러보던 앱과 첫 화면에서만 읽는다. 04:00이 지나도 시작한 날이 파일에서 없어질 때까지 읽는다(S577). */
     @Test
     void E_TOUR_20_reads() throws Exception {
         touring();
@@ -371,12 +371,15 @@ class TourTwoAppsTest {
         clock.now = LocalDateTime.parse("2026-11-17T04:00");
         tick();
         tick();
-        assertEquals(2, reads);
+        assertEquals(3, reads);
         Other a = new Other();
         new TaskController(a.data, a.app).clearSamples(q -> true);
+        tick();
+        tick();
+        assertEquals(4, reads);
         Main.start(counting(), folder, clock, shell, false);
         tick();
-        assertEquals(2, reads);
+        assertEquals(4, reads);
     }
 
     /** 03:59에 끝낸 것을 04:00 뒤에도 따라간다. */
@@ -480,7 +483,7 @@ class TourTwoAppsTest {
         assertEquals(List.of(FIRST, List.of("빵 사기")), List.of(calls, titles()));
     }
 
-    /** 남은 예시를 지운 앱의 읽기는 04:00에 멈춘다. 그 파일을 켠 앱은 읽지 않는다. */
+    /** 남은 예시를 지운 앱도 04:00 뒤까지 읽는다(S577). 그 파일을 켠 앱은 읽지 않는다. */
     @Test
     void E_TOUR_27_readsAfterTrash() throws Exception {
         touring();
@@ -492,11 +495,11 @@ class TourTwoAppsTest {
         clock.now = LocalDateTime.parse("2026-11-17T04:00");
         tick();
         tick();
-        assertEquals(2, reads);
+        assertEquals(3, reads);
         clock.now = LocalDateTime.parse("2026-11-16T10:00");
         Main.start(counting(), folder, clock, shell, false);
         tick();
-        assertEquals(2, reads);
+        assertEquals(3, reads);
     }
 
     /** 수정 창에서 연 물음은 수정 창과 함께 그대로 있다(S571). */
@@ -557,5 +560,20 @@ class TourTwoAppsTest {
     private void trashSamples() {
         Other a = new Other();
         Examples.samples(a.data).forEach(t -> a.app.change("삭제", () -> a.data.getBook().delete(t, DeleteScope.ONLY_THIS)));
+    }
+
+    /** 04:00을 넘긴 세 단추 창에서 처음부터 시작해도 1초 안에 따라간다(S577). */
+    @Test
+    void E_TOUR_34_startOverAfterFour() throws Exception {
+        touring();
+        clock.now = LocalDateTime.parse("2026-11-17T03:50");
+        Other asked = new Other();
+        tick();
+        clock.now = LocalDateTime.parse("2026-11-17T04:05");
+        tick();
+        tick();
+        assertTrue(asked.tour.startOver());
+        tick();
+        assertEquals(FIRST, calls);
     }
 }
