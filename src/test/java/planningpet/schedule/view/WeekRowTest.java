@@ -37,8 +37,8 @@ import planningpet.schedule.model.Task;
 
 /** 일정관리 목록의 할 일 한 줄. 번호는 docs/porting/schedule.md S5a2 2절. 줄은 앱처럼 Theme.clear 뒤 폭 200으로 배치한다. */
 class WeekRowTest {
-    private static final String GRAY = "<font color='#8A96A0'>";
-    private static final String RED = "<font color='#C0392B'>";
+    private static final String GRAY = "<font color='" + Theme.hex(Theme.INK_SUB) + "'>";
+    private static final String RED = "<font color='" + Theme.hex(Theme.DANGER) + "'>";
     /** 수정, 삭제, 시각 함수가 받은 것. */
     private final List<String> heard = new ArrayList<>();
 

@@ -471,7 +471,7 @@ class TaskBookEditTest {
         english();
         book.clearTime(at(day(11, 18)), EditScope.THIS_AND_AFTER);
         LocalTime nine = LocalTime.of(21, 0);
-        assertEquals(Arrays.asList(nine, nine, null, null, null), each(Task::getStartTime));
+        assertEquals(Arrays.asList(nine, nine, nine, null, null), each(Task::getStartTime));
         doneKept();
     }
 

@@ -1,6 +1,6 @@
 # 단위 C5. 예시로 둘러보기
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 C5(예시로 둘러보기)다. 07의 `Examples`([class-app](../diagrams/class-app.puml))를 `planningpet.app.model`에, `TaskController.clearSamples`([class-schedule-rules](../diagrams/class-schedule-rules.puml))를 `planningpet.schedule.controller`에 두고, `PetController.choose`의 `examples` 인자([class-pet](../diagrams/class-pet.puml), [seq-uc17](../diagrams/seq-uc17.puml))를 더한다. 기준은 05 반려동물 고르기 창 3번, 메인 "예시 지우기"와 입력 항목 10, 설정 6번, 그 밖의 창 "예시 지우기", 06 31번과 데이터 절 `sampleIds`, `sampleLooks`, 16번 `FIRST_RUN`, D-19, D-74, D-94, 프로토타입 `app/model/Examples`(64줄), `TaskController`의 `samples`, `clearSamples`, `PetController.choose`다.
+[본 구현으로 옮기기](README.md) 1절 표의 단위 C5(예시로 둘러보기)다. 07의 `Examples`([class-app](../spec/diagrams/class/class-app.puml))를 `planningpet.app.model`에, `TaskController.clearSamples`([class-schedule-rules](../spec/diagrams/class/class-schedule-rules.puml))를 `planningpet.schedule.controller`에 두고, `PetController.choose`의 `examples` 인자([class-pet](../spec/diagrams/class/class-pet.puml), [seq-uc17](../spec/diagrams/seq/seq-uc17.puml))를 더한다. 기준은 05 반려동물 고르기 창 3번, 메인 "예시 지우기"와 입력 항목 10, 설정 6번, 그 밖의 창 "예시 지우기", 06 31번과 데이터 절 `sampleIds`, `sampleLooks`, 16번 `FIRST_RUN`, D-19, D-74, D-94, 프로토타입 `app/model/Examples`(64줄), `TaskController`의 `samples`, `clearSamples`, `PetController.choose`다.
 
 C5는 화면 하나가 아니라 고르기 창, 홈, 설정에 걸친 편의 기능이고 손대는 화면에 쪽 안내가 없어 쪽 안내를 만들지 않는다. 프로토타입 몫은 약 95줄이고 테스트까지 짐작하면 약 730줄이라 셋으로 나눴다.
 
@@ -38,7 +38,7 @@ C5는 화면 하나가 아니라 고르기 창, 홈, 설정에 걸친 편의 기
 
 이 몫은 화면이 없다. 예시가 화면에 드러나는 곳은 아래이고, 고르기 창 단추는 C5b가 잇는다.
 
-1. 빈 폴더로 앱을 열어 반려동물 고르기 창에서 고양이를 고르고 이름 칸에 "콩"을 쓰고 "예시로 둘러보기"를 누르면 메인 창이 열린다([UF-7-1](../user-flows.md), C5b부터).
+1. 빈 폴더로 앱을 열어 반려동물 고르기 창에서 고양이를 고르고 이름 칸에 "콩"을 쓰고 "예시로 둘러보기"를 누르면 메인 창이 열린다([UF-7-1](../ux/user-flows.md), C5b부터).
 2. 오늘이 11-18(수)이면 홈 목록에 자료구조 09:00, 자소서 초안 14:00, 시각 없는 토익 단어, 기간 안에 할 일 E사 지원서(~11/22까지)가 보이고, 맨 아래 "끝낸 일 1개"에 알고리즘 과제 2번 10:00이 있다(T-EX-1). 위 줄의 보유 포인트는 0P다.
 3. 달력 19를 누르면 은행 서류가 보인다. 일정관리 시간표에는 이번 주 월요일과 수요일 09:00에 자료구조, 화요일과 목요일 10:00에 운영체제가 있고 4주 뒤 목요일(12-10)까지 이어진다.
 4. 일요일(11-22)에 예시로 둘러보기를 하고 일정관리에서 다음 주로 가도 자료구조 11-23, 11-25와 운영체제 11-24, 11-26이 보인다(T-EX-5).
@@ -98,6 +98,7 @@ C5는 화면 하나가 아니라 고르기 창, 홈, 설정에 걸친 편의 기
 - **확인은 07대로 `Predicate<String>`으로 받는다.** 06 31번 제목은 `clearSamples()`이지만 07 class-schedule-rules는 `clearSamples(confirm : Predicate<String>) : int`이고 07 본문 "controller는 창을 모른다"가 `confirm`을 view가 넘긴 함수로 적었다. 물음 글(고친 예시 꼬리 포함)은 controller가 만들고, 창은 그 글을 받아 참 거짓만 돌려준다. 프로토타입은 controller의 `chooser`가 창을 띄웠다.
 - **남은 예시와 고친 예시는 C5b의 `Examples.samples`, `edited`로 센다.** 홈 띠와 설정의 수와 같은 셈이다.
 - **예시는 하나씩 `TaskBook.delete(task, ONLY_THIS)`로 지운다.** 프로토타입 `delete(t, false)`와 같다. 요일 반복 수업은 사본마다 목록에 들어 있어 하나씩 지워도 모두 지워지고, 고친 사본은 남는다. 보상을 받은 예시는 `delete`가 `deletedRewarded`에 남겨 보상 기록이 그대로다(D-19).
+- **지울 예시는 변경 안에서 최신 값으로 다시 고른다(#785, 06 22번).** 물음의 수는 묻기 전 값이라 지운 수와 다를 수 있다. 앱이 둘인 줄은 [store.md](store.md) E-TWO-10이다.
 - **`sampleIds`와 `sampleLooks`는 `setSamples`로 모두 비운다.** 고친 예시도 그 뒤로는 예시가 아니다(프로토타입 그대로, plan-c 4-2 Q9).
 - **펫 말은 `app.say(SAMPLES_CLEARED, null)`이다.** 프로토타입 `store.say`가 새 말이라 같은 꼴로 옮겼다. 홈에서 누르든 설정에서 누르든 같다. 새 말이라 그 `change`의 다시 세기(D-106)가 이 말을 덮지 않는다. 다음에 목록이 바뀌면 그날 수 말로 바뀐다.
 - **저장에 실패하면 0이다.** S4 O1이 (a)(`change`가 저장했으면 참)로 정해져 plan-c 4-1 Q4대로다. 일정, `sampleIds`, 말풍선이 되돌아가고 저장 실패 창이 뜬다.

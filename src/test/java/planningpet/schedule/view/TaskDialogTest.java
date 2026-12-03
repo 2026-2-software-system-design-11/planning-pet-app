@@ -16,7 +16,9 @@ import java.awt.event.FocusListener;
 import java.awt.event.KeyEvent;
 import java.time.DayOfWeek;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import javax.swing.JComponent;
 import javax.swing.JFormattedTextField;
@@ -40,6 +42,8 @@ import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
+import planningpet.schedule.model.TaskDraft;
+import planningpet.schedule.model.Tasks;
 
 /** 일정 입력 창의 몸과 저장, 삭제 단추. 번호는 docs/porting/task-dialog.md S4l 2절. 지금은 11-16 10:00이고 창은 띄우지 않는다. */
 @ExtendWith(ThemeOn.class)
@@ -104,23 +108,223 @@ class TaskDialogTest {
         assertThrows(HeadlessException.class, () -> add.dialog(new JPanel()));
     }
 
-    /** 창 몸을 좋은 크기에 놓은 크기와 칸, 단추 자리. 프로토타입 TaskDialog.content를 proto-kit으로 같은 값에 놓은 수다. */
-    private static String body(TaskDialog t) {
-        Snap.layOut(t.panel, t.panel.getPreferredSize().width, t.panel.getPreferredSize().height);
-        StringBuilder out = new StringBuilder(t.panel.getWidth() + "x" + t.panel.getHeight());
-        for (JComponent c : t.delete == null ? List.of(t.form.panel, t.cancel, t.save) : List.of(t.form.panel, t.cancel, t.save, t.delete)) {
-            Rectangle r = SwingUtilities.convertRectangle(c.getParent(), c.getBounds(), t.panel);
-            out.append(" ").append(r.x).append(",").append(r.y).append(" ").append(r.width).append("x").append(r.height);
+    /** 창을 연 뒤 바뀐 칸은 건드리지 않았으면 남는다(D-131). */
+    @Test
+    void savesOnlyTouchedFields() {
+        Task t = task("과제", d(16)).task();
+        TaskDialog dialog = open(t, t);
+        data.getBook().update(t, task("보고서", d(20)).draft(), EditScope.ONLY_THIS);
+        dialog.form.memo.setText("초안");
+        dialog.save.doClick(0);
+        assertEquals(List.of("보고서", d(20), "초안"), List.of(t.getTitle(), t.getDate(), t.getMemo()));
+    }
+
+    /** 23:00, 600분으로 놓인 기간 할 일도 다른 앱이 바꾼 제목이 남는다(D-131). */
+    @Test
+    void keepsTitleOfLatePlacedPeriod() {
+        Tasks.Spec spec = task("과제", d(17)).at("23:00").minutes(600).period(d(16), d(20));
+        Task t = spec.task();
+        TaskDialog dialog = open(t, t);
+        data.getBook().update(t, task("보고서", d(16)).minutes(600).period(d(16), d(20)).draft(), EditScope.ONLY_THIS);
+        dialog.form.memo.setText("초안");
+        dialog.save.doClick(0);
+        assertEquals(List.of("보고서", "초안", d(17), LocalTime.of(23, 0), 600, 1),
+                List.of(t.getTitle(), t.getMemo(), t.getDate(), t.getStartTime(), t.getDurationMinutes(), closed));
+    }
+
+    /** 창을 열 때 놓여 있던 기간 할 일에서 기간을 끄면, 다른 앱이 자리를 옮겼어도 앱 하나일 때처럼 시각이 빠진다(S303). */
+    @Test
+    void periodOffDropsPlacedTime() {
+        Tasks.Spec spec = task("과제", d(17)).at("16:00").period(d(16), d(20));
+        for (String moved : new String[] {"16:00", "18:00"}) {
+            Task t = spec.task();
+            TaskDialog dialog = open(t, t);
+            data.getBook().placeAt(t, d(17), 60 * Integer.parseInt(moved.substring(0, 2)), EditScope.ONLY_THIS);
+            dialog.form.period.doClick(0);
+            dialog.save.doClick(0);
+            assertEquals(Arrays.asList(d(16), null, false), Arrays.asList(t.getDate(), t.getStartTime(), t.period()));
         }
-        return out.toString();
+    }
+
+    /** 합친 자리의 겹침에서 취소하면 창이 합친 날을 보이고 고친 시각은 그대로다. 이어서 넣으면 그날에 들어간다(S304). */
+    @Test
+    void cancelShowsMergedDay() {
+        Task t = task("과제", d(17)).task();
+        TaskDialog dialog = open(t, t, task("스터디", d(18)).at("16:00").task());
+        dialog.form.timed.doClick(0);
+        dialog.form.start.setValue("16:00");
+        data.getBook().update(t, task("과제", d(18)).draft(), EditScope.ONLY_THIS);
+        dialog.save.doClick(0);
+        assertEquals(List.of(d(18), "16:00", 0), List.of(Ui.dateOf(dialog.form.date), dialog.form.start.getValue(), closed));
+        insert = true;
+        dialog.save.doClick(0);
+        assertEquals(List.of(d(18), LocalTime.of(16, 0), 1), List.of(t.getDate(), t.getStartTime(), closed));
+        assertEquals(List.of("11/18(수) 16:00~16:30 '스터디'와 30분 겹쳐요. 그래도 넣을까요?",
+                "16:00~16:30 '스터디'와 30분 겹쳐요. 그래도 넣을까요?"), asked);
+    }
+
+    /** 저장에 실패하면 창의 날을 옮기지 않는다. 다른 앱이 기간을, 기간을 끄고 날을, 놓인 날을 옮겼어도 다시 저장하면 두 앱의 칸이 모두 들어간다. */
+    @Test
+    void failedSaveKeepsWindowDay() {
+        Tasks.Spec period = task("과제", d(16)).period(d(16), d(20));
+        Tasks.Spec placed = task("과제", d(17)).at("16:00").period(d(16), d(20));
+        Tasks.Spec[][] cases = {{period, task("과제", d(25)).period(d(25), d(30))}, {period, task("과제", d(25)).at("16:00")},
+            {placed, task("과제", d(19)).at("16:00").period(d(18), d(20))}};
+        List<String> saved = new ArrayList<>();
+        for (Tasks.Spec[] c : cases) {
+            Task t = c[0].task();
+            TaskDialog dialog = open(t, t, task("스터디", d(25)).at("16:00").task());
+            dialog.form.title.setText("보고서");
+            Task other = c[1].task();
+            data.getBook().update(t, TaskDraft.of(other, d(16)), EditScope.ONLY_THIS);
+            store.failing = true;
+            dialog.save.doClick(0);
+            assertEquals(d(16), Ui.dateOf(dialog.form.date));
+            store.failing = false;
+            dialog.save.doClick(0);
+            saved.add(t.getTitle() + " " + t.getDate().getDayOfMonth() + " " + t.getStartTime() + " " + t.getStartDay() + " " + t.getDueDate());
+        }
+        assertEquals(List.of("보고서 25 null 2026-11-25 2026-11-30", "보고서 25 16:00 null null", "보고서 19 16:00 2026-11-18 2026-11-20"), saved);
+        assertEquals(List.of(List.of(), 3), List.of(asked, closed));
+    }
+
+    /** 다른 앱이 기간을 정한 일은 물은 날이 창의 날이라 취소해도 옮기지 않고, 다시 저장하면 그날로 다시 묻는다(S297, S304). */
+    @Test
+    void cancelKeepsAskedDayOfPeriod() {
+        Task t = task("과제", d(18)).task();
+        TaskDialog dialog = open(t, t, task("스터디", d(18)).at("16:00").task());
+        dialog.form.timed.doClick(0);
+        dialog.form.start.setValue("16:00");
+        data.getBook().update(t, task("과제", d(17)).period(d(17), d(20)).draft(), EditScope.ONLY_THIS);
+        dialog.save.doClick(0);
+        assertEquals(d(18), Ui.dateOf(dialog.form.date));
+        insert = true;
+        dialog.save.doClick(0);
+        assertEquals(List.of(d(18), LocalTime.of(16, 0), d(17), 2), List.of(t.getDate(), t.getStartTime(), t.getStartDay(), asked.size()));
+    }
+
+    /** 범위 물음에서 취소하면 다른 앱이 옮긴 날로 창을 옮기지 않는다. */
+    @Test
+    void scopeCancelKeepsWindowDay() {
+        Task t = weekly(11, 23);
+        TaskDialog dialog = dialog(t);
+        dialog.form.title.setText("보강");
+        data.getBook().update(t, task("대학수학", d(24)).kind(Kind.FIXED).at("10:30").minutes(75).draft(), EditScope.ONLY_THIS);
+        scope = null;
+        dialog.save.doClick(0);
+        assertEquals(List.of(d(23), List.of("범위")), List.of(Ui.dateOf(dialog.form.date), asked));
+    }
+
+    /** 취소한 창은 고치지 않은 처음 시각도 그대로 두고, 다른 앱이 날짜를 또 바꾸면 그 날짜가 들어간다. */
+    @Test
+    void cancelKeepsStartAndFollowsAgain() {
+        Task t = task("과제", d(16)).task();
+        TaskDialog dialog = open(t, t, task("스터디", d(18)).at("10:00").task());
+        dialog.form.timed.doClick(0);
+        data.getBook().update(t, task("과제", d(18)).draft(), EditScope.ONLY_THIS);
+        dialog.save.doClick(0);
+        assertEquals(List.of(d(18), "10:00"), List.of(Ui.dateOf(dialog.form.date), dialog.form.start.getValue()));
+        data.getBook().update(t, task("과제", d(20)).draft(), EditScope.ONLY_THIS);
+        dialog.save.doClick(0);
+        assertEquals(List.of(d(20), LocalTime.of(10, 0)), List.of(t.getDate(), t.getStartTime()));
+    }
+
+    /** 제목만 고쳐도 창이 보이는 자리가 저장될 자리면 묻고(앱 하나), 다른 앱이 걸리는 시간을 바꿨으면 묻지 않는다(S355). */
+    @Test
+    void titleOnlyAsksShownPlace() {
+        for (int minutes : new int[] {30, 120}) {
+            Task t = task("과제", d(18)).at(minutes == 30 ? "16:00" : "15:00").task();
+            TaskDialog dialog = open(t, t, task("스터디", d(18)).at("16:00").minutes(60).task());
+            data.getBook().update(t, task("과제", d(18)).at(t.getStartTime()).minutes(minutes).draft(), EditScope.ONLY_THIS);
+            dialog.form.title.setText("보고서");
+            dialog.save.doClick(0);
+        }
+        assertEquals(List.of("16:00~17:00 '스터디'와 30분 겹쳐요. 그래도 넣을까요?"), asked);
+        assertEquals(1, closed);
+    }
+
+    /** 날짜만 옮기거나 기간만 꺼도 다른 앱이 정한 시각이 그 자리에서 겹치면 묻는다. 넣기를 고르고 저장에 실패하면 창은 그대로다. */
+    @Test
+    void movedWindowAsksForOtherTime() {
+        Task t = task("과제", d(16)).task();
+        Task study = task("스터디", d(18)).at("16:00").task();
+        TaskDialog dialog = open(t, t, study);
+        data.getBook().update(t, task("과제", d(16)).at("16:00").draft(), EditScope.ONLY_THIS);
+        Ui.setDate(dialog.form.date, d(18));
+        dialog.save.doClick(0);
+        t = task("과제", d(16)).period(d(16), d(20)).task();
+        dialog = open(t, t, study);
+        data.getBook().placeAt(t, d(18), 960, EditScope.ONLY_THIS);
+        dialog.form.period.doClick(0);
+        insert = true;
+        store.failing = true;
+        dialog.save.doClick(0);
+        assertEquals(d(16), Ui.dateOf(dialog.form.date));
+        assertEquals(List.of("16:00~16:30 '스터디'와 30분 겹쳐요. 그래도 넣을까요?",
+                "11/18(수) 16:00~16:30 '스터디'와 30분 겹쳐요. 그래도 넣을까요?"), asked);
+    }
+
+    /** 16:00의 겹침을 묻는 날(11-19)이 이 창이 고른 날이면 취소해도 고른 날이다. 다른 앱이 메모를 고쳤거나 일을 지웠어도 그날로 들어간다. */
+    @Test
+    void cancelKeepsOwnDay() {
+        List<String> saved = new ArrayList<>();
+        for (boolean delete : new boolean[] {false, true}) {
+            Task t = task("과제", d(18)).task();
+            insert = false;
+            TaskDialog dialog = open(t, t, task("스터디", d(19)).at("16:00").task());
+            dialog.form.timed.doClick(0);
+            dialog.form.start.setValue("16:00");
+            Ui.setDate(dialog.form.date, d(19));
+            if (delete) {
+                data.getBook().delete(t, DeleteScope.ONLY_THIS);
+            } else {
+                data.getBook().update(t, task("과제", d(18)).memo("A").draft(), EditScope.ONLY_THIS);
+            }
+            dialog.save.doClick(0);
+            assertEquals(d(19), Ui.dateOf(dialog.form.date));
+            dialog.form.start.setValue("10:00");
+            insert = true;
+            dialog.save.doClick(0);
+            Task now = data.getBook().getTasks().stream().filter(x -> x.getTitle().equals("과제")).findFirst().orElseThrow();
+            saved.add(now.getDate().getDayOfMonth() + " " + now.getStartTime() + " " + now.getMemo());
+        }
+        assertEquals(List.of("19 10:00 A", "19 10:00 "), saved);
+        assertEquals(List.of("16:00~16:30 '스터디'와 30분 겹쳐요. 그래도 넣을까요?", "16:00~16:30 '스터디'와 30분 겹쳐요. 그래도 넣을까요?"), asked);
+    }
+
+    /** 창 몸을 좋은 크기에 놓은 뒤 t.panel 좌표로 부품 자리를 돌려준다. */
+    private static Rectangle boundsOf(TaskDialog t, JComponent c) {
+        return SwingUtilities.convertRectangle(c.getParent(), c.getBounds(), t.panel);
     }
 
     @Test
     void eTdlg7Body() {
-        assertEquals("461x452 0,0 461x406 355,411 48x36 408,411 48x36", body(open(null)));
-        Task t = task("보고서", d(16)).task();
-        assertEquals("461x437 0,0 461x391 355,396 48x36 408,396 48x36 4,391 48x36", body(open(t, t)));
         TaskDialog add = open(null);
+        Snap.layOut(add.panel, add.panel.getPreferredSize().width, add.panel.getPreferredSize().height);
+        Rectangle addForm = boundsOf(add, add.form.panel);
+        Rectangle addCancel = boundsOf(add, add.cancel);
+        Rectangle addSave = boundsOf(add, add.save);
+        assertEquals(new Rectangle(0, 0, add.panel.getWidth(), addForm.height), addForm);
+        assertEquals(List.of(34, 34, 48, 48), List.of(addCancel.height, addSave.height, addCancel.width, addSave.width));
+        assertEquals(List.of(addForm.height + 5, addForm.height + 5, addCancel.x + addCancel.width + 5, add.panel.getWidth() - 5),
+                List.of(addCancel.y, addSave.y, addSave.x, addSave.x + addSave.width));
+        assertEquals(addForm.height + addSave.height + 10, add.panel.getHeight());
+        assertNull(add.delete);
+
+        Task t = task("보고서", d(16)).task();
+        TaskDialog edit = open(t, t);
+        Snap.layOut(edit.panel, edit.panel.getPreferredSize().width, edit.panel.getPreferredSize().height);
+        Rectangle editForm = boundsOf(edit, edit.form.panel);
+        Rectangle editCancel = boundsOf(edit, edit.cancel);
+        Rectangle editSave = boundsOf(edit, edit.save);
+        Rectangle editDel = boundsOf(edit, edit.delete);
+        assertEquals(new Rectangle(0, 0, edit.panel.getWidth(), editForm.height), editForm);
+        assertEquals(new Rectangle(4, editForm.height, 48, 34), editDel);
+        assertEquals(List.of(editForm.height + 5, editForm.height + 5, editCancel.x + editCancel.width + 5, edit.panel.getWidth() - 5),
+                List.of(editCancel.y, editSave.y, editSave.x, editSave.x + editSave.width));
+        assertEquals(editForm.height + editSave.height + 10, edit.panel.getHeight());
+        assertEquals(add.panel.getWidth(), edit.panel.getWidth());
+        assertEquals(add.panel.getHeight() - 15, edit.panel.getHeight());
         assertSame(add.panel, add.content());
     }
 

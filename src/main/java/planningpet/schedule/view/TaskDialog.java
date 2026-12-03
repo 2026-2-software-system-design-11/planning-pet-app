@@ -22,6 +22,7 @@ import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import planningpet.app.model.AppData;
 import planningpet.common.model.Words;
+import planningpet.common.view.AppIcon;
 import planningpet.common.view.Ui;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DeleteScope;
@@ -54,6 +55,8 @@ public final class TaskDialog {
     /** 고치는 일정. 추가 창이면 null이다. 삭제의 저장에 실패하면 되돌린 일정으로 바뀐다. */
     private Task editing;
     final TaskForm form;
+    /** 창을 열 때의 값. 저장할 때 이 값과 다른 칸이 건드린 칸이다(D-131). */
+    private TaskDraft opened;
     final JButton cancel = new JButton("취소");
     final JButton save = new JButton("저장");
     /** 수정 창에만 있다(05 일정 입력 창). */
@@ -73,6 +76,7 @@ public final class TaskDialog {
         this.tasks = tasks;
         this.editing = editing;
         form = form(data, clock, editing, date);
+        opened = form.draft();
         ask = o -> askOverlap(parent, o);
         scope = () -> chooseScope(parent, this.editing);
         confirm = t -> confirmDelete(parent, t);
@@ -133,7 +137,7 @@ public final class TaskDialog {
      * 글이 늘고 줄면 크기를 다시 맞춘다. 닫기 단추는 기본대로 숨기기만 한다(계획 4절 Q5). headless 검사는 창을 만들 수 없어 into와 단추를 본다.
      */
     public JDialog dialog(JComponent root) {
-        JDialog d = new JDialog(SwingUtilities.getWindowAncestor(root), title(editing), Dialog.ModalityType.APPLICATION_MODAL);
+        JDialog d = AppIcon.on(new JDialog(SwingUtilities.getWindowAncestor(root), title(editing), Dialog.ModalityType.APPLICATION_MODAL));
         into(d.getRootPane());
         parent = root;
         form.relayout = d::pack;
@@ -157,7 +161,22 @@ public final class TaskDialog {
         if (!problems.isEmpty()) {
             return false;
         }
-        return editing == null ? tasks.add(draft, ask) : tasks.update(editing, draft, ask, scope);
+        if (editing == null) {
+            return tasks.add(draft, ask);
+        }
+        LocalDate[] canceled = new LocalDate[1]; // 취소한 물음의 날
+        boolean saved = tasks.update(editing, opened, draft, o -> {
+            LocalDate day = tasks.savedDay(editing, opened, draft);
+            boolean insert = ask.test(o);
+            canceled[0] = insert ? null : day;
+            return insert;
+        }, scope);
+        LocalDate day = canceled[0];
+        if (day != null && !day.equals(draft.date()) && draft.on(day).validate().isEmpty()) {
+            opened = opened.on(day);
+            form.follow(day);
+        }
+        return saved;
     }
 
     /** 삭제 단추. S4a의 확인과 범위를 묻고 취소면 남는다. 지웠으면 닫고, 저장에 실패해 일정이 남았으면 창도 남는다(DELETE_FAIL_STAYS). */
@@ -260,7 +279,7 @@ public final class TaskDialog {
 
     /** 프로토타입 JOptionPane.showOptionDialog와 같은 차례로 창을 만들고 띄우고 닫는다. 단추 글은 로캘을 따르지 않는다. */
     private static int choose(Component parent, String title, JOptionPane pane) {
-        JDialog dialog = pane.createDialog(parent, title);
+        JDialog dialog = AppIcon.dialog(pane, parent, title);
         pane.selectInitialValue();
         dialog.setVisible(true);
         dialog.dispose();

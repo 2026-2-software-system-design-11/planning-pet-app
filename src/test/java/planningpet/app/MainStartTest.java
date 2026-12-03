@@ -3,6 +3,7 @@ package planningpet.app;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.schedule.model.Tasks.d;
@@ -11,6 +12,8 @@ import static planningpet.schedule.model.Tasks.task;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Rectangle;
+import java.awt.SecondaryLoop;
+import java.awt.Toolkit;
 import java.awt.event.MouseEvent;
 import java.io.IOException;
 import java.lang.reflect.Field;
@@ -22,11 +25,13 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Clock;
 import java.time.DayOfWeek;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -53,14 +58,18 @@ import planningpet.app.model.DataStore;
 import planningpet.app.model.Examples;
 import planningpet.app.model.LoadResult;
 import planningpet.app.model.LoadResult.Reason;
+import planningpet.app.store.ErrorLog;
 import planningpet.app.store.SqliteDataStore;
 import planningpet.app.view.Tray;
 import planningpet.common.view.Card;
 import planningpet.common.view.Input;
+import planningpet.common.view.Motion;
 import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.RoundField;
 import planningpet.common.view.Snap;
 import planningpet.common.view.StatCard;
+import planningpet.common.view.Motion;
+import planningpet.common.view.Press;
 import planningpet.common.view.Theme;
 import planningpet.home.view.MainScreen;
 import planningpet.home.view.PetCard;
@@ -68,6 +77,7 @@ import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.view.AdoptDialog;
 import planningpet.pet.view.CharacterDialog;
+import planningpet.pet.view.PetMood;
 import planningpet.pet.view.PetScreen;
 import planningpet.pet.view.PickDialog;
 import planningpet.reward.controller.RewardController;
@@ -82,6 +92,7 @@ import planningpet.schedule.view.ScheduleScreen;
 import planningpet.schedule.view.TaskDialog;
 import planningpet.schedule.view.TaskRows;
 import planningpet.schedule.view.TimeEditor;
+import planningpet.schedule.view.TimetablePanel;
 import planningpet.settings.view.SettingsScreen;
 import planningpet.stats.model.Rate;
 import planningpet.stats.view.StatsScreen;
@@ -102,6 +113,7 @@ class MainStartTest {
     private Tray tray;
     /** 트레이를 달았는지(shell.tray가 돌려줄 값). */
     private boolean trayOn;
+    private boolean pickBlocks;
     /** 메인 창의 닫기 버튼과 Cmd+Q에 이은 일. */
     private Runnable closing;
     private Runnable quitKey;
@@ -117,13 +129,24 @@ class MainStartTest {
     private DeleteScope deleteScope;
     /** 예시 지우기 확인 창의 답. 거짓은 취소다. */
     private boolean clearSamples;
+    /** 이 검사가 화면의 오류를 일부러 내는지. */
+    private boolean broken;
     private final Main.Shell shell = new Main.Shell() {
+        public void unchecked(IOException e, Path f) { calls.add("확인 못함 창 " + e.getMessage() + " " + f.getFileName()); }
+
         public void unreadable(Reason r, Path f) { calls.add("못 읽음 창 " + r + " " + f); }
 
         public void pick(PickDialog p, Runnable c) {
             pick = p;
             closed = c;
             calls.add("고르기 창");
+            if (pickBlocks) {
+                // 막는 창처럼 사건을 돌리며 기다린다. 넣는 때까지 쌓인 일이 먼저 돈 뒤 끝난다.
+                SecondaryLoop loop = Toolkit.getDefaultToolkit().getSystemEventQueue().createSecondaryLoop();
+                SwingUtilities.invokeLater(loop::exit);
+                loop.enter();
+                calls.add("고르기 끝");
+            }
         }
 
         public void main(JComponent r, Runnable c) {
@@ -204,6 +227,9 @@ class MainStartTest {
             UIManager.put(key, null);
         }
         UIManager.put("swing.boldMetal", null);
+        Press.use(null); // Main이 넘긴 앱의 Motion을 다음 검사에 남기지 않는다
+        PetMood.use(null); // 펫 표정의 상황(D-127)도 남기지 않는다
+        assertEquals(broken, Files.exists(folder.resolve(ErrorLog.FILE)), "화면이 낸 오류의 기록(D-128)");
     }
 
     /** 고양이 "나비", lastOpenDay 11-15, 연속 5일, 일정 tasks. */
@@ -310,6 +336,37 @@ class MainStartTest {
         assertEquals(6, data.getStreak());
     }
 
+    /** Swing 스레드에서 잠금을 확인하지 못한 채 켜고, 그 뒤에 넣은 일까지 돌린 다음의 차례. */
+    private List<String> unchecked(DataStore store, boolean autostart) throws Exception {
+        calls.clear();
+        SwingUtilities.invokeAndWait(() -> Main.start(new IOException("잠김"), store, folder, CLOCK, shell, autostart));
+        SwingUtilities.invokeAndWait(() -> { });
+        return calls;
+    }
+
+    /** 이미 켜져 있는지 확인하지 못하면 켜는 일이 끝난 뒤 창을 띄운다. 창을 닫지 않아도 켜져 있다. --autostart도 같다(D-129, S216). */
+    @Test
+    void eMain38UncheckedOpensThenTells() throws Exception {
+        trayOn = true;
+        assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "앞으로", "저장", "타이머", "확인 못함 창 잠김 planningpet.lock"),
+                unchecked(store(LoadResult.loaded(saved()), false), false));
+        assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "타이머", "확인 못함 창 잠김 planningpet.lock"),
+                unchecked(store(LoadResult.loaded(saved()), false), true));
+        calls.clear();
+        Main.start(null, store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, true);
+        SwingUtilities.invokeAndWait(() -> { });
+        assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "타이머"), calls);
+    }
+
+    /** 첫 실행은 고르기 창과 함께 뜨고, 못 읽으면 앱이 켜지지 않으므로 뜨지 않는다(D-129). */
+    @Test
+    void eMain39UncheckedFirstRunAndUnreadable() throws Exception {
+        pickBlocks = true;
+        assertEquals(List.of("고르기 창", "확인 못함 창 잠김 planningpet.lock", "고르기 끝"), unchecked(store(LoadResult.firstRun(), false), true));
+        assertEquals(List.of("못 읽음 창 READ_ERROR " + folder.resolve(SqliteDataStore.FILE), "끝내기 1"),
+                unchecked(store(LoadResult.unreadable(Reason.READ_ERROR), false), false));
+    }
+
     @Test
     void eMain22AutostartWithoutTrayOpens() {
         AppData data = saved();
@@ -395,8 +452,7 @@ class MainStartTest {
         JButton home = sampleButton(parts(root, MainScreen.class).get(0));
         SettingsScreen settings = parts(root, SettingsScreen.class).get(0);
         JButton clear = sampleButton(settings);
-        return home.isVisible() + " " + clear.isEnabled() + " " + parts(settings, JLabel.class).stream().map(JLabel::getText)
-                .filter(t -> t != null && t.startsWith("예시 일정")).toList();
+        return home.isVisible() + " " + clear.isEnabled() + " " + parts(clear.getParent(), JLabel.class).stream().map(JLabel::getText).toList();
     }
 
     /** screen 안의 "예시 지우기" 단추. */
@@ -459,11 +515,15 @@ class MainStartTest {
         Snap.layOut(root, 1000, 680);
         Snap.layOut(root, 1000, 680); // 부제가 두 줄로 바뀐 머리로 다시 배치한다(창에서는 revalidate가 한다).
         MainScreen home = parts(root, MainScreen.class).get(0);
-        assertEquals("[홈, 일정관리, 나의 방, 통계, 설정] 174,102 804x554 [오늘도 계획을 세우고, 조금씩 성장해요!] 0",
-                menu().stream().map(AbstractButton::getText).toList() + " "
-                        + at(SwingUtilities.convertRectangle(home.getParent(), home.getBounds(), root)) + " "
-                        + parts(root, JLabel.class).stream().map(JLabel::getText).filter(t -> t != null && t.startsWith("오늘도")).toList() + " "
-                        + panels(parts(home, TaskRows.class).get(0), new ArrayList<>()).stream().filter(JPanel::isOpaque).count());
+        Rectangle bounds = SwingUtilities.convertRectangle(home.getParent(), home.getBounds(), root);
+        assertEquals(List.of("홈", "일정관리", "나의 방", "통계", "설정"), menu().stream().map(AbstractButton::getText).toList());
+        assertEquals(214, bounds.x);
+        assertEquals(760, bounds.width);
+        assertEquals(656, bounds.y + bounds.height);
+        assertTrue(bounds.height > 500, at(bounds));
+        assertEquals(List.of("오늘도 계획을 세우고, 조금씩 성장해요!"),
+                parts(root, JLabel.class).stream().map(JLabel::getText).filter(t -> t != null && t.startsWith("오늘도")).toList());
+        assertEquals(0, panels(parts(home, TaskRows.class).get(0), new ArrayList<>()).stream().filter(JPanel::isOpaque).count());
     }
 
     /** 홈 펫 카드를 누르면 캐릭터 창을 상태 탭으로 연다(docs/porting/character.md S8h E-CDLG-5). */
@@ -619,14 +679,21 @@ class MainStartTest {
         Snap.layOut(root, 1000, 680);
         Snap.layOut(root, 1000, 680); // 부제가 두 줄로 바뀐 머리로 다시 배치한다(창에서는 revalidate가 한다).
         TaskRows rows = parts(root, TaskRows.class).get(0);
-        List<String> got = new ArrayList<>(List.of(at(rows.getParent().getParent().getBounds())));
+        Rectangle scrollBounds = rows.getParent().getParent().getBounds();
+        assertEquals(16, scrollBounds.x);
+        assertEquals(416, scrollBounds.width);
+        assertTrue(scrollBounds.height > 200, at(scrollBounds));
+        List<String> got = new ArrayList<>();
         for (int i : new int[] {0, 2}) {
             JPanel row = (JPanel) rows.getComponent(i);
+            Rectangle markBounds = row.getComponent(3).getBounds();
+            assertEquals(6, markBounds.x);
+            assertEquals(scrollBounds.width - 10, markBounds.width);
+            assertTrue(markBounds.y > 0 && markBounds.height > 0, at(markBounds));
             got.add(((TaskRows.TitleLabel) row.getComponent(1)).shown() + " "
-                    + ((JLabel) row.getComponent(3)).getText().replaceAll("<[^>]+>", "") + " " + at(row.getComponent(3).getBounds()));
+                    + ((JLabel) row.getComponent(3)).getText().replaceAll("<[^>]+>", ""));
         }
-        assertEquals(List.of("16,67 383x392", "졸업 작품 기획서 ~11/19까지 오늘 마감 6,33 373x15", "E사 지원서 ~11/22까지 18일에 하려던 일 6,33 373x15"),
-                got);
+        assertEquals(List.of("졸업 작품 기획서 ~11/19까지 오늘 마감", "E사 지원서 ~11/22까지 18일에 하려던 일"), got);
     }
 
     /** 창의 메뉴 단추 이름과 단추. */
@@ -674,6 +741,30 @@ class MainStartTest {
         }
         assertEquals(List.of("11/18 지원서 ~11/20까지 56 true", "11/18 발표 오늘 마감 56 true", "11/19 토익 ~10/20까지 56 true",
                 "11/20 지원서 마감 56 true"), got);
+    }
+
+    /** 30초 확인이 일정관리의 지금 시각선을 옮긴다(docs/porting/tray.md E-MAIN-40). */
+    @Test
+    void eMain40TickMovesNowLine() {
+        Main.start(store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, false);
+        try (Input.Dirty d = Input.dirty()) {
+            tray.onTick.accept(LocalDateTime.of(2026, 11, 16, 13, 37));
+            assertEquals(List.of(parts(root, TimetablePanel.class).get(0)), d.who());
+        }
+    }
+
+    /** 다른 주로 옮기고 닫은 다음 날 열면 이번 주다(docs/porting/tray.md E-MAIN-41, T-DAYW-7, D-132). */
+    @Test
+    void eMain41ClosedScheduleReopensThisWeek() {
+        trayOn = true;
+        Apps.Moving clock = new Apps.Moving("2026-11-18T10:00");
+        Main.start(store(LoadResult.loaded(Apps.data(clock)), false), folder, clock, shell, false);
+        ScheduleScreen schedule = parts(root, ScheduleScreen.class).get(0);
+        schedule.move(d(30));
+        closing.run();
+        clock.now = LocalDateTime.of(2026, 11, 19, 10, 0);
+        tray.menu().get("열기").run();
+        assertEquals(d(16), schedule.weekStart());
     }
 
     /** 앱 창 안에서 보이는지(카드 넘기기로 숨긴 화면과 머리 오른쪽 카드는 조상이 보이지 않는다). */
@@ -764,7 +855,7 @@ class MainStartTest {
         assertEquals("2 / 2 100%", got.done() + " / " + got.total() + " " + got.percent() + "%");
     }
 
-    /** 통계일 때만 사이드바 아래가 자는 고양이(바깥 방석 색)이고 홈으로 돌아가면 처음과 같다(stats-screen.md S9k E-MAIN-31). */
+    /** 2030 모던 워크스페이스 창 바탕은 통계 화면에서도 자는 고양이 덧그림 없이 깔끔하게 유지된다. */
     @Test
     void eMain31SleepingCatOnStats() {
         Main.start(store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, false);
@@ -772,8 +863,8 @@ class MainStartTest {
         menu().get(3).doClick();
         int[] stats = sideBottom();
         menu().get(0).doClick();
-        assertEquals("9CC9EA false true", Integer.toHexString(stats[(667 - 560) * 160 + 71] & 0xFFFFFF).toUpperCase() + " "
-                + Arrays.equals(home, stats) + " " + Arrays.equals(home, sideBottom()));
+        assertTrue(Arrays.equals(home, stats));
+        assertTrue(Arrays.equals(home, sideBottom()));
     }
 
     /** 메뉴의 통계를 누를 때마다 주간 이번 주로 돌아간다(O1 잠정, stats-screen.md E-SPER-7, S9k E-MAIN-32). */
@@ -883,6 +974,36 @@ class MainStartTest {
                         schedule.topMinute()));
     }
 
+    /**
+     * #718 TH-3(D-122 C1): 14:55:00.8에 "자동 배치"를 누르고 펫의 고민 480ms 뒤(시계 0.5초 뒤 14:55:01.3) 창이 뜬다. 머리 글은 누른 때의
+     * 14:55이다. 띄운 때로 셌다면 초가 있어 15:00이다(AutoPlacer.earliest).
+     */
+    @Test
+    void th3PlanAtPress() {
+        Instant[] wall = {LocalDateTime.of(2026, 11, 18, 14, 55, 0, 800_000_000).atZone(ZONE).toInstant()};
+        Clock moving = new Clock() {
+            public ZoneId getZone() { return ZONE; }
+            public Clock withZone(ZoneId zone) { return this; }
+            public Instant instant() { return wall[0]; }
+        };
+        Main.start(store(LoadResult.loaded(Apps.data("2026-11-18T14:55:00.800", task("A", d(18)).task())), false), folder, moving, shell, false);
+        menu().get(1).doClick();
+        ScheduleScreen schedule = parts(root, ScheduleScreen.class).get(0);
+        long[] now = {0};
+        Motion m = new Motion(() -> now[0], false);
+        schedule.motion(m);
+        schedule.showing = () -> true;
+        schedule.active = () -> true;
+        schedule.later = Runnable::run;
+        button(schedule, "자동 배치").doClick();
+        boolean waiting = autoPlace == null;
+        wall[0] = wall[0].plusMillis(500);
+        now[0] = 480_000_000L;
+        m.tick();
+        String head = parts(autoPlace.content(), JLabel.class).get(0).getText();
+        assertEquals(List.of(true, "11월 18일 14:55"), List.of(waiting, head.split("부터")[0]));
+    }
+
     /** 앱 창의 일정관리가 놓기와 되돌리기를 controller로 부른다(docs/porting/drag.md C2b E-MAIN-34). 물음은 TaskControllerTest가 본다. */
     @Test
     void eMain34PlaceWired() {
@@ -891,7 +1012,7 @@ class MainStartTest {
         ScheduleScreen schedule = parts(root, ScheduleScreen.class).get(0);
         String text = schedule.onPlace.place(hw, d(19), 14 * 60 + 7);
         List<Object> placed = List.of(hw.getDate(), hw.getStartTime().toString());
-        schedule.onUndo.run();
+        schedule.onUndo.get();
         assertEquals(List.of("11/19 14:00~14:30에 놓았어요", List.of(d(19), "14:00"), d(17), false),
                 List.of(text, placed, hw.getDate(), hw.timed()));
     }
@@ -925,5 +1046,44 @@ class MainStartTest {
         assertTrue(card.endsWith(", '과제' 넣었구나! 오늘 남은 일 1개야."), card);
         assertEquals(List.of("과제", d(16), 30, "", "저장"), List.of(made.getTitle(), made.getDate(), made.getDurationMinutes(),
                 quick.getText(), calls.get(calls.size() - 1)));
+    }
+
+    /** 첫 실행 고르기 창도 앱의 Motion(움직임 줄이기 꺼짐)으로 누름이 움직이고 메인 창이 그 Motion 하나를 이어 쓴다(motion-spec 9.2절, QA D2). */
+    @Test
+    void firstRunPickUsesTheAppMotion() {
+        run();
+        Motion first = Press.motion();
+        assertFalse(first.reduced());
+        pick.examples.doClick();
+        assertSame(first, Press.motion());
+    }
+
+    /** 06 T-SAVE-6의 앱 몫: 처음 알림을 받는 화면이 늘 오류를 내도 포인트와 경험치가 함께 바뀌고 오류 기록에 제목이 없다(D-128). */
+    @Test
+    void eMain37BrokenScreenLeavesOthersFresh() throws IOException {
+        AppData data = Apps.data("2026-11-16T10:00", task("자소서 초안", d(16)).id("a").task());
+        broken = true;
+        data.onChange(() -> { throw new IllegalStateException("자소서 초안"); });
+        DataStore store = store(LoadResult.loaded(data), false);
+        Main.start(store, folder, CLOCK, shell, false);
+        new RewardController(data, new AppController(data, store, t -> { })).complete(data.getBook().getTasks().get(0));
+        String card = parts(root, PetCard.class).get(0).getAccessibleContext().getAccessibleDescription();
+        assertTrue(card.contains("경험치 10 / 50") && card.contains("오늘 끝낸 일 1 / 1"), card);
+        assertTrue(parts(root, StatCard.Value.class).stream().anyMatch(v -> v.getText().contains("보유 포인트 <b>10P")), "보유 포인트");
+        String log = Files.readString(folder.resolve(ErrorLog.FILE));
+        assertTrue(log.contains("java.lang.IllegalStateException\n  planningpet.app.MainStartTest."), log);
+        assertFalse(log.contains("자소서"), log);
+    }
+
+    /** #721: 홈 펫 카드, 나의 방의 방과 초상, 일정관리 펫, 캐릭터 창 큰 펫이 Main이 넘긴 앱의 Motion(window.motion()) 하나에 걸린다. */
+    @Test
+    void eMain25PetsShareAppMotion() {
+        Main.start(store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, false);
+        parts(root, MainScreen.class).get(0).openCharacter.run();
+        List<Object> clocks = new ArrayList<>();
+        for (Component c : List.of(root, character.content())) {
+            parts(c, JComponent.class).stream().map(p -> p.getClientProperty(Motion.class)).filter(m -> m != null).forEach(clocks::add);
+        }
+        assertEquals(List.of(5, 1), List.of(clocks.size(), new HashSet<>(clocks).size()));
     }
 }

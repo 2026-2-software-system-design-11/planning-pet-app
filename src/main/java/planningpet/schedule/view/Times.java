@@ -50,6 +50,11 @@ final class Times {
         return "(" + "월화수목금토일".charAt(day.getDayOfWeek().getValue() - 1) + " " + Task.hhmm(minute) + ")";
     }
 
+    /** "11/19(목)". */
+    static String day(LocalDate d) {
+        return d.getMonthValue() + "/" + d.getDayOfMonth() + "(" + "월화수목금토일".charAt(d.getDayOfWeek().getValue() - 1) + ")";
+    }
+
     /** 끝 시각 안내 "15:30에 끝나요", 자정을 넘으면 "01:00(다음 날)에 끝나요"(D-73, D-77). */
     static String endHint(int start, int minutes) {
         return endText(start + minutes) + "에 끝나요";

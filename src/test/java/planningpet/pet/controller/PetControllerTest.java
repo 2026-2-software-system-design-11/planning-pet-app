@@ -120,14 +120,15 @@ class PetControllerTest {
     }
 
     @Test
-    void E_PET_12_chooseReplacesPets() {
+    void E_PET_12_chooseKeepsPets() {
         data.addPet(new PetState(PetKind.CAT, "나비"));
         data.addPet(new PetState(PetKind.DOG, "바둑이"));
         data.setActiveKind(PetKind.DOG);
-        pets.choose(PetKind.CAT, "콩", false);
-        assertEquals(1, data.getPets().size());
-        assertEquals("콩", data.pet(PetKind.CAT).getName());
-        assertEquals(PetKind.CAT, data.getActiveKind());
+        pets.choose(PetKind.CAT, "콩", true);
+        assertEquals(2, data.getPets().size());
+        assertEquals("나비", data.pet(PetKind.CAT).getName());
+        assertEquals(PetKind.DOG, data.getActiveKind());
+        assertEquals(List.of(), data.getBook().getTasks());
     }
 
     @Test
@@ -356,12 +357,18 @@ class PetControllerTest {
         assertEquals(List.of("자세 고르기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
     }
 
+    /** 저장된 것에서 입혀 보고 적용한다. */
+    private void wear(PetKind kind, Map<Slot, WearId> chosen) {
+        pets.applyWear(kind, data.pet(kind).getWear(), chosen);
+    }
+
     @Test
     void T_WEAR_1_onlyOpenWear() {
         oneCat(130);
-        pets.applyWear(PetKind.CAT, Map.of(Slot.NECK, WearId.STAR_NECKLACE, Slot.HAT, WearId.STRAW_HAT,
+        wear(PetKind.CAT, Map.of(Slot.NECK, WearId.STAR_NECKLACE, Slot.HAT, WearId.STRAW_HAT,
                 Slot.CLOTHES, WearId.SCARF));
-        assertEquals(Map.of(Slot.HAT, WearId.STRAW_HAT, Slot.CLOTHES, WearId.SCARF), data.pet(PetKind.CAT).getWear());
+        assertEquals(Map.of(Slot.NECK, WearId.BASIC_NECKLACE, Slot.HAT, WearId.STRAW_HAT, Slot.CLOTHES, WearId.SCARF),
+                data.pet(PetKind.CAT).getWear());
         assertEquals(1, saves);
         assertEquals(1, heard);
     }
@@ -371,14 +378,14 @@ class PetControllerTest {
         Map<Slot, WearId> all = Map.of(Slot.NECK, WearId.CROWN_NECKLACE, Slot.ACCESSORY, WearId.GLASSES,
                 Slot.HAT, WearId.CROWN, Slot.CLOTHES, WearId.CAPE);
         oneCat(1600);
-        pets.applyWear(PetKind.CAT, all);
+        wear(PetKind.CAT, all);
         assertEquals(all, data.pet(PetKind.CAT).getWear());
     }
 
     @Test
     void E_WEAR_9_wrongSlotDropped() {
         oneCat(1600);
-        pets.applyWear(PetKind.CAT, Map.of(Slot.HAT, WearId.GLASSES, Slot.NECK, WearId.RIBBON_NECKLACE));
+        wear(PetKind.CAT, Map.of(Slot.HAT, WearId.GLASSES, Slot.NECK, WearId.RIBBON_NECKLACE));
         assertEquals(Map.of(Slot.NECK, WearId.RIBBON_NECKLACE), data.pet(PetKind.CAT).getWear());
     }
 
@@ -387,10 +394,10 @@ class PetControllerTest {
         oneCat(1600);
         Map<Slot, WearId> hatOff = new EnumMap<>(Slot.class);
         hatOff.put(Slot.HAT, null);
-        pets.applyWear(PetKind.CAT, hatOff);
+        wear(PetKind.CAT, hatOff);
         assertEquals(Map.of(), data.pet(PetKind.CAT).getWear());
-        pets.applyWear(PetKind.CAT, Map.of(Slot.HAT, WearId.CROWN));
-        pets.applyWear(PetKind.CAT, Map.of());
+        wear(PetKind.CAT, Map.of(Slot.HAT, WearId.CROWN));
+        wear(PetKind.CAT, Map.of());
         assertEquals(Map.of(), data.pet(PetKind.CAT).getWear());
         assertEquals(3, saves);
         assertEquals(3, heard);
@@ -400,7 +407,7 @@ class PetControllerTest {
     void E_WEAR_11_wearSaveFails() {
         oneCat(130);
         failing = true;
-        pets.applyWear(PetKind.CAT, Map.of(Slot.HAT, WearId.STRAW_HAT));
+        wear(PetKind.CAT, Map.of(Slot.HAT, WearId.STRAW_HAT));
         assertEquals(Map.of(Slot.NECK, WearId.BASIC_NECKLACE), data.pet(PetKind.CAT).getWear());
         assertEquals(List.of("펫 꾸미기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
     }
@@ -409,19 +416,19 @@ class PetControllerTest {
     void E_WEAR_12_otherPetsLevel() {
         oneCat(1600);
         data.addPet(new PetState(PetKind.DOG, "바둑이"));
-        pets.applyWear(PetKind.DOG, Map.of(Slot.NECK, WearId.BASIC_NECKLACE, Slot.HAT, WearId.CROWN));
+        wear(PetKind.DOG, Map.of(Slot.NECK, WearId.BASIC_NECKLACE, Slot.HAT, WearId.CROWN));
         assertEquals(Map.of(Slot.NECK, WearId.BASIC_NECKLACE), data.pet(PetKind.DOG).getWear());
         assertEquals(Map.of(Slot.NECK, WearId.BASIC_NECKLACE), data.pet(PetKind.CAT).getWear());
         assertEquals(PetKind.CAT, data.getActiveKind());
     }
 
-    /** 레벨 3에 밀짚모자를 입고 레벨 2로 내려감. 프로토타입과 일부러 다름(docs/porting.md 4절 S8g): 입은 것은 남기고 새 잠긴 것은 뺀다. */
+    /** 레벨 3에 밀짚모자를 입고 레벨 2로 내려감. 프로토타입과 일부러 다름(docs/porting/README.md 4절 S8g): 입은 것은 남기고 새 잠긴 것은 뺀다. */
     @Test
     void E_WEAR_13_wornStaysAfterLevelDrop() {
         oneCat(130);
-        pets.applyWear(PetKind.CAT, Map.of(Slot.HAT, WearId.STRAW_HAT));
+        wear(PetKind.CAT, Map.of(Slot.HAT, WearId.STRAW_HAT));
         data.pet(PetKind.CAT).setExp(50);
-        pets.applyWear(PetKind.CAT, Map.of(Slot.HAT, WearId.STRAW_HAT, Slot.CLOTHES, WearId.SCARF, Slot.NECK, WearId.RIBBON_NECKLACE));
+        wear(PetKind.CAT, Map.of(Slot.HAT, WearId.STRAW_HAT, Slot.CLOTHES, WearId.SCARF, Slot.NECK, WearId.RIBBON_NECKLACE));
         assertEquals(Map.of(Slot.HAT, WearId.STRAW_HAT, Slot.CLOTHES, WearId.SCARF), data.pet(PetKind.CAT).getWear());
     }
 
@@ -430,7 +437,7 @@ class PetControllerTest {
         oneCat(1600);
         pets.rename(PetKind.DOG, "보리");
         pets.pose(PetKind.DOG, Pose.SLEEP);
-        pets.applyWear(PetKind.DOG, Map.of(Slot.HAT, WearId.CROWN));
+        pets.applyWear(PetKind.DOG, Map.of(), Map.of(Slot.HAT, WearId.CROWN));
         assertEquals(1, data.getPets().size());
         assertEquals("나비", data.activePet().getName());
         assertEquals("", app.getBubble().getLine());

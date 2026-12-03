@@ -178,10 +178,9 @@ public final class StatsScreen extends JPanel {
         add(c, k);
     }
 
-    /** 머리 오른쪽 줄. 오른쪽 맞춤, 사이 10이다. */
+    /** 머리 오른쪽 줄. 2030 대시보드 스타일: 깔끔한 주간/월간 전환과 기간 이동 바. */
     private JComponent head() {
-        JPanel row = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
-        row.add(peek());
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         row.add(modes());
         row.add(nav());
         return row;
@@ -208,11 +207,11 @@ public final class StatsScreen extends JPanel {
         ButtonGroup group = new ButtonGroup();
         JPanel p = new Plate(new FlowLayout(FlowLayout.CENTER, 2, 0));
         for (JToggleButton b : new JToggleButton[] {weekButton, monthButton}) {
-            b.setFont(Theme.bold(15));
-            b.setIcon(Icons.icon(Icons.Kind.CALENDAR, 18, Theme.ICON));
-            b.setSelectedIcon(Icons.icon(Icons.Kind.CALENDAR, 18, Color.WHITE));
-            b.setIconTextGap(7);
-            b.setBorder(BorderFactory.createEmptyBorder(8, 16, 11, 18));
+            b.setFont(Theme.bold(13));
+            b.setIcon(Icons.icon(Icons.Kind.CALENDAR, 15, Theme.ICON));
+            b.setSelectedIcon(Icons.icon(Icons.Kind.CALENDAR, 15, Theme.ON_PRIMARY));
+            b.setIconTextGap(6);
+            b.setBorder(BorderFactory.createEmptyBorder(6, 12, 7, 14));
             group.add(b);
             p.add(b);
         }
@@ -262,33 +261,30 @@ public final class StatsScreen extends JPanel {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             int w = getWidth() - 4;
             int h = getHeight() - 5;
-            Card.shadow(g, 2, 1, w, h, h);
-            g.setColor(new Color(255, 255, 255, 235));
-            g.fillRoundRect(2, 1, w, h, h, h);
+            int arc = Math.min(h, 2 * Theme.BUTTON_RADIUS + 4);
+            Card.shadow(g, 2, 1, w, h, arc);
+            g.setColor(Theme.CARD_TOP);
+            g.fillRoundRect(2, 1, w, h, arc, arc);
             g.setColor(Theme.CARD_EDGE);
-            g.drawRoundRect(2, 1, w - 1, h - 1, h, h);
+            g.drawRoundRect(2, 1, w - 1, h - 1, arc, arc);
             g.dispose();
         }
     }
 
-    /**
-     * 카드 제목 줄: 그림 아이콘 30, 아주 굵은 21 제목, "?" 설명, 오른쪽 위 발자국(디자인 시스템 10절). 프로토타입은 추이 카드에 발자국을
-     * 두지 않았고 카드 넷에 두는 것은 프로토타입과 일부러 다름이다(docs/porting/stats-screen.md S9h).
-     */
+    /** 카드 제목 줄: 간결한 아이콘과 굵은 17 제목, "?" 도움말(발자국 장식 제거). */
     private static JPanel title(Icon icon, String text, String help) {
-        JPanel row = new JPanel(new BorderLayout(10, 0));
+        JPanel row = new JPanel(new BorderLayout(8, 0));
         JLabel label = new JLabel(text, icon, SwingConstants.LEFT);
-        label.setIconTextGap(10);
-        label.setFont(Theme.heavy(21));
-        JLabel q = new JLabel(StatsArt.icon(StatsArt.Kind.HELP, 20, Theme.ICON));
+        label.setIconTextGap(8);
+        label.setFont(Theme.heavy(17));
+        JLabel q = new JLabel(StatsArt.icon(StatsArt.Kind.HELP, 16, Theme.ICON));
         q.setToolTipText("<html><div style='width:250px'>" + help + "</div></html>");
         q.getAccessibleContext().setAccessibleName(text + " 설명");
-        q.setBorder(BorderFactory.createEmptyBorder(3, 0, 0, 0));
-        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        q.setBorder(BorderFactory.createEmptyBorder(2, 0, 0, 0));
+        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         left.add(label);
         left.add(q);
         row.add(left, BorderLayout.WEST);
-        row.add(paws(), BorderLayout.EAST);
         return row;
     }
 

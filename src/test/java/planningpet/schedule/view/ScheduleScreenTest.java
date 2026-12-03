@@ -1,5 +1,6 @@
 package planningpet.schedule.view;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -11,14 +12,20 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Insets;
+import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.IntStream;
 import javax.swing.AbstractButton;
@@ -31,11 +38,17 @@ import org.junit.jupiter.api.Test;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.Pose;
+import planningpet.pet.model.Slot;
+import planningpet.pet.model.WearId;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
 import planningpet.common.view.Card;
+import planningpet.common.view.Input;
+import planningpet.common.view.Motion;
+import planningpet.common.view.Press;
+import planningpet.common.view.PressClock;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.reward.controller.RewardController;
@@ -55,10 +68,14 @@ class ScheduleScreenTest {
 
     /** now의 앱 데이터에 tasks를 둔 화면을 1000 x height로 배치하고 데이터 변경에 refresh를 건다. */
     private ScheduleScreen open(String now, Task... tasks) {
-        data = Apps.data(now, tasks);
+        return open(Apps.clock(now), tasks);
+    }
+
+    private ScheduleScreen open(Clock clock, Task... tasks) {
+        data = Apps.data(clock, tasks);
         app = new AppController(data, new MemoryStore(), e -> { });
         reward = new RewardController(data, app);
-        screen = new ScheduleScreen(data, app, reward, Apps.clock(now));
+        screen = new ScheduleScreen(data, app, reward, clock);
         screen.onEdit = t -> heard.add("수정 " + t.getTitle());
         screen.onDelete = t -> heard.add("삭제 " + t.getTitle());
         screen.onTime = (t, day, at) -> heard.add("시각 " + t.getTitle() + " " + day);
@@ -84,6 +101,81 @@ class ScheduleScreenTest {
         return Arrays.stream(screen.header.getComponents()).map(c -> ((JLabel) c).getText()).toList();
     }
 
+    /** day번째 날 칸 가운데에서 빨간 지금 시각선의 세로 자리. */
+    private List<Integer> nowLine(int day) {
+        BufferedImage img = Snap.paint(screen.table);
+        int width = (screen.table.getWidth() - TimetablePanel.GUTTER) / 7;
+        int x = TimetablePanel.GUTTER + day * width + width / 2;
+        return IntStream.range(0, img.getHeight()).filter(y -> img.getRGB(x, y) == Theme.DANGER.getRGB()).boxed().toList();
+    }
+
+    /** 06 T-TT-10: 지금 시각선은 확인할 때마다 지금으로 옮기고 분이 그대로면 다시 그리지 않는다. 처음 보이는 자리는 그대로다(#804). */
+    @Test
+    void tTt10NowLineFollowsNow() {
+        open("2026-11-18T10:07");
+        int top = screen.scroll.getViewport().getViewPosition().y;
+        assertEquals(List.of(607 * 44 / 60), nowLine(2));
+        try (Input.Dirty d = Input.dirty()) {
+            screen.tickNow(LocalDateTime.parse("2026-11-18T10:07:59"));
+            assertEquals(List.of(), d.who());
+            screen.tickNow(LocalDateTime.parse("2026-11-18T13:37"));
+            assertEquals(List.of(screen.table), d.who());
+            screen.tickNow(LocalDateTime.parse("2026-11-18T13:37:30"));
+            assertEquals(List.of(screen.table), d.who());
+        }
+        assertEquals(List.of(817 * 44 / 60), nowLine(2));
+        screen.tickNow(LocalDateTime.parse("2026-11-19T01:30"));
+        assertEquals(List.of(1530 * 44 / 60), nowLine(2));
+        assertEquals(top, screen.scroll.getViewport().getViewPosition().y);
+        screen.move(d(23));
+        screen.tickNow(LocalDateTime.parse("2026-11-18T13:38"));
+        assertEquals(List.of(), IntStream.range(0, 7).boxed().flatMap(i -> nowLine(i).stream()).toList());
+    }
+
+    /** T-DAYW-6: 보던 이번 주는 날이 바뀌면 새 이번 주이고 맨 위가 지금 한 시간 앞이다. 주가 그대로인 날 바뀜은 자리를 옮기지 않는다(D-132). */
+    @Test
+    void tDayw6ShownWeekFollows() {
+        for (DayOfWeek first : List.of(DayOfWeek.MONDAY, DayOfWeek.SUNDAY)) {
+            for (boolean closed : new boolean[] {false, true}) {
+                Apps.Moving clock = new Apps.Moving("2026-11-20T21:00");
+                open(clock);
+                data.setWeekStart(first);
+                app.onWindowShown();
+                screen.scroll.getViewport().setViewPosition(new Point(0, 100));
+                if (closed) {
+                    screen.windowClosed();
+                }
+                clock.now = LocalDateTime.parse("2026-11-21T04:00:10");
+                data.changed();
+                assertEquals(100, screen.scroll.getViewport().getViewPosition().y);
+                screen.table.note.open("놓음", () -> { }, 10, 10, 200, new Rectangle(10, 10, 50, 40));
+                clock.now = LocalDateTime.parse("2026-11-23T04:00:10");
+                data.changed();
+                assertEquals(first == DayOfWeek.MONDAY ? d(23) : d(22), screen.weekStart());
+                assertEquals(3 * TimetablePanel.HOUR, screen.scroll.getViewport().getViewPosition().y);
+                assertFalse(screen.table.note.isVisible());
+            }
+        }
+    }
+
+    /** T-DAYW-7: 다른 주로 옮겨 두고 닫으면 같은 날 열 때는 그 주, 날이 바뀐 뒤 열 때는 이번 주다. 닫지 않았으면 그대로다(D-132). */
+    @Test
+    void tDayw7OtherWeekAfterClose() {
+        Apps.Moving clock = new Apps.Moving("2026-11-18T10:00");
+        open(clock);
+        screen.move(d(30));
+        screen.windowClosed();
+        app.onWindowShown();
+        assertEquals(d(30), screen.weekStart());
+        clock.now = LocalDateTime.parse("2026-11-19T10:00");
+        data.changed();
+        assertEquals(d(30), screen.weekStart());
+        screen.windowClosed();
+        clock.now = LocalDateTime.parse("2026-11-20T10:00");
+        app.onWindowShown();
+        assertEquals(d(16), screen.weekStart());
+    }
+
     @Test
     void eSch1Layout() {
         open("2026-11-18T10:00");
@@ -102,9 +194,9 @@ class ScheduleScreenTest {
         assertEquals(List.of(screen.scroll), Arrays.asList(center.getComponents()));
         assertEquals(List.of(screen.table, screen.header), List.of(screen.scroll.getViewport().getView(), screen.scroll.getColumnHeader().getView()));
         Card side = (Card) layout.getLayoutComponent(BorderLayout.EAST);
-        assertEquals(240, side.getWidth());
+        assertEquals(252, side.getWidth());
         BorderLayout sides = (BorderLayout) side.getLayout();
-        assertEquals("<html><b>시각 없는 할 일</b></html>", ((JLabel) sides.getLayoutComponent(BorderLayout.NORTH)).getText());
+        assertEquals("시각 없는 할 일 (0)", ((JLabel) sides.getLayoutComponent(BorderLayout.NORTH)).getText());
         assertEquals(screen.untimed, ((JScrollPane) sides.getLayoutComponent(BorderLayout.CENTER)).getViewport().getView());
     }
 
@@ -119,15 +211,17 @@ class ScheduleScreenTest {
     void eSch3Header() {
         open();
         assertEquals(List.of("월 16", "화 17", "수 18", "목 19", "금 20", "토 21", "일 22"), header());
-        assertEquals(new Insets(0, 52, 0, 0), screen.header.getInsets());
-        List<Boolean> opaque = Arrays.stream(screen.header.getComponents()).map(Component::isOpaque).toList();
-        assertEquals(List.of(false, false, true, false, false, false, false), opaque);
-        assertEquals(Theme.DAY_SELECTED, screen.header.getComponent(2).getBackground());
+        assertEquals(new Insets(6, 52, 7, 0), screen.header.getInsets());
+        List<Boolean> heavy = Arrays.stream(screen.header.getComponents()).map(c -> c.getFont().equals(Theme.heavy(13))).toList();
+        assertEquals(List.of(false, false, true, false, false, false, false), heavy);
+        assertEquals(Theme.ICON, screen.header.getComponent(2).getForeground());
+        assertTrue(Arrays.stream(Snap.pixels(Snap.paint((JComponent) screen.header.getComponent(2), 80, 24)))
+                .anyMatch(p -> p == Theme.DAY_SELECTED.getRGB()));
         data.setWeekStart(DayOfWeek.SUNDAY);
         screen.refresh();
         assertEquals(List.of("일 15", "월 16", "화 17", "수 18", "목 19", "금 20", "토 21"), header());
         screen.next.doClick();
-        assertEquals(List.of(), Arrays.stream(screen.header.getComponents()).filter(Component::isOpaque).toList());
+        assertEquals(List.of(), Arrays.stream(screen.header.getComponents()).filter(c -> c.getFont().equals(Theme.heavy(13))).toList());
     }
 
     @Test
@@ -319,24 +413,53 @@ class ScheduleScreenTest {
         return (int) IntStream.range(0, 60).filter(y -> IntStream.range(0, 80).anyMatch(x -> img.getRGB(x, y) >>> 24 > 0)).count();
     }
 
-    /** 말풍선 아래 펫 칸은 고른 펫(고양이, 강아지)을 저장된 자세와 모습 단계 크기로 그린다(D-50). 1단계는 3단계의 0.72배다. */
+    /** 말풍선 아래 펫 칸은 고른 펫(고양이, 강아지)을 저장된 자세, 장신구, 단계 그림으로 그린다(D-124). 1단계 그림은 3단계의 약 0.71배 높이다. */
     @Test
     void eSch13PetSpot() {
         open();
         assertEquals(new Dimension(80, 60), screen.pet.getPreferredSize());
         assertEquals(screen.pet, ((JComponent) screen.bubble.getParent()).getComponent(1));
-        int dogFur = 0xFFFEF1CF;
-        assertFalse(petHas(dogFur));
+        int[] cat = Snap.pixels(Snap.paint(screen.pet, 80, 60));
         int small = petHeight();
         data.activePet().setExp(990);
         assertEquals(small / 0.72, petHeight(), 2);
         data.addPet(new PetState(PetKind.DOG, "바둑이"));
         data.setActiveKind(PetKind.DOG);
-        assertTrue(petHas(dogFur));
+        assertFalse(Arrays.equals(cat, Snap.pixels(Snap.paint(screen.pet, 80, 60))), "강아지로 바뀜");
         int bowl = 0xFF9ED9C0;
         assertFalse(petHas(bowl));
         data.activePet().setPose(Pose.EAT);
         assertTrue(petHas(bowl));
+        // #715: 저장된 장신구도 그린다. 모자를 씌우면 펫 칸이 바뀌고 벗기면 돌아온다.
+        data.activePet().setWear(Map.of());
+        int[] bare = Snap.pixels(Snap.paint(screen.pet, 80, 60));
+        data.activePet().setWear(Map.of(Slot.HAT, WearId.STRAW_HAT));
+        assertFalse(Arrays.equals(bare, Snap.pixels(Snap.paint(screen.pet, 80, 60))));
+        data.activePet().setWear(Map.of());
+        assertArrayEquals(bare, Snap.pixels(Snap.paint(screen.pet, 80, 60)), "벗기면 모자가 없다");
+    }
+
+    /** #721 BR-1, BR-2: 오른쪽 아래 펫이 앱의 Motion 시계 t로 숨쉬고, 보일 때만 그 칸을 다시 그린다. */
+    @Test
+    void br1PetSpotBreathes() {
+        open();
+        long[] now = {0};
+        Motion m = new Motion(() -> now[0], false);
+        assertEquals(0.0, screen.pet.breath.t());
+        screen.motion(m);
+        boolean[] shown = {true};
+        screen.pet.breath.use(m, () -> shown[0]);
+        try (Input.Dirty d = Input.dirty()) {
+            now[0] = 1_300_000_000L;
+            m.tick();
+            assertEquals(1.3, screen.pet.breath.t(), 1e-9);
+            assertEquals(List.of(new Rectangle(screen.pet.getSize())), d.where());
+            shown[0] = false;
+            m.seen();
+            now[0] = 2_000_000_000L;
+            m.tick();
+            assertEquals(List.of(0, 1), List.of(m.delay(), d.where().size()));
+        }
     }
 
     /** 06 19번 T-TT-9의 화면 몫: 자동 배치가 09:00에 놓은 A, B를 보이면 맨 위 08:00과 진하게, 2초 뒤 보통이다. 놓인 일이 없으면 그대로다. */
@@ -369,7 +492,7 @@ class ScheduleScreenTest {
             boolean checked = ((AbstractButton) ((JPanel) row.getComponent(0)).getComponent(0)).isSelected();
             boolean dim = ((JPanel) row.getComponent(2)).getComponent(0).getForeground().equals(Theme.INK_DIM);
             return ((checked ? "v " : "") + ((JLabel) row.getComponent(1)).getText() + marks + (dim ? " 흐림" : ""))
-                    .replace("<s>", "-").replace("</s>", "-").replaceAll("<font color='#C0392B'>(.*?)</font>", "($1)")
+                    .replace("<s>", "-").replace("</s>", "-").replaceAll("<font color='" + Theme.hex(Theme.DANGER) + "'>(.*?)</font>", "($1)")
                     .replaceAll("<[^>]+>", "");
         }).toList();
     }
@@ -454,18 +577,18 @@ class ScheduleScreenTest {
                 + rows.stream().map(r -> r.getComponent(3).getWidth()).distinct().toList();
     }
 
-    /** E-SCH-15(S5a 3절): 폭 240 카드의 목록은 줄이 넘칠 때만 세로 막대가 생기고 줄은 보기 폭을 따른다. 막대가 있어도 둘째 줄은 170보다 넓다. */
+    /** E-SCH-15(S5a 3절): 폭 252 카드의 목록은 줄이 넘칠 때만 세로 막대가 생기고 줄은 보기 폭을 따른다. 막대가 있어도 둘째 줄은 170보다 넓다. */
     @Test
     void eSch15ListScrollBar() {
         open(task("M", d(17)).at("10:00").period(d(16), d(20)).seq(1).task(), task("과제", d(19)).seq(2).task());
         assertEquals(List.of("11/18 M ~11/20까지 17일에 하려던 일", "11/19 과제", "11/20 M 17일에 하려던 일 (마감)"), rows());
-        assertEquals("false 208 208 [208] [198]", listBar());
+        assertEquals("false 220 220 [220] [210]", listBar());
         List<Task> tasks = new ArrayList<>();
         for (int day = 16; day <= 22; day++) {
             tasks.add(task("운동", d(day)).id("r" + day).seq(day).series("s", Repeat.DAILY).task());
         }
         open(tasks.toArray(Task[]::new));
-        assertEquals("true 191 191 [191] [181]", listBar());
+        assertEquals("true 203 203 [203] [193]", listBar());
         assertTrue(((JPanel) screen.untimed.getComponent(0)).getComponent(3).getWidth() > SecondLine.WIDTH);
     }
 
@@ -494,5 +617,154 @@ class ScheduleScreenTest {
         on[0] = false;
         data.changed();
         assertFalse(note.isVisible() || note.timer.isRunning());
+    }
+
+    /**
+     * #718 고민하는 펫의 모습(design-system.md 11절): 기울기는 140ms 동안 6도로(90ms에는 아직 가는 중), 점 i는 60 + 100i ms부터 120ms 동안 커진다(곡선
+     * STANDARD 0.25에 0.607, 0.5에 0.878). 고민 중이 아니면 기울기와 점이 없다. 점이 보이는 때도 그려진다.
+     */
+    @Test
+    void thPetSpotPose() {
+        open();
+        List<Double> got = new ArrayList<>();
+        for (double ms : new double[] {-1, 35, 90, 220, 380}) {
+            screen.pet.thinkMs = ms;
+            got.add(screen.pet.tilt());
+            got.add(screen.pet.dot(0));
+            got.add(screen.pet.dot(1));
+            got.add(screen.pet.dot(2));
+            Snap.paint(screen.pet, 120, 60);
+        }
+        double[] want = {0, 0, 0, 0, 6 * 0.607, 0, 0, 0, 6 * Motion.standard(90 / 140.0), 0.607, 0, 0, 6, 1, 0.878, 0, 6, 1, 1, 1};
+        assertArrayEquals(want, got.stream().mapToDouble(Double::doubleValue).toArray(), 4e-3);
+    }
+
+    private final long[] clock = {0}; // #718 고민의 가짜 시계(나노초)
+    private final boolean[] seen = {true}; // 일정관리가 보이는지
+
+    /** 놓을 할 일이 있는 화면을 가짜 시계 Motion에 건다. 누르면 "만듦"(누른 때 창 만들기), 고민 뒤 "창"(띄우기)을 적는다. */
+    private Motion thinker(boolean reduced) {
+        heard.clear();
+        clock[0] = 0;
+        seen[0] = true;
+        open(task("과제", d(19)).task());
+        Motion m = new Motion(() -> clock[0], reduced);
+        screen.motion(m);
+        screen.later = Runnable::run;
+        screen.showing = () -> seen[0];
+        screen.active = () -> true;
+        screen.openAutoPlace = start -> {
+            heard.add("만듦");
+            screen.think(() -> heard.add("창"));
+        };
+        return m;
+    }
+
+    private void at(Motion m, int ms) {
+        clock[0] = ms * 1_000_000L;
+        m.tick();
+    }
+
+    /** #718 TH-1, TH-2: 누르면 창을 바로 만들고, 140ms에 6도, 479ms에 점 셋이 다 보이고 창은 아직, 480ms에 창 한 번 뒤 쉼 모습이다. */
+    @Test
+    void th1th2ThinkThenOpen() {
+        Motion m = thinker(false);
+        screen.autoPlace.doClick();
+        List<String> pressed = List.copyOf(heard);
+        at(m, 140);
+        double tilt = screen.pet.tilt();
+        at(m, 479);
+        List<Object> dots = List.of(screen.pet.dot(0), screen.pet.dot(1), screen.pet.dot(2), heard.size());
+        at(m, 480);
+        assertEquals(List.of(List.of("만듦"), 6.0, List.of(1.0, 1.0, 1.0, 1), List.of("만듦", "창"), 0.0, 0.0, 0),
+                List.of(pressed, tilt, dots, heard, screen.pet.tilt(), screen.pet.dot(2), m.delay()));
+    }
+
+    /** #718 TH-6: 움직임 줄이기이면 고민 없이 누른 때 창이 뜬다. */
+    @Test
+    void th6ReducedOpensAtOnce() {
+        thinker(true);
+        screen.autoPlace.doClick();
+        assertEquals(List.of(List.of("만듦", "창"), 0.0, 0.0), List.of(heard, screen.pet.tilt(), screen.pet.dot(0)));
+    }
+
+    /** #718 TH-4(D-122): 고민 중에 다시 누르면 무시한다. 창은 처음 누른 때부터 480ms에 한 번이다. */
+    @Test
+    void th4PressAgainIgnored() {
+        Motion m = thinker(false);
+        screen.autoPlace.doClick();
+        at(m, 200);
+        screen.autoPlace.doClick();
+        at(m, 479);
+        List<String> before = List.copyOf(heard);
+        at(m, 480);
+        at(m, 1000);
+        assertEquals(List.of(List.of("만듦"), List.of("만듦", "창")), List.of(before, heard));
+    }
+
+    /** #718 TH-5(D-122 C1): 고민 중에 일정관리가 안 보이거나, 다음 주로 옮기거나, 데이터가 바뀌면 그때 멈추고 창을 띄우지 않는다. */
+    @Test
+    void th5StopOnChange() {
+        List<Runnable> changes = List.of(() -> seen[0] = false, () -> screen.next.doClick(), () -> data.changed());
+        List<Object> got = new ArrayList<>();
+        for (Runnable change : changes) {
+            Motion m = thinker(false);
+            screen.autoPlace.doClick();
+            at(m, 200);
+            change.run();
+            at(m, 216);
+            double tilt = screen.pet.tilt();
+            at(m, 1000);
+            got.add(List.of(tilt, screen.pet.dot(0), List.copyOf(heard), m.delay()));
+        }
+        assertEquals(Collections.nCopies(3, List.of(0.0, 0.0, List.of("만듦"), 0)), got);
+    }
+
+    /** #718 TH-2, TH-5의 단추: 고민 동안 자동 배치 단추가 다 눌린 채(p 1)이고, 창을 띄우거나 안 보임, 데이터 변경, 주 옮김으로 멈추면 160ms 동안 돌아온다. */
+    @Test
+    void thButtonHeld() {
+        try (PressClock pc = new PressClock()) {
+            open(task("과제", d(19)).task());
+            Press q = Press.watch(screen.autoPlace);
+            screen.motion(pc.motion);
+            List<Runnable> later = new ArrayList<>(); // 앱의 invokeLater처럼 틱이 끝난 뒤 부른다.
+            screen.later = later::add;
+            screen.showing = () -> seen[0];
+            screen.active = () -> true;
+            screen.openAutoPlace = start -> screen.think(() -> heard.add("창"));
+            List<Runnable> stops = List.of(() -> { }, () -> seen[0] = false, () -> data.changed(), () -> screen.next.doClick());
+            List<Object> got = new ArrayList<>();
+            for (int k = 0; k < stops.size(); k++) { // 처음은 480ms 뒤 창, 나머지는 200ms에 멈춤
+                int t = 1000 * k;
+                seen[0] = true;
+                PressClock.hold(screen.autoPlace);
+                pc.at(t + 80);
+                screen.autoPlace.getModel().setPressed(false); // 놓으면 액션이 불려 고민이 시작된다.
+                pc.at(t + 200);
+                got.add(q.value());
+                stops.get(k).run();
+                pc.at(t + (k == 0 ? 560 : 216));
+                later.forEach(Runnable::run);
+                later.clear();
+                pc.at(t + (k == 0 ? 720 : 376));
+                got.add(q.value());
+            }
+            assertEquals(List.of(List.of(1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0), List.of("창")), List.of(got, heard));
+        }
+    }
+
+    /** #718 TH-8(#718 QA S-1): 고민 중에 앱 창이 활성 창이 아니게 되면(앱이 띄운 일정 추가 같은 다른 창, 다른 앱) 멈추고 창을 띄우지 않는다. */
+    @Test
+    void th8StopWhenWindowInactive() {
+        Motion m = thinker(false);
+        boolean[] active = {true};
+        screen.active = () -> active[0];
+        screen.autoPlace.doClick();
+        at(m, 200);
+        active[0] = false;
+        at(m, 216);
+        double tilt = screen.pet.tilt();
+        at(m, 1000);
+        assertEquals(List.of(0.0, List.of("만듦"), 0), List.of(tilt, heard, m.delay()));
     }
 }

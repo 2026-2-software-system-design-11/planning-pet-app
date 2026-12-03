@@ -231,22 +231,22 @@ class CharacterScreenTest {
         assertEquals(List.of(222, 270), List.of(CharacterScreen.petSize(400, 300), CharacterScreen.ground(300)));
         assertEquals(List.of(186, 360), List.of(CharacterScreen.petSize(300, 400), CharacterScreen.ground(400)));
         PetState cat = data.activePet();
-        assertEquals(140, CharacterScreen.drawnHeight(cat, 222));
+        assertEquals(126, CharacterScreen.drawnHeight(cat, 222));
         cat.setExp(990);
         cat.setPose(Pose.SLEEP);
-        assertEquals(113, CharacterScreen.drawnHeight(cat, 222));
+        assertEquals(180, CharacterScreen.drawnHeight(cat, 222));
         // 방 그림, 러그, 펫, 털실 공, 하트를 그려도 멈추지 않고 무대 가운데가 칠해진다(그림 비교는 하지 않는다).
         assertTrue(Snap.paint(screen().stage, 400, 300).getRGB(200, 150) >>> 24 > 0);
     }
 
-    /** 방 그림은 넘치는 높이의 65%를 위에서 자른다. 프로토타입과 일부러 다름(docs/porting.md 4절 S8c2, 디자인 시스템 6절). */
+    /** 방 그림은 넘치는 높이의 65%를 위에서 자른다. 프로토타입과 일부러 다름(docs/porting/README.md 4절 S8c2, 디자인 시스템 6절). */
     @Test
     void eChr12RoomCropsTop() {
         assertEquals(new Rectangle(0, -65, 600, 400), Images.coverBox(Images.ROOM, 0, 0, 600, 300, CharacterScreen.ROOM_TOP));
         assertEquals(new Rectangle(-25, 0, 450, 300), Images.coverBox(Images.ROOM, 0, 0, 400, 300, CharacterScreen.ROOM_TOP));
     }
 
-    /** 펫 탭 줄이 왼쪽 열 폭을 나눈다. 프로토타입과 일부러 다름(docs/porting.md 4절 S8e). 304는 최소 창의 왼쪽 열 폭이다. */
+    /** 펫 탭 줄이 왼쪽 열 폭을 나눈다. 프로토타입과 일부러 다름(docs/porting/README.md 4절 S8e). 304는 최소 창의 왼쪽 열 폭이다. */
     @Test
     void eChr11TabsShareLeftColumn() {
         CharacterScreen one = screen();
@@ -397,7 +397,7 @@ class CharacterScreenTest {
         assertEquals(Map.of(Slot.NECK, WearId.BASIC_NECKLACE), s.draft);
     }
 
-    /** 이름이 단추 앞까지 들어가지 않으면 줄이고 툴팁에 전체 이름. 프로토타입과 일부러 다름(docs/porting.md 4절 S8f). 388은 오른쪽 카드 안 폭. */
+    /** 이름이 단추 앞까지 들어가지 않으면 줄이고 툴팁에 전체 이름. 프로토타입과 일부러 다름(docs/porting/README.md 4절 S8f). 388은 오른쪽 카드 안 폭. */
     @Test
     void eChr21LongNameFits() {
         data.activePet().setName("가나다라마바사아자차");

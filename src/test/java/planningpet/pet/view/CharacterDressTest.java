@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import javax.swing.JComponent;
 import javax.swing.JOptionPane;
 import javax.swing.JToggleButton;
 import org.junit.jupiter.api.Test;
@@ -18,6 +19,7 @@ import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
 import planningpet.common.view.Pill;
 import planningpet.common.view.RoundButtonUI;
+import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
 import planningpet.pet.controller.PetController;
@@ -126,7 +128,7 @@ class CharacterDressTest {
 
     /**
      * 레벨 3에 밀짚모자를 입고 레벨 2로 내려감. 프로토타입은 카드를 누를 수 없고, 스카프를 입혀 적용하면 밀짚모자가 빠져 "꾸미기 적용"이
-     * 켜진 채 남았다. 프로토타입과 일부러 다름(docs/porting.md 4절 S8g): 입은 채 적용되고 그 카드는 벗기기만 누를 수 있다.
+     * 켜진 채 남았다. 프로토타입과 일부러 다름(docs/porting/README.md 4절 S8g): 입은 채 적용되고 그 카드는 벗기기만 누를 수 있다.
      */
     @Test
     void eDress7WornAfterLevelDrop() {
@@ -175,6 +177,48 @@ class CharacterDressTest {
         assertTrue(s.confirmLeave());
         assertEquals(List.of("꾸미기 입혀 본 장신구를 적용할까요?"), asked);
         assertEquals(List.of(1, Map.of(Slot.NECK, WearId.RIBBON_NECKLACE)), List.of(store.saves, data.activePet().getWear()));
+    }
+
+    /** 다른 앱이 적용한 모자를 이 앱의 적용이 벗기지 않는다(D-131). 모자를 입혀 보지 않았으니 묻지도 않는다. */
+    @Test
+    void eLeave8OtherAppsWearStays() {
+        CharacterScreen s = screen(130);
+        card(s, 1).doClick(0);
+        data.activePet().setWear(Map.of(Slot.NECK, WearId.BASIC_NECKLACE, Slot.HAT, WearId.STRAW_HAT));
+        assertTrue(s.confirmLeave());
+        assertEquals(Map.of(Slot.NECK, WearId.RIBBON_NECKLACE, Slot.HAT, WearId.STRAW_HAT), data.activePet().getWear());
+        data.activePet().setWear(Map.of(Slot.NECK, WearId.RIBBON_NECKLACE));
+        s.refresh();
+        assertTrue(s.confirmLeave());
+        assertEquals(1, asked.size());
+    }
+
+    /** 다른 앱이 벗긴 목걸이를 적용과 나가기가 되살리지 않는다(D-131). */
+    @Test
+    void eLeave9OtherAppsTakenOffStays() {
+        CharacterScreen s = screen(130);
+        slot(s, Slot.HAT);
+        card(s, 0).doClick(0);
+        data.activePet().setWear(Map.of());
+        s.apply.doClick(0);
+        assertEquals(Map.of(Slot.HAT, WearId.STRAW_HAT), data.activePet().getWear());
+        data.activePet().setWear(Map.of(Slot.NECK, WearId.BASIC_NECKLACE));
+        s.opened(true);
+        card(s, 0).doClick(0);
+        data.activePet().setWear(Map.of());
+        assertTrue(s.confirmLeave());
+        assertEquals(Map.of(Slot.HAT, WearId.STRAW_HAT), data.activePet().getWear());
+    }
+
+    /** 입혀 보던 장신구의 레벨이 모자라게 되면 적용하고 이어지며 저장된 것에서 다시 시작한다(S306). */
+    @Test
+    void eLeave10LockedWhileTrying() {
+        CharacterScreen s = screen(130);
+        card(s, 1).doClick(0);
+        data.activePet().setExp(50);
+        assertTrue(s.confirmLeave());
+        assertEquals(List.of(Map.of(Slot.NECK, WearId.BASIC_NECKLACE), Map.of(Slot.NECK, WearId.BASIC_NECKLACE), false),
+                List.of(data.activePet().getWear(), s.draft, s.apply.isEnabled()));
     }
 
     @Test
@@ -231,5 +275,30 @@ class CharacterDressTest {
         assertEquals(List.of("꾸미기", "입혀 본 장신구를 적용할까요?", JOptionPane.QUESTION_MESSAGE, "적용"),
                 List.of(CharacterScreen.LEAVE, pane.getMessage(), pane.getMessageType(), pane.getInitialValue()));
         assertEquals(List.of("적용", "버리기", "취소"), Arrays.asList(pane.getOptions()));
+    }
+
+    /**
+     * E-EVERY-4(docs/porting/pet-art.md 8.2절, D-120): 밀짚모자를 입혀 보면 적용 전에도 자세 칸과 성장 단계가 모자를 쓰고, 펫 탭 얼굴은
+     * 적용된 모습 그대로다. 적용하면 펫 탭 얼굴도 바뀐다.
+     */
+    @Test
+    void eEvery4TryingOnShowsInPosesAndGrowth() {
+        CharacterScreen s = screen(130);
+        Snap.layOut(s, 800, 580);
+        JComponent pose = (JComponent) s.poses.getComponent(0);
+        JComponent tab = (JComponent) s.petTabs.getComponent(0);
+        long[] before = {WearEverywhereTest.count(Snap.paint(pose, 100, 100)),
+            WearEverywhereTest.count(Snap.paint(s.stages, 300, 84))};
+        int[] tabBefore = Snap.pixels(Snap.paint(tab, 200, 58));
+        slot(s, Slot.HAT);
+        card(s, 0).doClick(0);
+        pose = (JComponent) s.poses.getComponent(0);
+        tab = (JComponent) s.petTabs.getComponent(0);
+        assertTrue(WearEverywhereTest.count(Snap.paint(pose, 100, 100)) > before[0], "자세 칸");
+        assertTrue(WearEverywhereTest.count(Snap.paint(s.stages, 300, 84)) > before[1], "성장 단계");
+        assertTrue(Arrays.equals(tabBefore, Snap.pixels(Snap.paint(tab, 200, 58))), "펫 탭 얼굴");
+        s.apply.doClick(0);
+        tab = (JComponent) s.petTabs.getComponent(0);
+        assertFalse(Arrays.equals(tabBefore, Snap.pixels(Snap.paint(tab, 200, 58))), "적용한 뒤 펫 탭 얼굴");
     }
 }

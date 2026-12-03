@@ -11,6 +11,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import planningpet.common.model.AppDay;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
@@ -38,10 +39,13 @@ public final class AppData {
     private boolean trayNoticeShown;
     private boolean calendarFixed;
     private boolean listClickTime;
+    private boolean reduceMotion;
     private final Set<String> sampleIds = new LinkedHashSet<>();
     private final Map<String, SampleLook> sampleLooks = new LinkedHashMap<>();
     private DayOfWeek weekStart = DayOfWeek.MONDAY;
     private final List<Runnable> listeners = new ArrayList<>();
+    /** 알림을 받는 곳이 낸 오류를 받는다. 넣지 않으면 그대로 던져 화면 하나만 세운 검사가 놓치지 않는다(07 오류 기록). */
+    private Consumer<Throwable> errors;
 
     /** 06 데이터 절의 처음 값인 앱 데이터. 시계는 Main이 컴퓨터 시계를, 검사가 고정 시계를 넘긴다(07 실행 모드). */
     public AppData(Clock clock) {
@@ -52,6 +56,11 @@ public final class AppData {
     public AppData(Clock clock, List<Task> tasks, List<Task> deletedRewarded) {
         this.clock = clock;
         this.book = new TaskBook(tasks, deletedRewarded, () -> nextSeq++, this::today);
+    }
+
+    /** 지금 달력 시각. 빠른 추가 글 읽기(06 33번)의 기준이다. */
+    public LocalDateTime now() {
+        return LocalDateTime.now(clock);
     }
 
     /** 앱의 오늘(06 1번, D-15). */
@@ -78,6 +87,7 @@ public final class AppData {
     public boolean isTrayNoticeShown() { return trayNoticeShown; }
     public boolean isCalendarFixed() { return calendarFixed; }
     public boolean isListClickTime() { return listClickTime; }
+    public boolean isReduceMotion() { return reduceMotion; }
     public Set<String> getSampleIds() { return Collections.unmodifiableSet(sampleIds); }
     public Map<String, SampleLook> getSampleLooks() { return Collections.unmodifiableMap(sampleLooks); }
     public DayOfWeek getWeekStart() { return weekStart; }
@@ -98,6 +108,7 @@ public final class AppData {
     public void setTrayNoticeShown(boolean shown) { trayNoticeShown = shown; }
     public void setCalendarFixed(boolean on) { calendarFixed = on; }
     public void setListClickTime(boolean on) { listClickTime = on; }
+    public void setReduceMotion(boolean on) { reduceMotion = on; }
     public void setSamples(Set<String> ids, Map<String, SampleLook> looks) {
         replace(sampleIds, ids);
         sampleLooks.clear();
@@ -112,7 +123,7 @@ public final class AppData {
 
     /** 펫을 넣는다. 종류마다 하나인지는 06 30번이 본다. */
     public void addPet(PetState pet) { pets.add(pet); }
-    /** 펫을 모두 뺀다. 06 30번 choose가 프로토타입처럼 목록을 새 펫 하나로 바꿀 때 쓴다(docs/porting/pet-controller.md). */
+    /** 펫을 모두 뺀다. 검사가 펫 없는 화면을 만들 때 쓴다(docs/porting/pet-controller.md). */
     public void clearPets() { pets.clear(); }
     public void setActiveKind(PetKind kind) { activeKind = kind; }
 
@@ -164,6 +175,7 @@ public final class AppData {
         trayNoticeShown = from.trayNoticeShown;
         calendarFixed = from.calendarFixed;
         listClickTime = from.listClickTime;
+        reduceMotion = from.reduceMotion;
         setSamples(from.sampleIds, from.sampleLooks);
         weekStart = from.weekStart;
     }
@@ -173,8 +185,22 @@ public final class AppData {
         listeners.add(listener);
     }
 
-    /** 데이터 변경 알림. 넣은 순서대로 부른다. */
+    /** 알림을 받는 곳이 낸 오류를 넘길 곳을 넣는다(D-128). */
+    public void onError(Consumer<Throwable> errors) {
+        this.errors = errors;
+    }
+
+    /** 데이터 변경 알림. 넣은 순서대로 부른다. 하나가 오류를 내도 나머지를 부른다(D-128). */
     public void changed() {
-        listeners.forEach(Runnable::run);
+        for (Runnable listener : List.copyOf(listeners)) {
+            try {
+                listener.run();
+            } catch (RuntimeException | Error e) {
+                if (errors == null) {
+                    throw e;
+                }
+                errors.accept(e);
+            }
+        }
     }
 }

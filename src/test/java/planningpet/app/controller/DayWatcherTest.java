@@ -2,11 +2,13 @@ package planningpet.app.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import planningpet.app.model.AppData;
 import planningpet.app.model.DataStore;
@@ -22,6 +24,7 @@ class DayWatcherTest {
     private AppController app;
     private DayWatcher watcher;
     private int heard;
+    private boolean failing;
 
     /** at에 앱을 만든다. 마지막으로 연 날은 last, 연속 접속은 1일이다. */
     void start(LocalDateTime at, LocalDate last) {
@@ -37,7 +40,11 @@ class DayWatcherTest {
         data.setStreak(1);
         app = new AppController(data, new DataStore() {
             public LoadResult load() { return LoadResult.firstRun(); }
-            public void save(AppData d) { }
+            public void save(AppData d) throws IOException {
+                if (failing) {
+                    throw new IOException("디스크가 찼다");
+                }
+            }
         }, e -> { });
         watcher = new DayWatcher(data, app);
         data.onChange(() -> heard++);
@@ -47,6 +54,66 @@ class DayWatcherTest {
     void tick(LocalDateTime at) {
         now = at;
         watcher.tick(at);
+    }
+
+    /** 11-17에 연 6일째 앱의 11-18 04:01에 세는 저장이 실패한다(S316). */
+    private void miss() {
+        start(t(18, 3, 59, 40), d(17));
+        data.setStreak(6);
+        app.onWindowShown();
+        failing = true;
+        tick(t(18, 4, 1, 0));
+        visits(17, 6);
+    }
+
+    private void visits(int lastDay, int streak) {
+        assertEquals(List.of(d(lastDay), streak), List.of(data.getLastOpenDay(), data.getStreak()));
+    }
+
+    private void next(int day, boolean fails) {
+        failing = fails;
+        tick(t(day, 4, 1, 0));
+    }
+
+    @Test
+    void T_VIS_6_nextSaveCountsMissedDay() {
+        miss();
+        failing = false;
+        heard = 0;
+        app.change("할 일 추가", () -> { });
+        visits(18, 7);
+        assertEquals(1, heard);
+        next(19, false);
+        visits(19, 8);
+    }
+
+    @Test
+    void T_VIS_6_missedDaysCountTogether() {
+        miss();
+        next(19, false);
+        visits(19, 8);
+        miss();
+        next(19, true);
+        next(20, false);
+        visits(20, 9);
+        next(21, false);
+        visits(21, 10);
+    }
+
+    @Test
+    void E_BRF_7_failAgainAndReopen() {
+        miss();
+        app.change("할 일 추가", () -> { });
+        visits(17, 6);
+        next(19, false);
+        visits(19, 8);
+        miss();
+        app.onClose(true);
+        failing = false;
+        app.getBubble().say("");
+        app.onWindowShown();
+        visits(18, 7);
+        assertEquals("오늘은 할 일이 없어. 아래 칸에 하나 적어 볼까?", app.getBubble().getLine());
     }
 
     static LocalDateTime t(int day, int hour, int minute, int second) {

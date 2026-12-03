@@ -10,7 +10,9 @@ import static planningpet.schedule.model.Tasks.task;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -224,6 +226,103 @@ class TaskControllerTest {
         assertEquals("17일(화)부터 화마다 넣었어요 1", app.getBubble().getLine() + " " + app.getBubble().getNewLines());
     }
 
+    private Task found(String title) {
+        return data.getBook().getTasks().stream().filter(t -> t.getTitle().equals(title)).findFirst().orElseThrow();
+    }
+
+    private String said() {
+        return app.getBubble().getLine();
+    }
+
+    /** 06 T-TALK-31: 다른 날로 넣은 말은 그 일을 지우면 고른 날의 말로 바뀐다(D-136, S320). 다른 일을 지우거나 저장에 실패하면 그대로다. */
+    @Test
+    void E_TCTL_15_addedLineLeavesWithTask() {
+        for (boolean fromHome : new boolean[] {true, false}) {
+            open("2026-11-18T10:00", task("과제", d(18)).task());
+            tasks.setFromHome(() -> fromHome);
+            tasks.add(task("은행", d(20)).draft(), answer(true));
+            tasks.add(task("면접 준비", d(20)).draft(), answer(true));
+            int lines = app.getBubble().getNewLines();
+            tasks.delete(found("은행"), DeleteScope.ONLY_THIS);
+            assertEquals("'면접 준비' 11/20에 넣었어.", said());
+            store.failing = true;
+            tasks.delete(found("면접 준비"), DeleteScope.ONLY_THIS);
+            assertEquals("'면접 준비' 11/20에 넣었어.", said());
+            store.failing = false;
+            tasks.delete(found("면접 준비"), DeleteScope.ONLY_THIS);
+            assertEquals("오늘 할 일 1개 남았어. " + lines, said() + " " + app.getBubble().getNewLines());
+            app.change("숙제", () -> data.getBook().add(task("숙제", d(18)).draft()));
+            assertEquals("오늘 할 일 2개 남았어.", said());
+        }
+    }
+
+    private void delete(Task t) {
+        tasks.delete(t, DeleteScope.ONLY_THIS);
+    }
+
+    /** 기간 할 일과 요일 반복을 넣은 말도 그 일(반복이면 첫 사본)을 지우면 바뀐다(S350, S351, S352). */
+    @Test
+    void E_TCTL_15_periodAndWeeklyLeave() {
+        open("2026-11-18T10:00", task("과제", d(18)).task());
+        tasks.add(task("E사 지원서", d(24)).period(d(24), d(30)).draft(), answer(true));
+        assertEquals("'E사 지원서' 넣었구나! 30일까지야.", said());
+        delete(found("E사 지원서"));
+        assertEquals("오늘 할 일 1개 남았어.", said());
+        tasks.add(task("운동", d(19)).series(null, Repeat.weekly(DayOfWeek.TUESDAY, DayOfWeek.THURSDAY)).until(d(12, 3)).draft(),
+                answer(true));
+        delete(data.getBook().getTasks().stream().filter(t -> t.getDate().equals(d(24))).findFirst().orElseThrow());
+        assertEquals("19일(목)부터 화, 목마다 넣었어요", said());
+        delete(found("운동"));
+        assertEquals("오늘 할 일 1개 남았어.", said());
+    }
+
+    private boolean edit(String title, TaskDraft to) {
+        return update(found(title), to, answer(true), scope(EditScope.ONLY_THIS));
+    }
+
+    /** 06 T-TALK-32: 넣은 일의 날짜나 제목을 바꾸면 고른 날의 말로 바뀌고 시각만 정하면 그대로다(S353, S354). */
+    @Test
+    void E_TCTL_16_editedTaskLeaves() {
+        for (TaskDraft to : List.of(task("면접 준비", d(21)).draft(), task("면접 준비 2차", d(20)).draft(), task("면접 준비", d(18)).draft())) {
+            open("2026-11-18T10:00", task("과제", d(18)).task());
+            tasks.add(task("면접 준비", d(20)).draft(), answer(true));
+            edit("면접 준비", task("면접 준비", d(20)).at("15:00").draft());
+            assertEquals("'면접 준비' 11/20에 넣었어.", said());
+            edit("면접 준비", to);
+            assertEquals("오늘 할 일 " + (to.date().equals(d(18)) ? 2 : 1) + "개 남았어.", said());
+        }
+        open("2026-11-18T10:00", task("과제", d(18)).task());
+        tasks.add(task("E사 지원서", d(24)).period(d(24), d(30)).draft(), answer(true));
+        tasks.placeAt(found("E사 지원서"), d(26), 600, answer(true), scope(EditScope.ONLY_THIS));
+        assertEquals("'E사 지원서' 넣었구나! 30일까지야.", said());
+        edit("E사 지원서", task("E사 지원서", d(24)).period(d(24), d(29)).draft());
+        assertEquals("오늘 할 일 1개 남았어.", said());
+    }
+
+    /** 넣은 뒤 새 말을 했으면 넣은 일을 지워도 그 말이다(E-TCTL-15). */
+    @Test
+    void E_TCTL_15_laterLineStays() {
+        open("2026-11-18T10:00", task("과제", d(18)).task());
+        tasks.add(task("면접 준비", d(20)).draft(), answer(true));
+        app.say("잘했어! +10P", null);
+        tasks.delete(found("면접 준비"), DeleteScope.ONLY_THIS);
+        assertEquals("잘했어! +10P", said());
+    }
+
+    /** 다른 날로 넣은 뒤 넣기가 실패해도 처음 넣은 일을 가리킨다(E-TCTL-15). */
+    @Test
+    void E_TCTL_15_failedAddKeepsFirst() {
+        open("2026-11-18T10:00", task("과제", d(18)).task());
+        tasks.add(task("면접 준비", d(20)).draft(), answer(true));
+        store.failing = true;
+        tasks.add(task("은행", d(21)).draft(), answer(true));
+        store.failing = false;
+        app.change("설정", () -> { });
+        assertEquals("'면접 준비' 11/20에 넣었어.", said());
+        delete(found("면접 준비"));
+        assertEquals("오늘 할 일 1개 남았어.", said());
+    }
+
     @Test
     void E_TALK_25_dailySaysFirstCopy() {
         open();
@@ -255,7 +354,7 @@ class TaskControllerTest {
     @Test
     void T_EDIT_8_dialogDateAndTitleAfter() {
         weekly();
-        assertTrue(tasks.update(at(d(30)), task("대학수학 보강", d(12, 1)).kind(Kind.FIXED).at("10:30").minutes(75).draft(),
+        assertTrue(update(at(d(30)), task("대학수학 보강", d(12, 1)).kind(Kind.FIXED).at("10:30").minutes(75).draft(),
                 answer(true), scope(EditScope.THIS_AND_AFTER)));
         assertEquals(List.of(d(16), d(23), d(12, 1), d(12, 7), d(12, 14), d(12, 21), d(12, 28)), dates());
         assertEquals(List.of("대학수학", "대학수학", "대학수학 보강", "대학수학 보강", "대학수학 보강", "대학수학 보강", "대학수학 보강"),
@@ -267,7 +366,7 @@ class TaskControllerTest {
     @Test
     void T_EDIT_43_dialogKeepsDoneCopy() {
         english();
-        assertTrue(tasks.update(at(d(17)), task("영어 단어 복습", d(17)).at("21:00").memo("30개").draft(), answer(true),
+        assertTrue(update(at(d(17)), task("영어 단어 복습", d(17)).at("21:00").memo("30개").draft(), answer(true),
                 scope(EditScope.THIS_AND_AFTER)));
         String a = "영어 단어";
         String b = "영어 단어 복습";
@@ -280,7 +379,7 @@ class TaskControllerTest {
     @Test
     void T_OVL_4_editSkipsSelf() {
         open(task("보고서", d(16)).at("10:00").task());
-        assertTrue(tasks.update(at(d(16)), task("보고서", d(16)).at("10:15").draft(), answer(false), scope(null)));
+        assertTrue(update(at(d(16)), task("보고서", d(16)).at("10:15").draft(), answer(false), scope(null)));
         assertEquals(List.of(), asked);
         assertEquals("10:15", at(d(16)).getStartTime().toString());
     }
@@ -314,10 +413,15 @@ class TaskControllerTest {
         assertEquals(List.of(List.of(done), List.of(done)), List.of(data.getBook().getDeletedRewarded(), data.getBook().rewardHistory()));
     }
 
+    /** 저장해 둔 값으로 연 창의 저장. */
+    private boolean update(Task t, TaskDraft v, Predicate<Overlap> ask, Supplier<EditScope> scope) {
+        return tasks.update(t, TaskDraft.of(t, data.today()), v, ask, scope);
+    }
+
     @Test
     void E_TCTL_5_notCopyNoScope() {
         open(task("과제", d(16)).task());
-        assertTrue(tasks.update(at(d(16)), task("보고서", d(16)).draft(), answer(true), scope(null)));
+        assertTrue(update(at(d(16)), task("보고서", d(16)).draft(), answer(true), scope(null)));
         assertEquals(List.of(), asked);
         assertEquals("보고서", at(d(16)).getTitle());
     }
@@ -328,16 +432,16 @@ class TaskControllerTest {
         data.getBook().add(task("면접", d(30)).at("11:00").minutes(60).draft());
         TaskDraft same = task("대학수학", d(30)).kind(Kind.FIXED).at("10:30").minutes(75).draft();
         String question = "11:00~12:00 '면접'과 45분 겹쳐요. 그래도 넣을까요?";
-        assertFalse(tasks.update(at(d(30)), same, answer(false), scope(EditScope.ONLY_THIS)));
+        assertFalse(update(at(d(30)), same, answer(false), scope(EditScope.ONLY_THIS)));
         assertEquals(List.of(question), asked);
-        assertTrue(tasks.update(at(d(30)), same, answer(true), scope(EditScope.ONLY_THIS)));
+        assertTrue(update(at(d(30)), same, answer(true), scope(EditScope.ONLY_THIS)));
         assertEquals(List.of(question, question, "범위"), asked);
     }
 
     @Test
     void E_TCTL_7_scopeCancelChangesNothing() {
         weekly();
-        assertFalse(tasks.update(at(d(30)), task("보강", d(30)).kind(Kind.FIXED).at("10:30").minutes(75).draft(), answer(true),
+        assertFalse(update(at(d(30)), task("보강", d(30)).kind(Kind.FIXED).at("10:30").minutes(75).draft(), answer(true),
                 scope(null)));
         assertEquals("대학수학", at(d(30)).getTitle());
         assertEquals(List.of(0, 0), List.of(store.saves, heard));
@@ -346,7 +450,7 @@ class TaskControllerTest {
     @Test
     void E_TCTL_8_invalidUpdateChangesNothing() {
         open(task("과제", d(16)).task());
-        assertFalse(tasks.update(at(d(16)), task("", d(16)).draft(), answer(true), scope(EditScope.ONLY_THIS)));
+        assertFalse(update(at(d(16)), task("", d(16)).draft(), answer(true), scope(EditScope.ONLY_THIS)));
         assertEquals(List.of(), asked);
         assertEquals("과제", at(d(16)).getTitle());
         assertEquals(List.of(0, 0), List.of(store.saves, heard));
@@ -357,7 +461,7 @@ class TaskControllerTest {
     void E_TCTL_9_updateSaveFails() {
         open(task("과제", d(16)).task());
         store.failing = true;
-        assertFalse(tasks.update(at(d(16)), task("보고서", d(16)).draft(), answer(true), scope(null)));
+        assertFalse(update(at(d(16)), task("보고서", d(16)).draft(), answer(true), scope(null)));
         assertEquals("과제", at(d(16)).getTitle());
         assertEquals(List.of("일정 수정 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
     }
@@ -535,6 +639,165 @@ class TaskControllerTest {
         assertEquals(List.of(), List.of(week).stream().filter(Task::timed).toList());
     }
 
+    /** 11-17 "과제"를 11-19 14:00에 놓은 앱. */
+    private Task placed() {
+        Task hw = task("과제", d(17)).task();
+        open("2026-11-17T10:00", hw);
+        tasks.placeAt(hw, d(19), 14 * 60, answer(true), scope(null));
+        return hw;
+    }
+
+    /** 저장에 실패한 놓기는 앞 되돌리기를 바꾸지 않는다(D-138). */
+    @Test
+    void ePlace6FailedPlaceKeepsUndo() {
+        Task hw = placed();
+        store.failing = true;
+        tasks.placeAt(hw, d(20), 600, answer(true), scope(null));
+        store.failing = false;
+        tasks.undoPlace();
+        assertEquals(List.of(d(17), false), List.of(hw.getDate(), hw.timed()));
+    }
+
+    private static List<Object> at(Task t) {
+        return Arrays.asList(t.getDate().getDayOfMonth(), t.getStartTime(), t.getDurationMinutes());
+    }
+
+    /** 지우기의 저장이 실패한 뒤에도 돌아간다(#812). */
+    @Test
+    void tEdit59UndoAfterFailure() {
+        Task hw = placed();
+        store.failing = true;
+        tasks.delete(hw, DeleteScope.ONLY_THIS);
+        store.failing = false;
+        tasks.undoPlace();
+        assertEquals(Arrays.asList(17, null, 30), at(data.getBook().getTasks().get(0)));
+    }
+
+    /** 이 앱이 일정 입력 창처럼 t에 wrote를 저장한다. */
+    private void write(Task t, Tasks.Spec wrote) {
+        assertTrue(app.change("수정", () -> data.getBook().update(t, wrote.draft(), EditScope.ONLY_THIS)));
+    }
+
+    /** 되돌리기는 놓은 것만 돌린다(S321). 시각을 고친 일과 끝낸 일은 그대로이고 체크를 풀어도 돌아오지 않는다(S322, S329, S334). */
+    @Test
+    void tEdit54To56UndoOnlyPlaced() {
+        Task hw = placed();
+        write(hw, task("과제", d(19)).at("14:00").minutes(90));
+        tasks.undoPlace();
+        assertEquals(Arrays.asList(17, null, 90), at(hw));
+        hw = placed();
+        new RewardController(data, app).complete(hw);
+        new RewardController(data, app).uncomplete(hw);
+        tasks.undoPlace();
+        assertEquals(Arrays.asList(19, LocalTime.of(14, 0), 30), at(hw));
+        hw = placed();
+        write(hw, task("과제", d(19)).at("15:00"));
+        tasks.undoPlace();
+        assertEquals(Arrays.asList(19, LocalTime.of(15, 0), 30), at(hw));
+    }
+
+    /** 반복에서 고친 날과 끝낸 날은 그대로고 나머지만 돌아간다(S328, S331, S332). */
+    @Test
+    void tEdit57And58UndoLeavesDays() {
+        Task[] week = runWeek(false);
+        tasks.placeAt(week[2], d(18), 7 * 60, answer(true), scope(EditScope.THIS_AND_AFTER));
+        write(week[4], task("운동", d(20)).at("08:00"));
+        new RewardController(data, app).complete(week[2]);
+        tasks.undoPlace();
+        assertEquals(Arrays.asList(null, null, LocalTime.of(7, 0), null, LocalTime.of(8, 0), null, null),
+                Arrays.stream(week).map(Task::getStartTime).toList());
+    }
+
+    /** 놓기 전 날짜가 바뀐 기간 밖이면 시각 빼기처럼 기간 안에 둔다. */
+    @Test
+    void tEdit60UndoInNewPeriod() {
+        Task p = task("P", d(17)).period(d(17), d(22)).task();
+        open("2026-11-17T10:00", p);
+        tasks.placeAt(p, d(20), 600, answer(true), scope(null));
+        write(p, task("P", d(19)).period(d(19), d(21)));
+        tasks.undoPlace();
+        assertEquals(Arrays.asList(19, null, 30), at(p));
+    }
+
+    /** 놓기 전 시각은 쓰지 않으므로 그 시각으로는 04:00을 넘어도 돌린다. */
+    @Test
+    void tEdit60UndoLongInNewPeriod() {
+        Task p = task("P", d(17)).period(d(17), d(22)).task();
+        open("2026-11-17T10:00", p);
+        tasks.placeAt(p, d(17), 22 * 60, answer(true), scope(null));
+        tasks.placeAt(p, d(20), 600, answer(true), scope(null));
+        write(p, task("P", d(19)).period(d(19), d(21)).minutes(480));
+        assertNull(tasks.undoPlace());
+        assertEquals(Arrays.asList(19, null, 480), at(p));
+    }
+
+    /** 이후 반복 모두로 놓은 뒤 11-20을 고치고(edited) done 번째를 끝낸 되돌리기의 글(S330, S346, S349). 남은 날이 없거나 하나면 글이 없다. */
+    private String undoText(boolean edited, int done) {
+        Task[] week = runWeek(false);
+        tasks.placeAt(week[2], d(18), 7 * 60, answer(true), scope(EditScope.THIS_AND_AFTER));
+        if (edited) {
+            write(week[4], task("운동", d(20)).at("08:00"));
+        }
+        if (done >= 0) {
+            new RewardController(data, app).complete(week[done]);
+        }
+        return tasks.undoPlace();
+    }
+
+    @Test
+    void tEdit57And58UndoTexts() {
+        assertEquals(Arrays.asList(null, "바꾼 날은 그대로 두고 되돌렸어요", "끝낸 날은 그대로 두고 되돌렸어요", "끝낸 날은 그대로 두고 되돌렸어요",
+                "바꾸거나 끝낸 날은 그대로 두고 되돌렸어요"),
+                Arrays.asList(undoText(false, -1), undoText(true, -1), undoText(false, 2), undoText(false, 4), undoText(true, 3)));
+        placed();
+        assertNull(tasks.undoPlace());
+    }
+
+    /** 돌리면 끝이 다음 날 04:00을 넘는 날은 그대로 두고 알린다(S384). 끝이 04:00이면 돌린다. */
+    @Test
+    void tEdit61UndoPastDayEnd() {
+        List<Object> seen = new ArrayList<>();
+        for (int minutes : new int[] {480, 360}) {
+            Task[] week = runWeek(false);
+            write(week[5], task("운동", d(21)).at("22:00"));
+            tasks.placeAt(week[2], d(18), 14 * 60, answer(true), scope(EditScope.THIS_AND_AFTER));
+            write(week[5], task("운동", d(21)).at("14:00").minutes(minutes));
+            seen.add(tasks.undoPlace());
+            seen.add(at(week[5]));
+            seen.add(week[4].timed());
+        }
+        assertEquals(Arrays.asList("바꾼 날은 그대로 두고 되돌렸어요", List.of(21, LocalTime.of(14, 0), 480), false,
+                null, List.of(21, LocalTime.of(22, 0), 360), false), seen);
+    }
+
+    /** 놓는 날의 480분을 함께 받은 사본은 놓기 전 30분으로 돌리므로 04:00을 넘지 않는다. */
+    @Test
+    void tEdit61UndoBringsBackLength() {
+        Task[] week = runWeek(false);
+        write(week[2], task("운동", d(18)).minutes(480));
+        write(week[5], task("운동", d(21)).at("22:00"));
+        tasks.placeAt(week[2], d(18), 14 * 60, answer(true), scope(EditScope.THIS_AND_AFTER));
+        assertEquals(List.of(21, LocalTime.of(14, 0), 480), at(week[5]));
+        assertNull(tasks.undoPlace());
+        assertEquals(List.of(21, LocalTime.of(22, 0), 30), at(week[5]));
+    }
+
+    /** 하나뿐인 날이 04:00을 넘으면 그대로 두고 까닭을 알린다(S385). 다음 날 새벽과 분까지 본다. */
+    @Test
+    void tEdit62UndoOnlyDayPastDayEnd() {
+        List<Tasks.Spec> before = List.of(task("과제", d(17)).at("22:00"), task("과제", d(17)).at("01:00").nextDay(), task("과제", d(17)).at("22:30"));
+        int[] minutes = {480, 185, 335};
+        for (int i = 0; i < minutes.length; i++) {
+            Task hw = before.get(i).task();
+            open("2026-11-17T10:00", hw);
+            tasks.placeAt(hw, d(19), 14 * 60, answer(true), scope(null));
+            write(hw, task("과제", d(19)).at("14:00").minutes(minutes[i]));
+            assertTrue(data.getBook().canUndoPlace());
+            assertEquals(Arrays.asList("끝이 다음 날 04:00을 넘어 되돌리지 않았어요", List.of(19, LocalTime.of(14, 0), minutes[i])),
+                    Arrays.asList(tasks.undoPlace(), at(hw)));
+        }
+    }
+
     /** 저장에 실패하면 놓기는 null, 되돌리기는 놓은 자리 그대로이고 실패 창 이름은 O8 잠정이다(drag.md C2b E-PLACE-4). */
     @Test
     void ePlace4SaveFails() {
@@ -590,7 +853,7 @@ class TaskControllerTest {
     @Test
     void tEx4EditedSampleStays() {
         samples();
-        tasks.update(titled("자소서 초안"), task("내 자소서 진짜 초안", d(18)).at("14:00").minutes(90).memo("2번 문항부터")
+        update(titled("자소서 초안"), task("내 자소서 진짜 초안", d(18)).at("14:00").minutes(90).memo("2번 문항부터")
                 .category(Category.PROJECT).draft(), answer(true), scope(null));
         assertEquals(20, tasks.clearSamples(sure(true)));
         assertEquals(List.of("예시 일정 20개를 지울까요? 새로 넣은 일정은 그대로 남아요. 고친 예시 1개는 남아요."), asked);

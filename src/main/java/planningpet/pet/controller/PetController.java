@@ -40,12 +40,14 @@ public final class PetController {
     }
 
     /**
-     * UC-17. 펫 목록을 이 펫 하나로 바꾸고 고른다(프로토타입과 같다). examples면 예시로 둘러보기이고 같은 change 안에서 오늘과 이번 주에
+     * UC-17. 첫 펫을 넣고 고른다. 최신 값에 펫이 이미 있으면 아무것도 하지 않는다(06 22번, D-130). examples면 예시로 둘러보기이고 같은 change 안에서 오늘과 이번 주에
      * 맞춘 예시 일정을 넣어 저장에 실패하면 함께 되돌아간다(D-74, 06 31번). 말하지 않는다(첫 말은 15번 FIRST_RUN).
      */
     public void choose(PetKind kind, String name, boolean examples) {
         app.change("반려동물 고르기", () -> {
-            data.clearPets();
+            if (!data.getPets().isEmpty()) {
+                return;
+            }
             data.addPet(new PetState(kind, nameOf(kind, name)));
             data.setActiveKind(kind);
             if (examples) {
@@ -57,12 +59,16 @@ public final class PetController {
     /**
      * UC-20(D-48). 그 종류가 없으면 펫을 만들어 넣고 고르며, 새 펫이 ADOPTED를 메인과 나의 방 말풍선에 말한다(D-56, D-62). 이미 있으면
      * 아무것도 하지 않고 false다. 저장에 실패해 되돌렸으면 데려오지 않았으므로 false다(06 30번 출력).
+     * 저장하는 사이 다른 실행이 그 종류를 데려왔으면 이름, 경험치, 고른 펫을 바꾸지 않고 true다(06 22번).
      */
     public boolean adopt(PetKind kind, String name) {
         if (data.pet(kind) != null) {
             return false;
         }
         app.change("펫 데려오기", () -> {
+            if (data.pet(kind) != null) {
+                return;
+            }
             PetState pet = new PetState(kind, nameOf(kind, name));
             data.addPet(pet);
             data.setActiveKind(kind);
@@ -118,23 +124,28 @@ public final class PetController {
     }
 
     /**
-     * 06 28번(D-51) 꾸미기 적용. 그 펫의 레벨(10번)에서 열리지 않았거나 칸이 맞지 않는 장신구는 빼고 나머지로 wear를 바꾼다. 값이 null인
-     * 칸은 안 입음이다(프로토타입과 같다). 그 칸에 이미 입은 장신구는 레벨이 내려가 잠겼어도 빼지 않는다. 프로토타입과 일부러 다름:
-     * 프로토타입은 빼서 캐릭터 창의 "꾸미기 적용"이 켜진 채 남았다(docs/porting.md 4절 S8g). 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
+     * 06 28번(D-51) 꾸미기 적용. 저장했으면 참이다. 입혀 보기 전의 worn과 다른 칸만 chosen으로 바꾼다(D-131). 값이 null인 칸은 안 입음이다
+     * (프로토타입과 같다). 그 펫의 레벨(10번)에서 열리지 않았거나 칸이 맞지 않는 장신구의 칸은 저장된 값이 남는다(S306). 프로토타입과 일부러
+     * 다름: 프로토타입은 빼서 캐릭터 창의 "꾸미기 적용"이 켜진 채 남았다(docs/porting/README.md 4절 S8g).
      */
-    public void applyWear(PetKind kind, Map<Slot, WearId> chosen) {
-        PetState pet = data.pet(kind);
-        if (pet == null) {
-            return;
+    public boolean applyWear(PetKind kind, Map<Slot, WearId> worn, Map<Slot, WearId> chosen) {
+        if (data.pet(kind) == null) {
+            return false;
         }
-        int level = Level.of(pet.getExp()).getLevel();
-        Map<Slot, WearId> saved = pet.getWear();
-        Map<Slot, WearId> wear = new EnumMap<>(Slot.class);
-        chosen.forEach((slot, w) -> {
-            if (w != null && Wardrobe.slotOf(w) == slot && (Wardrobe.opensAt(w) <= level || saved.get(slot) == w)) {
-                wear.put(slot, w);
+        return app.change("펫 꾸미기", () -> {
+            PetState pet = data.pet(kind);
+            int level = Level.of(pet.getExp()).getLevel();
+            Map<Slot, WearId> saved = pet.getWear();
+            Map<Slot, WearId> wear = new EnumMap<>(Slot.class);
+            for (Slot slot : Slot.values()) {
+                WearId w = chosen.get(slot);
+                boolean open = w != null && Wardrobe.slotOf(w) == slot && Wardrobe.opensAt(w) <= level;
+                WearId next = w == worn.get(slot) || w != null && !open ? saved.get(slot) : w;
+                if (next != null) {
+                    wear.put(slot, next);
+                }
             }
+            pet.setWear(wear);
         });
-        app.change("펫 꾸미기", () -> pet.setWear(wear));
     }
 }

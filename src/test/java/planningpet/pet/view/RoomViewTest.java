@@ -1,6 +1,7 @@
 package planningpet.pet.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -14,12 +15,14 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.Map;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import planningpet.app.model.AppData;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
 import planningpet.common.view.Input;
+import planningpet.common.view.PressClock;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.pet.controller.PetController;
@@ -204,11 +207,11 @@ class RoomViewTest {
         assertEquals(186, room.spot(0, 1, room.frame()).width);
     }
 
-    /** 강아지(고르지 않음)를 저장된 자세, 장신구, 단계 크기로 그린다. 바뀐 픽셀은 강아지 자리 안이다. */
+    /** 강아지(고르지 않음)를 저장된 자세, 장신구, 단계 그림으로 그린다. 바뀐 픽셀은 강아지 자리 안이다(3단계 그림은 꼬리가 오른쪽으로 길다, D-124). */
     @Test
     void eRoom9SavedLook() {
         PetState dog = addDog();
-        Rectangle column = new Rectangle(460 - 63, 0, 127, 512);
+        Rectangle column = new Rectangle(460 - 66, 0, 140, 512);
         BufferedImage sit = paint(Set.of(), Set.of());
         dog.setPose(Pose.SLEEP);
         Rectangle got = changed(sit, paint(Set.of(), Set.of()));
@@ -318,13 +321,13 @@ class RoomViewTest {
         assertNull(room.line());
     }
 
-    /** 펫 상자는 발 아래부터 그린 높이, 폭은 상자의 5분의 4다(768x512의 고양이는 330, 340, 100x79). 빈 바닥은 펫이 없다. */
+    /** 펫 상자는 발 아래부터 그린 높이, 폭은 상자의 5분의 4다(768x512의 고양이는 330, 348, 100x71). 빈 바닥은 펫이 없다. */
     @Test
     void ePat1PetAt() {
         room.setSize(768, 512);
         assertEquals(List.of(PetKind.CAT, PetKind.CAT, PetKind.CAT), List.of(room.petAt(380, 400), room.petAt(429, 400),
-                room.petAt(380, 340)));
-        for (int[] p : new int[][] {{329, 400}, {430, 400}, {380, 339}, {380, 419}, {100, 450}}) {
+                room.petAt(380, 348)));
+        for (int[] p : new int[][] {{329, 400}, {430, 400}, {380, 347}, {380, 419}, {100, 450}}) {
             assertNull(room.petAt(p[0], p[1]), p[0] + ", " + p[1]);
         }
         room.setSize(400, 600);
@@ -368,5 +371,22 @@ class RoomViewTest {
         BufferedImage dog = Snap.paint(room, 512, 674);
         assertEquals(Theme.CARD_TOP.getRGB(), dog.getRGB(500, 479));
         assertTrue(dog.getRGB(505, 479) != Theme.CARD_TOP.getRGB(), "말풍선 오른쪽 밖");
+    }
+
+    /** T-FACE-13: 방은 마우스 아래의 펫만 따라보고, 누른 펫은 말 길이(1초) 동안 입을 움직인다. */
+    @Test
+    void tFace13RoomGazeAndTalk() {
+        try (PressClock clock = new PressClock()) {
+            data.addPet(new PetState(PetKind.DOG, "바둑이"));
+            room.setSize(768, 512);
+            int at = IntStream.range(0, 768 * 512).filter(i -> room.petAt(i % 768, i / 768) == PetKind.DOG).findFirst().orElse(0);
+            Input.mouse(room, MouseEvent.MOUSE_MOVED, at % 768 + 20, at / 768 + 10);
+            assertTrue(room.gazes.get(PetKind.DOG).on());
+            assertFalse(room.gazes.get(PetKind.CAT).on());
+            room.pat(PetKind.CAT);
+            assertTrue(room.talking());
+            clock.at(1000);
+            assertFalse(room.talking());
+        }
     }
 }

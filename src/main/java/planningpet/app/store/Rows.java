@@ -18,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import planningpet.app.model.AppData;
@@ -39,6 +40,8 @@ import planningpet.shop.model.ItemId;
  */
 final class Rows {
     static final DateTimeFormatter HHMM = DateTimeFormatter.ofPattern("HH:mm");
+    /** 달라진 행의 모든 칸을 쓰는 표. 시작 시각과 다음 날, 첫날과 마감이 두 실행의 값으로 섞이지 않는다(07). */
+    private static final Set<String> WHOLE = Set.of("task", "sample");
 
     private Rows() {
     }
@@ -49,7 +52,7 @@ final class Rows {
         Schema.TABLES.forEach(t -> out.put(t.name(), new LinkedHashMap<>()));
         put(out, "app", d.getPoints(), text(d.getRewardCountDay()), d.getRewardCount(), text(d.getAttendanceDay()),
                 text(d.getLastOpenDay()), d.getStreak(), text(d.getActiveKind()), bit(d.isTrayNoticeShown()),
-                bit(d.isCalendarFixed()), bit(d.isListClickTime()), text(d.getWeekStart()), d.getNextSeq());
+                bit(d.isCalendarFixed()), bit(d.isListClickTime()), text(d.getWeekStart()), d.getNextSeq(), bit(d.isReduceMotion()));
         d.getBook().getTasks().forEach(t -> task(out, t, false));
         d.getBook().getDeletedRewarded().forEach(t -> task(out, t, true));
         List<PetState> pets = d.getPets();
@@ -113,7 +116,10 @@ final class Rows {
         return Arrays.stream(DayOfWeek.values()).filter(d -> d.name().startsWith(three)).findFirst().orElseThrow();
     }
 
-    /** before에 있고 달라졌거나 없어진 행을 지우고, 새로 생기거나 달라진 행을 넣는다. 달라진 행 수를 돌려준다. */
+    /**
+     * before와 after를 견줘 없어진 행을 지우고, 새 행을 넣고, 달라진 행은 달라진 칸만(WHOLE은 모든 칸) 고친다. 같은 파일을 읽은 다른 실행이
+     * 그 행의 다른 칸에 쓴 값을 옛 값으로 덮지 않는다(#713). 달라진 행 수를 돌려준다.
+     */
     static int write(Connection db, Map<String, Map<List<Object>, List<Object>>> before,
             Map<String, Map<List<Object>, List<Object>>> after) throws SQLException {
         int n = 0;
@@ -123,27 +129,47 @@ final class Rows {
             try (PreparedStatement del = db.prepareStatement(t.delete());
                     PreparedStatement ins = db.prepareStatement(t.insert())) {
                 for (var e : old.entrySet()) {
-                    if (!e.getValue().equals(now.get(e.getKey()))) {
+                    if (!now.containsKey(e.getKey())) {
                         run(del, e.getKey());
                         n++;
                     }
                 }
                 for (var e : now.entrySet()) {
-                    if (!e.getValue().equals(old.get(e.getKey()))) {
-                        run(ins, e.getValue());
-                        n += old.containsKey(e.getKey()) ? 0 : 1;
+                    List<Object> was = old.get(e.getKey());
+                    if (e.getValue().equals(was)) {
+                        continue;
                     }
+                    if (was == null || update(db, t, was, e.getValue()) == 0) { // 다른 실행이 지운 행은 다시 넣는다(E-STORE-14).
+                        run(ins, e.getValue());
+                    }
+                    n++;
                 }
             }
         }
         return n;
     }
 
-    private static void run(PreparedStatement s, List<Object> values) throws SQLException {
+    /** 행에서 was와 달라진 칸만(WHOLE은 모든 칸) now로 고친다. 고친 행 수를 돌려준다. 파일에 그 행이 없으면 0이다. */
+    private static int update(Connection db, Schema.Table t, List<Object> was, List<Object> now) throws SQLException {
+        List<String> columns = new ArrayList<>();
+        List<Object> values = new ArrayList<>();
+        for (int i = t.keys(); i < now.size(); i++) {
+            if (WHOLE.contains(t.name()) || !Objects.equals(was.get(i), now.get(i))) {
+                columns.add(t.columns().get(i));
+                values.add(now.get(i));
+            }
+        }
+        values.addAll(now.subList(0, t.keys()));
+        try (PreparedStatement s = db.prepareStatement(t.update(columns))) {
+            return run(s, values);
+        }
+    }
+
+    private static int run(PreparedStatement s, List<Object> values) throws SQLException {
         for (int i = 0; i < values.size(); i++) {
             s.setObject(i + 1, values.get(i));
         }
-        s.executeUpdate();
+        return s.executeUpdate();
     }
 
     private interface Row {
@@ -169,6 +195,7 @@ final class Rows {
             d.setListClickTime(r.getInt("list_click_time") == 1);
             d.setWeekStart(DayOfWeek.valueOf(r.getString("week_start")));
             d.setNextSeq(r.getLong("next_seq"));
+            d.setReduceMotion(r.getInt("reduce_motion") == 1);
         });
         Map<String, Map<Slot, WearId>> wear = new LinkedHashMap<>();
         each(db, "wear", r -> wear.computeIfAbsent(r.getString("pet_kind"), k -> new EnumMap<>(Slot.class))

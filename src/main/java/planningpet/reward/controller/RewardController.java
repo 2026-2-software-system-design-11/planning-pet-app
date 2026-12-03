@@ -33,9 +33,16 @@ public final class RewardController {
         });
     }
 
-    /** 06 8번, UC-07. 끝내고 보상을 주고 COMPLETED 가운데 맞는 말을 한다. 그 말은 세는 날이 없다(06 16번 다시 세기 2). */
-    public void complete(Task task) {
+    /**
+     * 06 8번, UC-07. 끝내고 보상을 주고 COMPLETED 가운데 맞는 말을 한다. 그 말은 세는 날이 없다(06 16번 다시 세기 2).
+     * 최신 값에서 지워졌거나 이미 끝낸 일이면 아무것도 하지 않는다(06 22번).
+     */
+    public void complete(Task shown) {
         app.change("할 일 완료", () -> {
+            Task task = data.getBook().find(shown.getId());
+            if (task == null || task.isDone()) {
+                return;
+            }
             RewardResult result = rewards.complete(task, data.today());
             app.say(talk.say(Situation.COMPLETED, result, task), null);
         });
@@ -43,9 +50,14 @@ public final class RewardController {
 
     /**
      * 06 9번, UC-08. 풀고 UNCOMPLETED를 말한다. 포인트와 레벨은 풀기 전에 읽고, 레벨은 보상을 받은 펫(없으면 고른 펫)으로 구한다(D-48).
+     * 최신 값에서 지워졌거나 끝내지 않은 일이면 아무것도 하지 않는다(06 22번).
      */
-    public void uncomplete(Task task) {
+    public void uncomplete(Task shown) {
         app.change("할 일 완료 취소", () -> {
+            Task task = data.getBook().find(shown.getId());
+            if (task == null || !task.isDone()) {
+                return;
+            }
             int points = task.getRewardPoints();
             PetState pet = task.getRewardPet() != null ? data.pet(task.getRewardPet()) : data.activePet();
             Level before = Level.of(pet.getExp());

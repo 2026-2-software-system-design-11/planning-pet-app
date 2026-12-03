@@ -322,14 +322,14 @@ class ShopPanelTest {
                     List.of(b.getFont(), b.getHorizontalAlignment(), b.getIconTextGap(), b.getInsets()));
         }
         assertTrue(shop.shopMode.isSelected());
-        assertIcon(Icons.Kind.CART, 20, Color.WHITE, shop.shopMode.getIcon());
+        assertIcon(Icons.Kind.CART, 20, Theme.ON_PRIMARY, shop.shopMode.getIcon());
         assertIcon(Icons.Kind.BOX, 20, Theme.ICON, shop.ownedMode.getIcon());
         shop.ownedMode.doClick();
         shop.ownedMode.doClick();
         assertTrue(shop.ownedMode.isSelected());
         assertFalse(shop.shopMode.isSelected());
         assertIcon(Icons.Kind.CART, 20, Theme.ICON, shop.shopMode.getIcon());
-        assertIcon(Icons.Kind.BOX, 20, Color.WHITE, shop.ownedMode.getIcon());
+        assertIcon(Icons.Kind.BOX, 20, Theme.ON_PRIMARY, shop.ownedMode.getIcon());
     }
 
     @Test
@@ -444,7 +444,7 @@ class ShopPanelTest {
                 List.of(shop.action.getText(), shop.action.isEnabled(), shop.cancel.isEnabled(), shop.action.getFont(),
                         shop.action.getIconTextGap()));
         assertEquals(Boolean.TRUE, shop.action.getClientProperty(RoundButtonUI.PRIMARY));
-        assertIcon(Icons.Kind.CART, 16, Color.WHITE, shop.action.getIcon());
+        assertIcon(Icons.Kind.CART, 16, Theme.ON_PRIMARY, shop.action.getIcon());
         assertEquals(List.of(" ", false), List.of(shop.lack.getText(), shop.sell.isVisible()));
     }
 
@@ -484,7 +484,7 @@ class ShopPanelTest {
         assertEquals(List.of("보유 중", "방에 놓기", true, " "),
                 List.of(shop.previewPrice.getText(), shop.action.getText(), shop.action.isEnabled(), shop.lack.getText()));
         assertEquals(null, shop.previewPrice.getIcon());
-        assertIcon(Icons.Kind.ROOM, 16, Color.WHITE, shop.action.getIcon());
+        assertIcon(Icons.Kind.ROOM, 16, Theme.ON_PRIMARY, shop.action.getIcon());
         data.setPlacedItems(Set.of(ItemId.CUSHION));
         shop.refresh();
         assertEquals("방에서 치우기", shop.action.getText());

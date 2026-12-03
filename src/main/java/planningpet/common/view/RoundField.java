@@ -1,7 +1,6 @@
 package planningpet.common.view;
 
 import java.awt.BasicStroke;
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
@@ -18,8 +17,8 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 
 /**
- * 알약 모양 입력칸(디자인 시스템 9절, 07). 흰 바탕에 CARD_LINE 가장자리, 왼쪽에 선 아이콘, 비었을 때 흐린 예시 글.
- * 마우스를 올리면 가장자리가 MINT_LINE, 글을 쓰는 중(초점)이면 MINT 2다. 홈 빠른 추가와 반려동물 이름 칸이 쓴다.
+ * 모던 라운드 입력칸(디자인 시스템 5절). 카드 바탕에 CARD_LINE 가장자리, 왼쪽 선 아이콘, 비었을 때 흐린 예시 글.
+ * 마우스를 올리면 MINT_LINE, 글을 쓰는 중(초점)이면 MINT 1.5px다. 홈 빠른 추가와 반려동물 이름 칸이 쓴다.
  */
 public final class RoundField extends JTextField {
     private final Icons.Kind kind;
@@ -33,7 +32,9 @@ public final class RoundField extends JTextField {
         this.placeholder = placeholder;
         setOpaque(false);
         setFont(Theme.font(14));
-        setBorder(BorderFactory.createEmptyBorder(8, kind == null ? 18 : 40, 8, 16));
+        setForeground(Theme.INK);
+        setCaretColor(Theme.INK);
+        setBorder(BorderFactory.createEmptyBorder(8, kind == null ? 14 : 38, 8, 14));
         addMouseListener(new MouseAdapter() {
             @Override
             public void mouseEntered(MouseEvent e) {
@@ -64,7 +65,7 @@ public final class RoundField extends JTextField {
     public RoundField count(int max) {
         count = max;
         Insets in = getBorder().getBorderInsets(this);
-        setBorder(BorderFactory.createEmptyBorder(in.top, in.left, in.bottom, 16 + 52));
+        setBorder(BorderFactory.createEmptyBorder(in.top, in.left, in.bottom, 14 + 52));
         getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) {
@@ -84,10 +85,7 @@ public final class RoundField extends JTextField {
         return this;
     }
 
-    /**
-     * 칸 안 글자 수 표시. 세지 않는 칸이면 빈 글이다. 글자는 06 읽는 법대로 코드 포인트로 세어 이모지 하나가 한 자다.
-     * 프로토타입과 일부러 다름(UTF-16 단위로 셌다, docs/porting.md 4절).
-     */
+    /** 칸 안 글자 수 표시. 세지 않는 칸이면 빈 글이다. */
     public String countText() {
         String t = getText();
         return count == 0 ? "" : t.codePointCount(0, t.length()) + " / " + count;
@@ -105,24 +103,24 @@ public final class RoundField extends JTextField {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         int w = getWidth() - 1;
-        int h = getHeight() - 3;
+        int h = getHeight() - 2;
+        int arc = Math.min(h, 2 * Theme.BUTTON_RADIUS);
         boolean focus = isFocusOwner();
-        Card.shadow(g, 0, 0, w, h, h);
-        g.setColor(isEnabled() ? Theme.CARD_TOP : new Color(0xEDF3F5));
-        g.fillRoundRect(0, 0, w, h, h, h);
+        g.setColor(isEnabled() ? Theme.CARD_TOP : Theme.BTN_DISABLED);
+        g.fillRoundRect(0, 0, w, h, arc, arc);
         g.setColor(focus ? Theme.MINT : over ? Theme.MINT_LINE : Theme.CARD_LINE);
-        g.setStroke(new BasicStroke(focus ? 2f : 1f));
-        g.drawRoundRect(focus ? 1 : 0, focus ? 1 : 0, w - (focus ? 2 : 0), h - (focus ? 2 : 0), h, h);
-        int s = 18;
+        g.setStroke(new BasicStroke(focus ? 1.8f : 1f));
+        g.drawRoundRect(focus ? 1 : 0, focus ? 1 : 0, w - (focus ? 2 : 0), h - (focus ? 2 : 0), arc, arc);
+        int s = 17;
         if (kind != null) {
-            Icons.draw(g, kind, 15, (h - s) / 2, s, focus ? Theme.ICON : Theme.INK_SUB);
+            Icons.draw(g, kind, 13, (h - s) / 2, s, focus ? Theme.ICON : Theme.INK_SUB);
         }
         if (count > 0) {
             g.setColor(Theme.INK_SUB);
-            g.setFont(Theme.font(13));
+            g.setFont(Theme.font(12));
             FontMetrics cm = g.getFontMetrics();
             String c = countText();
-            g.drawString(c, w - 16 - cm.stringWidth(c), (h + cm.getAscent() - cm.getDescent()) / 2);
+            g.drawString(c, w - 14 - cm.stringWidth(c), (h + cm.getAscent() - cm.getDescent()) / 2);
         }
         if (getText().isEmpty() && placeholder != null) {
             g.setColor(Theme.INK_DIM);

@@ -91,6 +91,17 @@ class AppControllerTest {
         assertEquals(List.of(30), heard);
     }
 
+    /** T-SAVE-7: 저장 실패 창이 뜰 때 화면은 이미 알림을 받아 바꾸기 전 모습이다(D-135). */
+    @Test
+    void E_SAVE_5_tellsBeforeErrorWindow() {
+        data.setPoints(30);
+        failing = true;
+        List<Integer> seen = new ArrayList<>();
+        assertFalse(new AppController(data, store, e -> seen.addAll(heard)).change("출석", () -> data.setPoints(50)));
+        assertEquals(List.of(30), seen);
+        assertEquals(List.of(30), heard);
+    }
+
     /** 06에 없는 길. docs/porting/store.md "07 안에서 정한 것". */
     @Test
     void editThrowsRestoresAndRethrows() {
@@ -103,6 +114,34 @@ class AppControllerTest {
         assertTrue(data.getBook().getTasks().isEmpty());
         assertEquals(List.of(), saved);
         assertEquals(1, heard.size());
+    }
+
+    /** 먼저 부르는 화면 하나가 예외를 던져도 뒤의 화면이 새 값을 받는다(D-128). 오류 기록의 글은 ErrorLogTest와 MainStartTest가 본다. */
+    @Test
+    void T_SAVE_6_laterListenersHearWhenAnEarlierOneThrows() {
+        AppData d = new AppData(Clock.systemDefaultZone());
+        List<Throwable> told = new ArrayList<>();
+        d.onError(told::add);
+        for (Throwable boom : List.of(new IllegalStateException("화면 오류"), new StackOverflowError())) {
+            d.onChange(() -> {
+                if (boom instanceof Error e) {
+                    throw e;
+                }
+                throw (RuntimeException) boom;
+            });
+        }
+        d.onChange(() -> heard.add(d.getPoints()));
+        assertTrue(new AppController(d, store, errors::add).change("할 일 완료", () -> d.setPoints(40)));
+        assertEquals(List.of(40), heard);
+        assertEquals(List.of(1, 2, 40), List.of(saved.size(), told.size(), d.getPoints()));
+        assertEquals(List.of(), errors);
+    }
+
+    /** 오류를 받을 곳이 없으면 그대로 던진다(07 오류 기록). */
+    @Test
+    void E_SAVE_4_listenerErrorWithoutReceiverIsThrown() {
+        data.onChange(() -> { throw new IllegalStateException("화면 오류"); });
+        assertThrows(IllegalStateException.class, data::changed);
     }
 
     /** 할 일 하나와 고른 고양이를 넣고, 그 할 일을 06 8번으로 끝내는 일을 22번으로 감싼다(docs/porting/rewards.md). */

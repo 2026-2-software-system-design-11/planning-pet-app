@@ -17,9 +17,8 @@ import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.Arrays;
 import java.util.EnumMap;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
+import java.util.Objects;
 import java.util.function.ToIntBiFunction;
 import java.util.stream.Collectors;
 import javax.swing.BorderFactory;
@@ -35,13 +34,16 @@ import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
 import planningpet.app.model.AppData;
+import planningpet.common.view.AppIcon;
 import planningpet.common.view.Bar;
+import planningpet.common.view.Breath;
 import planningpet.common.view.Card;
 import planningpet.common.view.CircleButton;
 import planningpet.common.view.Icons;
 import planningpet.common.view.Images;
 import planningpet.common.view.Pill;
 import planningpet.common.view.RoundButtonUI;
+import planningpet.common.view.Press;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.pet.controller.PetController;
@@ -66,7 +68,7 @@ final class CharacterScreen extends JPanel {
     private final PetController pets;
     /**
      * 펫 탭 줄. 고양이, 강아지 차례이고 왼쪽 열 폭을 똑같이 나눈다(나의 방 펫 탭과 같은 꼴). 프로토타입과 일부러 다름: 프로토타입은
-     * FlowLayout(사이 10)이라 작은 창에서 둘째 탭이 둘째 줄로 넘어가 보이지 않았다(05 "펫마다 하나", docs/porting.md 4절 S8e).
+     * FlowLayout(사이 10)이라 작은 창에서 둘째 탭이 둘째 줄로 넘어가 보이지 않았다(05 "펫마다 하나", docs/porting/README.md 4절 S8e).
      * 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
      */
     final JPanel petTabs = new JPanel(new GridLayout(1, 0, 8, 0));
@@ -74,17 +76,22 @@ final class CharacterScreen extends JPanel {
     final JPanel poses = new JPanel(new GridLayout(1, Pose.values().length, 10, 0));
     /**
      * 방 그림의 넘치는 높이에서 위로 자르는 몫(디자인 시스템 6절). 프로토타입과 일부러 다름: 프로토타입 캐릭터 창은 가운데(0.5)를
-     * 기준으로 자른다(docs/porting.md 4절 S8c2).
+     * 기준으로 자른다(docs/porting/README.md 4절 S8c2).
      */
     static final double ROOM_TOP = 0.65;
     /** 아직 적용하지 않은 장신구(D-51). draftKind의 펫 것이다. */
     final Map<Slot, WearId> draft = new EnumMap<>(Slot.class);
+    /** 입혀 보기 전의 장신구. draft와 다른 칸만 적용한다(D-131). */
+    private final Map<Slot, WearId> worn = new EnumMap<>(Slot.class);
     private PetKind draftKind;
     /** 큰 펫 양옆 화살표. 고른 펫을 바꾼다(D-80). 펫이 하나면 흐리다. */
     final CircleButton prevPet = new CircleButton(Icons.Kind.LEFT, 40, "앞 펫", false);
     final CircleButton nextPet = new CircleButton(Icons.Kind.RIGHT, 40, "다음 펫", false);
     /** 방 그림 위 큰 펫 무대. */
     final JComponent stage = stage();
+    /** 큰 펫의 숨쉬기(design-system.md 11절). 자세 칸과 성장 단계는 멈춘 그림이라 걸지 않는다(D-122). */
+    final Breath breath = new Breath(stage, () -> Breath.around(stage.getWidth() / 2.0, ground(stage.getHeight()),
+            petSize(stage.getWidth(), stage.getHeight())));
     /** 왼쪽 열(펫 탭, 방 카드, 자세 칸). */
     final JPanel left = new JPanel(new BorderLayout(0, 10));
     /** 오른쪽 카드(폭 420). */
@@ -95,7 +102,7 @@ final class CharacterScreen extends JPanel {
     final JButton rename = new JButton("이름 변경");
     /**
      * 이름 줄. 이름이 "이름 변경" 단추 앞까지 들어가지 않으면 끝을 "…"로 줄이고 툴팁에 전체 이름을 보인다(Ui.fit, 홈 펫 카드와 같은
-     * 꼴). 프로토타입과 일부러 다름: 프로토타입은 줄이지 않아 10자 안의 넓은 이름("WWWWWWWWWW")이 단추와 13 겹쳤다(docs/porting.md
+     * 꼴). 프로토타입과 일부러 다름: 프로토타입은 줄이지 않아 10자 안의 넓은 이름("WWWWWWWWWW")이 단추와 13 겹쳤다(docs/porting/README.md
      * 4절 S8f). 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
      */
     final JPanel nameLine = new JPanel(new BorderLayout()) {
@@ -145,7 +152,7 @@ final class CharacterScreen extends JPanel {
     static final String LEAVE = "꾸미기";
     /** 제목과 내용으로 물음 창을 띄우고 고른 단추의 번호를 돌려준다(창을 닫으면 -1). 검사가 바꿔 끼운다. */
     ToIntBiFunction<String, JOptionPane> ask = (title, pane) -> {
-        JDialog dialog = pane.createDialog(this, title);
+        JDialog dialog = AppIcon.dialog(pane, this, title);
         pane.selectInitialValue();
         dialog.setVisible(true);
         dialog.dispose();
@@ -224,7 +231,7 @@ final class CharacterScreen extends JPanel {
         apply.setIcon(Icons.icon(Icons.Kind.PAW, 20, Color.WHITE));
         apply.setIconTextGap(8);
         apply.setBorder(BorderFactory.createEmptyBorder(10, 60, 12, 60));
-        apply.addActionListener(e -> pets.applyWear(data.activePet().getKind(), new EnumMap<>(draft)));
+        apply.addActionListener(e -> applyDraft());
         JPanel applyRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
         applyRow.add(apply);
         JPanel lower = new JPanel(new BorderLayout(0, 10));
@@ -317,8 +324,7 @@ final class CharacterScreen extends JPanel {
         }
         int answer = ask.applyAsInt(LEAVE, leavePane());
         if (answer == 0) {
-            pets.applyWear(p.getKind(), new EnumMap<>(draft));
-            return draft.equals(data.activePet().getWear());
+            return applyDraft();
         }
         if (answer == 1) {
             draft.clear();
@@ -327,6 +333,16 @@ final class CharacterScreen extends JPanel {
             return true;
         }
         return false;
+    }
+
+    /** 입혀 본 것을 적용한다. 저장했으면 저장된 것에서 다시 시작하고(레벨이 모자라게 된 칸은 저장된 값이다, S306) 참이다. */
+    private boolean applyDraft() {
+        if (!pets.applyWear(data.activePet().getKind(), worn, new EnumMap<>(draft))) {
+            return false;
+        }
+        draftKind = null;
+        refresh();
+        return true;
     }
 
     /** 꾸미기 적용 확인 창의 내용(05). 처음 단추는 적용이다(계획 Q4). */
@@ -377,7 +393,7 @@ final class CharacterScreen extends JPanel {
         name.setToolTipText(shown.equals(fullName) ? null : fullName);
     }
 
-    /** 성장 단계: 같은 앉은 그림의 세 크기를 화살표로 잇고 지금 단계에 연민트 바탕을 깐다(D-50). 저장된 장신구로 그린다. */
+    /** 성장 단계: 같은 앉은 그림의 세 크기를 화살표로 잇고 지금 단계에 연민트 바탕을 깐다(D-50). 큰 펫처럼 입혀 보는 장신구(draft)로 그린다(D-120). */
     private JComponent growth() {
         JComponent v = new JComponent() {
             @Override
@@ -395,7 +411,7 @@ final class CharacterScreen extends JPanel {
                         g.setColor(Theme.MINT_PALE);
                         g.fillRoundRect(cx - cell / 2 + 12, 0, cell - 24, getHeight(), 16, 16);
                     }
-                    drawStage(g, p.getKind(), Pose.SIT, p.getWear(), i, cx, getHeight() - 6, size);
+                    drawStage(g, p.getKind(), Pose.SIT, draft, i, cx, getHeight() - 6, size);
                     if (i < 3) {
                         Icons.draw(g, Icons.Kind.RIGHT, cell * i - 9, getHeight() / 2 - 9, 18, Theme.MINT_DEEP);
                     }
@@ -468,17 +484,29 @@ final class CharacterScreen extends JPanel {
         return h * 9 / 10;
     }
 
-    /** 단계를 정해 자세 pose로 그린다(D-50). 상자는 size에 단계 비율을 곱한 것이고 움직이지 않는다(t=0). */
+    /** 단계를 정해 자세 pose로 그린다(D-50). 상자는 size이고 단계 그림이 그 안에서 자란다(D-124). 움직이지 않는다(t=0, 자세 칸과 성장 단계). */
     static void drawStage(Graphics2D g, PetKind kind, Pose pose, Map<Slot, WearId> wear, int stage, int x, int ground,
             int size) {
-        Set<WearId> worn = new HashSet<>(wear.values());
-        PetArt.drawAt(g, kind, pose, worn, 0, 99, x, ground, size * PetArt.stageScale(stage));
+        PetRigArt.drawAt(g, kind, stage, pose, wear.values(), 0, 99, x, ground, size); // 멈춘 그림은 자세의 얼굴
+    }
+
+    /** 움직임 시각 t(초)로 숨쉬며 상황 표정으로 그린다(design-system.md 11절, D-127). 방, 펫 패널 초상, 캐릭터 창의 큰 펫이다. */
+    static void drawStage(Graphics2D g, PetKind kind, Pose pose, Map<Slot, WearId> wear, int stage, int x, int ground,
+            int size, double t) {
+        drawStage(g, kind, pose, wear, stage, x, ground, size, t, false, null);
+    }
+
+    /** 입 talk(talk_o)과 따라보기 gaze(null은 안 봄)도 얹는다. 나의 방의 펫이다(D-127). */
+    static void drawStage(Graphics2D g, PetKind kind, Pose pose, Map<Slot, WearId> wear, int stage, int x, int ground,
+            int size, double t, boolean talk, PetGaze gaze) {
+        boolean look = gaze != null && gaze.on();
+        PetRigArt.drawAt(g, kind, stage, pose, wear.values(), t, 99, x, ground, size, PetMood.face(kind, look), talk,
+                look ? gaze.x() : 0, look ? gaze.y() : 0);
     }
 
     /** 큰 펫 그림의 실제 높이(바닥에서 머리 끝까지). 하트와 강조선 자리를 잰다. */
     static int drawnHeight(PetState p, int size) {
-        double box = size * PetArt.stageScale(Level.of(p.getExp()).getStage());
-        return (int) (box * PetArt.heightRatio(p.getKind(), p.getPose()));
+        return (int) (size * PetRigArt.heightRatio(p.getKind(), Level.of(p.getExp()).getStage(), p.getPose()));
     }
 
     /** 방 그림 위 큰 펫. 입혀 보는 장신구(draft)로 그린다. 양옆 화살표는 펫을 바꾼다(D-80). 자세는 아래 자세 칸에서 고른다. */
@@ -503,7 +531,7 @@ final class CharacterScreen extends JPanel {
                 }
                 g.setColor(new Color(0x9A, 0x6A, 0x45, 40));
                 g.fillOval(w / 2 - size * 3 / 10, ground - size / 22, size * 3 / 5, size / 11);
-                drawStage(g, p.getKind(), p.getPose(), draft, Level.of(p.getExp()).getStage(), w / 2, ground, size);
+                drawStage(g, p.getKind(), p.getPose(), draft, Level.of(p.getExp()).getStage(), w / 2, ground, size, breath.t());
                 BufferedImage yarn = Images.item(ItemId.YARN_BALL);
                 if (yarn != null) {
                     Images.fitBottom(g, yarn, w / 2 - size * 3 / 5, ground - size / 6, size / 5, size / 5);
@@ -531,12 +559,13 @@ final class CharacterScreen extends JPanel {
         }
     }
 
-    /** 자세 칸 하나. 그림 아래에 이름을 늘 적고 고른 자세는 민트 테두리다(D-84). 누르면 바로 바뀐다(D-50). */
+    /** 자세 칸 하나. 그림 아래에 이름을 늘 적고 고른 자세는 민트 테두리다(D-84). 누르면 바로 바뀐다(D-50). 큰 펫처럼 입혀 보는 장신구로 그린다(D-120). */
     private JComponent poseCard(PetState p, Pose pose) {
         JToggleButton b = new JToggleButton(pose.label(), pose == p.getPose()) {
             @Override
             protected void paintComponent(Graphics graphics) {
                 Graphics2D g = (Graphics2D) graphics.create();
+                Press.of(this).apply(g); // 눌리는 동안 칸 전체가 준다(design-system.md 11절)
                 g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
                 int w = getWidth() - 5;
@@ -552,7 +581,7 @@ final class CharacterScreen extends JPanel {
                 FontMetrics fm = g.getFontMetrics();
                 int label = fm.getHeight() + 8;
                 int size = Math.min(w - 8, h - label - 6);
-                drawStage(g, p.getKind(), pose, p.getWear(), 3, 2 + w / 2, h - label, size);
+                drawStage(g, p.getKind(), pose, draft, 3, 2 + w / 2, h - label, size);
                 g.setColor(isSelected() ? Theme.ICON : Theme.INK);
                 g.drawString(getText(), 2 + (w - fm.stringWidth(getText())) / 2, h - 4 - fm.getDescent());
                 g.dispose();
@@ -563,17 +592,27 @@ final class CharacterScreen extends JPanel {
         b.setFocusPainted(false);
         b.setToolTipText(pose.label());
         b.addActionListener(e -> pets.pose(p.getKind(), pose));
+        Press.watch(b);
         return b;
     }
 
-    /** 입혀 보는 장신구를 고른 펫이 바뀌었을 때만 그 펫의 저장된 것으로 되돌리고, 펫 탭과 자세 칸을 다시 만들고 오른쪽 글을 채운다. */
+    /** 입혀 보는 장신구를 고른 펫이 바뀌면 그 펫의 저장된 것으로 되돌리고, 펫 탭과 자세 칸을 다시 만들고 오른쪽 글을 채운다. */
     void refresh() {
         PetState p = data.activePet();
         if (p.getKind() != draftKind) {
             draftKind = p.getKind();
             draft.clear();
-            draft.putAll(p.getWear());
+            worn.clear();
         }
+        // D-131: 입혀 보지 않은 칸은 저장된 것을 따라간다. 다른 앱이 적용한 것이 입혀 본 것으로 남아 적용이나 물음에 들지 않는다.
+        for (Slot s : Slot.values()) {
+            if (draft.get(s) == worn.get(s)) {
+                draft.put(s, p.getWear().get(s));
+            }
+        }
+        draft.values().removeIf(Objects::isNull);
+        worn.clear();
+        worn.putAll(p.getWear());
         petTabs.removeAll();
         ButtonGroup g = new ButtonGroup();
         for (PetKind kind : PetKind.values()) {
@@ -583,7 +622,7 @@ final class CharacterScreen extends JPanel {
             }
             // D-81: 지은 이름과 레벨, 종류는 이름 옆에 작게.
             Pill tab = new Pill(q.getName(), null, 16).small(kind.label())
-                    .picture(PetArt.face(kind, new HashSet<>(q.getWear().values())))
+                    .picture(PetRigArt.face(kind, Level.of(q.getExp()).getStage(), q.getWear().values()))
                     .second("Lv. " + Level.of(q.getExp()).getLevel());
             tab.setPreferredSize(new Dimension(Math.max(200, tab.getPreferredSize().width), 58));
             tab.setSelected(q == p);
@@ -621,7 +660,7 @@ final class CharacterScreen extends JPanel {
         wears.removeAll();
         for (WearId w : WearId.values()) {
             if (Wardrobe.slotOf(w) == slot) {
-                wears.add(new WearCard(w, lv.getLevel(), w == draft.get(slot), () -> tryOn(w)));
+                wears.add(new WearCard(w, p.getKind(), lv.getLevel(), w == draft.get(slot), () -> tryOn(w)));
             }
         }
         for (int i = wears.getComponentCount(); i < 4; i++) {
@@ -634,9 +673,9 @@ final class CharacterScreen extends JPanel {
         stateText.setText("<html>오늘 끝낸 일 <b>" + DailyProgress.of(data.getBook(), data.today()).getDone() + "개</b><br><br>친밀도 <b>"
                 + percent + "%</b> (함께한 날 " + Bond.days(data.getBook().rewardHistory(), p.getKind()) + "일)<br><br>누적 경험치 <b>"
                 + p.getExp() + "</b></html>");
-        String worn = p.getWear().values().stream().map(WearId::label).collect(Collectors.joining(", "));
+        String names = p.getWear().values().stream().map(WearId::label).collect(Collectors.joining(", "));
         infoText.setText("<html>종류 <b>" + p.getKind().label() + "</b><br><br>이름 <b>" + Ui.esc(p.getName()) + "</b><br><br>자세 <b>"
-                + p.getPose().label() + "</b><br><br>입은 장신구 <b>" + (worn.isEmpty() ? "없음" : worn) + "</b></html>");
+                + p.getPose().label() + "</b><br><br>입은 장신구 <b>" + (names.isEmpty() ? "없음" : names) + "</b></html>");
         stages.repaint();
     }
 }

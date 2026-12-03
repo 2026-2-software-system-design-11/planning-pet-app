@@ -6,11 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.awt.Component;
 import java.awt.Container;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JPanel;
+import javax.swing.Timer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import planningpet.app.controller.AppController;
@@ -20,6 +22,7 @@ import planningpet.app.model.Apps;
 import planningpet.app.model.DataStore;
 import planningpet.app.model.LoadResult;
 import planningpet.app.model.MemoryStore;
+import planningpet.common.view.Input;
 import planningpet.common.view.ThemeOn;
 import planningpet.home.controller.HomeController;
 import planningpet.home.view.CalendarPanel;
@@ -49,14 +52,18 @@ class TrayTest {
 
     /** 지금 11-16 14:50, tasks가 든 앱. 창 틀에 홈과 일정관리를 넣는다. */
     private void open(Task... tasks) {
-        data = Apps.data("2026-11-16T14:50", tasks);
+        open(Apps.clock("2026-11-16T14:50"), tasks);
+    }
+
+    private void open(Clock clock, Task... tasks) {
+        data = Apps.data(clock, tasks);
         app = new AppController(data, new MemoryStore(), e -> { });
         window = new AppWindow(data, app);
         home = new MainScreen(data, app, new HomeController(data, app), new RewardController(data, app));
         window.watch(home::refresh);
         window.addScreen("홈", "", home);
         window.addScreen("일정관리", "", new JPanel());
-        tray = new Tray(app, new DayWatcher(data, app), Apps.clock("2026-11-16T14:50"), window, home, () -> got.add("앞으로"));
+        tray = new Tray(app, new DayWatcher(data, app), clock, window, home, () -> got.add("앞으로"));
         tray.notify = (title, text) -> got.add(title + " " + text);
     }
 
@@ -90,6 +97,84 @@ class TrayTest {
         assertTrue(tray.timer().isRepeats());
         tray.timer().getActionListeners()[0].actionPerformed(null);
         assertEquals(1, heard);
+    }
+
+    /** now로 옮기는 시계. */
+    private LocalDateTime now;
+
+    private Clock moving(String at) {
+        now = LocalDateTime.parse(at);
+        return new Clock() {
+            public ZoneId getZone() { return ZONE; }
+            public Clock withZone(ZoneId zone) { return this; }
+            public Instant instant() { return now.atZone(ZONE).toInstant(); }
+        };
+    }
+
+    /** at에 timer가 한 번 돈다. */
+    private void fire(Timer timer, String at) {
+        now = LocalDateTime.parse(at);
+        timer.getActionListeners()[0].actionPerformed(null);
+    }
+
+    @Test
+    void E_TRAY_10_dayWithinOneSecond() {
+        for (boolean shown : new boolean[] {true, false}) {
+            open(moving("2026-11-16T23:00"));
+            data.setLastOpenDay(Tasks.d(16));
+            data.setStreak(1);
+            if (shown) {
+                app.onWindowShown();
+            }
+            assertEquals(List.of(500, true), List.of(tray.dayTimer().getDelay(), tray.dayTimer().isRepeats()));
+            heard = 0;
+            data.onChange(() -> heard++);
+            fire(tray.dayTimer(), "2026-11-17T03:59:59.900");
+            assertEquals(0, heard);
+            fire(tray.dayTimer(), "2026-11-17T04:00:00.400");
+            assertEquals(1, heard);
+            fire(tray.dayTimer(), "2026-11-17T04:00:00.900");
+            fire(tray.timer(), "2026-11-17T04:00:10");
+            assertEquals(List.of(1, shown ? 2 : 1, shown), List.of(heard, data.getStreak(), !app.getBubble().getLine().isEmpty()));
+        }
+    }
+
+    @Test
+    void E_TRAY_10_noAlertsFromDayTimer() {
+        open(stats());
+        tray.dayTimer().getActionListeners()[0].actionPerformed(null);
+        assertEquals(List.of(), got);
+        tray.start();
+        assertEquals(List.of(true, true), List.of(tray.timer().isRunning(), tray.dayTimer().isRunning()));
+        tray.timer().stop();
+        tray.dayTimer().stop();
+    }
+
+    @Test
+    void E_TRAY_11_wakeAfterSleep() {
+        open(moving("2026-11-16T23:00"));
+        app.onWindowShown();
+        heard = 0;
+        data.onChange(() -> heard++);
+        fire(tray.dayTimer(), "2026-11-18T09:00");
+        assertEquals(List.of(1, Tasks.d(18)), List.of(heard, calendar(home).selected()));
+        try (Input.Dirty d = Input.dirty()) {
+            fire(tray.dayTimer(), "2026-11-18T09:00:00.500");
+            assertEquals(List.of(), d.who());
+        }
+        assertEquals(1, heard);
+    }
+
+    @Test
+    void E_TRAY_9_onTickAfterDayChange() {
+        LocalDateTime now = LocalDateTime.of(2026, 11, 17, 4, 0, 10);
+        AppData before = new AppData(at(now.minusHours(1)));
+        AppController app = new AppController(before, new MemoryStore(), e -> { });
+        Tray tray = new Tray(app, new DayWatcher(before, app), at(now), null, null, () -> { });
+        before.onChange(() -> got.add("날 바뀜"));
+        tray.onTick = t -> got.add("확인 " + t);
+        tray.timer().getActionListeners()[0].actionPerformed(null);
+        assertEquals(List.of("날 바뀜", "확인 2026-11-17T04:00:10"), got);
     }
 
     @Test

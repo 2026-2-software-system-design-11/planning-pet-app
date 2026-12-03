@@ -19,7 +19,7 @@ import planningpet.common.view.Theme;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.Pose;
 import planningpet.pet.model.WearId;
-import planningpet.pet.view.PetArt;
+import planningpet.pet.view.PetRigArt;
 import planningpet.schedule.model.Category;
 
 /**
@@ -48,19 +48,19 @@ public final class StatsArt {
             Category.PERSONAL, new Look(Kind.CUP, new Color(0xEE9A1C), new Color(0xFFDA55), new Color(0xF6B921)),
             Category.OTHER, new Look(Kind.TAG, new Color(0xA64DB8), new Color(0xE794F7), new Color(0xC760DB)));
 
-    /** 머리 오른쪽에서 내다보는 고양이(05 통계, 디자인 시스템 10절). 그림 파일 대신 펫 도형의 얼굴로 한 번 그려 둔다. */
+    /** 머리 오른쪽에서 내다보는 고양이(05 통계, 디자인 시스템 10절). 1단계 리그 고양이의 머리로 한 번 그려 둔다(D-124). */
     static final BufferedImage PEEK_CAT = peekCat();
-    /** 통계 화면일 때 사이드바 아래에서 자는 고양이(05 통계, D-50). 펫 도형의 자기 자세로 방석 위에 한 번 그려 둔다. */
+    /** 통계 화면일 때 사이드바 아래에서 자는 고양이(05 통계, D-50). 1단계 리그 고양이의 자기 자세로 방석 위에 한 번 그려 둔다(D-124). */
     static final BufferedImage SLEEP_CAT = sleepCat();
 
     private StatsArt() {
     }
 
-    /** 128x112 투명 그림의 (64, 60)에 크기 112로 기본 목걸이를 한 고양이 얼굴을 그린다. */
+    /** 128x112 투명 그림의 (64, 60)에 폭 112로 기본 목걸이를 한 고양이 머리를 그린다. */
     private static BufferedImage peekCat() {
         BufferedImage im = new BufferedImage(128, 112, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = im.createGraphics();
-        PetArt.drawFace(g, PetKind.CAT, Set.of(WearId.BASIC_NECKLACE), 64, 60, 112);
+        PetRigArt.drawFace(g, PetKind.CAT, 1, Set.of(WearId.BASIC_NECKLACE), 64, 60, 112);
         g.dispose();
         return im;
     }
@@ -74,7 +74,7 @@ public final class StatsArt {
         g.fill(new Ellipse2D.Double(24, 140, 252, 52));
         g.setColor(new Color(0xC6E2F5));
         g.fill(new Ellipse2D.Double(36, 136, 228, 40));
-        PetArt.drawAt(g, PetKind.CAT, Pose.SLEEP, Set.of(WearId.BASIC_NECKLACE), 0, 99, 150, 168, 230);
+        PetRigArt.drawAt(g, PetKind.CAT, 1, Pose.SLEEP, Set.of(WearId.BASIC_NECKLACE), 0, 99, 150, 168, 230);
         g.dispose();
         return im;
     }

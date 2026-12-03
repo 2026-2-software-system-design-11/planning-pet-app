@@ -74,7 +74,7 @@ class ComboUITest {
         JComboBox<String> c = combo("안 함", "매일", "요일");
         assertSame(UIManager.getBorder("TextField.border"), c.getBorder());
         assertEquals(Theme.CARD_TOP, c.getBackground());
-        assertEquals(new Dimension(53, 24), c.getPreferredSize());
+        assertEquals(new Dimension(67, 32), c.getPreferredSize());
     }
 
     @Test
@@ -83,7 +83,7 @@ class ComboUITest {
         Snap.layOut(c, 120, 30);
         JButton arrow = (JButton) c.getComponent(0);
         assertEquals("ComboBox.arrowButton", arrow.getName());
-        assertEquals(new Rectangle(92, 2, 26, 26), arrow.getBounds());
+        assertEquals(new Rectangle(93, 6, 18, 18), arrow.getBounds());
         assertEquals(BasicButtonUI.class, arrow.getUI().getClass());
         assertEquals(List.of(false, false, true, false), List.of(arrow.isContentAreaFilled(), arrow.isOpaque(), arrow.isFocusable(),
                 arrow.isRequestFocusEnabled()));

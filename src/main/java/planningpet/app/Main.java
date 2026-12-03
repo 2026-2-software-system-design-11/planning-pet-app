@@ -4,6 +4,7 @@ import java.awt.Component;
 import java.awt.Desktop;
 import java.awt.Frame;
 import java.awt.Window;
+import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -22,16 +23,23 @@ import planningpet.app.model.DataStore;
 import planningpet.app.model.Examples;
 import planningpet.app.model.LoadResult;
 import planningpet.app.model.LoadResult.Reason;
+import planningpet.app.store.ErrorLog;
 import planningpet.app.store.SqliteDataStore;
 import planningpet.app.view.AppWindow;
+import planningpet.app.view.LockDialog;
 import planningpet.app.view.Tray;
 import planningpet.app.view.UnreadableDialog;
+import planningpet.common.view.AppIcon;
+import planningpet.common.view.Motion;
+import planningpet.common.view.Press;
 import planningpet.common.view.Theme;
 import planningpet.home.controller.HomeController;
 import planningpet.home.view.MainScreen;
 import planningpet.pet.controller.PetController;
 import planningpet.pet.view.AdoptDialog;
 import planningpet.pet.view.CharacterDialog;
+import planningpet.pet.view.PetIcon;
+import planningpet.pet.view.PetMood;
 import planningpet.pet.view.PetScreen;
 import planningpet.pet.view.PickDialog;
 import planningpet.reward.controller.RewardController;
@@ -67,18 +75,23 @@ public final class Main {
             return;
         }
         Swing swing = new Swing();
-        if (!new SingleInstance(folder, () -> SwingUtilities.invokeLater(swing::signalled)).acquire()) {
+        SingleInstance one = new SingleInstance(folder, () -> SwingUtilities.invokeLater(swing::signalled));
+        if (!one.acquire()) {
             System.exit(0); // 06 24번: 실행 중인 앱에 신호를 보냈다.
             return;
         }
         boolean autostart = List.of(args).contains("--autostart"); // 07 실행 모드: 컴퓨터 켤 때 실행
         Theme.install(); // 부품을 만들기 전에 건다(프로토타입 Main).
+        AppIcon.install(PetIcon::draw); // 창 아이콘의 큰 크기, Dock, macOS 알림 그림은 펫 얼굴 그림 파일, 없으면 PetIcon(D-121, D-126)
         Clock clock = Clock.systemDefaultZone();
-        SwingUtilities.invokeLater(() -> start(new SqliteDataStore(folder, clock), folder, clock, swing, autostart));
+        SwingUtilities.invokeLater(() -> start(one.failure(), new SqliteDataStore(folder, clock), folder, clock, swing, autostart));
     }
 
     /** 창을 띄우고 앱을 끝내는 일. 검사가 창 없이 바꿔 끼운다(docs/porting/main.md). */
     interface Shell {
+        /** 이미 켜져 있는지 확인하지 못함 창을 띄운다. 앱의 다른 창을 막지 않고, 닫히기를 기다리지 않는다. */
+        void unchecked(IOException failure, Path file);
+
         /** 못 읽음 창을 띄우고 확인이나 닫기를 누를 때까지 기다린다. */
         void unreadable(Reason reason, Path file);
 
@@ -142,6 +155,7 @@ public final class Main {
         private JComponent root;
         private Runnable shown = () -> { };
 
+        public void unchecked(IOException failure, Path file) { LockDialog.show(null, failure, file); }
         public void unreadable(Reason reason, Path file) { UnreadableDialog.show(null, reason, file); }
         public void signal(Runnable shown) { this.shown = shown; }
 
@@ -193,9 +207,21 @@ public final class Main {
         public void exit(int code) { System.exit(code); }
     }
 
-    /** UC-01. 06 21번 load의 결과로 갈린다. 창은 shell이 띄운다. autostart면 메인 창을 띄우지 않는다(07 실행 모드). */
+    /** 이미 켜져 있는지 확인한 실행. */
     static void start(DataStore store, Path folder, Clock clock, Shell shell, boolean autostart) {
+        start(null, store, folder, clock, shell, autostart);
+    }
+
+    /**
+     * UC-01. 06 21번 load의 결과로 갈린다. 창은 shell이 띄운다. autostart면 메인 창을 띄우지 않는다(07 실행 모드). failure는 이미
+     * 켜져 있는지 확인하지 못한 까닭(06 24번)이고, 있으면 앱이 켜지면서 그것을 알리는 창이 함께 뜬다(02 UC-01 1c, D-129).
+     */
+    static void start(IOException failure, DataStore store, Path folder, Clock clock, Shell shell, boolean autostart) {
         LoadResult result = store.load();
+        if (failure != null && result.status() != LoadResult.Status.UNREADABLE) {
+            // 첫 창을 띄운 뒤에 뜨게 뒤로 넣는다. 고르기 창은 막는 창이라 그 뒤의 문장은 고르기가 끝나야 돈다(07).
+            SwingUtilities.invokeLater(() -> shell.unchecked(failure, folder.resolve(SingleInstance.FILE)));
+        }
         switch (result.status()) {
             case UNREADABLE -> {
                 // UC-01 2b: 파일을 건드리지 않고 끝낸다. 종료 코드 1은 오류로 끝났다는 뜻이다(docs/porting/main.md).
@@ -206,12 +232,16 @@ public final class Main {
                 // 07 seq-uc01: 첫 실행은 빈 AppData이고 고르기 창과 메인 창이 controller 하나를 같이 쓴다(docs/porting/main.md).
                 AppData data = new AppData(clock);
                 AppController app = new AppController(data, store, shell::saveFailed);
+                // 고르기 창도 앱의 Motion(처음 값 꺼짐)으로 누름이 움직이고 메인 창이 이어 쓴다(motion-spec.md 9.2절, #720).
+                Motion motion = Motion.swing(false);
+                Press.use(motion);
                 PickDialog pick = new PickDialog();
                 // 고르기 창을 마친 사람에게는 메인 창을 띄운다(docs/porting/tray.md).
-                pick.onStart(new PetController(data, app), data, () -> open(data, app, folder, clock, shell, false));
+                pick.onStart(new PetController(data, app), data, () -> open(data, app, folder, clock, shell, false, motion));
                 shell.pick(pick, () -> shell.exit(0)); // 프로토타입 Main처럼 0으로 끝낸다. 저장한 것이 없다.
             }
-            case LOADED -> open(result.data(), new AppController(result.data(), store, shell::saveFailed), folder, clock, shell, autostart);
+            case LOADED -> open(result.data(), new AppController(result.data(), store, shell::saveFailed), folder, clock, shell, autostart,
+                    Motion.swing(result.data().isReduceMotion()));
         }
     }
 
@@ -219,10 +249,15 @@ public final class Main {
      * 메인 창과 30초 타이머. 차례는 프로토타입 create와 main과 같다. 화면의 refresh는 Theme.clear보다 먼저 건다(home.md S3ac,
      * settings.md S10b). 설정은 이 컴퓨터의 운영체제 등록을 읽는다. 트레이를 먼저 달아야 창 닫기가 트레이 지원을 안다.
      */
-    private static void open(AppData data, AppController app, Path folder, Clock clock, Shell shell, boolean autostart) {
-        AppWindow window = new AppWindow(data, app);
+    private static void open(AppData data, AppController app, Path folder, Clock clock, Shell shell, boolean autostart, Motion motion) {
+        data.onError(new ErrorLog(folder, clock, SettingsScreen.VERSION)::record); // 오류를 낸 화면만 옛 값이다(D-128)
+        AppWindow window = new AppWindow(data, app, motion); // 움직임 시계는 앱에 하나(D-122)
+        Press.use(window.motion()); // 누름 반응(#720)도 같은 시계를 쓴다
+        PetMood.use(new PetMood(data, app.getBubble(), window.motion())); // 펫 표정의 상황(D-127). 첫 브리핑보다 먼저 건다
         RewardController reward = new RewardController(data, app);
         MainScreen home = new MainScreen(data, app, new HomeController(data, app), reward);
+        // 펫이 보이는 곳(홈 카드, 캐릭터 창, 일정관리, 나의 방)은 앱의 움직임 시계로 숨쉰다(design-system.md 11절, #721).
+        home.motion(window.motion());
         // 남은 예시(06 31번)는 데이터만 읽어 센다. "예시 지우기"는 아래에서 설정과 같은 clearSamples를 잇는다(docs/porting/examples.md).
         home.samples = () -> !Examples.samples(data).isEmpty();
         window.watch(home::refresh);
@@ -230,6 +265,7 @@ public final class Main {
         // 캐릭터 창(D-58)의 화면은 데이터 변경에 스스로 다시 그린다(docs/porting/character.md S8e). 홈 펫 카드는 상태 탭으로 열고
         // (D-59, D-80), 나의 방(S7)의 장신구 칸과 "{이름} 꾸미기"는 같은 여는 함수에 꾸미기 탭(true)을 넘긴다(D-83, D-93).
         CharacterDialog character = new CharacterDialog(data, new PetController(data, app));
+        character.motion(window.motion());
         Consumer<Boolean> openCharacter = dress -> shell.character(character, dress);
         home.openCharacter = () -> openCharacter.accept(false);
         // 일정 입력 창(docs/porting/task-dialog.md S4m). "일정 추가"는 06 14번 forAdd의 메인 날, 연필과 두 번 누르기와 메뉴 "수정"은 그
@@ -258,11 +294,16 @@ public final class Main {
         // 일정관리의 연필, 두 번 누르기, 메뉴, 휴지통, 시계 단추는 홈과 같은 함수다. "일정 추가"는 화면이 넘긴 날(06 14번)로 같은 입력 창을
         // 연다. "자동 배치"는 보이는 주의 결과 창을 열고 적용하면 놓인 블록을 보인다(docs/porting/auto-place-dialog.md).
         ScheduleScreen schedule = new ScheduleScreen(data, app, reward, clock);
+        schedule.motion(window.motion());
         schedule.onEdit = home.onEdit;
         schedule.onDelete = home.onDelete;
         schedule.onTime = openTime;
         schedule.openAdd = day -> shell.task(new TaskDialog(data, clock, tasks, null, day));
-        schedule.openAutoPlace = start -> shell.autoPlace(AutoPlaceDialog.of(data, start, LocalDateTime.now(clock), tasks, schedule::showPlaced));
+        // 결과 창의 안은 누른 때 계산하고 띄우기만 펫의 고민 뒤로 늦춘다(D-122, docs/porting/auto-place-dialog.md #718).
+        schedule.openAutoPlace = start -> {
+            AutoPlaceDialog plan = AutoPlaceDialog.of(data, start, LocalDateTime.now(clock), tasks, schedule::showPlaced);
+            schedule.think(() -> shell.autoPlace(plan));
+        };
         // 목록 줄을 시간표에 놓으면 controller가 놓고, 글 상자의 "되돌리기"가 되돌린다. 겹침과 범위는 일정 입력 창과 같은 물음 창이다
         // (docs/porting/drag.md C2b, 프로토타입 TaskRows의 control.drop).
         schedule.onPlace = (t, day, minute) -> tasks.placeAt(t, day, minute, o -> TaskDialog.askOverlap(schedule, o),
@@ -275,6 +316,7 @@ public final class Main {
         // 나의 방(docs/porting/room.md S7k). 장신구 칸과 "{이름} 꾸미기"는 캐릭터 창을 꾸미기 탭으로 열고, "+"는 데려오기 창을 앱 창 위에
         // 띄운다. 머리 오른쪽에는 공통 카드 대신 나의 방 카드 셋을 둔다(D-47, D-52).
         PetScreen room = new PetScreen(data, app, new PetController(data, app));
+        room.motion(window.motion());
         room.openCharacter = () -> openCharacter.accept(true);
         room.showAdopt = shell::adopt;
         window.watch(room::refresh);
@@ -297,13 +339,25 @@ public final class Main {
         settings.clearSamples = clearSamples;
         window.watch(settings::refresh);
         window.addScreen("설정", "플래닝펫을 내게 맞게 바꿔요.", settings);
+        window.onQuickFocus = home::focusQuickAdd;
+        window.onNewTask = () -> {
+            if (window.current().equals("일정관리")) {
+                schedule.openAdd.accept(DefaultDates.forAdd(Screen.SCHEDULE, null, schedule.weekStart(), data.today()));
+            } else {
+                home.openAdd.accept(home.selectedDay());
+            }
+        };
         window.watch(() -> Theme.clear(window.root()));
         Theme.clear(window.root());
         Tray tray = new Tray(app, watcher, clock, window, home, shell::front);
+        tray.onTick = schedule::tickNow;
         app.setQuit(() -> shell.exit(0)); // 끝내기는 오류가 아니다(docs/porting/tray.md).
         shell.quitKey(app::quit);
         boolean trayOn = shell.tray(tray);
-        shell.main(window.root(), () -> window.close(trayOn, shell::hide, tray::notice));
+        shell.main(window.root(), () -> {
+            schedule.windowClosed();
+            window.close(trayOn, shell::hide, tray::notice);
+        });
         if (!autostart || !trayOn) { // 트레이가 없으면 창 없이 남지 않는다(페르소나 투표 전 잠정, docs/porting/tray.md).
             shell.front();
             app.onWindowShown();

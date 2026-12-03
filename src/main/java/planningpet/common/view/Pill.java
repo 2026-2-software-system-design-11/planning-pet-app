@@ -37,6 +37,7 @@ public class Pill extends JToggleButton {
         setFocusPainted(false);
         setRolloverEnabled(true);
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        Press.watch(this);
     }
 
     /** 글자 앞 그림(펫 얼굴). */
@@ -93,7 +94,7 @@ public class Pill extends JToggleButton {
 
     /**
      * 그릴 첫 줄 글자. 알맞은 폭보다 좁아 첫 줄이 들어가지 않으면 글자 끝을 "…"로 줄이고 작은 글은 그대로 둔다(Ui.fit). 프로토타입과
-     * 일부러 다름(칸 밖으로 넘쳐 잘렸다, docs/porting.md 4절 S8e, 05, 06이 정하지 않음, 페르소나 투표 전 잠정).
+     * 일부러 다름(칸 밖으로 넘쳐 잘렸다, docs/porting/README.md 4절 S8e, 05, 06이 정하지 않음, 페르소나 투표 전 잠정).
      */
     String shown() {
         FontMetrics fm = getFontMetrics(getFont());
@@ -131,19 +132,21 @@ public class Pill extends JToggleButton {
         g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
         int w = getWidth() - 1;
-        int h = getHeight() - 4;
-        int r = second != null || picture != null ? 22 : h;
+        int h = getHeight() - 3;
+        int r = second != null || picture != null ? 14 : Math.min(h, 2 * Theme.BUTTON_RADIUS);
         boolean on = isSelected();
+        Press press = Press.of(this);
+        press.apply(g);
         Card.shadow(g, 0, 0, w, h, r);
         if (on) {
-            g.setPaint(new GradientPaint(0, 0, Theme.MINT_TOP, 0, h, Theme.MINT_DEEP));
+            g.setPaint(new GradientPaint(0, 0, press.mix(Theme.MINT_TOP, Theme.MINT_DEEP), 0, h, Theme.MINT_DEEP));
         } else {
-            g.setColor(getModel().isRollover() ? Theme.MINT_PALE : Theme.CARD_TOP);
+            g.setColor(press.mix(getModel().isRollover() ? Theme.MINT_PALE : Theme.CARD_TOP, Theme.MINT_SOFT));
         }
         g.fillRoundRect(0, 0, w, h, r, r);
         g.setColor(on ? Theme.MINT_DEEP : Theme.CARD_EDGE);
         g.drawRoundRect(0, 0, w, h, r, r);
-        Color ink = on ? Color.WHITE : Theme.INK;
+        Color ink = on ? Theme.ON_PRIMARY : Theme.INK;
         if (!isEnabled()) {
             ink = Theme.INK_DIM;
         }
@@ -158,8 +161,7 @@ public class Pill extends JToggleButton {
         if (picture != null && showIcon) {
             Images.fit(g, picture, x, 4, mark(), h - 8);
         } else if (kind != null && showIcon) {
-            // 비활성 아이콘은 INK_DIM(디자인 시스템 9절). 프로토타입과 일부러 다름(흐리지 않았다, docs/porting.md 4절).
-            Color line = !isEnabled() ? Theme.INK_DIM : on ? Color.WHITE : Theme.ICON;
+            Color line = !isEnabled() ? Theme.INK_DIM : on ? Theme.ON_PRIMARY : Theme.ICON;
             Icons.draw(g, kind, x, (h - size - 2) / 2, size + 2, line);
         }
         int tx = x + mark() + gap;
@@ -169,7 +171,8 @@ public class Pill extends JToggleButton {
         g.drawString(text, tx, base);
         if (small != null) {
             g.setFont(smallFont());
-            g.setColor(!isEnabled() ? Theme.INK_DIM : on ? new Color(255, 255, 255, 215) : Theme.INK_SUB);
+            Color subOn = new Color(Theme.ON_PRIMARY.getRed(), Theme.ON_PRIMARY.getGreen(), Theme.ON_PRIMARY.getBlue(), 210);
+            g.setColor(!isEnabled() ? Theme.INK_DIM : on ? subOn : Theme.INK_SUB);
             g.drawString(small, tx + fm.stringWidth(text) + 5, base);
             g.setColor(ink);
         }

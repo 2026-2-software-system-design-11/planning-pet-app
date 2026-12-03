@@ -1,6 +1,6 @@
 # 단위 R. 릴리스
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 R이다. 실행 JAR와 운영체제별 설치 파일(macOS `.dmg`, Windows `.msi`)을 만들고(D-114) GitHub Releases에 올리는 길을 둔다. 07 클래스도 06 검사 줄도 없고 프로토타입에서 옮기는 동작도 없어 비교 기준이 없다(2절 6번). 기준은 D-114, D-108, D-29, D-47, 01 NFR-3, NFR-4, FR-SET-1, 05 설정 그림의 버전이다.
+[본 구현으로 옮기기](README.md) 1절 표의 단위 R이다. 실행 JAR와 운영체제별 설치 파일(macOS `.dmg`, Windows `.msi`)을 만들고(D-114) GitHub Releases에 올리는 길을 둔다. 07 클래스도 06 검사 줄도 없고 프로토타입에서 옮기는 동작도 없어 비교 기준이 없다(2절 6번). 기준은 D-114, D-108, D-29, D-47, 01 NFR-3, NFR-4, FR-SET-1, 05 설정 그림의 버전이다.
 
 ## 나누기
 
@@ -15,33 +15,35 @@
 ### 1. 따라 할 단계
 
 1. 저장소 맨 위 폴더에서 `./gradlew build`를 친다. 버전을 두어도 `build/libs/planning-pet-app.jar`가 생긴다.
-2. macOS에서 `./gradlew installer`를 치면 `build/installer/PlanningPet-1.0.1.dmg`가, Windows에서 `gradlew.bat installer`를 치면 `build/installer/PlanningPet-1.0.1.msi`가 생긴다. 둘 다 Java를 품는다. Windows는 WiX Toolset 3이 깔려 있어야 한다.
+2. macOS에서 `./gradlew installer`를 치면 `build/installer/PlanningPet-1.0.2.dmg`가, Windows에서 `gradlew.bat installer`를 치면 `build/installer/PlanningPet-1.0.2.msi`가 생긴다. 둘 다 Java를 품는다. Windows는 WiX Toolset 3이 깔려 있어야 한다.
 3. `-PinstallerType=app-image`를 붙이면 설치 파일 대신 앱 폴더(macOS `build/installer/PlanningPet.app`)만 만든다. DMG를 만들 때 jpackage가 Finder로 디스크 창을 배치한다고 알려져 있어, 화면을 쓰는 중인 컴퓨터에서는 이 길로 본다.
 4. Linux에서 `./gradlew installer`를 치면 "설치 파일은 macOS와 Windows에서만 만든다(D-114)"를 보이고 멈춘다.
 5. GitHub의 Actions 탭에서 "Release" 워크플로를 수동으로 돌리면(또는 `build.gradle`, `release.yml`, `src/package/`를 바꾼 PR, main push) JAR, DMG, MSI가 그 실행의 산출물로 남는다. PR과 수동 실행에서는 릴리스, 태그, 초안을 만들지 않는다. main push에서만 R-b의 upload job이 초안을 만들어 올린다.
 
 ### 2. 정한 것과 그 까닭
 
-- **버전은 `build.gradle`의 `version` 한 곳이다.** jpackage `--app-version`이 이 값을 쓰고, 테스트 JVM이 시스템 속성 `planningpet.version`으로 받아 설정 화면의 `SettingsScreen.VERSION`과 같은지 본다(E-REL-6). 처음 정한 버전은 1.0.0이다. 05 설정 그림은 0.1.0이었지만 macOS jpackage가 첫 수가 0인 버전을 받지 않는다고 알려져 있어(E-REL-5) 이 단위가 1.0.0으로 정하고 05 그림과 [settings.md](settings.md)를 먼저 고쳤다. 1.0.0으로는 초안 릴리스(발자국 설치 아이콘)까지 만들고 공개하지 않았다. 지금 버전은 1.0.1이다. 펫 얼굴 설치 아이콘(D-115)을 main의 릴리스 초안에 담으려고, v1.0.0 초안을 지우지 않고 버전을 올렸다(#708, D-116, E-REL-9).
+- **버전은 `build.gradle`의 `version` 한 곳이다.** jpackage `--app-version`이 이 값을 쓰고, 테스트 JVM이 시스템 속성 `planningpet.version`으로 받아 설정 화면의 `SettingsScreen.VERSION`과 같은지 본다(E-REL-6). 처음 정한 버전은 1.0.0이다. 05 설정 그림은 0.1.0이었지만 macOS jpackage가 첫 수가 0인 버전을 받지 않는다고 알려져 있어(E-REL-5) 이 단위가 1.0.0으로 정하고 05 그림과 [settings.md](settings.md)를 먼저 고쳤다. 1.0.0으로는 초안 릴리스(발자국 설치 아이콘)까지 만들고 공개하지 않았다. 1.0.1은 펫 얼굴 설치 아이콘(D-115)을 main의 릴리스 초안에 담으려고, v1.0.0 초안을 지우지 않고 올린 버전이고(#708, D-116, E-REL-9) 2026-11-30에 공개했다. 지금 버전은 1.0.2다. 1.0.1 뒤에 develop에 들어간 것을 main의 릴리스 초안에 담으려고, v1.0.1과 v1.0.0 초안을 그대로 두고 버전을 올렸다(#846, D-152).
 - **JAR 이름은 버전을 두어도 `planning-pet-app.jar`다.** `version`을 두면 Gradle이 이름에 버전을 붙여 [build.md](build.md), [tray.md](tray.md), README의 `java -jar` 명령이 틀어진다.
 - **플러그인 없이 툴체인 JDK의 `jpackage`를 `Exec` 작업으로 부른다.** D-114의 "외부 의존성이 늘지 않고"다. `--add-modules`를 두지 않아 jpackage 기본 모듈 묶음으로 Java를 품는다. 명세에 크기 요구가 없어 줄이지 않는다.
 - **macOS 묶음 식별자는 `com.planningpet.app`이다.** 컴퓨터 켤 때 실행의 LaunchAgent `Label`([settings.md](settings.md) S10a)과 같고 화면에 보이지 않는다.
 - **Windows `--win-upgrade-uuid`는 고정한다.** 다음 버전 MSI가 옛 설치를 바꿔 깔게 하려는 것이다(NFR-4). 데이터 폴더는 설치 폴더 밖이라 그대로다(06 21번).
-- **Windows 시작 메뉴 바로 가기(`--win-menu`)는 늘 넣는다.** jpackage 기본 MSI에는 바로 가기가 없어 설치한 사람이 앱을 열 곳을 찾지 못한다(porting.md 3절 "사용자가 무슨 일이 일어났는지 모름"의 가장 작은 고침).
+- **Windows 시작 메뉴 바로 가기(`--win-menu`)는 늘 넣는다.** jpackage 기본 MSI에는 바로 가기가 없어 설치한 사람이 앱을 열 곳을 찾지 못한다(porting/README.md 3절 "사용자가 무슨 일이 일어났는지 모름"의 가장 작은 고침).
 - **설치 파일 job은 테스트를 건너뛴다(`-x test`).** 테스트는 ubuntu JAR job과 PR CI가 돈다. macOS와 Windows에서 테스트를 돌리는 일은 명세에 없다.
 - **설치 파일은 서명하지 않는다.** 서명은 유료 계정과 비밀 값이 필요하고 명세에 없다.
-- **설치 아이콘은 민트 판 위의 펫 얼굴이다(D-115, #705).** 얼굴은 사이드바 로고와 같은 `PetArt.drawLogo`의 고양이다. 판과 여백과 작은 크기는 아래처럼 골랐다.
-  - 판: 둥근 네모(모서리 반지름은 판 폭의 22.5%)를 `MINT_TOP`에서 `MINT_DEEP`으로 위에서 아래로 채운다. 주 행동 버튼과 같은 채움이라 강조색이 민트 하나라는 디자인 시스템 1절과 맞는다. 고양이의 흰 털과 회색 무늬, 짙은 외곽선이 판 위에서 갈린다. 창 바탕 `BG_TOP`(`#CDEEF5`)은 흰 털(`#FFFEFC`)과 밝기가 가까워 고르지 않았다.
-  - 여백과 그림자(48px 이상): macOS Big Sur 이후 앱 아이콘 격자로 알려진 1024 칸 안 824 판(둘레 100)을 쓰고, 판 아래에 `INK` 알파 0.30 그림자를 12/1024 내려 14/1024 흐린다. Dock에서 다른 앱과 같은 크기와 높이로 보이게 하려는 것이다. Apple 템플릿 원문은 이번에 열어 보지 않았다.
-  - 작은 크기(32px 이하): 판을 넓히고(둘레는 n/32를 내림해 16과 24는 0, 32는 1) 그림자를 빼고 얼굴을 판 폭의 0.76배에서 0.90배로 키운다. 처음에 16px 둘레를 0.5px로 두었더니 판 가장자리가 흐려져 둘레를 온 픽셀로 맞췄다. 얼굴의 선 굵기는 `PetArt.drawFace`가 크기마다 정한 값 그대로다.
-  - Windows도 같은 그림을 담는다. Windows는 판을 요구하지 않지만 두 운영체제에서 같은 앱으로 보이게 하려는 것이다. 그래서 `.ico`의 48, 64, 256은 둘레가 있어 캔버스를 꽉 채운 아이콘보다 조금 작게 보인다.
+- **설치 아이콘은 초록 판 위의 수채화풍 고양이 얼굴이다(D-115, D-126, #705, #755).** #705에서는 사이드바 로고와 같은 `PetArt.drawLogo`의 고양이를 민트 판 위에 코드로 그렸고, 펫 그림이 수채화풍이 된 뒤(D-124, D-125) #755에서 같은 자리에 맞춘 수채화풍 그림으로 바꿨다. 원본은 `design/app-icon/app-icon-1024.png` 한 장이고 모든 크기가 이 원본을 줄인 것이다. 그림을 만든 길은 `design/prompts.md`에 있다.
+  - 판: 수채화 질감의 초록 둥근 네모다. 1024 원본에서 위쪽 가운데는 `#3B7C5C`, 아래쪽은 `#2E654A`쯤으로 위에서 아래로 어두워지고 브랜드 색 `#2F6E51` 계열이다. 고양이의 흰 털과 회색 무늬, 갈색 외곽선이 판 위에서 갈린다.
+  - 여백과 그림자: 1024 원본에서 불투명한 판은 가로세로 99에서 925까지(폭 826)이고 판 아래로 옅은 그림자가 퍼진다. #705에서 고른 macOS Big Sur 이후 앱 아이콘 격자로 알려진 1024 칸 안 824 판(둘레 100)과 거의 같아 Dock에서 다른 앱과 같은 크기와 높이로 보인다. Apple 템플릿 원문은 이번에도 열어 보지 않았다.
+  - 작은 크기: 모든 크기를 원본에서 같은 방법(Lanczos)으로 줄인다. #705의 그림처럼 32px 이하에서 판을 넓히고 얼굴을 키우지 않아서 16px은 판 둘레가 2px쯤 비고 얼굴이 #705의 그림보다 작다. #755에서 두 그림의 16, 24, 32, 48, 64px을 창 없이 나란히 그려 보니 32px 이상은 귀, 감은 눈, 입이 보인다. 16px과 24px은 #705의 그림보다 외곽선이 옅고 얼굴이 작아 눈과 입이 흐리고, 회색 귀와 흰 얼굴로 고양이인 것만 보인다. 앱을 연 동안의 16, 20, 24px은 발자국이라(D-121) 이 크기의 새 그림은 설치 아이콘이 작게 보이는 곳(Finder 목록, Windows 작은 아이콘 보기 같은 곳. 이 크기를 쓰는 곳을 모두 확인하지는 않았다)에 나온다. 32px은 앱을 연 동안 Windows 배율 100%의 작업 표시줄과 Alt+Tab에 보이는 크기(D-121)인데, 불투명한 판의 폭이 #705의 30px(1에서 31)에서 24px(4에서 28)로 줄어 넓이로 약 64%다.
+  - Windows도 같은 그림을 담는다. Windows는 판을 요구하지 않지만 두 운영체제에서 같은 앱으로 보이게 하려는 것이다. 그래서 `.ico`의 모든 크기는 둘레가 있어 캔버스를 꽉 채운 아이콘보다 조금 작게 보인다.
+  - 다시 만드는 길: macOS의 저장소 맨 위 폴더에서 `sh design/tools/app-icon.sh`(`python3`와 Pillow가 필요하다)가 원본을 줄여 `.iconset`(16~512의 1배와 2배)과 PNG를 담은 `.ico`(16, 24, 32, 48, 64, 256)를 만들고, `iconutil`로 `.icns`를 묶어 `src/package/`의 두 파일을 바꾸고, 앱이 실행 중에 읽는 `src/main/resources/planningpet/images/ui/app-icon-{32,48,64,512}.png`도 바꾼다. JAR에는 이 넷만 넣고 1024 원본은 넣지 않는다(D-112). #755에서 받은 묶음은 이 스크립트가 만드는 것과 픽셀이 같다(PNG 압축 바이트는 Pillow와 zlib 판에 따라 조금 다를 수 있다).
+  - 앱을 연 동안: `common.view.AppIcon`이 위 그림 넷을 읽어 창 아이콘 목록의 큰 크기(40px은 48px 그림을 줄인다), macOS Dock(`Taskbar.setIconImage`, 512px), macOS 알림 그림(64px)에 쓴다(D-121). 설치판은 묶음의 `.icns`가 이미 같은 그림이고, `java -jar`(D-108)로 열면 Java 기본 아이콘 대신 이 그림이 보인다. 그림 파일이 없으면 `Main`이 넘긴 #705의 그림(`pet.view.PetIcon`)을 그려 예외 없이 뜬다. 사이드바와 고르기 창 머리의 로고는 `PetArt.drawLogo` 그대로다.
 
 잠정으로 둔 것(05, 06이 정하지 않음, 페르소나 투표 전 잠정). 코드와 워크플로의 그 줄에도 같은 말을 적었다.
 
 | 선택 | 잠정 값 | 다른 선택지 | 자리 |
 |---|---|---|---|
 | O1 Windows 설치 꼴 | 시작 메뉴와 바탕 화면 바로 가기(`--win-shortcut`), 모든 사용자(Program Files, 관리자 확인 창) | 시작 메뉴만, 또는 사용자별 설치(`--win-per-user-install`) | `build.gradle` `installer` |
-| O2 아이콘 파일 | 그림은 D-115(#705)로 닫았다. 민트 판 위의 펫 얼굴을 `design/tools/app-icon.sh`로 창 없이 한 번 그려 만든 `src/package/macos/PlanningPet.icns`, `src/package/windows/PlanningPet.ico`를 커밋 | 빌드가 그때마다 그림(약 60줄) | `src/package/`, `design/tools/` |
+| O2 아이콘 파일 | 그림은 D-115(#705)와 D-126(#755)으로 닫았다. 원본 `design/app-icon/app-icon-1024.png`를 `design/tools/app-icon.sh`로 한 번 줄여 만든 `src/package/macos/PlanningPet.icns`, `src/package/windows/PlanningPet.ico`를 커밋 | 빌드가 그때마다 원본을 줄임 | `src/package/`, `design/` |
 | O3 워크플로가 도는 때 | 수동 실행, 경로 조건이 맞는 PR, main push에서 만들기만 하고 산출물로 둔다 | main push에서만, 또는 수동 실행에서만 | `release.yml` `on` |
 | O4 앱 이름 | `PlanningPet`(데이터 폴더, settings.md의 앱 경로 예, LaunchAgent와 같음) | `플래닝펫` | `build.gradle` `--name` |
 
@@ -58,8 +60,8 @@ Windows 러너는 WiX 3.14가 깔려 있다고 알려진 `windows-2022`로 두�
 | E-REL-3 | Linux | `./gradlew installer` | 없음 | 글을 보이고 멈춤, 설치 파일 없음(코드를 읽어 확인, 4절) |
 | E-REL-4 | 이 Mac의 앱 폴더 | `-PinstallerType=app-image` | 없음 | Finder 창 없이 `build/installer/PlanningPet.app`, 186MB(5절) |
 | E-REL-5 | 첫 수가 0인 버전을 macOS jpackage에 넘김 | `--app-version 0.1.0` | 없음 | 이 Mac에서 거절됨(5절). 버전의 첫 수가 1이라 기록만 한다 |
-| E-REL-6 | 설정 화면 버전과 Gradle 버전 | `version` 1.0.1 | 없음 | `SettingsScreen.VERSION`과 같음(`SettingsScreenTest`) |
-| E-REL-7 | 버전을 둔 JAR 이름 | `version` 1.0.1 | 없음 | `build/libs/planning-pet-app.jar` |
+| E-REL-6 | 설정 화면 버전과 Gradle 버전 | `version` 1.0.2 | 없음 | `SettingsScreen.VERSION`과 같음(`SettingsScreenTest`) |
+| E-REL-7 | 버전을 둔 JAR 이름 | `version` 1.0.2 | 없음 | `build/libs/planning-pet-app.jar` |
 
 ### 4. 검사하지 못한 것
 
@@ -77,7 +79,7 @@ Windows 러너는 WiX 3.14가 깔려 있다고 알려진 `windows-2022`로 두�
 - 품은 Java(`Contents/runtime`)의 모듈 목록에 `java.desktop`과 `java.sql`이 있다. `Contents/app/PlanningPet.cfg`는 JAR 경로, `planningpet.app.Main`, `-Djpackage.app-version=1.0.0`이다.
 - jpackage가 `.app`에 ad-hoc 서명(`codesign -dv`의 `Signature=adhoc`, 팀 없음)을 스스로 넣었다. arm64 Mac이 서명 없는 실행 파일을 돌리지 않아 넣는 것으로 안다. 신원이 있는 서명이 아니라 2절의 "서명하지 않는다"와 같다.
 - 같은 입력으로 jpackage에 `--app-version 0.1.0`을 넘기면 종료 코드 1과 "The first number in an app-version cannot be zero or negative"로 멈춘다(E-REL-5).
-- 아이콘 파일은 `AppWindow.icon()`과 같은 `Icons.draw(PAW, Theme.ICON)`을 창 없이 16~1024px로 그려, macOS `iconutil`로 `.icns`(16~512의 1배와 2배), PNG를 담은 `.ico`(16, 24, 32, 48, 64, 256)로 묶었다. 2026-11-30 #705에서 같은 묶음을 펫 얼굴로 다시 만들었다(D-115). 지금은 macOS에서 `sh design/tools/app-icon.sh`가 그리고 묶어 두 파일을 바꾼다. 펫 얼굴이 바뀌면 이 스크립트를 다시 돌린다.
+- 아이콘 파일은 `AppWindow.icon()`과 같은 `Icons.draw(PAW, Theme.ICON)`을 창 없이 16~1024px로 그려, macOS `iconutil`로 `.icns`(16~512의 1배와 2배), PNG를 담은 `.ico`(16, 24, 32, 48, 64, 256)로 묶었다. 2026-11-30 #705에서 같은 묶음을 펫 얼굴로 다시 만들었고(D-115), 2026-12-02 #755에서 수채화풍 원본을 줄인 묶음으로 바꿨다(D-126). 지금은 macOS에서 `sh design/tools/app-icon.sh`가 원본을 줄이고 묶어 두 파일과 앱이 읽는 그림 넷을 바꾼다. 원본이 바뀌면 이 스크립트를 다시 돌린다.
 
 ### 6. PR CI에서 만든 결과 (#682)
 
@@ -134,7 +136,7 @@ Intel Mac(Q4)은 정해지지 않아 matrix를 바꾸지 않았다. macos-latest
 |---|---|---|---|---|
 | E-REL-8 | PR과 수동 실행 | `pull_request`, `workflow_dispatch` | 없음 | upload job은 건너뜀. PR은 #685의 Release 실행 46230819882에서 "skipped", 수동 실행은 코드로만 봄(4절) |
 | E-REL-9 | 같은 버전의 릴리스(초안 포함)가 이미 있음 | 목록에 `v1.0.0` | 없음 | "v1.0.0 릴리스가 이미 있습니다. 버전을 올린 뒤 다시 릴리스하세요."로 멈추고 만들지 않음 |
-| E-REL-10 | 올리는 파일 셋 | 버전 1.0.1 | 없음 | `planning-pet-app.jar`, `PlanningPet-1.0.1.dmg`, `PlanningPet-1.0.1.msi`. 하나라도 없으면 만들기 전에 멈춤 |
+| E-REL-10 | 올리는 파일 셋 | 버전 1.0.2 | 없음 | `planning-pet-app.jar`, `PlanningPet-1.0.2.dmg`, `PlanningPet-1.0.2.msi`. 하나라도 없으면 만들기 전에 멈춤 |
 
 ### 4. 검사하지 못한 것
 
@@ -148,7 +150,7 @@ Intel Mac(Q4)은 정해지지 않아 matrix를 바꾸지 않았다. macos-latest
 
 목록은 [manual-checklist.md](../qa/manual-checklist.md) 4절(M-1~M-23)이다. 설치한 앱으로 보는 줄과 만드는 길의 줄이 있고, 결과는 사람이 본 뒤 그 칸에 적는다. 2절의 Windows와 macOS 칸도 설치한 앱으로 채운다(M-14). M-13과 M-15가 #211의 다섯 줄을 담지만 #211은 그대로 열어 둔다.
 
-결과에 따라 여는 이슈다. 아래에 없는 줄이 기대와 다르면 [porting.md](../porting.md) 3절대로 나눈다.
+결과에 따라 여는 이슈다. 아래에 없는 줄이 기대와 다르면 [porting/README.md](README.md) 3절대로 나눈다.
 
 - M-7이나 M-9에서 운영체제 쪽에서 끈 뒤에도 체크가 켜진 채로 보이면 고침 이슈를 연다(#532에서 찾음, [settings.md](settings.md) S10c 3절). 고르는 꼴(끔 상태 읽기, 안내 글)은 그때 선택지로 낸다.
 - M-10에서 화면이 오래 멈추면 EDT 밖에서 읽는 이슈를 연다(settings.md S10c 3절).

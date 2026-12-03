@@ -61,7 +61,7 @@ class UiTest {
             JLabel l = Ui.hint(text);
             assertEquals(text, l.getText());
             assertEquals(Theme.INK_DIM, l.getForeground());
-            assertEquals(102, l.getForeground().getAlpha());
+            assertEquals(Theme.INK_DIM.getAlpha(), l.getForeground().getAlpha());
             assertEquals(Theme.font(12), l.getFont());
             assertFalse(l.isOpaque());
         }
@@ -252,16 +252,36 @@ class UiTest {
     }
 
     @Test
+    void eLine6KeepsEmojiWholeWhenCuttingLongWords() {
+        String text = "가" + SMILE + "나다";
+        String wrapped = wrap(text, 20, Color.BLACK);
+        assertEquals(BLACK + "가<br>" + SMILE + "<br>나다" + END, wrapped);
+        assertFalse(wrapped.contains("\uD83D<br>"));
+        assertEquals(BLACK + "가<br>" + SMILE + "<br>나<br>다" + END, wrap(text, -5, Color.BLACK));
+    }
+
+    @Test
     void eLine4KeepsBrackets() {
         assertEquals(BLACK + "끝<br>03:35(다음 날)이<br>맞아요" + END, wrap("끝 03:35(다음 날)이 맞아요", 130, Color.BLACK));
         assertEquals(BLACK + "끝 03:35(다음<br>날)이 맞아요" + END, wrap("끝 03:35(다음 날)이 맞아요", 100, Color.BLACK));
         assertEquals(BLACK + "가<br>(나 다" + END, wrap("가 (나 다", 40, Color.BLACK));
     }
 
+    private static String blendedHex(Color c) {
+        Color bg = Theme.CARD_TOP;
+        int a = c.getAlpha();
+        int r = (c.getRed() * a + bg.getRed() * (255 - a)) / 255;
+        int g = (c.getGreen() * a + bg.getGreen() * (255 - a)) / 255;
+        int b = (c.getBlue() * a + bg.getBlue() * (255 - a)) / 255;
+        return Theme.hex(new Color(r, g, b)).toLowerCase(Locale.ROOT);
+    }
+
     @Test
     void eLine5BlendsColorAndEscapes() {
-        assertEquals("<html><font color='#a3a6af'>a&lt;b<br>&amp;<br>c&gt;d</font></html>", wrap("a<b & c>d", 40, Theme.INK_DIM));
-        assertEquals("<html><font color='#e55c64'>a&lt;b<br>&amp;<br>c&gt;d</font></html>", wrap("a<b & c>d", 40, Theme.SUNDAY));
+        assertEquals("<html><font color='" + blendedHex(Theme.INK_DIM) + "'>a&lt;b<br>&amp;<br>c&gt;d</font></html>",
+                wrap("a<b & c>d", 40, Theme.INK_DIM));
+        assertEquals("<html><font color='" + Theme.hex(Theme.SUNDAY).toLowerCase(Locale.ROOT) + "'>a&lt;b<br>&amp;<br>c&gt;d</font></html>",
+                wrap("a<b & c>d", 40, Theme.SUNDAY));
     }
 
     @Test

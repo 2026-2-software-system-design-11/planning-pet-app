@@ -10,6 +10,7 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import javax.swing.JButton;
 import planningpet.common.view.Icons;
+import planningpet.common.view.Press;
 import planningpet.common.view.Theme;
 
 /**
@@ -39,6 +40,7 @@ final class TimePill extends JButton {
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         }
         setToolTipText(locked ? why : "눌러서 시각을 바꿔요");
+        Press.watch(this);
     }
 
     /** 일정관리 목록의 작은 시각 단추(D-102). 홈 알약과 같은 민트에 시계 아이콘만 있고, 마우스를 올리면 "시각 정하기"다. */
@@ -74,24 +76,26 @@ final class TimePill extends JButton {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         boolean over = getModel().isRollover();
-        boolean down = getModel().isPressed() && getModel().isArmed();
+        Press press = Press.of(this);
+        press.apply(g);
         int w = getWidth() - 1;
         int h = getHeight() - 1;
-        Color fill = down ? Theme.MINT_SOFT : over ? Theme.MINT_PALE : empty ? Theme.MINT_PALE : Theme.DAY;
-        Color line = over || down ? Theme.MINT : empty ? Theme.MINT_LINE : Theme.CARD_LINE;
+        Color fill = press.mix(over || empty ? Theme.MINT_PALE : Theme.DAY, Theme.MINT_SOFT);
+        Color line = press.mix(over ? Theme.MINT : empty ? Theme.MINT_LINE : Theme.CARD_LINE, Theme.MINT);
         if (done) {
             // 흐린 알약은 바탕과 테두리도 끝낸 줄처럼 옅다(민트를 쓰지 않는다).
             fill = Theme.CARD_TOP;
             line = Theme.CARD_EDGE;
         }
+        int arc = compact ? h : 10;
         g.setColor(fill);
-        g.fillRoundRect(0, 0, w, h, h, h);
+        g.fillRoundRect(0, 0, w, h, arc, arc);
         g.setColor(line);
         g.setStroke(new BasicStroke(1f));
-        g.drawRoundRect(0, 0, w, h, h, h);
+        g.drawRoundRect(0, 0, w, h, arc, arc);
         if (isFocusOwner()) {
-            g.setColor(new Color(0x1F, 0xB9, 0x9C, 110));
-            g.drawRoundRect(2, 2, w - 4, h - 4, h - 4, h - 4);
+            g.setColor(Theme.FOCUS_RING);
+            g.drawRoundRect(2, 2, w - 4, h - 4, Math.max(4, arc - 4), Math.max(4, arc - 4));
         }
         FontMetrics fm = g.getFontMetrics(getFont());
         int icon = 14;

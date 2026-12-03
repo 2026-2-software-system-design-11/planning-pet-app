@@ -20,8 +20,8 @@ import planningpet.schedule.model.Task;
 
 /** 목록 줄의 둘째 줄 표시와 "고정" 꼬리표. 번호는 docs/porting/task-rows.md S3u 2절. 꼬리표의 기준 그림은 proto/fixtag-*.png이고 글이 없다. */
 class RowMarksTest {
-    private static final String GRAY = "<font color='#8A96A0'>";
-    private static final String RED = "<font color='#C0392B'>";
+    private static final String GRAY = "<font color='" + Theme.hex(Theme.INK_SUB) + "'>";
+    private static final String RED = "<font color='" + Theme.hex(Theme.DANGER) + "'>";
 
     private static LocalDate d(int month, int day) {
         return LocalDate.of(2026, month, day);

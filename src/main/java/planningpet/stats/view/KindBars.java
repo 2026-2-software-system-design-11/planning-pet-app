@@ -14,10 +14,10 @@ import planningpet.stats.model.Rate;
 
 /** 일정 유형별 달성률(05 통계, 디자인 시스템 10절): 셀 일정이 있는 유형마다 아이콘, 이름, 색 막대, 백분율. */
 final class KindBars extends JComponent {
-    /** 줄 묶음 뒤의 옅은 판, 그 테두리, 줄 사이 선. 프로토타입이 Theme 밖에 적은 값 그대로다. */
-    static final Color PLATE = new Color(0xF7FBFC);
-    static final Color PLATE_EDGE = new Color(0xE8F2F5);
-    static final Color LINE = new Color(0xEAF3F6);
+    /** 줄 묶음 뒤의 옅은 판, 그 테두리, 줄 사이 선. Theme 토큰을 따른다. */
+    static final Color PLATE = Theme.SURFACE_MUTED;
+    static final Color PLATE_EDGE = Theme.CARD_EDGE;
+    static final Color LINE = Theme.CARD_EDGE;
     Map<Category, Rate> rates = Map.of();
 
     /** 유형마다의 값. Stats.byCategory가 셀 일정이 있는 유형만 넘긴다(D-55). */

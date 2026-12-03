@@ -8,7 +8,7 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import javax.swing.JButton;
 
-/** 원 아이콘 버튼(디자인 시스템 5절). 흰 바탕에 옅은 그림자다. 아이콘만 있으므로 툴팁과 접근 이름을 단다(docs/porting/home.md S3c). */
+/** 아이콘 버튼(디자인 시스템 5절). 아이콘만 있으므로 툴팁과 접근 이름을 단다. */
 public final class CircleButton extends JButton {
     private final Icons.Kind kind;
     private final boolean plain;
@@ -26,6 +26,7 @@ public final class CircleButton extends JButton {
         setToolTipText(tip);
         getAccessibleContext().setAccessibleName(tip);
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        Press.watch(this);
     }
 
     @Override
@@ -35,22 +36,25 @@ public final class CircleButton extends JButton {
         int d = Math.min(getWidth(), getHeight()) - 4;
         int x = (getWidth() - d) / 2;
         int y = (getHeight() - d) / 2 - 1;
+        int arc = Math.min(d, 10);
         boolean over = getModel().isRollover() && isEnabled();
-        boolean down = getModel().isPressed() && getModel().isArmed();
+        Press press = Press.of(this);
+        press.apply(g);
         if (!plain) {
-            Card.shadow(g, x, y, d, d, d);
-            g.setColor(down ? Theme.MINT_SOFT : over ? Theme.MINT_PALE : Theme.CARD_TOP);
-            g.fillOval(x, y, d, d);
-            g.setColor(over || down ? Theme.MINT_LINE : Theme.CARD_EDGE);
-            g.drawOval(x, y, d, d);
-        } else if (over || down) {
-            // 바탕 없는 버튼도 마우스를 올리면 연민트 원이 떠서 누르는 곳임을 보인다.
-            g.setColor(down ? Theme.MINT_SOFT : Theme.MINT_PALE);
-            g.fillOval(x, y, d, d);
+            Card.shadow(g, x, y, d, d, arc);
+            g.setColor(press.mix(over ? Theme.MINT_PALE : Theme.CARD_TOP, Theme.MINT_SOFT));
+            g.fillRoundRect(x, y, d, d, arc, arc);
+            g.setColor(press.mix(over ? Theme.MINT_LINE : Theme.CARD_EDGE, Theme.MINT_LINE));
+            g.drawRoundRect(x, y, d, d, arc, arc);
+        } else if (over || press.value() > 0) {
+            // 올림 없이 눌리면(키보드) 원이 p만큼 짙어지며 나타난다.
+            Color clear = new Color(Theme.MINT_SOFT.getRGB() & 0xFFFFFF, true);
+            g.setColor(press.mix(over ? Theme.MINT_PALE : clear, Theme.MINT_SOFT));
+            g.fillRoundRect(x, y, d, d, arc, arc);
         }
         if (isFocusOwner() && isEnabled()) {
-            g.setColor(new Color(0x1F, 0xB9, 0x9C, 110));
-            g.drawOval(x + 1, y + 1, d - 2, d - 2);
+            g.setColor(Theme.FOCUS_RING);
+            g.drawRoundRect(x + 1, y + 1, d - 2, d - 2, Math.max(4, arc - 2), Math.max(4, arc - 2));
         }
         int s = d * 11 / 20;
         Icons.draw(g, kind, x + (d - s) / 2, y + (d - s) / 2, s, isEnabled() ? Theme.ICON : Theme.INK_DIM);

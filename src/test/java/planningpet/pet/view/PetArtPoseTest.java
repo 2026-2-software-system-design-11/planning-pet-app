@@ -268,14 +268,14 @@ class PetArtPoseTest {
         return Arrays.stream(Snap.pixels(img)).filter(p -> p == c.getRGB()).count();
     }
 
-    /** 얼굴 그림은 96x96이고 머리 장신구는 그리고 목걸이는 그리지 않는다. */
+    /** 얼굴 그림은 96x96이고 머리 장신구와 턱 아래 목걸이를 그린다(D-120, 전에는 목걸이를 그리지 않았다). */
     @Test
     void ePose6Face() {
         for (PetKind kind : KINDS) {
             BufferedImage face = PetArt.face(kind, Set.of(WearId.STRAW_HAT, WearId.BASIC_NECKLACE));
             assertEquals("96x96", face.getWidth() + "x" + face.getHeight());
             assertTrue(count(face, PetPaintBase.STRAW) > 0, kind.name());
-            assertEquals(0, count(face, PetPaintBase.TEAL), kind.name());
+            assertTrue(count(face, PetPaintBase.TEAL) > 0, kind.name());
             assertEquals(0, count(PetArt.face(kind, Set.of()), PetPaintBase.STRAW), kind.name());
         }
     }

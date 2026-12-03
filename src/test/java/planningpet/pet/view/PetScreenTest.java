@@ -409,6 +409,22 @@ class PetScreenTest {
         assertEquals(List.of("펫 데려오기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
     }
 
+    /** 창이 열린 사이 다른 앱이 데려온 강아지를 이 앱이 읽었으면 창은 닫히고 다시 뜨지 않는다(06 22번, S268). */
+    @Test
+    void eAdopt11AdoptedMeanwhile() {
+        screen.showAdopt = (d, pane) -> {
+            shown.add(d);
+            if (shown.size() == 1) {
+                data.addPet(new PetState(PetKind.DOG, "초코"));
+                d.ok.doClick(0);
+            }
+        };
+        screen.adopt.doClick(0);
+        assertEquals(List.of(1, "초코", PetKind.CAT, 0), List.of(shown.size(), data.pet(PetKind.DOG).getName(),
+                data.getActiveKind(), store.saves));
+        assertEquals(List.of(), errors);
+    }
+
     /** 다시 띄운 창의 취소는 아무것도 하지 않고 창을 더 띄우지 않는다. */
     @Test
     void eAdopt10CancelAfterFail() {
@@ -449,7 +465,7 @@ class PetScreenTest {
     }
 
     /**
-     * 프로토타입과 일부러 다름(E-PANEL-13, docs/porting.md 4절 S7k, 잠정): 펫 패널 270(탭 78)에서 "꾸미기"가 아이콘을 둔 채 들지 않아 탭 셋 모두 아이콘을
+     * 프로토타입과 일부러 다름(E-PANEL-13, docs/porting/README.md 4절 S7k, 잠정): 펫 패널 270(탭 78)에서 "꾸미기"가 아이콘을 둔 채 들지 않아 탭 셋 모두 아이콘을
      * 빼고(꾸미기 84가 60) 글을 줄이지 않는다. 패널 360(탭 108)에서는 아이콘을 둔다.
      */
     @Test

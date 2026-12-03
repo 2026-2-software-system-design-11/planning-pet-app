@@ -3,6 +3,7 @@ package planningpet.schedule.view;
 import java.awt.AWTEvent;
 import java.awt.AlphaComposite;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Cursor;
@@ -35,6 +36,7 @@ import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.Icon;
@@ -51,6 +53,7 @@ import planningpet.app.model.AppData;
 import planningpet.common.view.CircleButton;
 import planningpet.common.view.Icons;
 import planningpet.common.view.RoundButtonUI;
+import planningpet.common.view.Press;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.reward.controller.RewardController;
@@ -65,6 +68,9 @@ public final class TaskRows extends JPanel implements Scrollable {
     public interface TimeOpener {
         void open(Task t, LocalDate day, Component anchor);
     }
+
+    /** 그날 일정이 하나도 없을 때의 글(D-33). */
+    private static final String NO_PLAN = "아직 일정이 없어요. 작은 계획을 추가해 보세요.";
 
     /** D-99: 줄을 시간표에 놓으면 할 일, 놓은 날, 손을 놓은 자리의 앱 하루의 분을 받아 놓은 자리 옆 글을 돌려준다(없으면 null). */
     public interface Placer {
@@ -93,7 +99,7 @@ public final class TaskRows extends JPanel implements Scrollable {
     TimetablePanel dropOn;
     /** D-99: 시간표에 놓을 때 부르는 놓기와 놓은 글 상자의 "되돌리기". 일정관리가 넣는다(docs/porting/drag.md C2f). */
     Placer place = (t, day, minute) -> null;
-    Runnable undo = () -> { };
+    Supplier<String> undo = () -> null;
     /** D-99: 끄는 중이라 흐리게 그리는 줄의 일. 끌지 않으면 null. 검사가 읽는다. */
     Task lifted;
     /** 끄는 동안 시간표를 굴리는 타이머(30ms마다). 끌지 않으면 null. 검사가 읽는다. */
@@ -150,6 +156,13 @@ public final class TaskRows extends JPanel implements Scrollable {
         }
     }
 
+    /** 지금 놓은 목록에서 t의 첫 줄. 없으면 null. */
+    private JComponent rowOf(Task t) {
+        getParent().doLayout();
+        doLayout();
+        return (JComponent) Arrays.stream(getComponents()).filter(c -> holds(c, t)).findFirst().orElse(null);
+    }
+
     /** c나 그 안의 부품이 t의 체크인가. */
     private static boolean holds(Component c, Task t) {
         if (c instanceof JComponent j && j.getClientProperty(Task.class) == t) {
@@ -163,28 +176,28 @@ public final class TaskRows extends JPanel implements Scrollable {
      * 아래 "기간 안에 할 일"(D-70), 맨 아래 "끝낸 일"(D-88). 일정이 하나도 없는 날은 흐린 안내다(D-33, docs/porting/task-rows.md S3w, S3x).
      */
     public void showPlan(DayPlan plan) {
+        showPlan(plan, name -> true, NO_PLAN);
+    }
+
+    /**
+     * "끝낸 일" 묶음("done")은 keep에 들 때만 보인다. 머무는 줄은 체크하기 전 묶음의 줄이므로 거르기를 켜도 1.5초 머문다(D-88,
+     * D-94). 그날 일정이 있는데 남은 줄이 없으면 none을 보인다(D-133).
+     */
+    public void showPlan(DayPlan plan, Predicate<String> keep, String none) {
         removeAll();
-        if (plan.isEmpty()) {
-            JLabel none = Ui.hint("아직 일정이 없어요. 작은 계획을 추가해 보세요.");
-            none.setFont(Theme.font(13));
-            none.setForeground(Theme.INK_SUB);
-            none.setBorder(BorderFactory.createEmptyBorder(16, 6, 0, 0));
-            add(none);
-        }
-        // D-88: 끝낸 일은 체크한 자리에 잠깐 머문 뒤 맨 아래 "끝낸 일" 묶음으로 내려간다.
-        Predicate<Task> down = t -> t.isDone() && !lingering.contains(t);
-        Map<String, List<Task>> groups = new LinkedHashMap<>();
-        groups.put("due", new ArrayList<>(plan.dueToday()));
-        groups.put("timed", new ArrayList<>(plan.timed().stream().filter(down.negate()).toList()));
-        groups.put("untimed", new ArrayList<>(plan.untimed().stream().filter(down.negate()).toList()));
-        groups.put("period", new ArrayList<>(plan.period()));
-        stay(groups, plan.date());
+        Map<String, List<Task>> groups = groups(plan);
         groups.get("due").forEach(t -> add(row(t, "", null, plan.date())));
         groups.get("timed").forEach(t -> add(row(t, data.getBook().timeText(t), null, plan.date())));
         group("시각 없는 할 일", groups.get("untimed"), plan.date());
         group("기간 안에 할 일", groups.get("period"), plan.date());
-        List<Task> done = new ArrayList<>(plan.timed().stream().filter(down).toList());
-        done.addAll(plan.untimed().stream().filter(down).toList());
+        List<Task> done = new ArrayList<>();
+        if (keep.test("done")) {
+            plan.timed().stream().filter(this::down).forEach(done::add);
+            plan.untimed().stream().filter(this::down).forEach(done::add);
+        }
+        if (done.isEmpty() && groups.values().stream().allMatch(List::isEmpty)) {
+            add(empty(plan.isEmpty() ? NO_PLAN : none));
+        }
         if (!done.isEmpty()) {
             doneHead.setText("끝낸 일 " + done.size() + "개");
             doneHead.setIcon(fold(doneFolded));
@@ -197,6 +210,51 @@ public final class TaskRows extends JPanel implements Scrollable {
         }
         revalidate();
         repaint();
+    }
+
+    /**
+     * 거르기 "마감 임박"(06 6번, D-140): tasks의 차례로 끝내지 않은 줄과 머무는 줄을 보이고 없으면 none이다. 다른 거르기로 돌아갈 때
+     * 머무는 줄의 자리를 알게 그날 목록 plan의 묶음도 적어 둔다.
+     */
+    public void showDue(DayPlan plan, List<Task> tasks, String none) {
+        removeAll();
+        groups(plan);
+        LocalDate today = data.today();
+        tasks.stream().filter(t -> !down(t)).forEach(t -> {
+            String text = data.getBook().dayText(t, plan.date());
+            String time = !t.timedOnListDay(today) ? "" : text != null ? text : data.getBook().timeText(t);
+            add(row(t, time, null, t.listDay(today), text == null || t.timed() ? data.getBook().dueText(t) : text));
+        });
+        if (getComponentCount() == 0) {
+            add(empty(none));
+        }
+        revalidate();
+        repaint();
+    }
+
+    /** D-88: 끝낸 일은 체크한 자리에 잠깐 머문 뒤 맨 아래 "끝낸 일" 묶음으로 내려간다. 내려갔는가. */
+    private boolean down(Task t) {
+        return t.isDone() && !lingering.contains(t);
+    }
+
+    /** 그날 목록의 묶음마다 내려가지 않은 줄. 머무는 줄은 체크하기 전 자리다. */
+    private Map<String, List<Task>> groups(DayPlan plan) {
+        Map<String, List<Task>> groups = new LinkedHashMap<>();
+        groups.put("due", new ArrayList<>(plan.dueToday()));
+        groups.put("timed", new ArrayList<>(plan.timed().stream().filter(t -> !down(t)).toList()));
+        groups.put("untimed", new ArrayList<>(plan.untimed().stream().filter(t -> !down(t)).toList()));
+        groups.put("period", new ArrayList<>(plan.period()));
+        stay(groups, plan.date());
+        return groups;
+    }
+
+    /** 줄이 없을 때의 흐린 글. */
+    private static JLabel empty(String text) {
+        JLabel empty = Ui.hint(text);
+        empty.setFont(Theme.font(13));
+        empty.setForeground(Theme.INK_SUB);
+        empty.setBorder(BorderFactory.createEmptyBorder(16, 6, 0, 0));
+        return empty;
     }
 
     /** 일정관리 목록(06 7번): 줄마다 그 줄의 날을 줄 앞 날짜와 목록의 날로 넘긴다. 줄이 없으면 흐린 안내다(05 일정관리). */
@@ -291,7 +349,7 @@ public final class TaskRows extends JPanel implements Scrollable {
 
         TitleLabel(Task t, String date, boolean dim) {
             super("<html>" + date + (t.isDone() ? "<s>" + Ui.esc(t.getTitle()) + "</s>" : Ui.esc(t.getTitle()))
-                    + (t.getMemo().isBlank() ? "" : " <font size='2' color='#8A96A0'>메모</font>") + "</html>");
+                    + (t.getMemo().isBlank() ? "" : " <font size='2' color='" + Theme.hex(Theme.INK_SUB) + "'>메모</font>") + "</html>");
             this.t = t;
             this.date = date;
             this.dim = dim;
@@ -347,10 +405,12 @@ public final class TaskRows extends JPanel implements Scrollable {
                         .append("</font>");
             }
         };
-        part.accept(due, "#8A96A0");
-        part.accept(note, "#8A96A0");
-        part.accept(tag, "#C0392B");
-        part.accept(past ? "지난 날" : null, "#C0392B");
+        String subHex = Theme.hex(Theme.INK_SUB);
+        String dangerHex = Theme.hex(Theme.DANGER);
+        part.accept(due, subHex);
+        part.accept(note, subHex);
+        part.accept(tag, dangerHex);
+        part.accept(past ? "지난 날" : null, dangerHex);
         if (html.length() == 0) {
             return null;
         }
@@ -403,6 +463,11 @@ public final class TaskRows extends JPanel implements Scrollable {
      * 단추와 연필, 휴지통을 둘째 줄에 둔다(time은 쓰지 않는다, D-102, docs/porting/schedule.md S5a2). 홈 목록은 null이다.
      */
     JPanel row(Task t, String time, LocalDate rowDay, LocalDate listDay) {
+        return row(t, time, rowDay, listDay, data.getBook().dueText(t));
+    }
+
+    /** due는 둘째 줄의 마감 글이다. "마감 임박"의 시작 전 일은 기간 글이다(D-140). */
+    private JPanel row(Task t, String time, LocalDate rowDay, LocalDate listDay, String due) {
         boolean withDate = rowDay != null;
         // 마우스를 올린 줄은 DAY 바탕이다(디자인 시스템 10절 홈, docs/porting/task-rows.md S3z).
         boolean[] over = {false};
@@ -420,8 +485,11 @@ public final class TaskRows extends JPanel implements Scrollable {
             protected void paintComponent(Graphics graphics) {
                 Graphics2D g = (Graphics2D) graphics.create();
                 g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                if (t.isDone() || over[0]) {
-                    g.setColor(over[0] ? Theme.DAY : Theme.ROW_DONE);
+                // 줄을 누르는 동안 배율 없이 바탕만 MINT_PALE로 간다(design-system.md 11절).
+                Press press = Press.of(this);
+                if (t.isDone() || over[0] || press.value() > 0) {
+                    Color clear = new Color(Theme.MINT_PALE.getRGB() & 0xFFFFFF, true);
+                    g.setColor(press.mix(over[0] ? Theme.DAY : t.isDone() ? Theme.ROW_DONE : clear, Theme.MINT_PALE));
                     g.fillRoundRect(0, 1, getWidth(), getHeight() - 3, 12, 12);
                 }
                 g.setColor(Theme.CARD_EDGE);
@@ -494,7 +562,7 @@ public final class TaskRows extends JPanel implements Scrollable {
         // D-102: 일정관리 목록의 마감 날 줄은 줄 앞 날짜가 마감 날이라 "~11/22까지"를 빼고 "마감", "오늘 마감"만 보인다.
         boolean past = withDate && !t.isDone() && t.countDay().isBefore(today) && !t.pastCopy(today);
         String tag = dueTag(t, listDay, today);
-        JLabel marks = marks(withDate && tag != null ? null : data.getBook().dueText(t), missedNote(t, today), tag, past);
+        JLabel marks = marks(withDate && tag != null ? null : due, missedNote(t, today), tag, past);
         if (withDate) {
             // 일정관리 오른쪽 목록은 좁아서 걸리는 시간만 첫 줄 오른쪽이고 단추는 둘째 줄 오른쪽에 틈 없이 둔다(D-102).
             row.add(middle(minutes), BorderLayout.EAST);
@@ -540,6 +608,8 @@ public final class TaskRows extends JPanel implements Scrollable {
         };
         label.addMouseListener(mouse);
         row.addMouseListener(mouse);
+        // 줄 바탕과 제목을 누르면 줄이 눌린다. 체크, 시각 알약, 연필, 휴지통은 그 부품만 눌린다.
+        Press.watchMouse(row, label);
         // D-99: 끝낸 줄과 마감이 지난 기간 할 일(#272)은 끌리지 않는다.
         if (withDate && !t.isDone() && !t.pastDue(today) && dropOn != null) {
             draggable(t, row, label);
@@ -610,6 +680,7 @@ public final class TaskRows extends JPanel implements Scrollable {
                 }
                 if (!on) {
                     on = true;
+                    Press.of(parts[0]).cut(); // 끌기 모습(D-99)이 줄의 눌림을 이어받는다
                     lifted = t;
                     TaskRows.this.repaint();
                     Toolkit.getDefaultToolkit().addAWTEventListener(esc, AWTEvent.KEY_EVENT_MASK);
@@ -639,13 +710,17 @@ public final class TaskRows extends JPanel implements Scrollable {
                     return;
                 }
                 // 놓을 수 없는 날이면 되돌리기 없는 까닭 글이다(07 placeAt은 글만 돌려준다, docs/porting/drag.md C2f).
-                Runnable u = dropOn.blocked(t, spot.day()) == null ? undo : null;
+                // 놓기가 최신 값을 읽으므로 놓은 뒤에 본다(D-137). 그 일이 놓이지 않았으면(S344) 블록이 없다.
                 String text = place.place(t, spot.day(), spot.minute());
-                dropOn.dropped(text, u, t, p);
+                Task live = data.getBook().find(t.getId());
+                Runnable u = dropOn.blocked(live != null ? live : t, spot.day()) == null ? () -> dropOn.note.say(undo.get()) : null;
+                dropOn.dropped(text, u, live != null && live.timed() && !live.isDone() ? live : null, p);
                 // 놓을 수 없는 날에 놓아도 상자가 줄 자리로 돌아간다(까닭 글은 dropped가 띄운다). 물음에서 취소해 글이 없으면 돌아가는
                 // 상자도 없다(열린 선택 O7, 05, 06이 정하지 않음, 페르소나 투표 전 잠정, README.md 일정관리 절).
-                if (text != null && u == null) {
-                    DragReturn.start(parts[0], back, dropOn.boxSize(t));
+                // 최신 값을 읽어 목록이 다시 그려졌으면 새 줄 자리다(E-DRAG-6). 지워졌으면 줄이 없다(E-DRAG-10).
+                JComponent to = text == null || u != null || live == null ? null : parts[0].getParent() == TaskRows.this ? parts[0] : rowOf(live);
+                if (to != null) {
+                    DragReturn.start(to, SwingUtilities.convertPoint(dropOn, p, to), dropOn.boxSize(t));
                 }
             }
         };
@@ -675,7 +750,7 @@ public final class TaskRows extends JPanel implements Scrollable {
             return null;
         }
         String memo = t.getMemo();
-        // 프로토타입과 일부러 다름: 프로토타입은 UTF-16 단위로 잘라 200번째 자리의 이모지를 반쪽으로 남겼다(porting.md 4절).
+        // 프로토타입과 일부러 다름: 프로토타입은 UTF-16 단위로 잘라 200번째 자리의 이모지를 반쪽으로 남겼다(porting/README.md 4절).
         String m = memo.codePointCount(0, memo.length()) > 200 ? memo.substring(0, memo.offsetByCodePoints(0, 200)) + "…" : memo;
         return "<html><div style='width:280px'>" + Ui.esc(m).replace("\n", "<br>") + "</div></html>";
     }

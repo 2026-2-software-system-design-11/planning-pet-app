@@ -78,14 +78,14 @@ class RoundFieldTest {
     @Test
     void eRound1Plain() throws IOException {
         RoundField f = pencil();
-        assertEquals(new Insets(8, 40, 8, 16), f.getInsets());
+        assertEquals(new Insets(8, 38, 8, 14), f.getInsets());
         looks("pencil", f, 300, 40);
     }
 
     @Test
     void eRound2NoIcon() throws IOException {
         RoundField f = new RoundField(null, null);
-        assertEquals(new Insets(8, 18, 8, 16), f.getInsets());
+        assertEquals(new Insets(8, 14, 8, 14), f.getInsets());
         assertFalse(f.isOpaque());
         assertEquals(Theme.font(14), f.getFont());
         looks("none", f, 300, 40);
@@ -144,13 +144,13 @@ class RoundFieldTest {
         looks("30x40", pencil(), 30, 40);
         looks("4x4", pencil(), 4, 4);
         looks("0x0", pencil(), 0, 0);
-        assertEquals(new Dimension(57, 40), pencil().getPreferredSize());
+        assertEquals(new Dimension(53, 40), pencil().getPreferredSize());
         RoundField wide = new RoundField(null, null);
         wide.setColumns(12);
-        assertEquals(new Dimension(178, 40), wide.getPreferredSize());
+        assertEquals(new Dimension(172, 40), wide.getPreferredSize());
         RoundField big = pencil();
         big.setFont(Theme.font(30));
-        assertEquals(new Dimension(57, 53), big.getPreferredSize());
+        assertEquals(new Dimension(53, 53), big.getPreferredSize());
     }
 
     @Test
@@ -166,17 +166,17 @@ class RoundFieldTest {
     void eRound8Count() {
         RoundField f = new RoundField(null, "예시) 모찌, 코코, 하루").count(10);
         assertEquals("0 / 10", f.countText());
-        assertEquals(new Insets(8, 18, 8, 68), f.getInsets());
+        assertEquals(new Insets(8, 14, 8, 66), f.getInsets());
         assertFalse(Arrays.equals(pixels(new RoundField(null, null), ""), pixels(new RoundField(null, null).count(10), "")));
         f.setText("가나다");
         assertEquals("3 / 10", f.countText());
         f.setText("  모 찌 ");
         assertEquals("6 / 10", f.countText());
-        assertEquals(new Insets(8, 40, 8, 68), pencil().count(10).getInsets());
+        assertEquals(new Insets(8, 38, 8, 66), pencil().count(10).getInsets());
         RoundField twice = new RoundField(null, null).count(10).count(5);
         twice.setText("가나");
         assertEquals("2 / 5", twice.countText());
-        assertEquals(new Insets(8, 18, 8, 68), twice.getInsets());
+        assertEquals(new Insets(8, 14, 8, 66), twice.getInsets());
         assertEquals("", typed(pencil(), "가나다").countText());
     }
 
@@ -187,7 +187,7 @@ class RoundFieldTest {
         assertEquals("", zero.countText());
         assertEquals("3 / -1", negative.countText());
         assertArrayEquals(pixels(zero, "가나다"), pixels(negative, "가나다"), "음수는 그리지 않는다");
-        assertEquals(new Insets(8, 18, 8, 68), negative.getInsets());
+        assertEquals(new Insets(8, 14, 8, 66), negative.getInsets());
         assertEquals("12 / 10", typed(new RoundField(null, null).count(10), TWELVE).countText());
         RoundField limited = new RoundField(null, null).count(10);
         Ui.limit(limited, 10);

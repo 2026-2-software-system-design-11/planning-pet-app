@@ -2,73 +2,95 @@ package planningpet.home.view;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.FlowLayout;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 import javax.swing.BorderFactory;
+import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JToggleButton;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.common.view.Card;
 import planningpet.common.view.Icons;
+import planningpet.common.view.Motion;
+import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.RoundField;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.home.controller.HomeController;
 import planningpet.reward.controller.RewardController;
-import planningpet.schedule.model.Category;
+import planningpet.schedule.model.DayPlan;
 import planningpet.schedule.model.DefaultDates;
-import planningpet.schedule.model.Kind;
+import planningpet.schedule.model.FieldError;
+import planningpet.schedule.model.Parsed;
 import planningpet.schedule.model.Screen;
+import planningpet.schedule.model.ScheduleParser;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
 import planningpet.schedule.view.TaskRows;
 
 /**
- * 홈(05 메인, D-59). 왼쪽 위 펫 카드, 왼쪽 아래 달력, 오른쪽 위아래 할 일 목록이다. 값은 디자인 시스템 10절 "홈"에 있다
- * (docs/porting/home.md S3ab).
+ * 홈(05 메인, 2030 생산성 레이아웃).
+ * 왼쪽 열(35%): 컴팩트 펫 동반자 위젯 + 월간 달력.
+ * 오른쪽 열(65%): 오늘 요약 바(남은 건수·예상 소요 시간·완료율) + 원클릭 필터(전체/미완료/마감 임박) + 할 일 목록 + 시간 프리셋 빠른 추가.
  */
 public final class MainScreen extends JPanel {
     private static final String WEEK = "월화수목금토일";
+    private enum Filter { ALL, OPEN, DUE }
+
     private final AppData data;
     final CalendarPanel calendar;
     final TaskRows rows;
     final PetCard pet;
     final JLabel listTitle = new JLabel();
-    final RoundField quick = new RoundField(Icons.Kind.PENCIL, "할 일을 쓰고 Enter");
-    /** D-40: 칸 옆 "추가"는 Enter와 같다. "일정 추가"는 목록 제목 줄 오른쪽이다. */
+    final RoundField quick = new RoundField(Icons.Kind.PENCIL, "할 일을 쓰고 Enter (⌘K)");
     final JButton quickButton = new JButton("추가");
     final JButton addButton = new JButton("일정 추가");
-    /** D-74: 예시 일정이 남았을 때만 보인다. */
     final JButton sampleButton = new JButton("예시 지우기");
-    /** 예시 안내 띠(D-74). 예시 일정이 없으면 숨는다. */
     final JPanel sampleBar = new JPanel(new BorderLayout(8, 0));
-    /** 예시 일정이 남았는가(D-74). Main.open이 Examples.samples로 넣는다(C5b). */
+
+    /** 2030 집중 요약 바: 남은 일 수, 남은 총 소요 시간, 완료율. */
+    private final JLabel summaryRemain = new JLabel();
+    private final JLabel summaryTime = new JLabel();
+    private final JLabel summaryRate = new JLabel();
+    /** 빠른 필터 탭(전체 / 미완료 / 마감 임박). */
+    private Filter filter = Filter.ALL;
+    private final JToggleButton filterAll = filterPill("전체", Filter.ALL, true);
+    private final JToggleButton filterOpen = filterPill("미완료", Filter.OPEN, false);
+    private final JToggleButton filterDue = filterPill("마감 임박", Filter.DUE, false);
+    /** 빠른 추가 소요 시간 프리셋(기본 30분). */
+    private int quickMinutes = 30;
+    private final JToggleButton preset15 = presetPill(15, false);
+    private final JToggleButton preset30 = presetPill(30, true);
+    private final JToggleButton preset60 = presetPill(60, false);
+    /** 빠른 추가 칸 아래 줄. 안내, 읽은 값의 미리 보기, 검사에 걸린 빨간 글 가운데 하나다(D-119 Q13~Q15). */
+    JLabel quickNote;
+    private String quickHint;
+    private boolean quickWrong;
+
     public BooleanSupplier samples = () -> false;
-    /** "일정 추가"를 누르면 고른 날을 받는다. 일정 입력 창은 S4가 넣는다. */
     public Consumer<LocalDate> openAdd = day -> { };
-    /** "예시 지우기"를 누르면 부른다(D-74). Main.open이 확인 창과 TaskController.clearSamples로 넣는다(C5c). */
     public Runnable clearSamples = () -> { };
-    /** 펫 카드를 누르면 캐릭터 창을 연다(D-58, D-59). S8이 넣는다. */
     public Runnable openCharacter = () -> { };
-    /**
-     * 빠른 추가(UC-04, seq-uc04). Enter와 "추가"가 칸 글 그대로의 기본값 초안을 넘기고, 참이면 칸을 비운다. Main.open이
-     * TaskController.add로 넣는다(docs/porting/quick-add.md C4a).
-     */
     public Predicate<TaskDraft> onQuickAdd = d -> false;
-    /** 목록 줄의 연필, 휴지통(S4)과 시각 알약(S5). */
     public Consumer<Task> onEdit = t -> { };
     public Consumer<Task> onDelete = t -> { };
     public TaskRows.TimeOpener onTime = (t, day, at) -> { };
 
-    /** 펫 카드, 달력 카드, 할 일 카드를 이 차례로 갖는다. 데이터 변경 알림에 refresh를 거는 일은 화면을 넣는 쪽(Main)이 한다. */
     public MainScreen(AppData data, AppController app, HomeController home, RewardController reward) {
         super(null);
         this.data = data;
@@ -78,87 +100,185 @@ public final class MainScreen extends JPanel {
         pet = new PetCard(data, app.getBubble(), () -> openCharacter.run());
 
         Card list = new Card(new BorderLayout(0, 8));
-        listTitle.setFont(Theme.heavy(21));
-        listTitle.setIcon(Icons.icon(Icons.Kind.CHECKLIST, 24, Theme.ICON));
+        listTitle.setFont(Theme.heavy(19));
+        listTitle.setIcon(Icons.icon(Icons.Kind.CHECKLIST, 20, Theme.ICON));
         listTitle.setIconTextGap(8);
-        addButton.setIcon(Icons.icon(Icons.Kind.PLUS, 16, Theme.ICON));
+        addButton.putClientProperty(RoundButtonUI.PRIMARY, Boolean.TRUE);
+        addButton.setIcon(Icons.icon(Icons.Kind.PLUS, 14, Theme.ON_PRIMARY));
         addButton.setIconTextGap(6);
+        addButton.setFont(Theme.bold(13));
+        addButton.setBorder(BorderFactory.createEmptyBorder(7, 13, 7, 14));
         addButton.addActionListener(e -> openAdd.accept(calendar.selected()));
+
         JPanel head = new JPanel(new BorderLayout());
         head.add(listTitle, BorderLayout.CENTER);
         head.add(addButton, BorderLayout.EAST);
-        head.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.CARD_EDGE),
-                BorderFactory.createEmptyBorder(0, 0, 8, 0)));
+        head.setBorder(BorderFactory.createEmptyBorder(0, 0, 8, 0));
+
         sampleButton.addActionListener(e -> clearSamples.run());
         sampleButton.setFont(Theme.bold(12));
-        sampleButton.setBorder(BorderFactory.createEmptyBorder(5, 12, 7, 12));
+        sampleButton.setBorder(BorderFactory.createEmptyBorder(4, 10, 5, 10));
         JLabel sampleNote = new JLabel("예시 일정이 들어 있어요. 다 봤으면 지워도 돼요");
         sampleNote.setFont(Theme.font(12));
         sampleNote.setForeground(Theme.INK_SUB);
         sampleBar.add(sampleNote, BorderLayout.CENTER);
         sampleBar.add(sampleButton, BorderLayout.EAST);
-        sampleBar.setBorder(BorderFactory.createEmptyBorder(6, 4, 0, 0));
+        sampleBar.setBorder(BorderFactory.createEmptyBorder(4, 4, 2, 0));
+
+        JPanel metaStack = new JPanel(new BorderLayout(0, 6));
+        metaStack.add(summaryStrip(), BorderLayout.NORTH);
+        metaStack.add(filterBar(), BorderLayout.CENTER);
+        metaStack.add(sampleBar, BorderLayout.SOUTH);
+
         JPanel top = new JPanel(new BorderLayout());
         top.add(head, BorderLayout.NORTH);
-        top.add(sampleBar, BorderLayout.SOUTH);
+        top.add(metaStack, BorderLayout.SOUTH);
         list.add(top, BorderLayout.NORTH);
+
         JScrollPane scroll = new JScrollPane(rows, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.setBorder(BorderFactory.createEmptyBorder());
         list.add(scroll, BorderLayout.CENTER);
         list.add(quickAdd(), BorderLayout.SOUTH);
 
         Card calendarCard = new Card(new BorderLayout());
-        calendarCard.setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 16));
+        calendarCard.setBorder(BorderFactory.createEmptyBorder(12, 14, 12, 14));
         calendarCard.add(calendar);
         add(pet);
         add(calendarCard);
         add(list);
     }
 
+    /** 펫 카드가 앱의 Motion 시계로 숨쉰다(design-system.md 11절). */
+    public void motion(Motion m) {
+        pet.motion(m);
+    }
+
+    /** Cmd/Ctrl+K 단축키: 빠른 추가 칸으로 바로 포커스. */
+    public void focusQuickAdd() {
+        quick.requestFocusInWindow();
+    }
+
+    /** 현재 선택된 날짜. */
+    public LocalDate selectedDay() {
+        return calendar.selected();
+    }
+
+    private JPanel summaryStrip() {
+        JPanel strip = new JPanel(new BorderLayout(8, 0)) {
+            @Override
+            protected void paintComponent(Graphics graphics) {
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setColor(Theme.SURFACE_MUTED);
+                g.fillRoundRect(0, 0, getWidth(), getHeight(), 10, 10);
+                g.setColor(Theme.CARD_EDGE);
+                g.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
+                g.dispose();
+            }
+        };
+        strip.setBorder(BorderFactory.createEmptyBorder(7, 12, 7, 12));
+        summaryRemain.setFont(Theme.bold(12));
+        summaryRemain.setForeground(Theme.INK);
+        summaryTime.setFont(Theme.font(12));
+        summaryTime.setForeground(Theme.INK_SUB);
+        summaryRate.setFont(Theme.bold(12));
+        summaryRate.setForeground(Theme.TASK_TEXT);
+        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        left.add(summaryRemain);
+        left.add(summaryTime);
+        strip.add(left, BorderLayout.WEST);
+        strip.add(summaryRate, BorderLayout.EAST);
+        return strip;
+    }
+
+    private JPanel filterBar() {
+        ButtonGroup bg = new ButtonGroup();
+        bg.add(filterAll);
+        bg.add(filterOpen);
+        bg.add(filterDue);
+        JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        bar.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.CARD_EDGE),
+                BorderFactory.createEmptyBorder(2, 0, 8, 0)));
+        bar.add(filterAll);
+        bar.add(filterOpen);
+        bar.add(filterDue);
+        return bar;
+    }
+
+    private JToggleButton filterPill(String label, Filter target, boolean selected) {
+        JToggleButton b = new JToggleButton(label, selected);
+        b.setFont(Theme.bold(12));
+        b.setBorder(BorderFactory.createEmptyBorder(4, 10, 5, 10));
+        b.addActionListener(e -> {
+            filter = target;
+            refresh();
+        });
+        return b;
+    }
+
+    private JToggleButton presetPill(int minutes, boolean selected) {
+        JToggleButton b = new JToggleButton(minutes + "분", selected);
+        b.setFont(Theme.bold(11));
+        b.setBorder(BorderFactory.createEmptyBorder(5, 8, 5, 8));
+        b.setToolTipText("빠른 추가 기본 소요 시간을 " + minutes + "분으로 정해요");
+        b.addActionListener(e -> quickMinutes = minutes);
+        return b;
+    }
+
     /**
-     * 왼쪽 열은 본문 폭의 0.47(360에서 760 사이), 펫 카드 높이는 본문 높이의 0.42(236에서 400 사이)이고 나머지가 달력이다.
-     * 오른쪽 할 일 카드는 위아래를 다 쓴다(D-59).
+     * 2030 생산성 비율: 왼쪽 열은 35%(300~390px), 펫 동반자 위젯은 컴팩트 168px(156~184px),
+     * 오른쪽 할 일 워크스페이스가 65%를 차지한다.
      */
     @Override
     public void doLayout() {
         int w = getWidth();
         int h = getHeight();
         int gap = Theme.GAP;
-        int leftW = (int) Math.max(360, Math.min(760, w * 0.47));
-        int petH = (int) Math.max(236, Math.min(400, h * 0.42));
+        int leftW = (int) Math.max(300, Math.min(390, w * 0.35));
+        int petH = (int) Math.max(156, Math.min(184, h * 0.28));
         Component[] parts = getComponents();
         parts[0].setBounds(0, 0, leftW, petH);
-        parts[1].setBounds(0, petH + gap, leftW, h - petH - gap);
-        parts[2].setBounds(leftW + gap, 0, w - leftW - gap, h);
+        parts[1].setBounds(0, petH + gap, leftW, Math.max(0, h - petH - gap));
+        parts[2].setBounds(leftW + gap, 0, Math.max(0, w - leftW - gap), h);
         for (Component c : parts) {
             c.doLayout();
         }
     }
 
-    /**
-     * 빠른 추가 줄(05 입력 항목 5, D-40): 100자까지 받는 둥근 칸, 옆 "추가"(칸이 비면 흐림), 아래 안내. Enter와 "추가"는 같은 일을
-     * 하고, 넣었으면 칸을 비우고 새 줄이 보이게 목록을 굴린다(docs/porting/quick-add.md O2).
-     */
+    /** 빠른 추가 줄: 입력칸 + 소요 시간 프리셋(15/30/60분) + 추가 버튼. */
     private JPanel quickAdd() {
-        JPanel panel = new JPanel(new BorderLayout(8, 6));
-        panel.setBorder(BorderFactory.createEmptyBorder(8, 0, 0, 0));
+        JPanel panel = new JPanel(new BorderLayout(8, 5));
+        panel.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.CARD_EDGE),
+                BorderFactory.createEmptyBorder(10, 0, 0, 0)));
         Ui.limit(quick, 100);
         Runnable put = () -> {
-            if (onQuickAdd.test(quickDraft())) {
+            TaskDraft draft = quickDraft();
+            List<FieldError> wrong = quick.getText().isBlank() ? List.of() : draft.validate();
+            if (!wrong.isEmpty()) {
+                // D-119 Q13: 읽은 값이 검사에 걸리면 넣지 않고 칸 글을 둔 채 빨간 글로 보인다.
+                quickWrong = true;
+                quickNote.setText(wrong.get(0).message());
+                quickNote.setForeground(Theme.SUNDAY);
+            } else if (onQuickAdd.test(draft)) {
                 quick.setText("");
-                // O2: 넣은 일은 맨 뒤에 붙고(TaskBook.add) 그 줄이 보이게 굴린다. 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
                 List<Task> all = data.getBook().getTasks();
                 if (!all.isEmpty()) {
+                    showAdded(all.get(all.size() - 1));
                     rows.reveal(all.get(all.size() - 1));
                 }
             }
         };
         quick.addActionListener(e -> put.run());
         quickButton.addActionListener(e -> put.run());
+        quickButton.putClientProperty(RoundButtonUI.PRIMARY, Boolean.TRUE);
         quickButton.setEnabled(false);
         quick.getDocument().addDocumentListener(new DocumentListener() {
             private void sync() {
                 quickButton.setEnabled(!quick.getText().isBlank());
+                quickWrong = false;
+                note();
             }
 
             @Override
@@ -176,42 +296,126 @@ public final class MainScreen extends JPanel {
                 sync();
             }
         });
-        JLabel hint = new JLabel("제목을 쓰고 Enter나 추가를 누르면 30분짜리 할 일로 들어가요");
+        ButtonGroup presets = new ButtonGroup();
+        presets.add(preset15);
+        presets.add(preset30);
+        presets.add(preset60);
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+        right.add(preset15);
+        right.add(preset30);
+        right.add(preset60);
+        quickButton.setBorder(BorderFactory.createEmptyBorder(8, 16, 8, 16));
+        right.add(quickButton);
+
+        JLabel hint = new JLabel("Enter로 바로 추가 · 시간 칩으로 예상 소요 시간을 원클릭 선택");
         hint.setForeground(Theme.INK_SUB);
-        hint.setFont(Theme.font(12));
-        hint.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 0));
-        quickButton.setBorder(BorderFactory.createEmptyBorder(9, 18, 11, 18));
+        hint.setFont(Theme.font(11));
+        hint.setBorder(BorderFactory.createEmptyBorder(0, 4, 0, 0));
+        // D-119 Q15: 날짜와 시각도 읽는다는 것을 예로 알린다.
+        quickHint = hint.getText() + ". 예: 내일 오후 3시 팀 회의";
+        quickNote = hint;
+        note();
         panel.add(quick, BorderLayout.CENTER);
-        panel.add(quickButton, BorderLayout.EAST);
+        panel.add(right, BorderLayout.EAST);
         panel.add(hint, BorderLayout.SOUTH);
         return panel;
     }
 
-    /**
-     * 빠른 추가의 초안(05 입력 항목 5, D-54): 06 14번 forAdd의 메인 날, 할 일, 기타, 시각 없음, 30분, 메모와 마감과 반복 없음.
-     * 앞뒤 공백과 빈 제목은 validate와 TaskBook.add가 다룬다(06 2번, 3번).
-     */
-    private TaskDraft quickDraft() {
-        LocalDate day = DefaultDates.forAdd(Screen.MAIN, calendar.selected(), null, data.today());
-        return new TaskDraft(Kind.TASK, quick.getText(), Category.OTHER, day, null, null, 30, "", null, null, false, null,
-                data.today(), false);
+    /** 칸 글을 06 33번으로 읽은 값(D-118). 읽은 것이 없으면 글 그대로의 제목이다. */
+    private Parsed quickParsed() {
+        return ScheduleParser.parse(quick.getText(), data.now(), data.getWeekStart());
     }
 
-    /** 달력에서 date를 고른다. 일정 시작 알림을 누르면 Tray가 부른다(07 seq-uc13). */
+    /**
+     * 빠른 추가한 일(반복이면 그 사본)이 "마감 임박"에 들지 않고 고른 날의 "전체"에 들면 "전체"로 돌아간다(D-144). 넣은 일은 끝내지
+     * 않은 일이라 "미완료"에는 늘 든다.
+     */
+    private void showAdded(Task last) {
+        Predicate<Task> added = t -> t == last || last.getSeriesId() != null && last.getSeriesId().equals(t.getSeriesId());
+        DayPlan plan = data.getBook().dayPlan(calendar.selected());
+        if (filter == Filter.DUE && data.getBook().dueSoon().stream().noneMatch(added)
+                && Stream.of(plan.dueToday(), plan.timed(), plan.untimed(), plan.period()).anyMatch(l -> l.stream().anyMatch(added))) {
+            filter = Filter.ALL;
+            filterAll.setSelected(true);
+            refresh();
+        }
+    }
+
+    private LocalDate quickDay() {
+        return DefaultDates.forAdd(Screen.MAIN, calendar.selected(), null, data.today());
+    }
+
+    /** 읽은 것이 없으면 지금처럼 고른 날의 시각 없는 할 일이다. */
+    private TaskDraft quickDraft() {
+        return quickParsed().draft(quickDay(), quickMinutes, data.today());
+    }
+
+    /** 칸 아래 줄을 미리 보기나 안내로 맞춘다(D-119 Q14). 빨간 글은 칸 글을 고칠 때까지 둔다(05 입력 항목 5). */
+    private void note() {
+        if (quickWrong || quickNote == null) {
+            return;
+        }
+        String preview = quick.getText().isBlank() ? null
+                : quickParsed().preview(quickDay(), quickMinutes, data.now(), data.getWeekStart());
+        quickNote.setText(preview != null ? preview : quickHint);
+        quickNote.setForeground(Theme.INK_SUB);
+    }
+
     public void showDay(LocalDate date) {
         calendar.pick(date);
     }
 
-    /** 고른 날의 목록 제목과 목록, 예시 띠, 달력, 펫 카드를 다시 그린다. 목록이 다시 놓일 때(resort)도 부른다. */
+    private static String formatDuration(int minutes) {
+        if (minutes <= 0) {
+            return "예상 0분";
+        }
+        int h = minutes / 60;
+        int m = minutes % 60;
+        if (h == 0) {
+            return "예상 " + m + "분";
+        }
+        return m == 0 ? "예상 " + h + "시간" : "예상 " + h + "시간 " + m + "분";
+    }
+
     public void refresh() {
         LocalDate date = calendar.selected();
+        note();
+        String todayTag = date.equals(data.today()) ? " · 오늘" : "";
         listTitle.setText(date.getMonthValue() + "월 " + date.getDayOfMonth() + "일 ("
-                + WEEK.charAt(date.getDayOfWeek().getValue() - 1) + ") 할 일");
-        rows.showPlan(data.getBook().dayPlan(date));
+                + WEEK.charAt(date.getDayOfWeek().getValue() - 1) + ") 할 일" + todayTag);
+        DayPlan full = data.getBook().dayPlan(date);
+
+        List<Task> allTasks = new ArrayList<>();
+        allTasks.addAll(full.dueToday());
+        allTasks.addAll(full.timed());
+        allTasks.addAll(full.untimed());
+        int totalCount = allTasks.size();
+        int doneCount = (int) allTasks.stream().filter(Task::isDone).count();
+        int remainCount = totalCount - doneCount;
+        int remainMinutes = allTasks.stream().filter(t -> !t.isDone()).mapToInt(Task::getDurationMinutes).sum();
+        List<Task> dueSoon = data.getBook().dueSoon();
+
+        summaryRemain.setText("남은 할 일 " + remainCount + "건");
+        summaryTime.setText("·  " + formatDuration(remainMinutes));
+        int pct = totalCount == 0 ? 0 : (int) Math.round(doneCount * 100.0 / totalCount);
+        summaryRate.setText(totalCount == 0 ? "일정 없음" : "달성 " + doneCount + "/" + totalCount + " (" + pct + "%)");
+
+        int allWithPeriod = totalCount + full.period().size();
+        filterAll.setText("전체 " + allWithPeriod);
+        filterOpen.setText("미완료 " + (remainCount + (int) full.period().stream().filter(t -> !t.isDone()).count()));
+        filterDue.setText("마감 임박 " + dueSoon.stream().filter(t -> !t.isDone()).count());
+
+        // "마감 임박"은 고른 날과 관계없다(D-140). 나머지는 그날 목록을 거른다(D-133).
+        if (filter == Filter.DUE) {
+            rows.showDue(full, dueSoon, "마감이 가까운 할 일이 없어요");
+        } else {
+            rows.showPlan(full, group -> filter == Filter.ALL || !group.equals("done"), "남은 할 일이 없어요");
+        }
         boolean shown = samples.getAsBoolean();
         sampleBar.setVisible(shown);
         sampleButton.setVisible(shown);
         calendar.refresh();
         pet.repaint();
+        Theme.clear(this); // 다시 만든 줄의 네모 바탕. 줄이 내려갈 때와 거르기는 데이터 변경 알림을 지나지 않는다(#803).
     }
 }

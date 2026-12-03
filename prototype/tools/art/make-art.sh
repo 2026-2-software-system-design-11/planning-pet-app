@@ -1,8 +1,8 @@
 #!/bin/sh
 # 예시에서 잘라 내거나 손으로 그린 그림을 다시 만든다(어떻게 만들었는지는 assets/PROMPTS.md).
 # 사용: tools/art/make-art.sh <나의 방 예시 png> <저장 폴더>
-# 생성 모델로 만든 그림(room.png, items의 cushion, plant, bookshelf, lamp, frame, hanging-plant, rug, yarn, bone)과
-# 예시 카드에서 잘라 낸 임시 그림(items/bed.png, items/cat-tower.png)은 이 스크립트가 만들지 않는다.
+# 생성 모델로 만든 그림(room.png, items의 cushion, plant, bookshelf, lamp, frame, hanging-plant, rug, yarn, bone,
+# bed, cat-tower)은 이 스크립트가 만들지 않는다.
 set -e
 EX=$1; OUT=$2; T=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$OUT/items" "$OUT/pets" "$OUT/cut"

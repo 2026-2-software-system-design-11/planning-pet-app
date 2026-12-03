@@ -46,22 +46,25 @@ class StatCardTest {
     @Test
     void eScard1StreakCard() throws IOException {
         Card card = StatCard.of(Icons.Kind.FLAME, new StatCard.Value(), attend(""));
-        assertEquals(new Insets(8, 14, 12, 16), card.getInsets());
+        assertEquals(new Insets(6, 12, 8, 12), card.getInsets());
         assertEquals(3, card.getComponentCount());
-        assertEquals(new Dimension(110, 62), card.getPreferredSize());
-        looksLikePrototype("stat-flame", card, 110, 62);
-        Card full = StatCard.of(Icons.Kind.FLAME, value("연속 접속", "5일"), attend("출석 +20P"));
-        assertEquals(new Dimension(212, 62), full.getPreferredSize());
+        assertEquals(new Dimension(94, 50), card.getPreferredSize());
+        looksLikePrototype("stat-flame", card, 94, 50);
+        StatCard.Value v = value("연속 접속", "5일");
+        JButton b = attend("출석 +20P");
+        Card full = StatCard.of(Icons.Kind.FLAME, v, b);
+        assertEquals(new Dimension(64 + v.getPreferredSize().width + b.getPreferredSize().width, 50), full.getPreferredSize());
     }
 
     @Test
     void eScard2PointCard() throws IOException {
         Card card = StatCard.of(Icons.Kind.COIN, new StatCard.Value(), null);
         assertEquals(2, card.getComponentCount());
-        assertEquals(new Dimension(72, 62), card.getPreferredSize());
-        looksLikePrototype("stat-coin", card, 72, 62);
-        Card full = StatCard.of(Icons.Kind.COIN, value("보유", "1,234,567P"), null);
-        assertEquals(new Dimension(183, 62), full.getPreferredSize());
+        assertEquals(new Dimension(58, 50), card.getPreferredSize());
+        looksLikePrototype("stat-coin", card, 58, 50);
+        StatCard.Value v = value("보유", "1,234,567P");
+        Card full = StatCard.of(Icons.Kind.COIN, v, null);
+        assertEquals(new Dimension(56 + v.getPreferredSize().width, 50), full.getPreferredSize());
     }
 
     @Test
@@ -81,7 +84,7 @@ class StatCardTest {
         assertFalse(((JComponent) card.getComponent(2)).isOpaque());
         assertFalse(card.isOpaque());
         assertFalse(v.isOpaque());
-        looksLikePrototype("stat-flame-clear", card, 110, 62);
+        looksLikePrototype("stat-flame-clear", card, 94, 50);
     }
 
     @Test
@@ -92,31 +95,40 @@ class StatCardTest {
         assertEquals("<html>보유 <b><b>x</b></b></html>", value("보유", "<b>x</b>").getText());
     }
 
-    @Test
-    void eScard6ValuePreferredSize() {
-        assertEquals(new Dimension(2, 42), new StatCard.Value().getPreferredSize());
-        assertEquals(45, value("연속 접속", "0일").getPreferredSize().width);
-        assertEquals(29, value("보유", "0P").getPreferredSize().width);
-        assertEquals(157, value("보유", "2,147,483,647P").getPreferredSize().width);
-        assertEquals(new Dimension(114, 42), value("아주 긴 이름의 수치 카드", "1일").getPreferredSize());
-        assertEquals(22, value("보유", "😀").getPreferredSize().width);
+    private static int expectedWidth(StatCard.Value stat, String caption, String val) {
+        return Math.max(stat.getFontMetrics(Theme.bold(11)).stringWidth(caption),
+                stat.getFontMetrics(Theme.heavy(17)).stringWidth(val)) + 2;
     }
 
-    /** 42 칸을 세로 가운데에 두고 이름(굵은 11, INK_SUB)을 위에서 13, 값(아주 굵은 20, INK)을 38에 그린다. */
+    @Test
+    void eScard6ValuePreferredSize() {
+        assertEquals(new Dimension(2, 36), new StatCard.Value().getPreferredSize());
+        assertEquals(45, value("연속 접속", "0일").getPreferredSize().width);
+        StatCard.Value small = value("보유", "0P");
+        assertEquals(expectedWidth(small, "보유", "0P"), small.getPreferredSize().width);
+        StatCard.Value big = value("보유", "2,147,483,647P");
+        assertEquals(expectedWidth(big, "보유", "2,147,483,647P"), big.getPreferredSize().width);
+        assertTrue(big.getPreferredSize().width > small.getPreferredSize().width);
+        assertEquals(new Dimension(114, 36), value("아주 긴 이름의 수치 카드", "1일").getPreferredSize());
+        StatCard.Value emoji = value("보유", "😀");
+        assertEquals(expectedWidth(emoji, "보유", "😀"), emoji.getPreferredSize().width);
+    }
+
+    /** 36 칸을 세로 가운데에 두고 이름(굵은 11, INK_SUB)을 위에서 11, 값(아주 굵은 17, INK)을 33에 그린다. */
     @Test
     void eScard7ValueHeight() {
-        for (int h : new int[] {30, 42, 80}) {
+        for (int h : new int[] {30, 36, 80}) {
             BufferedImage want = new BufferedImage(84, h + 4, BufferedImage.TYPE_INT_ARGB);
             Graphics2D g = want.createGraphics();
             g.clipRect(0, 0, 80, h);
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-            int top = (h - 42) / 2;
+            int top = (h - 36) / 2;
             g.setFont(Theme.bold(11));
             g.setColor(Theme.INK_SUB);
-            g.drawString("연속 접속", 0, top + 13);
-            g.setFont(Theme.heavy(20));
+            g.drawString("연속 접속", 0, top + 11);
+            g.setFont(Theme.heavy(17));
             g.setColor(Theme.INK);
-            g.drawString("5일", 0, top + 38);
+            g.drawString("5일", 0, top + 33);
             g.dispose();
             BufferedImage got = Snap.paint(value("연속 접속", "5일"), 80, h);
             assertArrayEquals(Snap.pixels(want), Snap.pixels(got), "높이 " + h);

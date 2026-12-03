@@ -4,7 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.GridBagLayout;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -12,6 +14,7 @@ import java.time.DayOfWeek;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JLabel;
+import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,6 +24,8 @@ import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
 import planningpet.app.view.AppWindow;
+import planningpet.common.view.Card;
+import planningpet.common.view.Motion;
 import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
 import planningpet.settings.controller.SettingsController;
@@ -30,8 +35,10 @@ import planningpet.settings.model.Autostart;
 @ExtendWith(ThemeOn.class)
 class SettingsScreenTest {
     /** "목록 누르기" 아래 흐린 글(05 설정 5번). */
-    private static final String LIST_HINT = "켜면 홈과 일정관리 목록에서 줄을 한 번 누를 때 시각 고치기 창이 떠요. 모든 칸은 연필 단추로 고쳐요."
+    private static final String LIST_HINT = "켜면 홈과 일정관리 목록에서 줄을 한 번 누를 때 시각 고치기 창이 떠요."
             + " 끄면 두 번 누를 때 수정 창이 떠요.";
+    /** "움직임 줄이기" 아래 흐린 글(05 설정 7번, 잠정). */
+    private static final String MOTION_HINT = "켜면 메뉴와 단추의 움직임, 펫의 숨쉬기, 자동 배치 전 펫의 고민이 멈추고 바뀐 모습이 바로 보여요";
     private final AppData data = Apps.data("2026-11-18T10:00");
     private final MemoryStore store = new MemoryStore();
     private final List<String> errors = new ArrayList<>();
@@ -191,14 +198,27 @@ class SettingsScreenTest {
 
     @Test
     void eSet13RowsAndVersion() {
+        SettingsScreen s = screen();
+        JScrollPane scroll = (JScrollPane) ((BorderLayout) s.getLayout()).getLayoutComponent(BorderLayout.CENTER);
+        Container stack = (Container) scroll.getViewport().getView();
+        List<String> sections = new ArrayList<>();
         List<String> labels = new ArrayList<>();
-        for (Component c : screen().getComponents()) {
-            if (c instanceof JLabel l && l.isVisible() && !l.getText().isEmpty()) {
-                labels.add(l.getText().replaceAll("<[^>]+>", ""));
+        for (Component c : stack.getComponents()) {
+            if (c instanceof Card card) {
+                BorderLayout bl = (BorderLayout) card.getLayout();
+                Container head = (Container) bl.getLayoutComponent(BorderLayout.NORTH);
+                sections.add(((JLabel) ((BorderLayout) head.getLayout()).getLayoutComponent(BorderLayout.NORTH)).getText());
+                Container body = (Container) bl.getLayoutComponent(BorderLayout.CENTER);
+                for (Component k : body.getComponents()) {
+                    if (k instanceof JLabel l && l.isVisible() && !l.getText().isEmpty()) {
+                        labels.add(l.getText().replaceAll("<[^>]+>", ""));
+                    }
+                }
             }
         }
-        assertEquals(List.of("시작", "데이터 위치", "달력", "켜면 수업 같은 고정 일정도 홈 달력 칸의 수에 들어가요",
-                "한 주 시작", "달력, 일정관리, 통계의 한 주가 이 요일부터 시작해요", "목록 누르기", LIST_HINT, "예시 일정", "버전", "1.0.1"),
+        assertEquals(List.of("실행 및 데이터", "일정 및 달력 환경", "데이터 정리 및 앱 정보"), sections);
+        assertEquals(List.of("시작", "데이터 위치", "달력 표시", "켜면 수업·회의 같은 고정 일정도 홈 달력 칸의 수에 들어가요",
+                "한 주 시작", "달력, 일정관리, 통계의 한 주가 이 요일부터 시작해요", "목록 누르기", LIST_HINT, "예시 일정", "움직임", MOTION_HINT, "버전", "v" + SettingsScreen.VERSION),
                 labels);
     }
 
@@ -233,10 +253,11 @@ class SettingsScreenTest {
     @Test
     void eSet17ListClickHint() {
         SettingsScreen s = screen();
-        GridBagLayout grid = (GridBagLayout) s.getLayout();
+        Container body = s.listClickTime.getParent();
+        GridBagLayout grid = (GridBagLayout) body.getLayout();
         int at = grid.getConstraints(s.listClickTime).gridy;
         JLabel hint = null;
-        for (Component c : s.getComponents()) {
+        for (Component c : body.getComponents()) {
             if (grid.getConstraints(c).gridy == at + 1 && grid.getConstraints(c).gridx == 1) {
                 hint = (JLabel) c;
             }
@@ -267,5 +288,39 @@ class SettingsScreenTest {
         int before = os.reads;
         data.changed();
         assertEquals(before, os.reads);
+    }
+
+    /** 아래 넷의 번호는 docs/porting/settings.md "움직임 줄이기(#719)". SET-5(안내 글)는 eSet13이 본다. */
+    @Test
+    void set1StartsOff() {
+        SettingsScreen s = screen();
+        Motion m = new AppWindow(data, new AppController(data, store, errors::add)).motion();
+        assertEquals(List.of("움직임 줄이기", false, false), List.of(s.reduceMotion.getText(), s.reduceMotion.isSelected(), m.reduced()));
+    }
+
+    @Test
+    void set2OnSavesAndApplies() {
+        SettingsScreen s = screen();
+        Motion m = new AppWindow(data, new AppController(data, store, errors::add)).motion();
+        s.reduceMotion.doClick();
+        assertEquals(List.of(true, 1, true, true, 0.0),
+                List.of(data.isReduceMotion(), store.saves, s.reduceMotion.isSelected(), m.reduced(), m.petSeconds()));
+    }
+
+    @Test
+    void set3SaveFailsKeepsMotion() {
+        SettingsScreen s = screen();
+        Motion m = new AppWindow(data, new AppController(data, store, errors::add)).motion();
+        store.failing = true;
+        s.reduceMotion.doClick();
+        assertEquals(List.of(false, false, false), List.of(s.reduceMotion.isSelected(), data.isReduceMotion(), m.reduced()));
+        assertEquals(List.of("움직임 줄이기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
+    }
+
+    @Test
+    void set4StartsReducedFromSavedValue() {
+        data.setReduceMotion(true);
+        Motion m = new AppWindow(data, new AppController(data, store, errors::add)).motion();
+        assertEquals(List.of(true, true), List.of(screen().reduceMotion.isSelected(), m.reduced()));
     }
 }

@@ -9,6 +9,7 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
 import javax.imageio.ImageIO;
+import planningpet.pet.model.PetKind;
 import planningpet.pet.model.WearId;
 import planningpet.shop.model.ItemId;
 
@@ -33,7 +34,7 @@ public final class Images {
             Map.entry(ItemId.DESK, "desk"), Map.entry(ItemId.SOFA, "sofa"), Map.entry(ItemId.CAT_TOWER, "cat-tower"),
             Map.entry(ItemId.WOOD_BED, "bed"), Map.entry(ItemId.HANGING_PLANT, "hanging-plant"), Map.entry(ItemId.YARN_BALL, "yarn"),
             Map.entry(ItemId.BONE, "bone")));
-    /** 장신구(D-51)와 wear 안 파일 이름. 05 Q-28대로 펫 그림과 같은 도형 코드로 그려 저장한 것이다. */
+    /** 장신구(D-51)의 그림 이름. 카드 그림은 wear/cards 안에 있고 펫과 같은 수채화풍이다(D-125). */
     private static final Map<WearId, String> WEAR_FILES = new EnumMap<>(Map.ofEntries(
             Map.entry(WearId.BASIC_NECKLACE, "collar-basic"), Map.entry(WearId.RIBBON_NECKLACE, "collar-ribbon"),
             Map.entry(WearId.STAR_NECKLACE, "collar-star"), Map.entry(WearId.CROWN_NECKLACE, "collar-crown"),
@@ -61,10 +62,19 @@ public final class Images {
         return file == null ? null : trimmed("items/" + file + ".png");
     }
 
-    /** 장신구 그림(캐릭터 창 장신구 카드). 투명한 가장자리는 잘라 두고 같은 그림을 돌려준다. null이면 null이다. */
-    public static BufferedImage wear(WearId wear) {
-        String file = WEAR_FILES.get(wear);
-        return file == null ? null : trimmed("wear/" + file + ".png");
+    /**
+     * 장신구 카드 그림(캐릭터 창 장신구 카드, 나의 방 장신구 칸). 기본 목걸이는 펫 종류 kind의 그림(고양이 목걸이, 강아지 반다나)이다. 투명한
+     * 가장자리는 잘라 두고 같은 그림을 돌려준다. wear가 null이면 null이다.
+     */
+    public static BufferedImage wear(WearId wear, PetKind kind) {
+        String file = wearName(wear);
+        String own = wear != WearId.BASIC_NECKLACE ? "" : kind == PetKind.DOG ? "-dog" : "-cat";
+        return file == null ? null : trimmed("wear/cards/" + file + own + ".png");
+    }
+
+    /** 장신구의 그림 이름(예: collar-ribbon). 카드 그림 파일과 펫에 입히는 그림(`wear/wear.json`의 열쇠)이 쓴다. null이면 null이다. */
+    public static String wearName(WearId wear) {
+        return WEAR_FILES.get(wear);
     }
 
     private static BufferedImage trimmed(String file) {

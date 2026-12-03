@@ -5,12 +5,14 @@ import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
 import java.awt.Component;
+import java.awt.Container;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.AbstractButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JToggleButton;
 import javax.swing.JViewport;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,6 +22,7 @@ import planningpet.app.model.Apps;
 import planningpet.app.model.Examples;
 import planningpet.app.model.MemoryStore;
 import planningpet.common.view.Snap;
+import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
 import planningpet.home.controller.HomeController;
 import planningpet.reward.controller.RewardController;
@@ -154,6 +157,38 @@ class QuickAddTest {
                 List.of(m.quick.getText(), m.quickButton.isEnabled(), store.saves, heard, rows(m)));
     }
 
+    /** c 안의 거르기 단추(글이 name으로 시작). */
+    private static JToggleButton pill(Container c, String name) {
+        for (Component k : c.getComponents()) {
+            JToggleButton b = k instanceof JToggleButton t && t.getText().startsWith(name) ? t : k instanceof Container in ? pill(in, name) : null;
+            if (b != null) {
+                return b;
+            }
+        }
+        return null;
+    }
+
+    /** 거르기 name을 누르고 text를 빠른 추가한 뒤 골라진 거르기와 목록. */
+    private String addUnder(String name, String text) {
+        MainScreen m = screen("2026-11-14T15:23", task("보고서", d(14)).at("10:00").minutes(60).task());
+        pill(m, name).doClick(0);
+        put(m, text);
+        String on = List.of("전체", "미완료", "마감 임박").stream().filter(n -> pill(m, n).isSelected()).toList().toString();
+        return on + " " + rows(m);
+    }
+
+    @Test
+    void tList15QuickAddUnderFilter() {
+        assertEquals("[전체] 보고서 / 시각 없는 할 일 / 새 일", addUnder("마감 임박", "새 일"));
+        assertEquals("[마감 임박] 레포트", addUnder("마감 임박", "11월 16일까지 레포트"));
+        assertEquals("[전체] 보고서 / 기간 안에 할 일 / 레포트", addUnder("마감 임박", "11월 25일까지 레포트"));
+        assertEquals("[마감 임박] 마감이 가까운 할 일이 없어요", addUnder("마감 임박", "내일 오후 3시 팀 회의"));
+        assertEquals("[전체] 보고서 / 시각 없는 할 일 / 운동", addUnder("마감 임박", "매일 운동"));
+        assertEquals("[미완료] 보고서 / 시각 없는 할 일 / 새 일", addUnder("미완료", "새 일"));
+        store.failing = true;
+        assertEquals("[마감 임박] 마감이 가까운 할 일이 없어요", addUnder("마감 임박", "새 일"));
+    }
+
     @Test
     void eQuick5Refused() {
         MainScreen m = screen();
@@ -267,5 +302,63 @@ class QuickAddTest {
         Component row = m.rows.getComponent(m.rows.getComponentCount() - 1);
         assertEquals(List.of(0, true, true, true), List.of(top, port.getViewPosition().y > 0,
                 port.getViewRect().contains(row.getBounds()), rows(m).endsWith(" / 새 일")));
+    }
+
+    @Test
+    void eQuick14ReadsDateAndTime() {
+        MainScreen m = screen();
+        put(m, "내일 오후 3시 팀 회의");
+        put(m, "팀 회의");
+        List<Task> all = data.getBook().getTasks();
+        assertEquals(List.of("팀 회의", d(15), "15:00", 30, "팀 회의", d(14), false, 2),
+                List.of(all.get(2).getTitle(), all.get(2).getDate(), Task.hhmm(all.get(2).startMinute()),
+                        all.get(2).getDurationMinutes(), all.get(3).getTitle(), all.get(3).getDate(), all.get(3).timed(),
+                        store.saves));
+    }
+
+    @Test
+    void eQuick16CheckedValuesStay() {
+        MainScreen m = screen();
+        put(m, "어제까지 보고서");
+        assertEquals(List.of(0, 0, "어제까지 보고서", "마감일이 오늘보다 전이에요", Theme.SUNDAY),
+                List.of(sent.size(), store.saves, m.quick.getText(), m.quickNote.getText(), m.quickNote.getForeground()));
+        m.quick.setText("어제까지 보고서 준비");
+        assertEquals(List.of("11월 13일(금)부터 11월 13일(금)까지 기간 할 일로 넣어요. 지금보다 전이에요", Theme.INK_SUB),
+                List.of(m.quickNote.getText(), m.quickNote.getForeground()));
+    }
+
+    @Test
+    void eQuick17TimeOnlyGoesToPickedDay() {
+        MainScreen m = screen();
+        m.showDay(d(20));
+        m.quick.setText("3시 과제");
+        String first = m.quickNote.getText();
+        m.showDay(d(21));
+        String second = m.quickNote.getText();
+        m.quick.postActionEvent();
+        Task made = data.getBook().getTasks().get(2);
+        assertEquals(List.of("11월 20일(금) 15:00으로 넣어요", "11월 21일(토) 15:00으로 넣어요", "과제", d(21), "15:00"),
+                List.of(first, second, made.getTitle(), made.getDate(), Task.hhmm(made.startMinute())));
+    }
+
+    @Test
+    void eQuick18TimeBringsOverlapQuestion() {
+        MainScreen m = screen();
+        put(m, "10시 회의");
+        Task made = data.getBook().getTasks().get(2);
+        assertEquals(List.of(1, "회의", d(14), "10:00"), List.of(asked, made.getTitle(), made.getDate(), Task.hhmm(made.startMinute())));
+    }
+
+    @Test
+    void eQuick15PreviewAndHint() {
+        MainScreen m = screen();
+        String hint = m.quickNote.getText();
+        m.quick.setText("내일 오후 3시 팀 회의");
+        String read = m.quickNote.getText();
+        m.quick.setText("팀 회의");
+        String plain = m.quickNote.getText();
+        m.quick.setText("");
+        assertEquals(List.of("11월 15일(일) 15:00으로 넣어요", hint, hint, true, Theme.INK_SUB),
+                List.of(read, plain, m.quickNote.getText(), hint.endsWith(". 예: 내일 오후 3시 팀 회의"), m.quickNote.getForeground()));
     }
 }

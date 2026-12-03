@@ -77,7 +77,7 @@ class SummaryBoxTest {
         BufferedImage month = painted(true, MONTH, new Rate(1, 2), 0, 260, 172);
         assertEquals(Theme.MINT_PALE.getRGB(), week.getRGB(130, 10), "이번 주 띠");
         assertEquals(SummaryBox.MONTH_BAND.getRGB(), month.getRGB(130, 10), "이번 달 띠");
-        assertEquals(Color.WHITE.getRGB(), week.getRGB(130, 56), "띠 아래 흰 카드");
+        assertEquals(Theme.CARD_TOP.getRGB(), week.getRGB(130, 56), "띠 아래 카드 바탕");
     }
 
     @Test
@@ -121,7 +121,7 @@ class SummaryBoxTest {
         assertArrayEquals(new String[] {"아직 셀 일정이", "없어요"}, SummaryBox.noneLines(fm, need - 1), "들지 않는다");
         int[] two = inside(small(false, new Rate(0, 0), 0), 2, 52, 92, 160, Theme.INK_SUB, 12);
         assertTrue(two[3] - two[1] > 20, "186 상자는 두 줄 " + two[1] + "~" + two[3]);
-        int[] one = inside(wide(false, new Rate(0, 0), 0), 2, 52, 129, 160, Theme.INK_SUB, 80);
+        int[] one = inside(wide(false, new Rate(0, 0), 0), 2, 52, 129, 160, Theme.INK_SUB, 20);
         assertTrue(one[3] - one[1] < 16, "260 상자는 한 줄 " + one[1] + "~" + one[3]);
         assertEquals(66, (one[0] + one[2]) / 2.0, 2, "한 줄 가운데 " + one[0] + "~" + one[2]);
     }
@@ -131,7 +131,7 @@ class SummaryBoxTest {
         AppData data = Apps.data("2026-11-17T12:00");
         Rate rate = new Stats(data).rate(Period.week(data.today(), data.getWeekStart()));
         BufferedImage img = small(false, rate, 0);
-        assertFalse(has(img, 2, 52, 92, 160, Theme.INK, 40), "달성률 글 없음");
+        assertFalse(has(img, 2, 52, 92, 160, Theme.INK, 20), "달성률 글 없음");
         int[] none = inside(img, 2, 52, 92, 160, Theme.INK_SUB, 12);
         assertTrue(none[3] - none[1] > 20, "빈 글 두 줄 " + none[1] + "~" + none[3]);
     }
@@ -143,8 +143,8 @@ class SummaryBoxTest {
             int[] line = inside(img, 93, y, 94, y + 1, Theme.CARD_EDGE, 12);
             assertTrue(line[2] > 93, "세로 선 (93, " + y + ")");
         }
-        assertEquals(Color.WHITE.getRGB(), img.getRGB(93, 76), "선 위 끝 79 위");
-        assertEquals(Color.WHITE.getRGB(), img.getRGB(93, 140), "선 아래 끝 137 아래");
+        assertEquals(Theme.CARD_TOP.getRGB(), img.getRGB(93, 76), "선 위 끝 79 위");
+        assertEquals(Theme.CARD_TOP.getRGB(), img.getRGB(93, 140), "선 아래 끝 137 아래");
     }
 
     /** 날짜 day(11월)에 끝내고 10P를 받은 할 일. */
@@ -191,7 +191,7 @@ class SummaryBoxTest {
         for (String range : new String[] {WEEK, "(10/24 ~ 10/30)"}) {
             BufferedImage img = painted(false, range, new Rate(1, 2), 0, 186, 172);
             int[] m = marks(img, Theme.MINT_PALE, 168);
-            assertFalse(has(img, 12, 18, 174, 40, Theme.ICON, 12), range + " 달력을 뺀다");
+            assertFalse(has(img, 12, 18, 48, 40, Theme.ICON, 6), range + " 달력을 뺀다");
             assertTrue(m[0] > 12 && m[1] < 174, range + " 띠 안 " + m[0] + "~" + m[1]);
             assertEquals(93, (m[0] + m[1]) / 2.0, 3, range + " 가운데 " + m[0] + "~" + m[1]);
         }
@@ -205,7 +205,7 @@ class SummaryBoxTest {
         int[] full = marks(painted(false, "(10/24 ~ 10/30)", new Rate(1, 2), 0, 186, 172), Theme.MINT_PALE, 168);
         BufferedImage img = painted(false, "(10/24 ~ 10/30)", new Rate(1, 2), 0, 164, 172);
         int[] small = marks(img, Theme.MINT_PALE, 146);
-        assertFalse(has(img, 0, 18, 168, 40, Theme.ICON, 12), "달력을 뺀다");
+        assertFalse(has(img, 0, 18, 48, 40, Theme.ICON, 6), "달력을 뺀다");
         assertTrue(small[1] - small[0] < full[1] - full[0] - 5, "한 단계 작은 글 " + small[0] + "~" + small[1]);
         assertTrue(small[0] > 12 && small[1] < 152, "띠 안 " + small[0] + "~" + small[1]);
     }

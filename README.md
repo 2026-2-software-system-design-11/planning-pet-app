@@ -4,7 +4,7 @@
 2026-2 소프트웨어시스템설계 11조 팀 프로젝트의 본 저장소입니다.
 
 - 언어와 화면: Java 21, Swing (도메인별 model, view, controller, D-46)
-- 상태: 설계 문서와, 그 설계대로 움직이는 Swing 프로토타입이 있습니다. 본 구현(`src/`)은 [본 구현으로 옮기기](docs/porting.md)의 단위 순서대로 옮기는 중이고, 지금은 빈 창이 뜹니다.
+- 상태: 설계 문서와, 그 설계대로 움직이는 Swing 프로토타입이 있습니다. 본 구현(`src/`)은 [본 구현으로 옮기기](docs/porting/README.md)의 단위 순서대로 옮기는 중이고, 지금은 빈 창이 뜹니다.
 - [planning-pet](https://github.com/2026-2-software-system-design-11/planning-pet)은 아이디어 확인용으로 한 번에 만든 첫 저장소입니다. 이 저장소의 코드와 문서는 여기서 새로 씁니다.
 
 ## 빠른 시작
@@ -17,7 +17,7 @@ java -jar build/libs/planning-pet-app.jar        # 앱을 엽니다
 java -jar build/libs/planning-pet-app.jar --data-dir 폴더   # 그 폴더를 데이터 폴더로 씁니다
 ```
 
-실행 인자는 [07 실행 모드](docs/07-class-diagram.md#실행-모드)에 있습니다.
+실행 인자는 [07 실행 모드](docs/spec/07-class-diagram.md#실행-모드)에 있습니다.
 
 ## 설치와 릴리스
 
@@ -53,11 +53,11 @@ prototype/qa.sh      # 유저플로우를 창 없이 돌려 docs/qa/에 보고�
 
 ### 홈
 
-본 구현(`src/`)에서 홈 화면을 만드는 일을 한곳에서 보는 쪽 안내다. 화면 설계는 [05 메인](docs/05-ui-design.md), 옮기는 기록은 홈 화면과 달력과 펫 카드가 [docs/porting/home.md](docs/porting/home.md), 목록 줄이 [docs/porting/task-rows.md](docs/porting/task-rows.md), 빠른 추가(C4)가 [docs/porting/quick-add.md](docs/porting/quick-add.md)에 있다.
+본 구현(`src/`)에서 홈 화면을 만드는 일을 한곳에서 보는 쪽 안내다. 화면 설계는 [05 메인](docs/spec/05-ui-design.md), 옮기는 기록은 홈 화면과 달력과 펫 카드가 [docs/porting/home.md](docs/porting/home.md), 목록 줄이 [docs/porting/task-rows.md](docs/porting/task-rows.md), 빠른 추가(C4)가 [docs/porting/quick-add.md](docs/porting/quick-add.md)에 있다.
 
 #### 무엇인가
 
-앱을 열면 처음 보는 화면이고 메인 창 사이드바의 "홈"이다(D-59). 고른 날의 할 일을 보고 끝내며, 빠른 추가 칸으로 30분짜리 할 일을 넣는다(D-40).
+앱을 열면 처음 보는 화면이고 메인 창 사이드바의 "홈"이다(D-59). 고른 날의 할 일을 보고 끝내며, 빠른 추가 칸으로 30분짜리 할 일을 넣는다(D-40). 칸에 날짜와 시각을 함께 쓰면 읽어서 그 날짜와 시각으로 넣는다(D-118).
 
 부분:
 
@@ -71,18 +71,20 @@ prototype/qa.sh      # 유저플로우를 창 없이 돌려 docs/qa/에 보고�
 #### 덮는 유스케이스와 06 절
 
 - 유스케이스: UC-01 앱 시작하기(브리핑 말풍선), UC-04 할 일 빠르게 추가하기, UC-07 할 일 완료하기, UC-08 할 일 완료 취소하기, UC-09 달력으로 일정 보기의 홈 몫
-- 06 절: 6번 목록, 13번 오늘 끝낸 일, 16번 펫 말과 다시 세기, 26번 달력 칸, 3번의 빠른 추가와 2번 T-VAL-1, 14번 T-DEF-1의 빠른 추가 몫
+- 06 절: 6번 목록, 13번 오늘 끝낸 일, 16번 펫 말과 다시 세기, 26번 달력 칸, 3번의 빠른 추가와 2번 T-VAL-1, 14번 T-DEF-1의 빠른 추가 몫, 33번 빠른 추가 글 읽기
 
 #### 이슈와 짐작
 
-홈 목록(porting.md 1절 S3)은 이 쪽 안내를 두기 전에 31개 이슈로 옮겨 병합되었고 아래 진행 표에 실제 줄 수를 적었다. 빠른 추가(1절 C4)는 PR 크기 때문에 둘로 나눴다.
+홈 목록(porting/README.md 1절 S3)은 이 쪽 안내를 두기 전에 31개 이슈로 옮겨 병합되었고 아래 진행 표에 실제 줄 수를 적었다. 빠른 추가(1절 C4)는 PR 크기 때문에 둘로 나눴다.
 
 | 차례 | 이슈 | 몫 | 짐작(줄) |
 |---|---|---|---|
 | C4a | #700 | 이 쪽 안내, 빠른 추가의 Enter와 "추가" 잇기, `Main.open` 잇기(E-MAIN-36), 기록 파일 머리 | 312 |
 | C4b | #701 | 빠른 추가의 저장 실패, 펫 말, 남은 경계 줄 | 142 |
+| C4c PR 1 | #716 | ko-chrono-java 의존성(D-117), 명세(D-118, D-119), model의 scheduleParser와 테스트 | 485 |
+| C4c PR 2 | #716 | 빠른 추가 칸에 잇기, 미리 보기 줄, 안내 줄의 예, 빨간 글, 기록 C4c 절, 화면 테스트, QA 고침 | 360 |
 
-짐작 합계는 약 454줄이다. O2가 고치는 쪽으로 정해지면 C4b에 고치는 커밋(20줄 남짓)이 붙고 위 짐작에는 넣지 않았다.
+C4a와 C4b의 짐작 합계는 약 454줄이고, C4c 두 PR을 더하면 약 1,299줄이다. O2가 고치는 쪽으로 정해지면 C4b에 고치는 커밋(20줄 남짓)이 붙고 위 짐작에는 넣지 않았다.
 
 #### 차례와 막힌 이슈
 
@@ -127,7 +129,9 @@ prototype/qa.sh      # 유저플로우를 창 없이 돌려 docs/qa/에 보고�
 | #496 | 병합 | #500 | 253 |
 | #502 | 병합 | #503 | 54 |
 | #700 | 병합 | #702 | 354 |
-| #701 | 진행 중 | | |
+| #701 | 병합 | #703 | 228 |
+| #716 PR 1 | 진행 중 | | |
+| #716 PR 2 | 진행 중 | | |
 
 S3 31개의 실제 줄 합은 8,316줄이다(home.md 몫 20개 5,504줄, task-rows.md 몫 11개 2,812줄).
 
@@ -140,7 +144,7 @@ S3 31개의 실제 줄 합은 8,316줄이다(home.md 몫 20개 5,504줄, task-ro
 
 ### 캐릭터 창
 
-본 구현(`src/`)에서 캐릭터 창을 만드는 일을 한곳에서 보는 쪽 안내다. 화면 설계는 [05 캐릭터 창](docs/05-ui-design.md), 옮기는 기록은 [docs/porting/character.md](docs/porting/character.md)에 있다.
+본 구현(`src/`)에서 캐릭터 창을 만드는 일을 한곳에서 보는 쪽 안내다. 화면 설계는 [05 캐릭터 창](docs/spec/05-ui-design.md), 옮기는 기록은 [docs/porting/character.md](docs/porting/character.md)에 있다.
 
 #### 무엇인가
 
@@ -210,7 +214,7 @@ S3 31개의 실제 줄 합은 8,316줄이다(home.md 몫 20개 5,504줄, task-ro
 
 ### 나의 방
 
-본 구현(`src/`)에서 나의 방 화면을 만드는 일을 한곳에서 보는 쪽 안내다. 화면 설계는 [05 나의 방](docs/05-ui-design.md)과 그 아래 "구매 확인 창", "펫 데려오기 창", 옮기는 기록은 [docs/porting/room.md](docs/porting/room.md)에 있다.
+본 구현(`src/`)에서 나의 방 화면을 만드는 일을 한곳에서 보는 쪽 안내다. 화면 설계는 [05 나의 방](docs/spec/05-ui-design.md)과 그 아래 "구매 확인 창", "펫 데려오기 창", 옮기는 기록은 [docs/porting/room.md](docs/porting/room.md)에 있다.
 
 #### 무엇인가
 
@@ -297,7 +301,7 @@ S3 31개의 실제 줄 합은 8,316줄이다(home.md 몫 20개 5,504줄, task-ro
 
 ### 일정관리
 
-본 구현(`src/`)에서 일정관리 화면을 만드는 일을 한곳에서 보는 쪽 안내다. 화면 설계는 [05 일정관리](docs/05-ui-design.md)와 그 아래 "시각 고치기 창", "자동 배치 결과 창", 옮기는 기록은 [docs/porting/schedule.md](docs/porting/schedule.md)에 있다. 자동 배치 결과 창(S6)의 기록은 [docs/porting/auto-place-dialog.md](docs/porting/auto-place-dialog.md)에 있다. 끌어 놓기와 되돌리기(C2)의 기록은 [docs/porting/drag.md](docs/porting/drag.md)에 있다.
+본 구현(`src/`)에서 일정관리 화면을 만드는 일을 한곳에서 보는 쪽 안내다. 화면 설계는 [05 일정관리](docs/spec/05-ui-design.md)와 그 아래 "시각 고치기 창", "자동 배치 결과 창", 옮기는 기록은 [docs/porting/schedule.md](docs/porting/schedule.md)에 있다. 자동 배치 결과 창(S6)의 기록은 [docs/porting/auto-place-dialog.md](docs/porting/auto-place-dialog.md)에 있다. 끌어 놓기와 되돌리기(C2)의 기록은 [docs/porting/drag.md](docs/porting/drag.md)에 있다.
 
 #### 무엇인가
 
@@ -318,7 +322,7 @@ S3 31개의 실제 줄 합은 8,316줄이다(home.md 몫 20개 5,504줄, task-ro
 
 #### 이슈와 짐작
 
-S5 일정관리와 S6 자동 배치 결과 창을 함께 일곱으로 나눴고, S5a를 옮기다 줄 수가 한도를 넘어 목록 줄의 일정관리 갈래를 S5a2(#558)로 떼어 여덟이 되었다. S5c도 줄 수가 한도를 넘어 시간표 누르기, 메모 고침, 처음 보이는 자리를 S5c2(#568)로, `Ui.bubble`과 말풍선 자리를 S5d(#554)로 떼어 아홉이 되었다. S5d도 한도를 넘어 목록의 06 줄 화면 몫 테스트를 S5d2(#576)로 떼어 열이 되었다. S6은 쓰기 전 다시 짐작이 약 454줄이라 마지막 날 밤의 머리 글(O5), T-AUTO-15와 T-AUTO-17의 창 몫, 화면 비교를 S6b(#695)로 떼었다. S6은 이 화면의 "자동 배치" 단추로 열려서 이 쪽에 둔다. C2 끌어 놓기와 되돌리기(porting.md 1절 C2)는 05 일정관리 안의 편의 기능이라 이 쪽에 두고 여섯으로 나눴고, C2f를 옮기다 줄 수가 한도에 닿아 C2f2(#667)를 떼어 일곱이 되었다([drag.md](docs/porting/drag.md)).
+S5 일정관리와 S6 자동 배치 결과 창을 함께 일곱으로 나눴고, S5a를 옮기다 줄 수가 한도를 넘어 목록 줄의 일정관리 갈래를 S5a2(#558)로 떼어 여덟이 되었다. S5c도 줄 수가 한도를 넘어 시간표 누르기, 메모 고침, 처음 보이는 자리를 S5c2(#568)로, `Ui.bubble`과 말풍선 자리를 S5d(#554)로 떼어 아홉이 되었다. S5d도 한도를 넘어 목록의 06 줄 화면 몫 테스트를 S5d2(#576)로 떼어 열이 되었다. S6은 쓰기 전 다시 짐작이 약 454줄이라 마지막 날 밤의 머리 글(O5), T-AUTO-15와 T-AUTO-17의 창 몫, 화면 비교를 S6b(#695)로 떼었다. S6은 이 화면의 "자동 배치" 단추로 열려서 이 쪽에 둔다. C2 끌어 놓기와 되돌리기(porting/README.md 1절 C2)는 05 일정관리 안의 편의 기능이라 이 쪽에 두고 여섯으로 나눴고, C2f를 옮기다 줄 수가 한도에 닿아 C2f2(#667)를 떼어 일곱이 되었다([drag.md](docs/porting/drag.md)).
 
 | 차례 | 이슈 | 몫 | 짐작(줄) |
 |---|---|---|---|
@@ -334,6 +338,7 @@ S5 일정관리와 S6 자동 배치 결과 창을 함께 일곱으로 나눴고,
 | S5g | #692 | S5f에서 뗀 일정관리에서 넣기(일정관리 "일정 추가"와 홈 말풍선에만 남기는 말, T-TALK-23의 일정관리 몫) | 55 |
 | S6 | #557 | 자동 배치 결과 창 `AutoPlaceDialog`와 `TaskController.applyPlacement` | 405(뗀 뒤 400) |
 | S6b | #695 | S6에서 뗀 마지막 날 밤의 머리 글(O5), T-AUTO-15와 T-AUTO-17의 창 몫, 결과 창 화면 비교 | 55 |
+| 디자인 | #717 | 자동 배치 결과 창을 웜 미니멀 디자인으로 다시 그리기(디자인 시스템 10절) | 180 |
 | C2a | #637 | 놓을 날 `dropRange`, 놓을 시각 `dropStart`, 놓기 `TaskBook.placeAt`(model)과 기록 파일 머리 | 330 |
 | C2c | #638 | 놓은 자리 옆 글 상자 `DropNote`와 주를 옮기거나 화면을 떠나면 닫힘 | 303 |
 | C2d | #639 | 끄는 동안의 시간표(흐린 날, 따라오는 상자, 굴리기)와 마우스 모양 | 325 |
@@ -368,6 +373,7 @@ S5 일정관리와 S6 자동 배치 결과 창을 함께 일곱으로 나눴고,
 | #692 | 병합 | #694 | 132 |
 | #557 | 병합 | #696 | 466 |
 | #695 | 병합 | #697 | 100 |
+| #717 | 진행 중 | | |
 | #637 | 병합 | #657 | 297 |
 | #638 | 병합 | #659 | 306 |
 | #639 | 병합 | #662 | 408 |
@@ -393,7 +399,7 @@ S5 일정관리와 S6 자동 배치 결과 창을 함께 일곱으로 나눴고,
 
 ### 통계
 
-본 구현(`src/`)에서 통계 화면을 만드는 일을 한곳에서 보는 쪽 안내다. 화면 설계는 [05 통계](docs/05-ui-design.md), 옮기는 기록은 [docs/porting/stats-screen.md](docs/porting/stats-screen.md)에 있다. 값을 세는 규칙은 M16([docs/porting/stats.md](docs/porting/stats.md))이 옮겼다.
+본 구현(`src/`)에서 통계 화면을 만드는 일을 한곳에서 보는 쪽 안내다. 화면 설계는 [05 통계](docs/spec/05-ui-design.md), 옮기는 기록은 [docs/porting/stats-screen.md](docs/porting/stats-screen.md)에 있다. 값을 세는 규칙은 M16([docs/porting/stats.md](docs/porting/stats.md))이 옮겼다.
 
 #### 무엇인가
 

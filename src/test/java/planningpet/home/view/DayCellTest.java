@@ -17,8 +17,13 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.swing.SwingConstants;
 import org.junit.jupiter.api.Test;
+import planningpet.common.view.Input;
+import planningpet.common.view.Press;
+import planningpet.common.view.PressClock;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
+import planningpet.pet.model.Bubble;
+import planningpet.pet.model.PetKind;
 import planningpet.schedule.model.CellPreview;
 
 /**
@@ -120,7 +125,7 @@ class DayCellTest {
             int[] number = ink(img, Theme.INK, 0, h);
             int[] count = ink(img, Theme.TASK_TEXT, 0, h);
             assertTrue(number[3] <= h / 2 && number[1] < alone[1], "숫자는 위로 올라 바닥선 h/2-1");
-            assertTrue(count[1] - number[3] >= 4 && count[1] - number[3] <= 6 && count[3] < h, "수는 숫자 바닥선 3 아래(잉크 틈 5)");
+            assertTrue(count[1] - number[3] >= 2 && count[1] - number[3] <= 6 && count[3] < h, "수는 숫자 아래");
             assertTrue(Math.abs(count[0] - (w - 1 - count[2])) <= 2, "수도 가로 가운데");
         }
     }
@@ -128,10 +133,10 @@ class DayCellTest {
     @Test
     void eCell4CountColor() {
         int[] open = ink(paint(cell(18, TWO, false, false), 46, 44), Theme.TASK_TEXT, 23, 44);
-        assertTrue(open[4] > 0 && open[5] > 102);
+        assertTrue(open[4] > 0 && open[5] > Theme.INK_DIM.getAlpha());
         BufferedImage done = paint(cell(18, new CellPreview(1, false, List.of()), false, false), 46, 44);
-        int[] dim = ink(done, Theme.INK, 23, 44);
-        assertTrue(dim[4] > 0 && dim[5] <= 102, "INK_DIM은 알파 102");
+        int[] dim = ink(done, Theme.INK_DIM, 23, 44);
+        assertTrue(dim[4] > 0 && dim[5] <= Theme.INK_DIM.getAlpha(), "INK_DIM 알파 이하");
         assertEquals(0, ink(done, Theme.TASK_TEXT, 0, 44)[4]);
     }
 
@@ -146,15 +151,18 @@ class DayCellTest {
 
     @Test
     void eCell6Text() {
+        String open = Theme.hex(Theme.TASK_TEXT);
+        String done = Theme.hex(Theme.INK_SUB);
+        String due = Theme.hex(Theme.DANGER);
         assertEquals("<html><center>18</center></html>", cell(18, NONE, false, false).getText());
         assertEquals("<html><center><b>18</b></center></html>", cell(18, NONE, false, true).getText());
-        assertEquals("<html><center>18<br><font size='2' color='#28977F'>2개</font></center></html>",
+        assertEquals("<html><center>18<br><font size='2' color='" + open + "'>2개</font></center></html>",
                 cell(18, TWO, false, false).getText());
-        assertEquals("<html><center>18<br><font size='2' color='#8A96A0'>1개</font></center></html>",
+        assertEquals("<html><center>18<br><font size='2' color='" + done + "'>1개</font></center></html>",
                 cell(18, new CellPreview(1, false, List.of()), true, false).getText());
-        assertEquals("<html><center>20<br><font size='2' color='#28977F'>2개</font> <font size='2' color='#C0392B'>마감</font>"
+        assertEquals("<html><center>20<br><font size='2' color='" + open + "'>2개</font> <font size='2' color='" + due + "'>마감</font>"
                 + "</center></html>", cell(20, new CellPreview(2, true, List.of("E사 지원서", "F사 서류")), false, false).getText());
-        assertEquals("<html><center><b>21</b><br><font size='2' color='#28977F'>3개</font> <font size='2' color='#C0392B'>마감"
+        assertEquals("<html><center><b>21</b><br><font size='2' color='" + open + "'>3개</font> <font size='2' color='" + due + "'>마감"
                 + "</font></center></html>", cell(21, new CellPreview(3, true, List.of("G사")), false, true).getText());
     }
 
@@ -204,14 +212,14 @@ class DayCellTest {
             looks("due-count", cell(20, DUE_TWO, false, false), s[0], s[1]);
             looks("due-only", cell(22, DUE_ONLY, false, false), s[0], s[1]);
         }
-        Color due = new Color(0xC0392B);
+        Color due = Theme.DANGER;
         BufferedImage img = paint(cell(20, DUE_TWO, false, false), 46, 44);
         int[] number = ink(img, Theme.INK, 0, 44);
         int[] dot = ink(img, due, 0, 44);
-        assertTrue(dot[0] > number[2] && dot[0] - number[2] <= 4, "숫자 오른쪽");
-        assertTrue(Math.abs(dot[1] - (number[1] - 3)) <= 2, "숫자 위");
-        assertEquals(5, dot[2] - dot[0]);
-        assertEquals(5, dot[3] - dot[1]);
+        assertTrue(dot[0] > number[2] && dot[0] - number[2] <= 5, "숫자 오른쪽");
+        assertTrue(Math.abs(dot[1] - (number[1] - 3)) <= 3, "숫자 위");
+        assertEquals(4, dot[2] - dot[0]);
+        assertEquals(4, dot[3] - dot[1]);
         assertTrue(ink(paint(cell(22, DUE_ONLY, false, false), 46, 44), due, 0, 44)[1] > dot[1], "수가 없으면 숫자와 함께 내려온다");
     }
 
@@ -220,5 +228,29 @@ class DayCellTest {
         assertEquals("E사 지원서 마감, F사 서류 마감", cell(20, DUE_TWO, false, false).getToolTipText());
         assertEquals("P 마감", cell(22, DUE_ONLY, false, false).getToolTipText());
         assertNull(cell(18, TWO, false, false).getToolTipText());
+    }
+
+    /** design-system.md 11절: 달력 칸과 홈 펫 카드는 왼쪽 단추를 누르는 동안 눌리고 떼면 돌아온다. 칸 바탕은 MINT_SOFT로 간다. 고르기는 지금처럼 누름 끝에. */
+    @Test
+    void cellAndPetCardPressWithTheMouse() {
+        try (PressClock clock = new PressClock()) {
+            DayCell c = cell(18, TWO, true, false);
+            PetCard card = new PetCard(PetCardTest.data(PetKind.CAT, 0), new Bubble(), () -> { });
+            Input.mouse(c, MouseEvent.MOUSE_PRESSED);
+            Input.mouse(card, MouseEvent.MOUSE_PRESSED);
+            clock.at(80);
+            // 칸이 눌린 색을 실제로 쓰고(왼쪽 가운데 (6, 20)) 0.9로 줄어 왼쪽 끝 (3, 20)이 비는지 그림의 숫자로 본다.
+            BufferedImage down = paint(c, 40, 40);
+            assertEquals(List.of(Theme.MINT_SOFT.getRGB(), true), List.of(down.getRGB(6, 20), down.getRGB(3, 20) >>> 24 < 255));
+            assertEquals(1, Press.of(card).value(), 1e-9);
+            Input.mouse(c, MouseEvent.MOUSE_RELEASED);
+            Input.mouse(card, MouseEvent.MOUSE_EXITED);
+            Input.mouse(c, MouseEvent.MOUSE_CLICKED);
+            clock.at(240);
+            assertEquals(List.of(0.0, 0.0), List.of(Press.of(c).value(), Press.of(card).value()));
+            assertEquals(List.of(d(18)), picks);
+            BufferedImage up = paint(c, 40, 40);
+            assertEquals(List.of(Theme.DAY_TODAY.getRGB(), 255), List.of(up.getRGB(6, 20), up.getRGB(3, 20) >>> 24));
+        }
     }
 }

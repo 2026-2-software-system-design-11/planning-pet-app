@@ -113,7 +113,7 @@ class SwitchTest {
         assertEquals(Color.WHITE.getRGB(), im.getRGB(x + 26, 20));
     }
 
-    /** 초점이 있으면 (1, 3)부터 폭 - 3, 높이 - 7의 고리(MINT_DEEP 알파 110)다. 비활성이면 없다. 손 커서이고 누르면 켬과 끔이 바뀐다. */
+    /** 초점이 있으면 (1, 3)부터 폭 - 3, 높이 - 7의 고리(Theme.FOCUS_RING)다. 비활성이면 없다. 손 커서이고 누르면 켬과 끔이 바뀐다. */
     @Test
     void eSwitch5FocusCursorAndToggle() {
         Switch s = sw(false, true, false);
@@ -122,7 +122,7 @@ class SwitchTest {
             assertEquals(0, paint(s).getRGB(tx(s) / 2, 3));
             focus.own(s);
             int ring = paint(s).getRGB(tx(s) / 2, 3);
-            assertEquals(110, ring >>> 24);
+            assertEquals(Theme.FOCUS_RING.getAlpha(), ring >>> 24);
             assertTrue(near(Switch.FOCUS.getRGB(), ring), Integer.toHexString(ring));
             focus.own(off);
             assertEquals(0, paint(off).getRGB(tx(off) / 2, 3));

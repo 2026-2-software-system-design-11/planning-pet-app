@@ -13,7 +13,6 @@ import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
-import java.util.HashSet;
 import java.util.function.BiConsumer;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -27,10 +26,12 @@ import javax.swing.JPanel;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.common.view.Bar;
+import planningpet.common.view.Breath;
 import planningpet.common.view.Card;
 import planningpet.common.view.CircleButton;
 import planningpet.common.view.Icons;
 import planningpet.common.view.Images;
+import planningpet.common.view.Motion;
 import planningpet.common.view.Pill;
 import planningpet.common.view.StatCard;
 import planningpet.common.view.Theme;
@@ -78,7 +79,7 @@ public final class PetScreen extends JPanel {
         @Override
         public void doLayout() {
             super.doLayout();
-            // 프로토타입과 일부러 다름(O3, docs/porting.md 4절 S7j): 탭 하나라도 얼굴 그림을 둔 채 첫 줄이 들지 않으면 탭 모두 얼굴
+            // 프로토타입과 일부러 다름(O3, docs/porting/README.md 4절 S7j): 탭 하나라도 얼굴 그림을 둔 채 첫 줄이 들지 않으면 탭 모두 얼굴
             // 그림을 뺀다(펫 칩과 같은 꼴). 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
             fitFaces(this);
         }
@@ -86,6 +87,11 @@ public final class PetScreen extends JPanel {
     /** 흰 카드(모서리 14) 안 초상 104와 발자국, 이름, 작은 종류, 레벨, 경험치 글과 막대(05 나의 방, 06 10번). */
     final Card whoCard = new Card(new BorderLayout(), 14);
     final JComponent portrait = portrait();
+    /** 앱의 움직임 시계. 넘기지 않았으면 null이다. */
+    private Motion motion;
+    /** 초상의 숨쉬기(design-system.md 11절). 다시 그리는 곳은 펫 둘레다. */
+    final Breath portraitBreath = new Breath(portrait, () -> Breath.around(portrait.getWidth() / 2.0, portrait.getHeight() - 4,
+            Math.min(portrait.getWidth(), portrait.getHeight() - 4)));
     final JLabel name = new JLabel();
     /** 줄이기 전 이름. */
     private String fullName = "";
@@ -123,7 +129,7 @@ public final class PetScreen extends JPanel {
             public void doLayout() {
                 super.doLayout();
                 int row = room.getWidth() - 28;
-                // 프로토타입과 일부러 다름(O3, docs/porting.md 4절 S7i): 둘째 칩이 줄에 들지 않으면 FlowLayout이 그 칩을 보이지 않는 둘째
+                // 프로토타입과 일부러 다름(O3, docs/porting/README.md 4절 S7i): 둘째 칩이 줄에 들지 않으면 FlowLayout이 그 칩을 보이지 않는 둘째
                 // 줄로 내렸다. 그때는 칩 모두 얼굴 그림을 뺀다(분류 탭이 아이콘을 빼는 꼴). FlowLayout은 끝의 사이 8이 줄 밖이어도 한 줄에
                 // 둔다. 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
                 faces(chips, true);
@@ -157,7 +163,14 @@ public final class PetScreen extends JPanel {
         refresh();
     }
 
-    /** 고른 펫의 초상: 저장된 자세, 장신구, 단계로 그린다(프로토타입 Pet.drawAt, 시각 0). */
+    /** 방의 펫과 초상이 앱의 Motion 시계로 숨쉰다(design-system.md 11절). 데려오기 창은 움직임 줄이기를 따른다. */
+    public void motion(Motion m) {
+        motion = m;
+        room.motion(m);
+        portraitBreath.use(m);
+    }
+
+    /** 고른 펫의 초상: 저장된 자세, 장신구, 단계로 숨쉬며 그린다(프로토타입 Pet.drawAt은 시각 0). */
     private JComponent portrait() {
         JComponent v = new JComponent() {
             @Override
@@ -168,7 +181,7 @@ public final class PetScreen extends JPanel {
                 PetState p = data.activePet();
                 int size = Math.min(getWidth(), getHeight() - 4);
                 CharacterScreen.drawStage(g, p.getKind(), p.getPose(), p.getWear(), Level.of(p.getExp()).getStage(),
-                        getWidth() / 2, getHeight() - 4, size);
+                        getWidth() / 2, getHeight() - 4, size, portraitBreath.t());
                 g.dispose();
             }
         };
@@ -186,7 +199,7 @@ public final class PetScreen extends JPanel {
         level.setFont(Theme.heavy(26));
         expText.setFont(Theme.font(12));
         expText.setForeground(Theme.INK_SUB);
-        // 프로토타입과 일부러 다름(O3, docs/porting.md 4절 S7j): 이름이 줄에 들지 않으면 끝을 "…"로 줄이고 툴팁에 전체 이름을
+        // 프로토타입과 일부러 다름(O3, docs/porting/README.md 4절 S7j): 이름이 줄에 들지 않으면 끝을 "…"로 줄이고 툴팁에 전체 이름을
         // 보인다(Ui.fit, 캐릭터 창 이름 줄과 같은 꼴). 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
         JPanel nameRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0)) {
             @Override
@@ -231,7 +244,7 @@ public final class PetScreen extends JPanel {
     /** 흰 카드 아래: 상태, 꾸미기, 정보 탭과 그 내용. */
     private JComponent lower() {
         ButtonGroup group = new ButtonGroup();
-        // 프로토타입과 일부러 다름(docs/porting.md 4절 S7k): 탭 하나라도 아이콘을 둔 채 들지 않으면 셋 모두 아이콘을 뺀다(분류 탭, 펫 탭과
+        // 프로토타입과 일부러 다름(docs/porting/README.md 4절 S7k): 탭 하나라도 아이콘을 둔 채 들지 않으면 셋 모두 아이콘을 뺀다(분류 탭, 펫 탭과
         // 같은 꼴). 펫 패널 270에서 "꾸미기"가 "꾸…"로 줄었다. 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
         JPanel tabRow = new JPanel(new GridLayout(1, 3, 6, 0)) {
             @Override
@@ -267,8 +280,8 @@ public final class PetScreen extends JPanel {
         return lower;
     }
 
-    /** 장신구 칸 하나: 입은 장신구 그림, 없으면 칸 아이콘. 누르면 캐릭터 창을 꾸미기 탭으로 연다(D-93). */
-    private JComponent slot(Slot slot, WearId worn) {
+    /** 펫 pet의 장신구 칸 하나: 입은 장신구 그림, 없으면 칸 아이콘. 누르면 캐릭터 창을 꾸미기 탭으로 연다(D-93). */
+    private JComponent slot(Slot slot, WearId worn, PetKind pet) {
         Icons.Kind kind = switch (slot) {
             case NECK -> Icons.Kind.COLLAR;
             case ACCESSORY -> Icons.Kind.BOW;
@@ -289,7 +302,7 @@ public final class PetScreen extends JPanel {
                 g.setColor(worn != null ? Theme.MINT : Theme.CARD_EDGE);
                 g.setStroke(new BasicStroke(worn != null ? 2f : 1f));
                 g.drawRoundRect(x, 1, s, s, 14, 14);
-                BufferedImage im = worn == null ? null : Images.wear(worn);
+                BufferedImage im = worn == null ? null : Images.wear(worn, pet);
                 int p = s * 3 / 5;
                 if (im != null) {
                     Images.fit(g, im, x + (s - p) / 2, 1 + (s - p) / 2, p, p);
@@ -348,19 +361,19 @@ public final class PetScreen extends JPanel {
 
     /**
      * "+"(UC-20, 05 펫 데려오기 창). 아직 없는 종류 하나로 창을 띄우고 답을 넘긴다. 저장에 실패하면 같은 창을 다시 띄운다(O6 잠정,
-     * AdoptDialog.answer). 둘 다 있으면 아무것도 하지 않는다.
+     * AdoptDialog.answer). 창이 열린 사이 다른 앱이 그 종류를 데려왔으면 다시 띄우지 않는다(06 22번). 둘 다 있으면 아무것도 하지 않는다.
      */
     void openAdopt() {
         PetKind kind = data.pet(PetKind.DOG) == null ? PetKind.DOG : data.pet(PetKind.CAT) == null ? PetKind.CAT : null;
         if (kind == null) {
             return;
         }
-        AdoptDialog d = new AdoptDialog(kind);
+        AdoptDialog d = new AdoptDialog(kind, motion != null && motion.reduced());
         JOptionPane pane;
         do {
             pane = d.pane();
             showAdopt.accept(d, pane);
-        } while (d.answer(pane, pets));
+        } while (d.answer(pane, pets) && data.pet(kind) == null);
     }
 
     /** 지금 데이터로 머리 카드, 펫 칩, 펫 패널을 다시 채우고 방을 다시 그린다. */
@@ -400,7 +413,7 @@ public final class PetScreen extends JPanel {
         dressButton.setText(p.getName() + " 꾸미기");
         slots.removeAll();
         for (Slot slot : Slot.values()) {
-            slots.add(slot(slot, p.getWear().get(slot)));
+            slots.add(slot(slot, p.getWear().get(slot), p.getKind()));
         }
         slots.revalidate();
         // 06 27번의 값(D-49)과 오늘 끝낸 일. 이름은 HTML로 읽히지 않게 바꾼다.
@@ -416,7 +429,7 @@ public final class PetScreen extends JPanel {
     private Pill petPill(PetState q, ButtonGroup group) {
         PetKind kind = q.getKind();
         Pill pill = new Pill(q.getName(), null, 13).small(kind.label())
-                .picture(PetArt.face(kind, new HashSet<>(q.getWear().values())))
+                .picture(PetRigArt.face(kind, Level.of(q.getExp()).getStage(), q.getWear().values()))
                 .second("Lv. " + Level.of(q.getExp()).getLevel());
         pill.setSelected(q == data.activePet());
         pill.addActionListener(e -> pets.select(kind));

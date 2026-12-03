@@ -324,6 +324,37 @@ class AutoPlacerTest {
                 reasons(23, 29, "23:40"));
     }
 
+    /** 16주의 안을 11월 date일 time에 다시 보면 맞는가. */
+    private boolean fits(Placement p, int date, String time) {
+        LocalDateTime now = day(date).atTime(LocalTime.parse(time));
+        return AutoPlacer.fits(p, new TaskBook(tasks, () -> 99L, () -> AppDay.of(now)), now);
+    }
+
+    @Test
+    void E_AUTO_19_fitsAgain() {
+        Task a = task("A", 18, 60);
+        Task q = period("Q", 18, 20, 30);
+        Placement p = run(16, 18, "10:07");
+        assertEquals("A 11-18 10:10, Q 11-18 11:10 / 못 놓음  / 대상 2", text(p));
+        assertEquals(List.of(true, true, true, true, false, false), List.of(fits(p, 18, "10:07"), fits(p, 18, "10:10"),
+                fits(p, 18, "10:11"), fits(p, 18, "10:14:59"), fits(p, 18, "10:15"), fits(p, 19, "09:00")));
+        q.setDurationMinutes(45);
+        assertEquals(false, fits(p, 18, "10:07"));
+        q.setDurationMinutes(30);
+        a.setStart(LocalTime.of(20, 0), false);
+        assertEquals(false, fits(p, 18, "10:07"));
+        a.setStart(null, false);
+        Task late = fixed("늦은", 18, "11:40", 30);
+        assertEquals(true, fits(p, 18, "10:07"));
+        late.setStart(LocalTime.of(11, 35), false);
+        assertEquals(false, fits(p, 18, "10:07"));
+        tasks.remove(late);
+        task("새 일", 18, 30);
+        assertEquals(true, fits(p, 18, "10:07"));
+        tasks.remove(q);
+        assertEquals(false, fits(p, 18, "10:07"));
+    }
+
     @Test
     void E_AUTO_18_lastDayAfterMidnight() {
         period("Q", 16, 29, 30);

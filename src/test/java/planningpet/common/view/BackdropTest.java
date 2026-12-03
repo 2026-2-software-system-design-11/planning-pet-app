@@ -2,12 +2,12 @@ package planningpet.common.view;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.GradientPaint;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -89,31 +89,26 @@ class BackdropTest {
     }
 
     /**
-     * 덧그림은 (4, 584)에 135x90이고 구름과 덤불을 그린 위에 더해 그려, 그 밖은 덧그림 없는 창 바탕과 같고 그림 파일 없는 창 바탕과는
-     * 다르다. 프로토타입과 일부러 다름(stats-screen.md S9k E-BACK-7).
+     * 2030 모던 워크스페이스 창 바탕은 구름·덤불·덧그림 없이 Theme.BG_TOP에서 Theme.BG_BOTTOM으로
+     * 깔끔한 세로 그라데이션만 그린다.
      */
     @Test
     void eBack7ArtOverClouds() {
         BufferedImage got = painted(true, red());
         BufferedImage plain = painted(true, null);
         BufferedImage bare = painted(false, null);
-        int red = 0;
-        int clouds = 0;
-        for (int y = 0; y < 680; y++) {
-            for (int x = 0; x < 1000; x++) {
-                boolean in = x >= 4 && x < 139 && y >= 584 && y < 674;
-                red += got.getRGB(x, y) == Color.RED.getRGB() ? 1 : 0;
-                if (!in) {
-                    assertEquals(plain.getRGB(x, y), got.getRGB(x, y), "(" + x + ", " + y + ")");
-                    clouds += got.getRGB(x, y) != bare.getRGB(x, y) ? 1 : 0;
-                }
-            }
-        }
-        assertEquals(135 * 90, red);
-        assertNotEquals(0, clouds);
+        assertArrayEquals(Snap.pixels(plain), Snap.pixels(got));
+        assertArrayEquals(Snap.pixels(plain), Snap.pixels(bare));
+        BufferedImage col = new BufferedImage(1, 680, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = col.createGraphics();
+        g.setPaint(new GradientPaint(0, 0, Theme.BG_TOP, 0, 680, Theme.BG_BOTTOM));
+        g.fillRect(0, 0, 1, 680);
+        g.dispose();
+        assertEquals(col.getRGB(0, 0), plain.getRGB(0, 0));
+        assertEquals(col.getRGB(0, 679), plain.getRGB(0, 679));
     }
 
-    /** 덧그림을 두었다가 null로 되돌리면 처음 창 바탕(E-BACK-1)과 같고, 그림 파일 없이 만든 창 바탕에도 덧그림은 그린다(stats-screen.md S9k). */
+    /** 덧그림을 두었다가 null로 되돌려도, 그림 파일 없이 만들어도 창 바탕은 깔끔한 그라데이션 그대로다. */
     @Test
     void eBack8NoArt() {
         Backdrop b = window(true);
@@ -121,7 +116,7 @@ class BackdropTest {
         b.art(red());
         b.art(null);
         assertArrayEquals(Snap.pixels(painted(true, null)), Snap.pixels(Snap.paint(b, 1000, 680)));
-        assertEquals(Color.RED.getRGB(), painted(false, red()).getRGB(70, 630));
+        assertArrayEquals(Snap.pixels(painted(true, null)), Snap.pixels(painted(false, red())));
     }
 
     /**

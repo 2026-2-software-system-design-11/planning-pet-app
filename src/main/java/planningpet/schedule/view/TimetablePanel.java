@@ -48,7 +48,7 @@ public final class TimetablePanel extends JComponent {
     /** 그리는 시간 수(D-77): 0시부터 다음 날 4시까지. */
     public static final int HOURS = Task.DAY_END / 60;
     /** 자정 아래 "다음 날" 칸의 바탕(D-77). */
-    private static final Color NIGHT = new Color(0x1B, 0x22, 0x38, 14);
+    private static final Color NIGHT = Theme.NIGHT_TINT;
     /** 놓인 블록을 진하게 그리는 시간(D-89). */
     public static final int FLASH_MILLIS = 2000;
     /** 끄는 동안 굴리는 보이는 칸 위, 아래 끝 띠의 폭(px). */
@@ -56,6 +56,8 @@ public final class TimetablePanel extends JComponent {
     private final AppData data;
     /** 보이는 주의 첫날(D-91). 일정관리 화면(S5c)이 주를 옮길 때 정한다. */
     LocalDate monday;
+    /** 현재 시각(앱 하루 기준 분, -1이면 표시 안 함). 바쁜 2030 사용자를 위한 현재 시각선. */
+    int nowMinute = -1;
     /** 마지막으로 그린 블록과 체크 칸의 자리. 누르기와 툴팁이 쓴다. */
     private final Map<Rectangle, Task> blocks = new LinkedHashMap<>();
     private final Map<Rectangle, Task> boxes = new LinkedHashMap<>();
@@ -260,15 +262,15 @@ public final class TimetablePanel extends JComponent {
     }
 
     /**
-     * D-99: 놓은 결과 글 text를 놓인 블록 t의 날 칸 옆에, 놓지 못했으면(undo가 null) 손을 놓은 시간표 좌표 at 옆에 보인다. text가
+     * D-99: 놓은 결과 글 text를 놓인 블록 t의 날 칸 옆에, 놓지 못했거나(undo가 null) 블록이 없으면(t가 null, S344) 손을 놓은 시간표 좌표 at 옆에 보인다. text가
      * null이면(물음에서 취소) 없다. 결과는 C2b의 놓기가 내고 C2f의 목록 줄이 넘긴다(docs/porting/drag.md C2e).
      */
     void dropped(String text, Runnable undo, Task t, Point at) {
         int day = (getWidth() - GUTTER) / 7;
-        int x = GUTTER + (int) (t.getDate().toEpochDay() - monday.toEpochDay()) * day;
-        if (text != null && undo == null) {
-            note.open(text, null, at.x + 12, at.y + 12, at.x - 12, null);
+        if (text != null && (undo == null || t == null)) {
+            note.open(text, undo, at.x + 12, at.y + 12, at.x - 12, null);
         } else if (text != null) {
+            int x = GUTTER + (int) (t.getDate().toEpochDay() - monday.toEpochDay()) * day;
             int top = t.startMinute() * HOUR / 60;
             // 당겨진 블록의 위 끝이 보이는 칸 위면 시간표를 굴려 블록 위 끝과 글 상자를 함께 보인다.
             Rectangle seen = getVisibleRect();
@@ -311,7 +313,7 @@ public final class TimetablePanel extends JComponent {
         }
         String head = "<b>" + Ui.esc(t.getTitle()) + "</b> " + data.getBook().timeText(t);
         String m = t.getMemo();
-        // 프로토타입과 일부러 다름: 프로토타입은 UTF-16 단위로 잘라 200번째 자리의 이모지를 반쪽으로 남겼다(porting.md 4절).
+        // 프로토타입과 일부러 다름: 프로토타입은 UTF-16 단위로 잘라 200번째 자리의 이모지를 반쪽으로 남겼다(porting/README.md 4절).
         String cut = m.codePointCount(0, m.length()) > 200 ? m.substring(0, m.offsetByCodePoints(0, 200)) + "…" : m;
         String body = m.isBlank() ? "" : "<br>" + Ui.esc(cut).replace("\n", "<br>");
         return "<html><div style='width:280px'>" + head + body + "</div></html>";
@@ -345,11 +347,16 @@ public final class TimetablePanel extends JComponent {
         // D-77: 자정 아래 네 시간은 그날 밤에 이어진 "다음 날" 칸이다. 옅게 칠하고 시각을 00:00부터 다시 적는다.
         g.setColor(NIGHT);
         g.fillRect(GUTTER, 24 * HOUR, getWidth() - GUTTER, (HOURS - 24) * HOUR);
+        for (int i = 0; i <= 7; i++) {
+            g.setColor(Theme.GRID_LINE);
+            g.drawLine(GUTTER + i * day, 0, GUTTER + i * day, getHeight());
+        }
+        g.setFont(Theme.font(11));
         for (int h = 0; h < HOURS; h++) {
-            g.setColor(Theme.CARD_LINE);
+            g.setColor(Theme.GRID_LINE);
             g.drawLine(GUTTER, h * HOUR, getWidth(), h * HOUR);
             g.setColor(Theme.INK_DIM);
-            g.drawString(hourText(h), 6, h * HOUR + 14);
+            g.drawString(hourText(h), 8, h * HOUR + 13);
         }
         Graphics2D mid = (Graphics2D) g.create();
         mid.setColor(Theme.INK_SUB);
@@ -370,6 +377,16 @@ public final class TimetablePanel extends JComponent {
                 blocks.put(r, t);
                 block(g, r, t, slots.get(t));
             }
+        }
+        // 오늘 열에 현재 시각 표시선(Notion Calendar 스타일)
+        if (today >= 0 && today < 7 && nowMinute >= 0 && nowMinute <= HOURS * 60) {
+            int ny = nowMinute * HOUR / 60;
+            int tx = GUTTER + today * day;
+            g.setColor(Theme.DANGER);
+            g.setStroke(new BasicStroke(1.6f));
+            g.drawLine(tx, ny, tx + day, ny);
+            g.fillOval(tx - 3, ny - 3, 7, 7);
+            g.setStroke(new BasicStroke(1f));
         }
         paintDrag(g, day);
         g.dispose();
@@ -401,20 +418,23 @@ public final class TimetablePanel extends JComponent {
         g.drawString(text, r.x + 4, r.y + 13);
     }
 
-    /** 블록 하나: 바탕과 테두리(D-44, 진하게 보이는 중이면 D-89), 체크 칸(D-35), 제목과 끝낸 일의 취소선. 좁은 블록을 적는다(D-87). */
+    /** 블록 하나: Notion Calendar / Linear 스타일의 좌측 3px 액센트 바 + 둥근 모서리 블록. */
     private void block(Graphics2D g, Rectangle r, Task t, Slot s) {
         boolean plain = t.isDone() || t.getKind() == Kind.FIXED;
         boolean lit = flashing.contains(t);
         g.setColor(lit ? Theme.MINT_SELECTED : t.isDone() ? Theme.DAY : plain ? Theme.TRACK : Theme.MINT_SOFT);
-        g.fillRoundRect(r.x, r.y, r.width, r.height, 10, 10);
+        g.fillRoundRect(r.x, r.y, r.width, r.height, 8, 8);
+        // 좌측 3px 액센트 바
+        g.setColor(lit ? Theme.MINT_DEEP : t.isDone() ? Theme.INK_DIM : plain ? Theme.INK_SUB : Theme.MINT_DEEP);
+        g.fillRoundRect(r.x, r.y, Math.min(3, r.width), r.height, 3, 3);
         g.setColor(lit ? Theme.MINT_DEEP : plain ? Theme.CARD_LINE : Theme.MINT_LINE);
-        g.setStroke(new BasicStroke(lit ? 2.5f : 1f));
-        g.drawRoundRect(r.x, r.y, r.width - 1, r.height - 1, 10, 10);
+        g.setStroke(new BasicStroke(lit ? 2f : 1f));
+        g.drawRoundRect(r.x, r.y, r.width - 1, r.height - 1, 8, 8);
         g.setStroke(new BasicStroke(1f));
         Graphics2D text = (Graphics2D) g.create();
         text.clipRect(r.x, r.y, r.width, r.height);
         // D-35: 고정 일정 블록에도 체크 칸을 둔다. 좁은 블록에서는 블록 안으로 잘린다.
-        Rectangle box = new Rectangle(r.x + 4, r.y + 4, 12, 12).intersection(r);
+        Rectangle box = new Rectangle(r.x + 6, r.y + 4, 12, 12).intersection(r);
         boxes.put(box, t);
         text.setColor(Theme.CARD_TOP);
         text.fill(box);
@@ -424,8 +444,9 @@ public final class TimetablePanel extends JComponent {
             text.setColor(Theme.MINT);
             text.drawPolyline(new int[] {box.x + 2, box.x + 5, box.x + 10}, new int[] {box.y + 6, box.y + 9, box.y + 3}, 3);
         }
+        text.setFont(Theme.bold(12));
         text.setColor(t.isDone() ? Theme.INK_DIM : Theme.INK);
-        int tx = r.x + 20;
+        int tx = r.x + 22;
         if (s.columns() > 1 || text.getFontMetrics().stringWidth(t.getTitle()) > r.x + r.width - tx - 2) {
             narrow.add(t);
         }

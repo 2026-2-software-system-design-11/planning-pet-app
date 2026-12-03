@@ -134,10 +134,10 @@ class PillTest {
 
     @Test
     void ePill3SelectedFillAndWhiteText() {
-        assertEquals(mint(28, 3), fill(pill("상태", null, true, true)));
-        assertTrue(textIs(pill("상태", null, true, true), Color.WHITE));
-        assertTrue(iconIs(true, true, Color.WHITE));
-        assertTrue(smallIs(true, true, new Color(255, 255, 255, 215)));
+        assertEquals(mint(29, 3), fill(pill("상태", null, true, true)));
+        assertTrue(textIs(pill("상태", null, true, true), Theme.ON_PRIMARY));
+        assertTrue(iconIs(true, true, Theme.ON_PRIMARY));
+        assertTrue(smallIs(true, true, new Color(Theme.ON_PRIMARY.getRed(), Theme.ON_PRIMARY.getGreen(), Theme.ON_PRIMARY.getBlue(), 210)));
         assertEquals(Theme.CARD_TOP.getRGB(), fill(pill("상태", null, false, true)));
         assertTrue(textIs(pill("상태", null, false, true), Theme.INK));
         assertTrue(iconIs(false, true, Theme.ICON));
@@ -150,10 +150,10 @@ class PillTest {
             assertTrue(textIs(pill("상태", null, on, false), Theme.INK_DIM), "고름 " + on);
             assertTrue(smallIs(on, false, Theme.INK_DIM), "고름 " + on);
         }
-        assertEquals(mint(28, 3), fill(pill("상태", null, true, false)));
+        assertEquals(mint(29, 3), fill(pill("상태", null, true, false)));
         assertEquals(Theme.CARD_TOP.getRGB(), fill(pill("상태", null, false, false)));
         assertTrue(iconIs(true, false, Theme.INK_DIM));
-        assertFalse(iconIs(true, false, Color.WHITE));
+        assertFalse(iconIs(true, false, Theme.ON_PRIMARY));
         assertTrue(iconIs(false, false, Theme.INK_DIM));
         assertFalse(iconIs(false, false, Theme.ICON));
     }
@@ -165,7 +165,7 @@ class PillTest {
         assertEquals(Theme.MINT_PALE.getRGB(), fill(off));
         Pill on = pill("상태", null, true, true);
         on.getModel().setRollover(true);
-        assertEquals(mint(28, 3), fill(on));
+        assertEquals(mint(29, 3), fill(on));
     }
 
     @Test

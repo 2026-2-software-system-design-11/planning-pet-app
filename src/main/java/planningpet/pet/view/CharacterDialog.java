@@ -19,6 +19,8 @@ import javax.swing.JRootPane;
 import javax.swing.KeyStroke;
 import javax.swing.WindowConstants;
 import planningpet.app.model.AppData;
+import planningpet.common.view.AppIcon;
+import planningpet.common.view.Motion;
 import planningpet.common.view.Theme;
 import planningpet.pet.controller.PetController;
 
@@ -34,6 +36,11 @@ public final class CharacterDialog {
 
     public CharacterDialog(AppData data, PetController pets) {
         screen = new CharacterScreen(data, pets);
+    }
+
+    /** 큰 펫이 앱의 Motion 시계로 숨쉰다(design-system.md 11절). 창을 닫으면 펫이 안 보여 시계에서 빠진다. */
+    public void motion(Motion m) {
+        screen.breath.use(m);
     }
 
     /** D-93: 앱 창의 3분의 2쯤이고 MIN보다 작아지지 않는다. */
@@ -83,7 +90,7 @@ public final class CharacterDialog {
      * 검사하지 않는다.
      */
     public void open(Window owner, boolean dress) {
-        JDialog d = new JDialog(owner, "캐릭터", Dialog.ModalityType.APPLICATION_MODAL);
+        JDialog d = AppIcon.on(new JDialog(owner, "캐릭터", Dialog.ModalityType.APPLICATION_MODAL));
         Runnable leave = into(d.getRootPane(), dress, d::dispose);
         d.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         d.addWindowListener(new WindowAdapter() {

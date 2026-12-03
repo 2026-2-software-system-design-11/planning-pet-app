@@ -65,11 +65,11 @@ public final class CalendarPanel extends JPanel {
         prev.addActionListener(e -> move(-1));
         next.addActionListener(e -> move(1));
         today.setFont(Theme.bold(12));
-        today.setBorder(BorderFactory.createEmptyBorder(5, 12, 7, 12));
+        today.setBorder(BorderFactory.createEmptyBorder(5, 10, 6, 10));
         today.addActionListener(e -> pick(data.today()));
-        title.setIcon(Icons.icon(Icons.Kind.CALENDAR, 24, Theme.ICON));
-        title.setIconTextGap(8);
-        title.setFont(Theme.heavy(21));
+        title.setIcon(Icons.icon(Icons.Kind.CALENDAR, 18, Theme.ICON));
+        title.setIconTextGap(7);
+        title.setFont(Theme.heavy(17));
         JPanel arrows = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
         arrows.add(today);
         arrows.add(prev);

@@ -1,6 +1,6 @@
 # 단위 S3. 할 일 목록 줄 TaskRows
 
-[본 구현으로 옮기기](../porting.md) 1절 표의 단위 S3(홈 목록) 가운데 목록 줄 `TaskRows`다. 07의 `TaskRows`([class-schedule-rules](../diagrams/class-schedule-rules.puml))를 `planningpet.schedule.view`에 두고, 홈 할 일 목록이 쓰는 몫(`showPlan`)만 옮긴다. 1절 표는 `TaskRows`를 S5에서 S3로 당겼다(#441). 홈 목록의 다른 S3 몫은 [home.md](home.md)에 있다. 기준은 05 홈 "할 일 목록"과 입력 항목 4, 7, 8, 06 6번, 8번, 9번, 07 [seq-uc07](../diagrams/seq-uc07.puml), [seq-uc08](../diagrams/seq-uc08.puml), 프로토타입 `schedule/view/TaskRows`(650줄)와 그것이 쓰는 `RoundCheck`, `TimePill`이다.
+[본 구현으로 옮기기](README.md) 1절 표의 단위 S3(홈 목록) 가운데 목록 줄 `TaskRows`다. 07의 `TaskRows`([class-schedule-rules](../spec/diagrams/class/class-schedule-rules.puml))를 `planningpet.schedule.view`에 두고, 홈 할 일 목록이 쓰는 몫(`showPlan`)만 옮긴다. 1절 표는 `TaskRows`를 S5에서 S3로 당겼다(#441). 홈 목록의 다른 S3 몫은 [home.md](home.md)에 있다. 기준은 05 홈 "할 일 목록"과 입력 항목 4, 7, 8, 06 6번, 8번, 9번, 07 [seq-uc07](../spec/diagrams/seq/seq-uc07.puml), [seq-uc08](../spec/diagrams/seq/seq-uc08.puml), 프로토타입 `schedule/view/TaskRows`(650줄)와 그것이 쓰는 `RoundCheck`, `TimePill`이다.
 
 이 단위가 옮기지 않는 것:
 
@@ -28,11 +28,11 @@
 - **줄이 쓰는 부품은 프로토타입 이름 그대로 `schedule.view`의 패키지 안 클래스로 둔다.** 07은 `TaskRows`만 그렸고(07 "view 클래스는 이름만 그렸다"), 둥근 체크 `RoundCheck`와 시각 알약 `TimePill`은 목록 줄과 S5의 시간표 블록만 쓴다. 홈 달력의 `DayCell`과 같은 꼴이다([home.md](home.md) S3e).
 - **아이콘은 프로토타입 `Kind`의 차례대로 더한다.** 프로토타입은 `TRASH`, `CLOCK`이 `PENCIL` 뒤 여러 종 다음에 있고 본 구현은 그 사이 종을 아직 옮기지 않아, 지금 끝인 `PENCIL` 뒤에 `TRASH`, `CLOCK` 순으로 둔다([icons.md](icons.md), [home.md](home.md) S3c와 같은 꼴).
 - **수정, 삭제, 시각 단추는 누름을 받는 함수로 받는다.** 프로토타입은 `TaskController`의 `edit`, `delete`, `editTime`을 부르지만 그 controller와 그것이 여는 창은 S4, S5다. `PetCard`가 `Runnable`을, `CalendarPanel`이 `Consumer<LocalDate>`를 받는 것과 같은 꼴이다.
-- **제목 줄이기는 `Ui.fit`을 쓴다.** 프로토타입 `TaskRows`에는 `PetCardArt.fit`과 같은 몸의 `fit`이 따로 있다. S3d(#450)가 그것을 `Ui.fit`으로 옮기며 코드 포인트로 자르게 고쳤으므로(porting.md 4절 S3d 줄) 따로 옮기지 않는다.
+- **제목 줄이기는 `Ui.fit`을 쓴다.** 프로토타입 `TaskRows`에는 `PetCardArt.fit`과 같은 몸의 `fit`이 따로 있다. S3d(#450)가 그것을 `Ui.fit`으로 옮기며 코드 포인트로 자르게 고쳤으므로(porting/README.md 4절 S3d 줄) 따로 옮기지 않는다.
 
 ## S3r. 둥근 체크와 휴지통, 시계 아이콘
 
-목록 줄의 둥근 체크(05 입력 항목 4, D-59)인 `RoundCheck`를 `planningpet.schedule.view`에, 줄 끝 삭제 버튼의 휴지통 `TRASH`와 시각 알약의 시계 `CLOCK`을 `common.view`의 `Icons`에 둔다. 06에 이 부품의 검사 줄은 없고, 기준은 [디자인 시스템](../design-system.md) 9절, 10절 홈과 프로토타입 `schedule/view/RoundCheck`, `common/view/Icons`다.
+목록 줄의 둥근 체크(05 입력 항목 4, D-59)인 `RoundCheck`를 `planningpet.schedule.view`에, 줄 끝 삭제 버튼의 휴지통 `TRASH`와 시각 알약의 시계 `CLOCK`을 `common.view`의 `Icons`에 둔다. 06에 이 부품의 검사 줄은 없고, 기준은 [디자인 시스템](../ux/design-system.md) 9절, 10절 홈과 프로토타입 `schedule/view/RoundCheck`, `common/view/Icons`다.
 
 - **`RoundCheck`는 기본 `JCheckBox`에 그림만 거는 도우미다.** 프로토타입처럼 `style(JCheckBox)`가 아이콘, 투명, 초점 그림 끔, 마우스 올림 켬, 여백 2, 손 커서를 걸고 같은 체크박스를 돌려준다. 고르기와 동작 알림은 `JCheckBox` 그대로다.
 
@@ -55,7 +55,7 @@
 | E-ICON-1~3 | 휴지통과 시계 | `TRASH`, `CLOCK`을 [icons.md](icons.md) E-ICON-1~3의 크기와 색으로 | 휴지통은 굵기 2의 뚜껑 선, 손잡이, 아래가 좁은 통, 안의 세로줄 둘이다. 시계는 지름 17의 원과 12시에서 가운데를 지나 4시쪽으로 꺾인 바늘이다. 0은 아무것도 그리지 않는다 | 같음. 픽셀 같음 |
 | E-RCHK-1 | 끝내지 않음과 끝냄 | 24x24, 고르지 않음과 고름 | 여백 2 안에 20 칸의 둥근 네모다. 고르지 않으면 `CARD_TOP` 바탕과 `CARD_LINE` 테두리(굵기 1.5), 고르면 `MINT_TOP`에서 `MINT_DEEP`으로 가는 채움에 흰 체크 표시(굵기 2.2)다 | 같음. 픽셀 같음 |
 | E-RCHK-2 | 마우스 올림 | 고르지 않음과 고름에 rollover | 고르지 않으면 `MINT_PALE` 바탕과 `MINT` 테두리다. 고르면 올리지 않은 고름과 픽셀이 같다 | 같음. 픽셀 같음 |
-| E-RCHK-3 | 누름과 흐림 | 고르지 않음에 armed와 pressed, 고르지 않음과 고름을 흐리게 | 모두 누르지 않은 흐리지 않은 그림과 픽셀이 같다 | 같음. 픽셀 같음 |
+| E-RCHK-3 | 누름과 흐림 | 고르지 않음에 armed와 pressed, 고르지 않음과 고름을 흐리게 | 흐림은 흐리지 않은 그림과 픽셀이 같다. 누름은 #720부터 design-system.md 11절의 눌린 모습(20 네모가 0.92로 줄고 바탕이 `MINT_SOFT`로)이다 | 흐림은 같음. 픽셀 같음. 누름은 프로토타입과 일부러 다름(프로토타입은 누르지 않은 그림과 같다, D-122) |
 | E-RCHK-4 | 키보드 초점 | 고르지 않음, 고름, 마우스 올린 고르지 않음에 초점 | 체크 바깥 2에 민트(#1FB99C, 알파 110) 고리(굵기 1.5)가 더해진다 | 같음. 픽셀 같음 |
 | E-RCHK-5 | 알맞은 크기와 다른 칸 | 고름을 40x30, 10x10, 0x0에 | 40x30은 왼쪽 여백 2에서 세로 가운데에 20 칸, 10x10은 잘린 일부, 0x0은 아무것도 그리지 않는다. 예외 없음 | 같음. 픽셀 같음 |
 | E-RCHK-6 | 체크박스 속성 | `style(new JCheckBox())` | 같은 체크박스를 돌려준다. 알맞은 크기 24x24, 여백 2, 아이콘 20x20, 불투명 아님, 초점 그림 꺼짐, 마우스 올림 켜짐, 손 모양 커서, 글 "" | 같음 |
@@ -63,7 +63,7 @@
 
 ## S3s. 시각 알약
 
-목록 줄의 시각 알약(05 입력 항목 7, D-59)인 `TimePill`을 `planningpet.schedule.view`의 패키지 안 클래스로 둔다. 06에 이 부품의 검사 줄은 없고, 기준은 05 홈 "할 일 목록"(시각 알약, 끝낸 줄과 지난 날 목록의 흐림), D-94, D-102(홈 알약은 그대로), [디자인 시스템](../design-system.md) 9절과 프로토타입 `schedule/view/TimePill`이다.
+목록 줄의 시각 알약(05 입력 항목 7, D-59)인 `TimePill`을 `planningpet.schedule.view`의 패키지 안 클래스로 둔다. 06에 이 부품의 검사 줄은 없고, 기준은 05 홈 "할 일 목록"(시각 알약, 끝낸 줄과 지난 날 목록의 흐림), D-94, D-102(홈 알약은 그대로), [디자인 시스템](../ux/design-system.md) 9절과 프로토타입 `schedule/view/TimePill`이다.
 
 이 단위가 옮기지 않는 것:
 
@@ -115,7 +115,7 @@
 - **`TitleLabel`은 프로토타입처럼 `TaskRows` 안의 클래스이고, `TaskRows`가 이 단위에서 생긴다.** 프로토타입 검사가 `TaskRows.TitleLabel`의 `shown()`을 읽고(T-LIST-9), 07의 `TaskRows`가 목록 줄을 맡는다. `TaskRows`의 생성자와 줄은 S3u부터 채운다.
 - **HTML 글(`getText`)은 `TitleLabel`이 할 일에서 만든다.** 프로토타입은 줄(`row`)이 만들어 넘긴다. 홈 목록에서는 날짜가 없어 할 일 하나로 정해지므로 받는 값을 할 일 하나로 줄인다. 글은 프로토타입과 같다.
 - **줄이기는 `Ui.fit`이다.** 프로토타입 `TaskRows`의 따로 된 `fit`은 옮기지 않는다(위 "07 안에서 정한 것"). 둘은 UTF-16 단위와 코드 포인트만 다르다(S3d E-FIT-4).
-- **(#502) 줄일 폭과 취소선 폭은 그리는 글꼴 자신의 글자로 잰다(`Ui.fit`의 글꼴 꼴, `Ui.width`).** JDK는 `FontMetrics`를 글꼴 이름, 모양, 크기가 같으면 나눠 쓴다. Linux에서는 이모지 없는 HTML 라벨(달력 날짜 칸 같은 것)이 대체 글꼴 붙은 합성 글꼴로 그 자리를 먼저 잡아, 제목 칸이 Pretendard에 없는 글자를 그 글꼴의 폭으로 재고 Pretendard로 그렸다. CI(Linux)에서 E-TITLE-9의 49가 "가나…"였다. 프로토타입과 일부러 다름(porting.md 4절). 이 맥의 결과는 그대로다.
+- **(#502) 줄일 폭과 취소선 폭은 그리는 글꼴 자신의 글자로 잰다(`Ui.fit`의 글꼴 꼴, `Ui.width`).** JDK는 `FontMetrics`를 글꼴 이름, 모양, 크기가 같으면 나눠 쓴다. Linux에서는 이모지 없는 HTML 라벨(달력 날짜 칸 같은 것)이 대체 글꼴 붙은 합성 글꼴로 그 자리를 먼저 잡아, 제목 칸이 Pretendard에 없는 글자를 그 글꼴의 폭으로 재고 Pretendard로 그렸다. CI(Linux)에서 E-TITLE-9의 49가 "가나…"였다. 프로토타입과 일부러 다름(porting/README.md 4절). 이 맥의 결과는 그대로다.
 
 ### 1. 화면에서 따라 할 단계
 
@@ -139,8 +139,8 @@
 | E-TITLE-6 | HTML 글자 | 제목 `<b>A&B</b>` | 글은 `Ui.esc`로 바꿔 `<html>&lt;b&gt;A&amp;B&lt;/b&gt;</html>`이고 그림은 제목 그대로다 | 같음 |
 | E-TITLE-7 | 좁은 칸과 배치 전 | 긴 제목을 20x24, 0x24에, 메모 있는 긴 제목을 10x24에, 한 자 "가"를 5x24에, 배치 전(폭 0) | 한 자가 남으면 폭을 넘어도 멈춰 "졸…", "가…"이고 칸 밖은 잘린다. 메모는 그 뒤 x 28에 그려 잘린다. 배치 전 `shown()`은 "토…" | 같음 |
 | E-TITLE-8 | 칸 높이 | 끝낸 "토익 공부"를 200x40, 200x10에 | 바탕선 25와 10, 취소선 y 20과 5 | 같음 |
-| E-TITLE-10 | (#502) 같은 이름과 크기의 HTML 라벨을 먼저 잼 | HTML 라벨 "가나다라"를 `Theme.font(15)`로 먼저 재고(다른 검사가 쓰지 않는 크기), "가나😀다라" 제목 칸을 `Theme.font(15)`로 52x24, 53x24에 | 제목 칸의 `FontMetrics`가 HTML 라벨이 만든 것(`FontUIResource`)이다. 이 맥에서는 52가 "가나…", 53이 "가나😀…"다. Linux에서는 그 글꼴이 합성 글꼴이라 폭이 달라진다(돌리지 않음, E-TITLE-9의 CI 결과) | 프로토타입과 일부러 다름(porting.md 4절). 그리는 글꼴 자신의 글자로 재어 어디서나 52는 "가나…", 53은 "가나😀…"다 |
-| E-TITLE-9 | 자르는 자리의 이모지(U+1F600) | "😀공부"를 5x24와 30x24에, "가나😀다라"를 48x24와 49x24에 | 5는 이모지의 앞 반쪽(짝 없는 U+D83D, 깨진 글자)과 "…"다. 30은 "😀…", 48은 "가나…", 49는 "가나😀…"다(Pretendard에서 앞 반쪽과 이모지의 폭이 같아 가운데 이모지는 반쪽으로 남지 않는다) | 프로토타입과 일부러 다름(06 읽는 법, #450, porting.md 4절). `Ui.fit`이 코드 포인트로 잘라 5에서 "😀…"다. 30, 48, 49는 같음. Pretendard에 이모지 글자가 없어 앞 반쪽과 이모지가 같은 빈 상자로 그려져, 이 맥에서 5의 그림은 프로토타입과 픽셀이 같다 |
+| E-TITLE-10 | (#502) 같은 이름과 크기의 HTML 라벨을 먼저 잼 | HTML 라벨 "가나다라"를 `Theme.font(15)`로 먼저 재고(다른 검사가 쓰지 않는 크기), "가나😀다라" 제목 칸을 `Theme.font(15)`로 52x24, 53x24에 | 제목 칸의 `FontMetrics`가 HTML 라벨이 만든 것(`FontUIResource`)이다. 이 맥에서는 52가 "가나…", 53이 "가나😀…"다. Linux에서는 그 글꼴이 합성 글꼴이라 폭이 달라진다(돌리지 않음, E-TITLE-9의 CI 결과) | 프로토타입과 일부러 다름(porting/README.md 4절). 그리는 글꼴 자신의 글자로 재어 어디서나 52는 "가나…", 53은 "가나😀…"다 |
+| E-TITLE-9 | 자르는 자리의 이모지(U+1F600) | "😀공부"를 5x24와 30x24에, "가나😀다라"를 48x24와 49x24에 | 5는 이모지의 앞 반쪽(짝 없는 U+D83D, 깨진 글자)과 "…"다. 30은 "😀…", 48은 "가나…", 49는 "가나😀…"다(Pretendard에서 앞 반쪽과 이모지의 폭이 같아 가운데 이모지는 반쪽으로 남지 않는다) | 프로토타입과 일부러 다름(06 읽는 법, #450, porting/README.md 4절). `Ui.fit`이 코드 포인트로 잘라 5에서 "😀…"다. 30, 48, 49는 같음. Pretendard에 이모지 글자가 없어 앞 반쪽과 이모지가 같은 빈 상자로 그려져, 이 맥에서 5의 그림은 프로토타입과 픽셀이 같다 |
 
 ## S3u. 둘째 줄 표시와 "고정" 꼬리표
 
@@ -187,7 +187,7 @@
 
 ## S3v. 할 일 한 줄
 
-홈 할 일 목록의 할 일 한 줄(05 홈 "할 일 목록", 입력 항목 4, 8, D-33, D-35, D-59, D-94)을 `TaskRows`의 패키지 안 함수 `row`로 둔다. 기준은 05 홈 "할 일 목록", 07 [seq-uc07](../diagrams/seq-uc07.puml), [seq-uc08](../diagrams/seq-uc08.puml), [seq-uc05](../diagrams/seq-uc05.puml), 프로토타입 `TaskRows`의 `row`, `middle`이다. 06 8번, 9번의 검사 줄은 M9([rewards.md](rewards.md))와 S3a([home.md](home.md))가 확인했고, 이 단위는 체크가 그 controller를 부르는지만 본다.
+홈 할 일 목록의 할 일 한 줄(05 홈 "할 일 목록", 입력 항목 4, 8, D-33, D-35, D-59, D-94)을 `TaskRows`의 패키지 안 함수 `row`로 둔다. 기준은 05 홈 "할 일 목록", 07 [seq-uc07](../spec/diagrams/seq/seq-uc07.puml), [seq-uc08](../spec/diagrams/seq/seq-uc08.puml), [seq-uc05](../spec/diagrams/seq/seq-uc05.puml), 프로토타입 `TaskRows`의 `row`, `middle`이다. 06 8번, 9번의 검사 줄은 M9([rewards.md](rewards.md))와 S3a([home.md](home.md))가 확인했고, 이 단위는 체크가 그 controller를 부르는지만 본다.
 
 이 단위가 옮기지 않는 것:
 
@@ -232,7 +232,7 @@
 
 ## S3z. 줄의 마우스 올림
 
-줄이나 줄 안 부품에 마우스를 올린 동안의 줄 바탕을 S3v의 `row`에 더한다. 06에 검사 줄은 없고, 기준은 [디자인 시스템](../design-system.md) 10절 홈("마우스를 올린 줄은 `DAY` 바탕(모서리 12)")과 프로토타입 `TaskRows.row`의 `over` 깃발과 `hover`다.
+줄이나 줄 안 부품에 마우스를 올린 동안의 줄 바탕을 S3v의 `row`에 더한다. 06에 검사 줄은 없고, 기준은 [디자인 시스템](../ux/design-system.md) 10절 홈("마우스를 올린 줄은 `DAY` 바탕(모서리 12)")과 프로토타입 `TaskRows.row`의 `over` 깃발과 `hover`다.
 
 이 단위가 옮기지 않는 것:
 
@@ -286,7 +286,7 @@
 | E-MEMO-1 | 메모 없음 | 메모 "", "   " | 툴팁 `null`. 줄과 제목 칸 모두 없다 | 같음 |
 | E-MEMO-2 | 짧은 메모 | "단어 50개", 줄바꿈과 HTML 글자가 든 "첫 줄\n둘째 &lt;b&gt;A&amp;B&lt;/b&gt;" | `<html><div style='width:280px'>단어 50개</div></html>`. 줄바꿈은 `<br>`, 글자는 `Ui.esc`로 바꾼다. 줄과 제목 칸에 같은 툴팁이다 | 같음 |
 | E-MEMO-3 | 200자 | "가" 200자, 201자 | 200자는 그대로, 201자는 앞 200자 뒤에 "…" | 같음 |
-| E-MEMO-4 | 자르는 자리의 이모지(U+1F600) | "가" 199자와 이모지와 "나"(201자), 이모지 100개, 101개, 201개 | UTF-16 단위로 200에서 자른다. 첫째는 "가" 199자와 이모지의 앞 반쪽(짝 없는 U+D83D, 깨진 글자)과 "…", 100개는 그대로, 101개와 201개는 100개와 "…"(101자인데 줄인다) | 프로토타입과 일부러 다름(06 읽는 법, porting.md 4절). 코드 포인트로 200에서 잘라 첫째는 "가" 199자와 이모지와 "…", 100개와 101개는 그대로, 201개는 200개와 "…"다 |
+| E-MEMO-4 | 자르는 자리의 이모지(U+1F600) | "가" 199자와 이모지와 "나"(201자), 이모지 100개, 101개, 201개 | UTF-16 단위로 200에서 자른다. 첫째는 "가" 199자와 이모지의 앞 반쪽(짝 없는 U+D83D, 깨진 글자)과 "…", 100개는 그대로, 101개와 201개는 100개와 "…"(101자인데 줄인다) | 프로토타입과 일부러 다름(06 읽는 법, porting/README.md 4절). 코드 포인트로 200에서 잘라 첫째는 "가" 199자와 이모지와 "…", 100개와 101개는 그대로, 201개는 200개와 "…"다 |
 
 ## S3w. 그날 목록 showPlan
 
@@ -343,7 +343,7 @@
 07 안에서 정한 것과 그 까닭:
 
 - **1.5초는 프로토타입처럼 반복 없는 Swing 타이머이고, 테스트는 `settle()`을 부른다.** 프로토타입 `settle()`은 "1.5초가 지난 것과 같다"는 공개 함수이고 프로토타입 검사도 이것을 부른다. 타이머는 패키지 안 필드로 두어 테스트가 지연 1500, 반복 없음, 그 리스너가 `settle`을 부르는지 본다. 체크하면 목록이 화면에 보일 때만 타이머를 다시 시작한다(프로토타입 그대로). 창 없는 부품은 보이지 않아 그 길은 넣을 수 없고 코드로만 확인했다.
-- **테스트는 `MainScreen` 대신 데이터 변경 알림과 `resort`에 `showPlan` 다시 부르기를 넣는다.** 체크는 `RewardController`가 `AppController.change`로 데이터를 바꾸고 변경 알림을 보낸다. 프로토타입은 그 알림과 `resort`에 `MainScreen.refresh`가 있다. 테스트의 `resort`는 다시 그린 뒤 `Theme.clear`를 부른다. 프로토타입의 `resort`(`MainScreen.refresh`)는 부르지 않아, `settle()`이나 접기로 다시 만든 줄의 체크 칸과 버튼 칸이 다음 데이터 변경까지 BG(#F0F9FA) 불투명 사각형이다(끝낸 B, C를 내려보낸 직후 목록에서 clear 뒤 그림과 다른 픽셀 10341개). 어느 쪽으로 할지는 `MainScreen`이 정하고 `TaskRows`는 바꾸지 않는다. 기준 그림은 clear 뒤 그림이다.
+- **테스트는 `MainScreen` 대신 데이터 변경 알림과 `resort`에 `showPlan` 다시 부르기를 넣는다.** 체크는 `RewardController`가 `AppController.change`로 데이터를 바꾸고 변경 알림을 보낸다. 프로토타입은 그 알림과 `resort`에 `MainScreen.refresh`가 있다. 테스트의 `resort`는 다시 그린 뒤 `Theme.clear`를 부른다. 프로토타입의 `resort`(`MainScreen.refresh`)는 부르지 않아, `settle()`이나 접기로 다시 만든 줄의 체크 칸과 버튼 칸이 다음 데이터 변경까지 BG(#F0F9FA) 불투명 사각형이다(끝낸 B, C를 내려보낸 직후 목록에서 clear 뒤 그림과 다른 픽셀 10341개). 본 구현은 `MainScreen.refresh`가 `Theme.clear`를 부른다(#803). 기준 그림은 clear 뒤 그림이다.
 - **머무는 일은 같은 할 일 객체로 센다.** 프로토타입처럼 `HashSet`에 넣고, `Task`는 `equals`를 고치지 않아 체크로 끝냄이 바뀌어도 같은 일이다.
 
 ### 1. 화면에서 따라 할 단계
@@ -373,10 +373,15 @@
 | E-DONE-7 | 다른 날을 보며 끝냄 | 오늘 11-18. 기간 할 일 "지원서" 11-16부터 11-22까지를 11-20 목록에서 체크한 뒤 11-18 목록 | 11-20 목록은 바로 빈 날 안내이고 `settling()` 참. 11-18 목록은 "시각 없는 할 일" 아래 체크된 지원서(머무는 동안이라도 체크 전 묶음은 11-20의 것이라 쓰지 않는다), 내려보내면 "끝낸 일 1개" 아래다 | 같음 |
 | E-DONE-8 | 머무는 동안 날 바꾸기 | 오늘 11-16. 시각 없는 B, C. B를 체크하고 11-17을 본 뒤 11-16으로 돌아옴 | 11-17은 빈 날 안내. 11-16으로 돌아오면 "시각 없는 할 일" 아래 체크된 B, C이고 아직 `settling()` 참이다 | 같음 |
 | T-LIST-10 | 기간 할 일도 체크한 자리에 | 06 T-LIST-10(오늘 11-18 08:00) | 지원서를 체크한 바로 뒤 줄 순서와 자리가 체크 전과 같다(지원서 "09:00~10:00" (0, 0) 480x54, "시각 없는 할 일", 토익, "기간 안에 할 일", 보고서). 내려보낸 뒤 보고서를 체크하면 "기간 안에 할 일" 제목과 보고서가 그 자리에 있다. 마지막은 "시각 없는 할 일", 토익, "끝낸 일 2개", 지원서("시각 정하기"), 보고서 | 같음 |
+| T-LIST-11 | 거른 목록에서도 체크한 자리에 | 06 T-LIST-11. 다른 날(11-16)을 보며 거른 채 기간 할 일을 체크 | 프로토타입에는 거르기가 없다 | `showPlan`이 머무는 줄을 체크하기 전 묶음에 둔다. "미완료"는 "끝낸 일" 묶음을 빼고 "마감 임박"은 `showDue`다(T-LIST-13). 다른 날을 보며 "미완료"에서 끝낸 기간 할 일은 바로 빠진다(D-66). `MainScreenTest` |
+| T-LIST-12 | 거르기에 맞는 일이 없음 | 06 T-LIST-12 | 프로토타입에는 거르기가 없다 | `showPlan`이 거른 뒤 줄이 없으면 그날 계획이 빈 날은 E-PLAN-1의 글, 아니면 받은 글이다. `showDue`는 계획이 비어도 받은 글이다(D-140). 글꼴, 색, 여백은 E-PLAN-1과 같다. `MainScreenTest` |
+| T-LIST-13 | 마감 임박은 고른 날과 관계없다 | 06 T-LIST-13 | 프로토타입에는 거르기가 없다 | `showDue`가 `TaskBook.dueSoon`의 차례로 끝내지 않은 줄과 머무는 줄을 묶음 제목 없이 보인다. 다른 날을 보며 체크해도 1.5초 머문다(S367). 전에는 다른 날의 "마감 임박"에서 바로 빠지는 것을 `tList11OtherDayPeriodLeaves`가 보았는데, 그 까닭(그날 목록에서 빠짐, D-66)이 고른 날의 목록이 아닌 "마감 임박"에는 없어 그 몫을 뺐다. `MainScreenTest`, 차례와 글은 `TaskBookListTest` |
+| T-LIST-14 | 다른 날을 고르면 오늘 일에도 날 | 06 T-LIST-14 | 프로토타입에는 거르기가 없다 | `showDue`가 고른 날을 `dayText`에 넘긴다. 앱의 오늘이 아니면 오늘 줄의 시각 알약도 날과 시작 시각이다(D-142). 못 끝낸 계획과 시각 없는 일은 그대로다. `MainScreenTest`, 글은 `TaskBookListTest` E-LIST-13 |
+| T-LIST-15 | 빠른 추가한 일이 거르기에 없을 때 | 06 T-LIST-15 | 프로토타입에는 거르기가 없다 | 넣은 뒤 `MainScreen`이 "마감 임박"의 목록과 고른 날의 계획을 보고 "전체"로 돌린 다음 굴린다(D-144). 반복은 같은 반복의 사본 가운데 하나라도 본다. `QuickAddTest` |
 
 ## S3y. 오른쪽 버튼 메뉴와 두 번 누르기
 
-줄을 오른쪽 버튼으로 누르면 뜨는 "수정", "삭제" 메뉴와 줄을 빨리 두 번 누르면 수정을 알리는 일(05 홈 "할 일 고치기와 지우기", 입력 항목 8, D-102)을 옮긴다. 메뉴는 프로토타입 이름 그대로 `TaskMenu`를 `planningpet.schedule.view`의 패키지 안 클래스로 두고, S3v의 `row`가 줄과 제목 칸에 마우스 듣는이를 건다. 06에 이 동작의 검사 줄은 없고(T-EDIT-16은 일정관리 목록 S5와 설정 C3이다), 기준은 05, D-102, 07 [seq-uc05](../diagrams/seq-uc05.puml), [seq-uc06](../diagrams/seq-uc06.puml), 프로토타입 `TaskMenu`와 `TaskRows.row`의 `mouse`다.
+줄을 오른쪽 버튼으로 누르면 뜨는 "수정", "삭제" 메뉴와 줄을 빨리 두 번 누르면 수정을 알리는 일(05 홈 "할 일 고치기와 지우기", 입력 항목 8, D-102)을 옮긴다. 메뉴는 프로토타입 이름 그대로 `TaskMenu`를 `planningpet.schedule.view`의 패키지 안 클래스로 두고, S3v의 `row`가 줄과 제목 칸에 마우스 듣는이를 건다. 06에 이 동작의 검사 줄은 없고(T-EDIT-16은 일정관리 목록 S5와 설정 C3이다), 기준은 05, D-102, 07 [seq-uc05](../spec/diagrams/seq/seq-uc05.puml), [seq-uc06](../spec/diagrams/seq/seq-uc06.puml), 프로토타입 `TaskMenu`와 `TaskRows.row`의 `mouse`다.
 
 이 단위가 옮기지 않는 것:
 

@@ -14,6 +14,7 @@ import javax.swing.JToggleButton;
 import planningpet.common.view.Card;
 import planningpet.common.view.Icons;
 import planningpet.common.view.Images;
+import planningpet.common.view.Press;
 import planningpet.common.view.Theme;
 import planningpet.shop.model.Item;
 
@@ -45,6 +46,7 @@ public final class ShopCard extends JToggleButton {
         setRolloverEnabled(true);
         setToolTipText(owned ? (placed ? "방에 놓여 있어요" : "가지고 있어요. 방에 놓지 않았어요") : "누르면 미리보기에서 볼 수 있어요");
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        Press.watch(this);
     }
 
     /** 이 카드의 아이템. */
@@ -55,6 +57,7 @@ public final class ShopCard extends JToggleButton {
     @Override
     protected void paintComponent(Graphics graphics) {
         Graphics2D g = (Graphics2D) graphics.create();
+        Press.of(this).apply(g); // 눌리는 동안 카드 전체가 준다(design-system.md 11절)
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
@@ -106,7 +109,7 @@ public final class ShopCard extends JToggleButton {
             int b = 22;
             int bx = x + w - b + 6;
             int by = y - 6;
-            g.setColor(Color.WHITE);
+            g.setColor(Theme.CARD_TOP);
             g.fillOval(bx - 2, by - 2, b + 4, b + 4);
             Icons.draw(g, Icons.Kind.CHECK, bx, by, b, Theme.MINT_DEEP);
         }

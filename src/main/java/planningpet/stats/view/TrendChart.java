@@ -32,10 +32,10 @@ import planningpet.stats.model.Rate;
  */
 final class TrendChart extends JComponent {
     static final String WEEK = "월화수목금토일";
-    /** 막대 채움. 예시의 옅은 민트와 오늘 칸의 진한 민트. */
-    private static final Color BAR_TOP = new Color(0xCDF3E6);
-    private static final Color BAR_BOTTOM = new Color(0xB4ECDA);
-    private static final Color LINE = new Color(0x22BE8E);
+    /** 막대 채움과 완료율 선. Theme 토큰을 따른다. */
+    private static final Color BAR_TOP = Theme.CHART_BAR_TOP;
+    private static final Color BAR_BOTTOM = Theme.CHART_BAR_BOTTOM;
+    private static final Color LINE = Theme.CHART_LINE;
     private static final int LEFT = 46;
     private static final int RIGHT = 10;
     private static final int TOP = 44;
@@ -155,7 +155,7 @@ final class TrendChart extends JComponent {
             g.setColor(Theme.INK_SUB);
             g.drawString(s, x0 - 10 - fm.stringWidth(s), y + fm.getAscent() / 2 - 1);
             if (p > 0) {
-                g.setColor(new Color(0xEEF5F8));
+                g.setColor(Theme.GRID_LINE);
                 g.drawLine(x0 + 1, y, x1, y);
             }
         }
@@ -233,7 +233,7 @@ final class TrendChart extends JComponent {
             fm = g.getFontMetrics();
             String s = String.valueOf(done);
             boolean inside = bh >= fm.getAscent() + 10;
-            g.setColor(inside && mark ? Color.WHITE : Theme.INK);
+            g.setColor(inside && mark ? Theme.ON_PRIMARY : Theme.INK);
             int ty = inside ? (int) (countMiddle(bh, y1, yOf(b.rate().percent(), y0, y1)) + fm.getAscent() / 2.0 - 1)
                     : (int) (y1 - bh - 5);
             g.drawString(s, cx - fm.stringWidth(s) / 2, ty);
@@ -271,7 +271,7 @@ final class TrendChart extends JComponent {
                 g.setColor(new Color(0x22, 0xBE, 0x8E, 50));
                 g.fill(new Ellipse2D.Double(p[0] - 11, p[1] - 11, 22, 22));
             }
-            g.setColor(Color.WHITE);
+            g.setColor(Theme.CARD_TOP);
             g.fill(new Ellipse2D.Double(p[0] - rr, p[1] - rr, rr * 2, rr * 2));
             g.setColor(LINE);
             g.setStroke(new BasicStroke(on ? 3f : 2.4f));
@@ -320,9 +320,9 @@ final class TrendChart extends JComponent {
         t.closePath();
         Area a = new Area(new RoundRectangle2D.Double(r.x, r.y, r.width, r.height, 12, 12));
         a.add(new Area(t));
-        g.setColor(Color.WHITE);
+        g.setColor(Theme.CARD_TOP);
         g.fill(a);
-        g.setColor(new Color(0xCFE3EA));
+        g.setColor(Theme.CARD_LINE);
         g.setStroke(new BasicStroke(1.1f));
         g.draw(a);
         int y = r.y + 7 + fm.getAscent();
@@ -350,9 +350,9 @@ final class TrendChart extends JComponent {
         return best;
     }
 
-    /** 막대 위에 겹쳐도 읽히게 흰 테두리를 두른 글자. */
+    /** 막대 위에 겹쳐도 읽히게 카드 바탕색 테두리를 두른 글자. */
     private static void halo(Graphics2D g, String s, int x, int y) {
-        g.setColor(new Color(255, 255, 255, 220));
+        g.setColor(new Color(Theme.CARD_TOP.getRed(), Theme.CARD_TOP.getGreen(), Theme.CARD_TOP.getBlue(), 220));
         for (int dx = -1; dx <= 1; dx++) {
             for (int dy = -1; dy <= 1; dy++) {
                 if (dx != 0 || dy != 0) {
@@ -364,7 +364,7 @@ final class TrendChart extends JComponent {
         g.drawString(s, x, y);
     }
 
-    /** 오른쪽 위 범례: 완료율 점과 완료 일정 수 막대(예시의 범례). */
+    /** 오른쪽 위 범례: 완료율 점과 완료 일정 수 막대. */
     private static void legend(Graphics2D g, int right) {
         g.setFont(Theme.font(12));
         FontMetrics fm = g.getFontMetrics();
@@ -374,7 +374,7 @@ final class TrendChart extends JComponent {
         int x = right - (15 + fm.stringWidth(a) + 14 + 19 + fm.stringWidth(b));
         g.setColor(LINE);
         g.fillOval(x, y - 5, 10, 10);
-        g.setColor(Color.WHITE);
+        g.setColor(Theme.CARD_TOP);
         g.fillOval(x + 3, y - 2, 4, 4);
         x += 15;
         g.setColor(Theme.INK_SUB);

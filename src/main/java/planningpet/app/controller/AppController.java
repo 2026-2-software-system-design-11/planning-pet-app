@@ -6,7 +6,9 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.List;
+import java.util.NavigableSet;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import planningpet.app.model.AppData;
@@ -37,6 +39,8 @@ public final class AppController {
     private boolean saidAtHome;
     /** 창이 보이는 중인지. onWindowShown이 true로, onClose가 false로 둔다. */
     private boolean windowVisible;
+    /** 연속 접속을 세는 저장이 실패한 날. 다음 저장이 함께 센다(06 12번, D-134). */
+    private final NavigableSet<LocalDate> missed = new TreeSet<>();
     /** quit가 부르는 끝내기. Main이 넣는다(docs/porting/tray.md). */
     private Runnable quit = () -> { };
     /** 이번 실행에서 보낸 일정 시작 알림. 저장하지 않는다(06 17번). */
@@ -55,46 +59,76 @@ public final class AppController {
     public void setHomeDay(Supplier<LocalDate> homeDay) { this.homeDay = homeDay; }
     public void setQuit(Runnable quit) { this.quit = quit; }
 
+    /** 저장하기 전의 물음을 최신 값으로 한다(06 3번, D-131). 달라졌으면 말풍선의 수를 다시 세고 데이터 변경 알림을 보낸다. */
+    public void refresh() {
+        LocalDate day = bubble.getRecountDay() != null ? bubble.getRecountDay() : homeDay.get();
+        String list = talk.listKey(day);
+        saidAtHome = false;
+        if (store.refresh(data)) {
+            recount(bubble.getNewLines(), day, list);
+            data.changed();
+        }
+    }
+
     /**
-     * 06 22번. 복사본을 떠 두고 edit를 적용한 뒤 save를 한 번 부른다. 저장에 실패하면 복사본으로 되돌리고 errors에 창 내용을 넘긴다.
-     * edit가 예외를 던지면 되돌리고 저장하지 않고 그 예외를 다시 던진다(docs/porting/store.md). 되돌릴 때는 말풍선도 되돌린다. 어느 길이든
-     * 마지막에 데이터 변경 알림을 한 번 보낸다. 나의 방의 한 번 말은 처음에 비운다(D-56). 저장했으면 참, 되돌렸으면 거짓이다(06 22번 출력).
+     * 06 22번. 저장소의 change로 최신 값 위에 edit를 적용해 저장한다(D-130). 저장에 실패하면 저장소가 값을 되돌리고, 알림을 보낸 뒤
+     * errors에 창 내용을 넘긴다(D-135). edit가 예외를 던지면 저장하지 않고 그 예외를 다시 던진다(docs/porting/store.md). 되돌릴 때는 말풍선도
+     * 되돌린다. 어느 길이든 데이터 변경 알림을 한 번 보낸다. 나의 방의 한 번 말은 처음에 비운다(D-56). 저장했으면 참, 되돌렸으면 거짓이다(06 22번 출력).
      */
     public boolean change(String what, Runnable edit) {
-        AppData before = data.copy();
         Bubble said = bubble.copy();
         LocalDate day = said.getRecountDay() != null ? said.getRecountDay() : homeDay.get();
         String list = talk.listKey(day);
         bubble.setRoomLine(null);
         saidAtHome = false;
-        changing = true;
+        boolean saved = true;
+        Runnable[] kept = new Runnable[1];
         try {
-            edit.run();
+            store.change(data, () -> {
+                Visits visits = new Visits(data);
+                missed.forEach(visits::recordMissed);
+                kept[0] = data.getBook().watchUndo(() -> apply(edit));
+            });
         } catch (RuntimeException e) {
-            data.restore(before);
             bubble.restore(said);
             data.changed();
             throw e;
-        } finally {
-            changing = false;
-        }
-        boolean saved = true;
-        try {
-            store.save(data);
-            recount(said.getNewLines(), day, list);
         } catch (IOException e) {
-            data.restore(before);
             bubble.restore(said);
-            errors.accept(what + " 저장에 실패해서 바꾸기 전으로 돌렸어요.");
             saved = false;
         }
+        if (saved && !missed.isEmpty()) {
+            bubble.setCountedDay(missed.last());
+            missed.clear();
+        }
+        if (saved) {
+            kept[0].run();
+            recount(said.getNewLines(), day, list);
+        }
         data.changed();
+        if (!saved) { // 창이 떠 있는 동안 뒤 화면이 바꾸기 전 모습이게 알린 뒤에 띄운다(D-135).
+            errors.accept(what + " 저장에 실패해서 바꾸기 전으로 돌렸어요.");
+        }
         return saved;
     }
 
-    /** D-106: 이 변경이 새 말을 하지 않았고 말풍선이 보는 날의 목록이 바뀌었으면 그날 수를 다시 센다. 다시 쓴 말은 새 말이 아니다. */
+    /** edit를 하는 동안 say가 알림을 보내지 않게 한다. */
+    private void apply(Runnable edit) {
+        changing = true;
+        try {
+            edit.run();
+        } finally {
+            changing = false;
+        }
+    }
+
+    /**
+     * D-106: 이 변경이 새 말을 하지 않았고 말풍선이 보는 날의 목록이 바뀌었거나 넣었다고 한 일이 없어지거나 바뀌었으면(D-136) 그날 수를
+     * 다시 센다. 다시 쓴 말은 새 말이 아니다.
+     */
     private void recount(int newLines, LocalDate day, String list) {
-        if (saidAtHome || bubble.getNewLines() != newLines || list.equals(talk.listKey(day))) {
+        boolean gone = bubble.addedGone(data.getBook());
+        if (saidAtHome || bubble.getNewLines() != newLines || !gone && list.equals(talk.listKey(day))) {
             return;
         }
         Supplier<String> how = bubble.getRecount() != null ? bubble.getRecount() : talk.dayLine(day);
@@ -142,22 +176,30 @@ public final class AppController {
         }
         Situation situation = before == null ? Situation.FIRST_RUN
                 : ChronoUnit.DAYS.between(before, today) >= 8 ? Situation.WELCOME_BACK : Situation.BRIEFING;
+        Runnable shown = brief(situation, today);
+        missed.remove(today); // 지금 다시 세고 브리핑한다.
+        boolean saved = change("연속 접속", () -> {
+            Runnable latest = brief(situation, today); // 목록과 같은 최신 값의 말이다(D-130).
+            new Visits(data).recordOpen(today);
+            latest.run();
+        });
+        if (!saved) { // 저장에 실패해 되돌렸어도 브리핑은 보인다(02 UC-01 4a).
+            missed.add(today);
+            shown.run();
+            data.changed();
+        }
+    }
+
+    /** 지금 값으로 브리핑의 말을 만든다. 돌려준 것을 부르면 그 말을 한다. */
+    private Runnable brief(Situation situation, LocalDate today) {
         Supplier<String> how = situation == Situation.FIRST_RUN ? null : talk.recount(situation);
         String line = how != null ? how.get() : talk.say(situation);
-        Runnable speak = () -> {
+        return () -> {
             bubble.say(line);
             if (how != null) {
                 bubble.follow(today, how);
             }
         };
-        change("연속 접속", () -> {
-            new Visits(data).recordOpen(today);
-            speak.run();
-        });
-        if (!today.equals(data.getLastOpenDay())) { // 저장에 실패해 되돌렸어도 브리핑은 보인다(02 UC-01 4a).
-            speak.run();
-            data.changed();
-        }
     }
 
     /**

@@ -257,7 +257,7 @@ class PickDialogTest {
         assertEquals(List.of("반려동물의 이름을 지어주세요!", 22, Theme.bold(15), 8, new Insets(0, 0, 0, 6), d.name),
                 List.of(label.getText(), label.getIcon().getIconWidth(), label.getFont(), label.getIconTextGap(), label.getInsets(),
                         label.getLabelFor()));
-        assertEquals(List.of(Theme.font(14), 12, new Insets(8, 18, 8, 68), "반려동물 이름", "", "0 / 10"), List.of(d.name.getFont(),
+        assertEquals(List.of(Theme.font(14), 12, new Insets(8, 14, 8, 66), "반려동물 이름", "", "0 / 10"), List.of(d.name.getFont(),
                 d.name.getColumns(), d.name.getInsets(), d.name.getAccessibleContext().getAccessibleName(), d.name.getText(),
                 d.name.countText()));
         assertEquals(List.of("비워 두면 나비, 바둑이로 불러요", new Insets(0, 18, 0, 6)), List.of(hint.getText(), hint.getInsets()));

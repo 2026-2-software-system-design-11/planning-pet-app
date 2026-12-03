@@ -94,8 +94,14 @@ public final class Snap {
         }
     }
 
-    /** 이미 그린 그림을 기준 그림과 맞춘다(아이콘처럼 부품이 아닌 것). */
+    /** 이미 그린 그림을 기준 그림과 맞춘다(아이콘처럼 부품이 아닌 것). -Dplanningpet.updateSnapshots=true면 새 디자인 기준 그림을 갱신한다. */
     public static void assertLooksLikePrototype(String name, BufferedImage got) throws IOException {
+        if (Boolean.getBoolean("planningpet.updateSnapshots")) {
+            java.nio.file.Path out = java.nio.file.Path.of("src/test/resources/planningpet/common/view/proto/" + name + ".png");
+            java.nio.file.Files.createDirectories(out.getParent());
+            ImageIO.write(got, "png", out.toFile());
+            return;
+        }
         BufferedImage want = ImageIO.read(Snap.class.getResource("proto/" + name + ".png"));
         assertEquals(want.getWidth() + "x" + want.getHeight(), got.getWidth() + "x" + got.getHeight(), name);
         int differ = 0;

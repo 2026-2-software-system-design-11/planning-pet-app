@@ -32,10 +32,15 @@ import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
 import planningpet.common.view.Input;
+import planningpet.common.view.Press;
+import planningpet.common.view.PressClock;
 import planningpet.common.view.Snap;
 import planningpet.common.view.ThemeOn;
 import planningpet.reward.controller.RewardController;
+import planningpet.schedule.controller.TaskController;
+import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
+import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
 
 /**
@@ -72,7 +77,10 @@ class TaskRowDragTest {
             }
             return reason == null ? "놓았어요" : reason;
         };
-        screen.onUndo = () -> got.add("되돌리기");
+        screen.onUndo = () -> {
+            got.add("되돌리기");
+            return null;
+        };
     }
 
     private JComponent row(int i) {
@@ -147,6 +155,168 @@ class TaskRowDragTest {
             }
             assertEquals(List.of("P 2026-11-16 848", "P 2026-11-21 848", "P 2026-11-18 848"), got);
             assertEquals(List.of("false 3000", "false 3000", "true 5000"), notes);
+        });
+    }
+
+    /** 놓는 사이 그 일이 끝나 뒤 사본만 놓였으면 손을 놓은 자리 옆에 되돌리기가 있는 글 상자다(06 22번, S344). */
+    @Test
+    void eDrag5LeftOutDay() throws Exception {
+        edt(() -> {
+            open("2026-11-17T10:00", task("과제", d(17)).task());
+            screen.onPlace = (t, day, minute) -> {
+                data.getBook().delete(t, DeleteScope.ONLY_THIS);
+                return "11/20 14:00~14:30에 놓았어요";
+            };
+            drag(title(0), at(19));
+            move(title(0), MOUSE_RELEASED, at(19));
+            assertEquals(List.of(true, true, at(19).y + 12), List.of(screen.table.note.isVisible(), screen.table.note.undo.isVisible(),
+                    screen.table.note.getY()));
+        });
+    }
+
+    /** 놓는 사이 다른 앱이 시각을 정해 끝낸 일의 블록으로 굴러가지 않고 손을 놓은 자리 옆에 글 상자가 뜬다(S340). */
+    @Test
+    void eDrag7DoneDay() throws Exception {
+        edt(() -> {
+            open("2026-11-17T10:00", task("과제", d(17)).task());
+            screen.onPlace = (t, day, minute) -> {
+                data.getBook().placeAt(t, d(17), 540, EditScope.ONLY_THIS);
+                new RewardController(data, new AppController(data, new MemoryStore(), e -> { })).complete(t);
+                screen.refresh();
+                return "11/20 14:00~14:30에 놓았어요";
+            };
+            JComponent held = title(0);
+            drag(held, at(19));
+            move(held, MOUSE_RELEASED, at(19));
+            assertEquals(List.of(at(19).y + 12, 572), List.of(screen.table.note.getY(), screen.scroll.getViewport().getViewPosition().y));
+        });
+    }
+
+    /** 놓는 사이 다른 앱 때문에 놓을 수 없는 날이 되어 목록이 다시 그려져도 되돌리기 없는 까닭 글이고, 상자는 새 줄 자리로 돌아간다. */
+    @Test
+    void eDrag6ReturnsToNewRow() throws Exception {
+        edt(() -> {
+            open("2026-11-17T10:00", task("과제", d(18)).task(), task("빨래", d(19)).task());
+            screen.onPlace = (t, day, minute) -> {
+                data.getBook().update(t, task("과제", d(20)).period(d(20), d(22)).draft(), EditScope.ONLY_THIS);
+                screen.refresh();
+                return "까닭";
+            };
+            JComponent held = title(0);
+            drag(held, at(18));
+            move(held, MOUSE_RELEASED, at(18));
+            assertEquals(List.of(true, false, 1), List.of(screen.table.note.isVisible(), screen.table.note.undo.isVisible(), returning()));
+            DragReturn r = (DragReturn) root.getLayeredPane().getComponentsInLayer(JLayeredPane.DRAG_LAYER)[0];
+            Point p = SwingUtilities.convertPoint(screen.table, at(18), root.getLayeredPane());
+            assertEquals(SwingUtilities.convertRectangle(screen.untimed, row(1).getBounds(), root.getLayeredPane()), r.to);
+            assertEquals(List.of(p.x, p.y), List.of((int) r.from.getCenterX(), (int) r.from.getCenterY()));
+        });
+    }
+
+    /** 놓기를 진짜 controller에 잇고 데이터 변경 알림에 화면을 건다. 화면과 같은 데이터를 쓰는 controller를 돌려준다. */
+    private AppController wire() {
+        AppController app = new AppController(data, new MemoryStore(), e -> { });
+        TaskController tasks = new TaskController(data, app);
+        screen.onPlace = (t, day, minute) -> tasks.placeAt(t, day, minute, o -> true, () -> EditScope.THIS_AND_AFTER);
+        screen.onUndo = tasks::undoPlace;
+        data.onChange(screen::refresh);
+        return app;
+    }
+
+    /** 첫 줄을 11-19에 놓는다. */
+    private void dropFirst() {
+        JComponent held = title(0);
+        drag(held, at(19));
+        move(held, MOUSE_RELEASED, at(19));
+    }
+
+    /** 이 앱이 놓은 일의 시각을 바꾸거나 지우면 글 상자가 사라지고, 걸리는 시간만 바꾸거나 다른 앱이 바꾸면 남는다(D-138). */
+    @Test
+    void eDrag8NoteCloses() throws Exception {
+        edt(() -> {
+            List<Boolean> seen = new ArrayList<>();
+            for (int n = 0; n < 4; n++) {
+                Task t = task("과제", d(17)).task();
+                open("2026-11-17T10:00", t);
+                AppController app = wire();
+                dropFirst();
+                Runnable late = () -> data.getBook().update(t, task("과제", d(19)).at("16:00").draft(), EditScope.ONLY_THIS);
+                if (n == 3) {
+                    late.run();
+                    screen.refresh();
+                }
+                app.change("변경", List.<Runnable>of(() -> data.getBook().delete(t, DeleteScope.ONLY_THIS), late,
+                        () -> data.getBook().update(t, task("과제", d(19)).at("14:00").minutes(90).draft(), EditScope.ONLY_THIS), () -> { }).get(n));
+                seen.add(screen.table.note.isVisible());
+            }
+            assertEquals(List.of(false, false, true, true), seen);
+        });
+    }
+
+    /** 되돌리면 같은 자리의 글 상자가 남은 날을 알리는 글을 되돌리기 없이 3초 보이고, 글이 없으면 사라진다. */
+    @Test
+    void eDrag9UndoText() throws Exception {
+        edt(() -> {
+            for (boolean edited : new boolean[] {true, false}) {
+                Task t = task("운동", d(18)).id("w18").series("S", Repeat.DAILY).task();
+                Task next = task("운동", d(20)).id("w20").series("S", Repeat.DAILY).task();
+                open("2026-11-17T10:00", t, next);
+                AppController app = wire();
+                dropFirst();
+                Point at = screen.table.note.getLocation();
+                app.change("변경", () -> {
+                    if (edited) {
+                        data.getBook().update(next, task("운동", d(20)).at("08:00").draft(), EditScope.ONLY_THIS);
+                    }
+                });
+                screen.table.note.undo.doClick(0);
+                assertEquals(edited, screen.table.note.isVisible());
+                if (edited) {
+                    assertEquals(List.of("바꾼 날은 그대로 두고 되돌렸어요", false, 3000, at.y), List.of(screen.table.note.text.getText(),
+                            screen.table.note.undo.isVisible(), screen.table.note.timer.getInitialDelay(), screen.table.note.getY()));
+                }
+            }
+        });
+    }
+
+    /** 놓는 사이 다른 앱이 지운 일은 줄이 없어 상자가 돌아가지 않는다. 다른 줄로도 가지 않는다(D-137). */
+    @Test
+    void eDrag10GoneRowDoesNotReturn() throws Exception {
+        edt(() -> {
+            open("2026-11-17T10:00", task("과제", d(18)).task(), task("빨래", d(19)).task());
+            screen.onPlace = (t, day, minute) -> {
+                data.getBook().delete(t, DeleteScope.ONLY_THIS);
+                screen.refresh();
+                return "까닭";
+            };
+            JComponent held = title(0);
+            drag(held, at(16));
+            move(held, MOUSE_RELEASED, at(16));
+            assertEquals(List.of(true, false, 0), List.of(screen.table.note.isVisible(), screen.table.note.undo.isVisible(), returning()));
+        });
+    }
+
+    /** 다시 그려진 목록에 줄이 남아도, 되돌리기가 있는 글이거나 물음에서 취소해 글이 없으면 상자가 돌아가지 않는다(S344, O7). */
+    @Test
+    void eDrag11NoReturnWithUndoOrNoText() throws Exception {
+        edt(() -> {
+            List<Object> seen = new ArrayList<>();
+            for (String text : new String[] {"놓았어요", null}) {
+                for (int day : new int[] {19, 16}) {
+                    if (text == null || day == 19) {
+                        open("2026-11-17T10:00", task("과제", d(18)).task());
+                        screen.onPlace = (t, to, minute) -> {
+                            screen.refresh();
+                            return text;
+                        };
+                        JComponent held = title(0);
+                        drag(held, at(day));
+                        move(held, MOUSE_RELEASED, at(day));
+                        seen.add((screen.table.note.isVisible() && screen.table.note.undo.isVisible()) + " " + returning());
+                    }
+                }
+            }
+            assertEquals(List.of("true 0", "false 0", "false 0"), seen);
         });
     }
 
@@ -301,6 +471,30 @@ class TaskRowDragTest {
             drag(title(0), at(18));
             move(title(0), MOUSE_RELEASED, at(18));
             assertEquals(List.of(false, 0, List.of()), List.of(screen.table.note.isVisible(), returning(), screen.table.dimmed()));
+        });
+    }
+
+    /** design-system.md 11절: 줄 바탕을 누르면 줄이, 줄 안 체크를 누르면 체크만 눌린다(PR-10). 끌기가 시작되면 줄의 눌림은 바로 0이다(PR-11). */
+    @Test
+    void rowPressGivesWayToPartsAndToDrag() throws Exception {
+        edt(() -> {
+            try (PressClock clock = new PressClock()) {
+                open("2026-11-17T10:00", task("과제", d(17)).task(), task("빨래", d(17)).task());
+                fake(null);
+                Component box = part(1, BorderLayout.WEST).getComponent(0);
+                Input.mouse(box, MOUSE_PRESSED);
+                Input.mouse(row(0), MOUSE_PRESSED);
+                clock.at(80);
+                assertEquals(List.of(1.0, 0.0, 1.0), List.of(Press.of(row(0)).value(), Press.of(row(1)).value(),
+                        Press.of((JComponent) box).value()));
+                Input.mouse(row(0), MOUSE_RELEASED);
+                Input.mouse(title(0), MOUSE_PRESSED, 10, 10);
+                clock.at(400);
+                assertEquals(1, Press.of(row(0)).value(), 1e-9);
+                Input.mouse(title(0), MOUSE_DRAGGED, 17, 10);
+                assertEquals(0, Press.of(row(0)).value(), 1e-9);
+                move(title(0), MOUSE_RELEASED, at(19));
+            }
         });
     }
 }

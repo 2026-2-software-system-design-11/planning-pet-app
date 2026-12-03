@@ -24,18 +24,21 @@ import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JFormattedTextField;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JRootPane;
 import javax.swing.JSpinner;
 import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
+import planningpet.common.view.Card;
 import planningpet.common.view.Input;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
@@ -546,11 +549,125 @@ class TimeEditorTest {
         assertEquals(List.of(List.of("지원서 18 14:00 30"), d(20)), List.of(times(), data.getBook().getTasks().get(0).getDueDate()));
     }
 
+    /** 시각 없는 일을 그대로 저장해도 시각이 들어가고, 창을 연 뒤 바뀐 날짜와 걸리는 시간은 남는다(D-131). */
+    @Test
+    void savesOnlyTouchedFields() {
+        app("2026-11-17T10:00", task("빨래", d(18)).task());
+        TimeEditor e = wired("빨래", d(18), d(18));
+        data.getBook().update(data.getBook().getTasks().get(0), task("빨래", d(20)).minutes(60).draft(), EditScope.ONLY_THIS);
+        e.save.doClick(0);
+        assertEquals(List.of("빨래 20 09:00 60"), times());
+    }
+
+    /** 합친 자리의 겹침에서 취소하면 실제 시각 글이 합친 날을 보인다. 이어서 넣으면 그날에 들어간다(S304). */
+    @Test
+    void cancelShowsMergedDay() {
+        app("2026-11-17T10:00", task("빨래", d(18)).task(), task("스터디", d(20)).at(LocalTime.of(1, 0)).nextDay().task());
+        TimeEditor e = wired("빨래", d(18), d(18));
+        e.start.setValue(Times.value(1500));
+        assertEquals("(목 01:00)", e.realTime.getText());
+        data.getBook().update(data.getBook().getTasks().get(0), task("빨래", d(20)).draft(), EditScope.ONLY_THIS);
+        e.askOverlap = o -> false;
+        e.save.doClick(0);
+        assertEquals(List.of("(토 01:00)", "01:00(다음 날)"), List.of(e.realTime.getText(), e.start.getValue()));
+        e.askOverlap = o -> true;
+        e.save.doClick(0);
+        assertEquals("빨래 20 01:00 30", times().get(0));
+    }
+
+    /** 취소하면 시각 칸 위에 물은 날이 한 줄로 남고, 다시 물을 때도 날짜가 붙는다. 다른 앱이 처음 날로 되돌려 다시 물으면 그날이다(S356, S357). */
+    @Test
+    void T_TWO_41_cancelShowsAskedDay() {
+        app("2026-11-17T10:00", task("빨래", d(18)).minutes(60).task(), task("스터디", d(19)).at("16:00").minutes(60).task(),
+                task("운동", d(19)).at("17:00").minutes(60).task(), task("회의", d(18)).at("17:00").minutes(60).task());
+        TimeEditor e = wired("빨래", d(18), d(18));
+        e.relayout = () -> calls.add("다시 맞춤");
+        e.askOverlap = o -> !calls.add(o.question());
+        e.start.setValue(Times.value(960));
+        e.minutes.setValue(60);
+        Dimension before = e.panel.getPreferredSize();
+        data.getBook().update(data.getBook().getTasks().get(0), task("빨래", d(19)).minutes(60).draft(), EditScope.ONLY_THIS);
+        e.askOverlap = o -> true;
+        store.failing = true;
+        save(e, 960, 60);
+        store.failing = false;
+        e.askOverlap = o -> !calls.add(o.question());
+        assertFalse(e.askedDay.isVisible());
+        save(e, 960, 60);
+        assertEquals(List.of(true, "11/19(목)"), List.of(e.askedDay.isVisible(), e.askedDay.getText()));
+        Dimension after = e.panel.getPreferredSize();
+        assertEquals(List.of(before.width, before.height + e.askedDay.getPreferredSize().height), List.of(after.width, after.height));
+        Snap.layOut(e.panel, after.width, after.height);
+        assertTrue(y(e.askedDay) + e.askedDay.getHeight() <= y(e.start) && e.askedDay.getWidth() >= e.askedDay.getPreferredSize().width);
+        save(e, 1020, 60);
+        data.getBook().update(data.getBook().getTasks().get(0), task("빨래", d(18)).minutes(60).draft(), EditScope.ONLY_THIS);
+        e.save.doClick(0);
+        assertEquals(List.of("11/19(목) 16:00~17:00 '스터디'와 60분 겹쳐요. 그래도 넣을까요?", "11/19(목) 17:00~18:00 '운동'과 60분 겹쳐요. 그래도 넣을까요?",
+                "17:00~18:00 '회의'와 60분 겹쳐요. 그래도 넣을까요?"), calls.stream().filter(c -> !c.equals("다시 맞춤")).toList());
+        assertEquals(List.of("11/18(수)", "다시 맞춤"), List.of(e.askedDay.getText(), calls.get(calls.size() - 1)));
+    }
+
+    /** 취소한 창에서 "밤 4시"로 옮긴 날을 다시 취소하고 넣어도 물은 날의 다음 날 그대로다. */
+    @Test
+    void askedDayThenNextNight() {
+        app("2026-11-17T10:00", task("빨래", d(18)).task(), task("스터디", d(19)).at("16:00").task(), task("새벽", d(20)).at("04:00").task());
+        TimeEditor e = wired("빨래", d(18), d(18));
+        e.askOverlap = o -> false;
+        data.getBook().update(data.getBook().getTasks().get(0), task("빨래", d(19)).draft(), EditScope.ONLY_THIS);
+        save(e, 960, 30);
+        assertTrue(type(e.start, "밤 4시"));
+        e.save.doClick(0);
+        assertEquals("11/20(금)", e.askedDay.getText());
+        e.askOverlap = o -> true;
+        e.save.doClick(0);
+        assertEquals("빨래 20 04:00 30", times().get(0));
+    }
+
+    /** 걸리는 시간만 줄인 창은 다른 앱이 옮긴 기간 할 일의 놓인 날로 묻지 않고(S355, S382), 늘렸으면 묻는다(S381). */
+    @Test
+    void minutesOnlyKeepsQuietForPeriod() {
+        app("2026-11-17T10:00", report(d(17), "16:00"), task("스터디", d(18)).at("16:00").task());
+        TimeEditor e = wired("보고서", d(17), d(17));
+        data.getBook().placeAt(data.getBook().getTasks().get(0), d(18), 960, EditScope.ONLY_THIS);
+        e.askOverlap = o -> !calls.add(o.question());
+        e.minutes.setValue(45);
+        e.save.doClick(0);
+        assertEquals(List.of("11/18(수) 16:00~16:30 '스터디'와 30분 겹쳐요. 그래도 넣을까요?"), calls);
+        calls.clear();
+        e.minutes.setValue(15);
+        e.save.doClick(0);
+        assertEquals(List.of(List.of("닫음"), "보고서 18 16:00 15"), List.of(calls, times().get(0)));
+    }
+
+    private static int y(JComponent c) {
+        return SwingUtilities.convertPoint(c.getParent(), c.getLocation(), SwingUtilities.getAncestorOfClass(Card.class, c)).y;
+    }
+
+    /** 겹침에서 취소해도 물은 날이 창의 날이면 날짜 줄이 없고, 저장에 실패해도 없다. 기간 할 일은 창을 연 날로 다시 묻는다. */
+    @Test
+    void noAskedDayForOwnDay() {
+        app("2026-11-17T10:00", report(d(18), null), task("스터디", d(18)).at("16:00").minutes(60).task());
+        TimeEditor e = wired("보고서", d(18), d(18));
+        e.askOverlap = o -> !calls.add(o.question());
+        data.getBook().update(data.getBook().getTasks().get(0), task("보고서", d(17)).period(d(17), d(21)).draft(), EditScope.ONLY_THIS);
+        save(e, 960, 30);
+        assertFalse(e.askedDay.isVisible());
+        e.askOverlap = o -> calls.add(o.question());
+        store.failing = true;
+        e.save.doClick(0);
+        assertFalse(e.askedDay.isVisible());
+        store.failing = false;
+        e.save.doClick(0);
+        assertEquals("보고서 18 16:00 30", times().get(0));
+        String q = "16:00~17:00 '스터디'와 30분 겹쳐요. 그래도 넣을까요?";
+        assertEquals(List.of(q, q, q, "닫음"), calls);
+    }
+
     @Test
     void tEdit43TimeEditorKeepsDoneCopy() {
         Task[] copies = new Task[5];
         for (int n = 16; n <= 20; n++) {
-            Tasks.Spec copy = task("영어 단어", d(n)).seq(n).at("21:00").series("S", Repeat.DAILY);
+            Tasks.Spec copy = task("영어 단어", d(n)).id("영어 단어 " + n).seq(n).at("21:00").series("S", Repeat.DAILY);
             copies[n - 16] = (n == 18 ? copy.done(d(18)) : copy).task();
         }
         app("2026-11-18T10:00", copies);

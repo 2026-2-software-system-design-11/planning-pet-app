@@ -9,20 +9,21 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.RoundRectangle2D;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.Collection;
 import javax.swing.JRadioButton;
 import javax.swing.Timer;
 import planningpet.common.view.Card;
 import planningpet.common.view.Icons;
+import planningpet.common.view.Press;
 import planningpet.common.view.Theme;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
+import planningpet.pet.model.Pose;
 import planningpet.pet.model.WearId;
 
 /**
  * 반려동물 고르기 창의 동물 카드(05 입력 항목 1, 디자인 시스템 10절 "고르기 창"). 부품은 05대로 `JRadioButton`이고 모양만 카드로 그린다.
- * 흰 바깥 테 안에 종류별 바탕(고양이 차가운 하늘빛, 강아지 따뜻한 크림), 작은 언덕 위의 PetArt 펫, 발자국과 종류 이름, 설명 두 줄.
+ * 흰 바깥 테 안에 종류별 바탕(고양이 차가운 하늘빛, 강아지 따뜻한 크림), 작은 언덕 위의 PetRigArt 펫(1단계), 발자국과 종류 이름, 설명 두 줄.
  * 고른 카드는 민트 테두리와 체크 배지, 펫 옆 강조선이고 고를 때 펫이 살짝 튄다. 펫은 화면에 보일 때만 숨쉰다.
  */
 public final class PickCard extends JRadioButton {
@@ -32,7 +33,7 @@ public final class PickCard extends JRadioButton {
     private static final int RADIUS = 30;
     private final PetKind kind;
     /** 새 펫이 입은 장신구(기본 목걸이, D-51). 펫 이름은 그리지 않는다. */
-    private final Set<WearId> wear;
+    private final Collection<WearId> wear;
     /** 이름 아래 설명 두 줄(D-113, 줄은 \n으로 나눈다). */
     private final String about;
     /** 만든 때와 고른 때(고른 적이 없으면 0). System.nanoTime 값이고 테스트가 tick(long)에 넘길 시각을 여기서 센다. */
@@ -48,7 +49,7 @@ public final class PickCard extends JRadioButton {
         super(text, selected);
         this.about = about;
         this.kind = kind;
-        this.wear = new HashSet<>(new PetState(kind, "").getWear().values());
+        this.wear = new PetState(kind, "").getWear().values();
         setOpaque(false);
         setContentAreaFilled(false);
         setBorderPainted(false);
@@ -56,6 +57,7 @@ public final class PickCard extends JRadioButton {
         setRolloverEnabled(true);
         setFont(Theme.heavy(22));
         getAccessibleContext().setAccessibleDescription(about.replace("\n", " "));
+        Press.watch(this);
         addItemListener(e -> {
             if (isSelected()) {
                 pickedAt = System.nanoTime();
@@ -110,6 +112,7 @@ public final class PickCard extends JRadioButton {
     @Override
     protected void paintComponent(Graphics graphics) {
         Graphics2D g = (Graphics2D) graphics.create();
+        Press.of(this).apply(g); // 눌리는 동안 카드 전체가 준다(design-system.md 11절)
         PickScene.hints(g);
         boolean on = isSelected();
         boolean over = getModel().isRollover() && isEnabled();
@@ -146,9 +149,9 @@ public final class PickCard extends JRadioButton {
         double cx = getWidth() / 2.0;
         double ground = hillTop + 16;
         double size = 140;
-        PetArt.drawAt(in, kind, wear, t, since, cx, ground, size);
+        PetRigArt.drawAt(in, kind, 1, Pose.SIT, wear, t, since, cx, ground, size * PetRigArt.sitScale(kind, 1, PetRigArt.pickHeight(kind)));
         if (on) {
-            double petTop = ground - size * PetArt.heightRatio(kind);
+            double petTop = ground - size * PetRigArt.pickHeight(kind);
             Icons.draw(in, Icons.Kind.SPARK, (int) (cx - size * 0.48), (int) (petTop + 2), 26, Theme.SPARK);
         }
         // 이름 줄: 발자국과 종류 이름.

@@ -1,6 +1,7 @@
 package planningpet.common.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -9,6 +10,7 @@ import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
+import planningpet.pet.model.PetKind;
 import planningpet.pet.model.WearId;
 import planningpet.shop.model.ItemId;
 
@@ -114,15 +116,21 @@ class ImagesTest {
         return false;
     }
 
+    /** 장신구 카드 그림(D-125): 모두 있고 잘라 담아 둔다. 기본 목걸이만 펫 종류마다 다른 그림이고 나머지는 종류와 상관없이 같다. */
     @Test
     void eImg5Wear() {
         for (WearId w : WearId.values()) {
-            BufferedImage im = Images.wear(w);
-            assertSame(im, Images.wear(w), w.label());
+            BufferedImage im = Images.wear(w, PetKind.CAT);
+            assertSame(im, Images.wear(w, PetKind.CAT), w.label());
             assertTrue(edge(im, 0, true) && edge(im, im.getWidth() - 1, true), w.label() + " 왼쪽과 오른쪽 끝");
             assertTrue(edge(im, 0, false) && edge(im, im.getHeight() - 1, false), w.label() + " 위와 아래 끝");
+            if (w != WearId.BASIC_NECKLACE) {
+                assertSame(im, Images.wear(w, PetKind.DOG), w.label());
+            }
         }
-        assertNull(Images.wear(null));
+        assertNotSame(Images.wear(WearId.BASIC_NECKLACE, PetKind.CAT), Images.wear(WearId.BASIC_NECKLACE, PetKind.DOG));
+        assertTrue(edge(Images.wear(WearId.BASIC_NECKLACE, PetKind.DOG), 0, true));
+        assertNull(Images.wear(null, PetKind.CAT));
     }
 
     /** 열세 아이템 모두 그림이 있고, 잘라 담아 두며, 자른 그림의 가장자리 네 줄마다 칠한 픽셀이 있다. */
@@ -135,7 +143,7 @@ class ImagesTest {
             assertTrue(edge(im, 0, false) && edge(im, im.getHeight() - 1, false), i.label() + " 위와 아래 끝");
         }
         assertEquals("461x279", size(Images.item(ItemId.SOFA)));
-        assertEquals("98x82", size(Images.item(ItemId.WOOD_BED)));
+        assertEquals("640x531", size(Images.item(ItemId.WOOD_BED)));
     }
 
     /** 쇼핑백은 자르지 않고 읽는다. */
