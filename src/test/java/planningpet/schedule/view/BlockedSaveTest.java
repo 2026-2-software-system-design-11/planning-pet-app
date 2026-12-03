@@ -96,4 +96,45 @@ class BlockedSaveTest {
         w.save.doClick();
         assertEquals(List.of("과제 20 null 30 20~21", List.of("닫음")), List.of(saved(), closed));
     }
+
+    /** A가 기간을 켰다(S468). 시작 칸은 22:00인 채 흐리다. */
+    private TaskDialog periodOn() throws Exception {
+        start(night("과제"));
+        TaskDialog w = dialog();
+        new Run().save(task("과제", d(18)).period(d(18), d(22)).minutes(480));
+        w.form.start.setValue("22:00");
+        w.save.doClick();
+        assertEquals(List.of(true, d(22), 480, "22:00", false, "다음 날 04:00까지 끝나야 해요", List.of()), List.of(w.form.period.isSelected(),
+                Ui.dateOf(w.form.due), w.form.minutes.getValue(), w.form.start.getValue(), w.form.start.isEnabled(),
+                w.form.error("시작 시각"), closed));
+        assertEquals("과제 18 null 480 18~22", saved());
+        return w;
+    }
+
+    @Test
+    void tTwo51Shorter() throws Exception {
+        TaskDialog w = periodOn();
+        w.form.minutes.setValue(365);
+        assertEquals("다음 날 04:00까지 끝나야 해요", w.form.error("시작 시각"));
+        w.form.minutes.setValue(360);
+        assertEquals("", w.form.error("시작 시각"));
+        w.save.doClick();
+        assertEquals(List.of("과제 18 22:00 360 18~22", List.of("닫음")), List.of(saved(), closed));
+    }
+
+    @Test
+    void tTwo51PeriodOff() throws Exception {
+        TaskDialog w = periodOn();
+        w.form.period.doClick(0);
+        assertEquals(List.of("22:00", true), List.of(w.form.start.getValue(), w.form.start.isEnabled()));
+        w.form.minutes.setValue(60);
+        w.save.doClick();
+        assertEquals(List.of("과제 18 22:00 60", List.of("닫음")), List.of(saved(), closed));
+    }
+
+    @Test
+    void tTwo51Cancel() throws Exception {
+        periodOn().cancel.doClick();
+        assertEquals(List.of("과제 18 null 480 18~22", List.of("닫음")), List.of(saved(), closed));
+    }
 }
