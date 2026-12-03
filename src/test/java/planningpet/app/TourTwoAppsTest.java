@@ -15,6 +15,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -40,6 +41,7 @@ import planningpet.common.view.RoundField;
 import planningpet.common.view.ShortNotes;
 import planningpet.common.view.Theme;
 import planningpet.home.view.MainScreen;
+import planningpet.home.view.PetCard;
 import planningpet.pet.controller.PetController;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
@@ -435,5 +437,20 @@ class TourTwoAppsTest {
         input = false;
         tick();
         assertEquals(List.of("다른 창에서 강아지로 시작했어요"), notes());
+    }
+
+    /** 다른 앱이 처음부터 시작한 뒤의 열기는 연속 접속을 남기지 않는다. 첫말은 처음 켠 때와 같다(N-3, S505). */
+    @Test
+    void E_TOUR_31_windowShownOverNoPet() throws Exception {
+        touring();
+        new Other().tour.startOver();
+        clock.now = LocalDateTime.parse("2026-11-17T10:00");
+        tray.menu().get("열기").run();
+        assertEquals(List.of(Optional.empty(), 0), List.of(Optional.ofNullable(file().getLastOpenDay()), file().getStreak()));
+        tick();
+        assertEquals(List.of("앞으로", FIRST), List.of(calls.remove(0), calls));
+        pick.start.doClick();
+        assertEquals(true, parts(root, PetCard.class).get(0).getAccessibleContext().getAccessibleDescription()
+                .endsWith(", 처음 만났네! 나는 나비야. 수업부터 넣어 볼까?"));
     }
 }

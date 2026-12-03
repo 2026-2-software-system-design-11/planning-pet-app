@@ -155,8 +155,10 @@ public final class AppController {
         Runnable[] kept = new Runnable[1];
         try {
             store.change(data, () -> {
-                Visits visits = new Visits(data);
-                missed.forEach(visits::recordMissed);
+                if (!over()) { // 펫의 첫말이 처음 켠 때와 같게 연속 접속을 남기지 않는다(D-153).
+                    Visits visits = new Visits(data);
+                    missed.forEach(visits::recordMissed);
+                }
                 kept[0] = data.getBook().watchUndo(() -> apply(edit));
             });
         } catch (RuntimeException e) {
@@ -254,6 +256,9 @@ public final class AppController {
         Runnable shown = brief(situation, today);
         missed.remove(today); // 지금 다시 세고 브리핑한다.
         boolean saved = change("연속 접속", () -> {
+            if (over()) {
+                return;
+            }
             Runnable latest = brief(situation, today); // 목록과 같은 최신 값의 말이다(D-130).
             new Visits(data).recordOpen(today);
             latest.run();

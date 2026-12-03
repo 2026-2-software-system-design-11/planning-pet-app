@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
@@ -1333,5 +1334,28 @@ class TwoRunsTest {
             assertTrue(b.tasks.add(task("회의", d(18)).at("14:00").minutes(30).draft(), ask));
             assertEquals(List.of("남음"), asked);
         }
+    }
+
+    /** 저장하지 못한 연속 접속도 펫이 없는 파일에는 남기지 않는다(N-3). */
+    @Test
+    void E_TOUR_32_missedOverNoPet() throws Exception {
+        AppData first = Apps.data(NOW, todo("가"));
+        first.setTourDay(d(16));
+        start(first);
+        b.app.setEnded(latest -> { });
+        b.store.waitMillis = 50;
+        try (Connection held = DriverManager.getConnection("jdbc:sqlite:" + folder.resolve(SqliteDataStore.FILE))) {
+            held.createStatement().execute("BEGIN");
+            held.createStatement().executeQuery("SELECT points FROM app").next();
+            b.app.onWindowShown();
+        }
+        assertEquals(List.of("연속 접속 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
+        errors.clear();
+        a = new Run();
+        assertTrue(new TourController(a.data, a.app).startOver());
+        assertTrue(b.tasks.add(task("나", d(16)).draft(), o -> true));
+        AppData file = new Run().data;
+        assertEquals(List.of(Optional.empty(), 0, 2),
+                List.of(Optional.ofNullable(file.getLastOpenDay()), file.getStreak(), file.getBook().getTasks().size()));
     }
 }
