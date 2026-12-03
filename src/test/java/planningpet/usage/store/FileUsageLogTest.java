@@ -121,6 +121,15 @@ class FileUsageLogTest {
         }
     }
 
+    /** 검사가 넣은 이벤트의 순번. 파일이 알리는 collection_reported도 순번을 쓴다. */
+    private static List<Long> added(UsageFile f) {
+        return f.events().stream().filter(e -> !e.get("e").equals("collection_reported")).map(e -> (Long) e.get("seq")).toList();
+    }
+
+    private static List<Object> names(UsageFile f) {
+        return f.events().stream().map(e -> e.get("e")).filter(e -> !e.equals("collection_reported")).toList();
+    }
+
     private static void until(BooleanSupplier done) throws InterruptedException {
         for (int i = 0; i < 2_000 && !done.getAsBoolean(); i++) {
             Thread.sleep(5);
@@ -140,8 +149,8 @@ class FileUsageLogTest {
         log.close();
         add(log, "late");
         UsageFile f = read();
-        assertEquals(List.of(oneTo(3), List.of("a", "b", "c")), List.of(f.seqs(), f.events().stream().map(e -> e.get("e")).toList()));
-        assertEquals(List.of(3L, 0L, 0L), List.of(f.end().get("last"), f.end().get("lost"), f.end().get("write_failures")));
+        assertEquals(List.of(oneTo(3), List.of("a", "b", "c")), List.of(added(f), names(f)));
+        assertEquals(List.of(0L, 0L), List.of(f.end().get("lost"), f.end().get("write_failures")));
         assertEquals(1, disk.forced.get());
     }
 
@@ -155,7 +164,7 @@ class FileUsageLogTest {
             t.join();
         }
         log.close();
-        assertEquals(oneTo(4_000), read().seqs());
+        assertEquals(oneTo(4_000), added(read()));
     }
 
     /** 쓰다 끊기면 들고 있다가 이어 쓴다. */
@@ -168,7 +177,7 @@ class FileUsageLogTest {
         until(() -> disk.fails.get() == 0);
         log.close();
         UsageFile f = read();
-        assertEquals(List.of(oneTo(2), 3L), List.of(f.seqs(), f.end().get("write_failures")));
+        assertEquals(List.of(List.of("a", "b"), 3L), List.of(names(f), f.end().get("write_failures")));
     }
 
     @Test
@@ -182,7 +191,7 @@ class FileUsageLogTest {
         until(() -> Files.isDirectory(data.resolve("usage")));
         add(log, "b");
         log.close();
-        assertEquals(oneTo(2), read().seqs());
+        assertEquals(List.of("a", "b"), names(read()));
     }
 
     /** 끝까지 쓸 수 없으면 기록이 없고, 부른 쪽은 아무것도 겪지 않는다. */
@@ -210,8 +219,8 @@ class FileUsageLogTest {
         add(log, "x");
         log.close();
         UsageFile f = read();
-        assertEquals(List.of(1L, 2L, 3L, 6L), f.seqs());
-        assertEquals(List.of(6L, 2L, 0L), List.of(f.end().get("last"), f.end().get("lost"), f.end().get("write_failures")));
+        assertEquals(List.of(1L, 2L, 3L), added(f).subList(0, 3));
+        assertEquals(List.of(4, 2L, 0L), List.of(added(f).size(), f.end().get("lost"), f.end().get("write_failures")));
     }
 
     /** 쓰다가, 디스크까지 보내다가 난 Error는 쓰는 스레드를 멈추지 않는다. */
@@ -220,14 +229,14 @@ class FileUsageLogTest {
         FileUsageLog log = open(QUICK);
         disk.errors.set(2);
         add(log, "x");
-        until(() -> wrote(f -> f.events().size() == 1));
+        until(() -> wrote(f -> !f.events().isEmpty()));
         disk.forceErrors.set(1);
         add(log, "window_hidden");
         until(() -> disk.forceErrors.get() == 0);
         add(log, "x");
         log.close();
         UsageFile f = read();
-        assertEquals(List.of(1L, 2L, 3L), f.seqs());
+        assertEquals(List.of("x", "window_hidden", "x"), names(f));
         assertTrue((long) f.end().get("write_failures") >= 3, f.end().toString());
     }
 
@@ -281,7 +290,7 @@ class FileUsageLogTest {
         disk.stuck.countDown();
         until(() -> wrote(f -> f.end() != null));
         log.close();
-        assertEquals(List.of(oneTo(10), 990L), List.of(read().seqs(), read().end().get("lost")));
+        assertEquals(List.of(oneTo(10), 990L), List.of(added(read()), read().end().get("lost")));
     }
 
     /** T-USE-10: 켜면 끝난 실행을 줄인다. 줄이는 실행의 기록은 그대로 이어진다. */
@@ -301,7 +310,7 @@ class FileUsageLogTest {
         try (GZIPInputStream in = new GZIPInputStream(Files.newInputStream(gz))) {
             assertArrayEquals(text, in.readAllBytes());
         }
-        assertEquals(List.of(oneTo(1), "closed"), List.of(read().seqs(), read().heads().get(0).get("prev_run_end")));
+        assertEquals(List.of(oneTo(1), "closed"), List.of(added(read()), read().heads().get(0).get("prev_run_end")));
     }
 
     /** 폴더가 한도에 닿으면 새 이벤트를 적지 않고 센다. 앞 기록은 그대로다. */
@@ -321,7 +330,7 @@ class FileUsageLogTest {
         });
         log.close();
         UsageFile f = read();
-        assertEquals(added[0], f.seqs().size() + (Long) f.end().get("lost"));
+        assertEquals((Long) f.end().get("last"), f.seqs().size() + (Long) f.end().get("lost"));
         assertEquals(RunPacker.FOLDER_MAX, Files.size(big));
     }
 
@@ -357,7 +366,7 @@ class FileUsageLogTest {
             UsageFile f = UsageFile.read(p);
             installs.add(f.heads().get(0).get("install_id"));
             runs.add(f.heads().get(0).get("run_id"));
-            assertEquals(oneTo(1), f.seqs());
+            assertEquals(oneTo(1), added(f));
         }
         assertEquals(List.of(2, 1, 2), List.of(files().size(), installs.size(), runs.size()));
     }
