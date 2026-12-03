@@ -5,15 +5,21 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.IntStream;
 import javax.swing.JButton;
 import javax.swing.JRootPane;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 /** 짧은 글(06 36번). 창 없이 창 내용 1000x680에 두고 시계를 손으로 옮긴다. */
+@ExtendWith(ThemeOn.class)
 class ShortNotesTest {
     private static final String DELETED = "다른 창에서 지운 할 일이에요";
     private static final String TIME = "다른 창에서 15:00으로 바꾼 것을 16:00으로 바꿨어요";
@@ -24,8 +30,10 @@ class ShortNotesTest {
     private final JRootPane root = new JRootPane();
 
     ShortNotesTest() {
-        notes.on(root);
+        // 이벤트 스레드가 검사와 함께 글을 바꾸지 않게, 시간은 after만 옮기고 처음 크기는 듣기 전에 잡는다.
+        notes.timer.setInitialDelay(Integer.MAX_VALUE);
         Snap.layOut(root, 1000, 680);
+        notes.on(root);
     }
 
     /** 지금부터 seconds초 뒤. */
@@ -72,6 +80,14 @@ class ShortNotesTest {
         assertEquals(List.of(TIME), texts());
         after(0.001);
         assertEquals(List.of(), texts());
+    }
+
+    /** 앱의 글은 흐르는 시계로 센다. */
+    @Test
+    void T_SN_2_appClock() {
+        long before = System.nanoTime();
+        long read = new ShortNotes().nanos.getAsLong();
+        assertTrue(before <= read && read <= System.nanoTime());
     }
 
     /** 누르면 그때 보이는 글의 수를 적는 단추 있는 글. */
@@ -170,6 +186,49 @@ class ShortNotesTest {
         assertEquals(List.of(TIME), texts());
         after(0.001);
         assertEquals(List.of(), texts());
+    }
+
+    @Test
+    void T_SN_10_paintsOnlyTheNote() {
+        int[] before = Snap.pixels(Snap.paint(root));
+        notes.show(DELETED);
+        Snap.layOut(root, 1000, 680);
+        int[] after = Snap.pixels(Snap.paint(root));
+        Rectangle box = notes.notes.get(0).getBounds();
+        int width = root.getWidth() + 4;
+        long changed = IntStream.range(0, before.length).filter(i -> before[i] != after[i]).count();
+        long inside = IntStream.range(0, before.length).filter(i -> before[i] != after[i] && box.contains(i % width, i / width)).count();
+        assertTrue(changed > box.width * 10);
+        assertEquals(changed, inside);
+    }
+
+    @Test
+    void T_SN_11_thinButton() {
+        button(TIME);
+        notes.show(DELETED);
+        Snap.layOut(root, 1000, 680);
+        ShortNotes.Note note = notes.notes.get(0);
+        assertEquals(List.of(27, 27), notes.notes.stream().map(ShortNotes.Note::getHeight).toList());
+        assertEquals(notes.notes.get(1).text.getY() + notes.notes.get(1).text.getHeight() / 2,
+                note.text.getY() + note.text.getHeight() / 2);
+        Rectangle card = new Rectangle(1, 1, note.getWidth() - 2, note.getHeight() - 4);
+        List<Runnable> states = List.of(() -> { }, () -> note.button.getModel().setRollover(true), () -> {
+            note.button.getModel().setArmed(true);
+            note.button.getModel().setPressed(true);
+        });
+        for (Runnable state : states) {
+            state.run();
+            // 잘라내지 않고 카드보다 사방 10 넓은 데에 그린다.
+            BufferedImage img = new BufferedImage(note.getWidth() + 20, note.getHeight() + 20, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = img.createGraphics();
+            g.translate(10 + note.button.getX(), 10 + note.button.getY());
+            note.button.paint(g);
+            g.dispose();
+            int[] px = Snap.pixels(img);
+            List<Integer> inked = IntStream.range(0, px.length).filter(i -> px[i] >>> 24 != 0).boxed().toList();
+            assertTrue(inked.size() > 100);
+            assertTrue(inked.stream().allMatch(i -> card.contains(i % img.getWidth() - 10, i / img.getWidth() - 10)));
+        }
     }
 
     @Test
