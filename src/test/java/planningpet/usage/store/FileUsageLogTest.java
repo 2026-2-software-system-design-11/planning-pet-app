@@ -44,6 +44,8 @@ class FileUsageLogTest {
         final AtomicInteger forced = new AtomicInteger();
         final AtomicInteger fails = new AtomicInteger();
         final AtomicInteger looked = new AtomicInteger();
+        /** 남은 만큼 쓰기와 디스크까지 보내기가 Error를 낸다. */
+        final AtomicInteger errors = new AtomicInteger();
         final CountDownLatch stuck = new CountDownLatch(1);
         volatile boolean stick;
         volatile long usable = RunFile.ROOM;
@@ -58,6 +60,10 @@ class FileUsageLogTest {
                     throw new IOException(e);
                 }
             }
+            if (errors.getAndUpdate(n -> Math.max(0, n - 1)) > 0) {
+                super.write(ch, text.slice(0, text.limit() / 2));
+                throw new OutOfMemoryError("쓰기 오류");
+            }
             if (fails.getAndUpdate(n -> Math.max(0, n - 1)) > 0) {
                 super.write(ch, text.slice(0, text.limit() / 2));
                 throw new IOException("쓰기 실패");
@@ -68,6 +74,9 @@ class FileUsageLogTest {
         @Override
         void force(FileChannel ch) {
             forced.incrementAndGet();
+            if (errors.getAndUpdate(n -> Math.max(0, n - 1)) > 0) {
+                throw new OutOfMemoryError("보내기 오류");
+            }
         }
 
         @Override
@@ -200,6 +209,23 @@ class FileUsageLogTest {
         UsageFile f = read();
         assertEquals(List.of(1L, 2L, 3L, 6L), f.seqs());
         assertEquals(List.of(6L, 2L, 0L), List.of(f.end().get("last"), f.end().get("lost"), f.end().get("write_failures")));
+    }
+
+    /** 쓰다가, 디스크까지 보내다가, 끝 줄을 쓰다가 난 Error도 쓰는 스레드를 멈추지 않는다. */
+    @Test
+    void errorDoesNotStopTheWriter() throws Exception {
+        FileUsageLog log = open(QUICK);
+        disk.errors.set(2);
+        add(log, "x");
+        until(() -> wrote(f -> f.events().size() == 1));
+        disk.errors.set(1);
+        add(log, "window_hidden");
+        until(() -> disk.errors.get() == 0);
+        add(log, "x");
+        log.close();
+        UsageFile f = read();
+        assertEquals(List.of(1L, 2L, 3L), f.seqs());
+        assertTrue((long) f.end().get("write_failures") >= 3, f.end().toString());
     }
 
     /** 창을 숨긴 뒤와 쉬는 동안에만 디스크까지 보낸다. 쉬는 동안은 한 번이다. */
