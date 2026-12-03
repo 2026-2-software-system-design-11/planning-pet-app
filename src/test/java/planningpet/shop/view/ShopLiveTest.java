@@ -1,6 +1,8 @@
 package planningpet.shop.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
 import java.awt.Container;
@@ -33,11 +35,13 @@ class ShopLiveTest {
     private Run b;
     private ShopPanel shop;
     private JOptionPane pane;
+    private final List<String> notes = new ArrayList<>();
+    private final List<String> errors = new ArrayList<>();
 
     private final class Run {
         final SqliteDataStore store = new SqliteDataStore(folder, Apps.clock(NOW));
         final AppData data = store.load().data();
-        final AppController app = new AppController(data, store, e -> { });
+        final AppController app = new AppController(data, store, errors::add);
         final ShopController shop = new ShopController(data, app);
     }
 
@@ -50,6 +54,8 @@ class ShopLiveTest {
         a = new Run();
         b = new Run();
         shop = new ShopPanel(b.data, b.shop);
+        shop.onNote = notes::add;
+        notes.clear();
         shop.select(item);
     }
 
@@ -96,5 +102,54 @@ class ShopLiveTest {
             tick();
             assertEquals(List.of("털실 공을 40P에 살까요? 남는 포인트 130P", List.of("취소", "구매하기")), shown());
         });
+        assertFalse(shop.watch.isRunning());
+    }
+
+    /** 모자라게 되면 까닭이 보이고 구매하기가 흐려진다(S279). 다시 넉넉해지면 돌아온다. */
+    @Test
+    void T_LIVE_31_lack() throws IOException {
+        start(120, ItemId.PLANT);
+        ask(0, () -> {
+            assertTrue(shop.watch.isRunning());
+            a.shop.buy(ItemId.RUG);
+            tick();
+            assertEquals(List.of("60P 모자라요. 다른 창에서 러그를 사서 지금 20P예요", List.of("취소")), shown());
+            a.shop.sell(ItemId.CUSHION);
+            tick();
+            assertEquals(List.of("10P 모자라요. 다른 창에서 포인트가 바뀌어 지금 70P예요", List.of("취소")), shown());
+            a.shop.sell(ItemId.RUG);
+            tick();
+            assertEquals(List.of("화분을 80P에 살까요? 남는 포인트 90P", List.of("취소", "구매하기")), shown());
+        });
+        assertEquals(List.of(), notes);
+    }
+
+    /** 모자람의 끝. 딱 맞으면 살 수 있다. */
+    @Test
+    void T_LIVE_32_exact() throws IOException {
+        start(120, ItemId.PLANT);
+        ask(1, () -> {
+            a.shop.buy(ItemId.YARN_BALL);
+            tick();
+            assertEquals(List.of("화분을 80P에 살까요? 남는 포인트 0P", List.of("취소", "구매하기")), shown());
+        });
+        assertEquals(List.of(0, true), List.of(b.data.getPoints(), b.data.getOwnedItems().contains(ItemId.PLANT)));
+    }
+
+    /** 앱 하나면 글의 줄을 다시 쓰지 않는다. 다른 앱이 바로 그 아이템을 사면 그대로다(정하지 않음). */
+    @Test
+    void T_LIVE_33_same() throws IOException {
+        start(120, ItemId.PLANT);
+        ask(1, () -> {
+            List<JLabel> lines = parts(pane, JLabel.class);
+            List<Object> first = shown();
+            tick();
+            assertEquals(first, shown());
+            a.shop.buy(ItemId.PLANT);
+            tick();
+            assertEquals(first, shown());
+            assertEquals(lines, parts(pane, JLabel.class));
+        });
+        assertEquals(List.of(List.of("다른 창에서 이미 산 화분이에요"), 40), List.of(notes, b.data.getPoints()));
     }
 }
