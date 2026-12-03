@@ -58,6 +58,7 @@ final class RunFile implements Closeable {
     private Install install = Install.fresh();
     private FileChannel ch;
     private boolean locked;
+    private PastRuns past;
     /** 이 열기에서 머리를 썼는가, 이 실행에서 머리를 쓴 적이 있는가. */
     private boolean head;
     private boolean opened;
@@ -109,9 +110,9 @@ final class RunFile implements Closeable {
         return room;
     }
 
-    /** 없으면 만들고, 켜 둔 사이 지워졌으면 같은 이름으로 다시 만든다. 이름에 실행 값이 있어 있는 파일은 이 실행의 것이다. */
+    /** 없으면 만들고, 켜 둔 사이 지워졌을 때만 같은 이름으로 다시 만든다. 이름에 실행 값이 있어 있는 파일은 이 실행의 것이다. */
     private void open() throws IOException {
-        if (ch != null && (!ch.isOpen() || Files.notExists(file))) {
+        if (ch != null && Files.notExists(file)) {
             close();
         }
         if (ch == null) {
@@ -122,8 +123,9 @@ final class RunFile implements Closeable {
             locked = lock();
         }
         if (!head) {
+            past = past == null ? look() : past;
             boolean internal = Files.exists(folder.resolve("internal"));
-            put(Lines.run(new Lines.Run(install, runId, started, info, internal, locked, opened)));
+            put(Lines.run(new Lines.Run(install, runId, started, info, internal, locked, past, opened)));
             head = true;
             opened = true;
         }
@@ -133,6 +135,15 @@ final class RunFile implements Closeable {
     private void keep(Install found) {
         boolean theirs = opened && !found.id().equals(install.id());
         install = theirs ? new Install(install.id(), install.salt(), Install.State.MEMORY) : found;
+    }
+
+    /** 자기 파일을 열면 잠금이 풀리므로(POSIX) 쓰는 바로 그 경로를 뺀다. */
+    private PastRuns look() {
+        try {
+            return PastRuns.look(folder, file);
+        } catch (RuntimeException e) {
+            return PastRuns.NONE;
+        }
     }
 
     /** 프로세스가 죽으면 운영체제가 놓는다. */
