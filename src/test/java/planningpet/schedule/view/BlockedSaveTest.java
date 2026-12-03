@@ -6,6 +6,7 @@ import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -98,29 +99,68 @@ class BlockedSaveTest {
         assertEquals(List.of("과제 20 null 30 20~21", List.of("닫음")), List.of(saved(), closed));
     }
 
-    /** A가 기간을 켰다(S468). 시작 칸은 22:00인 채 흐리다. */
-    private TaskDialog periodOn() throws Exception {
+    /** A가 a를 차례로 저장해 기간을 켰고 B는 day로 22:00을 저장한다(S468, S474, S475, S476). 시작 칸은 22:00인 채 흐리다. */
+    private TaskDialog periodOn(int day, Tasks.Spec... a) throws Exception {
         start(night("과제"));
         TaskDialog w = dialog();
-        new Run().save(task("과제", d(18)).period(d(18), d(22)).minutes(480));
+        for (Tasks.Spec s : a) {
+            new Run().save(s.minutes(480));
+        }
+        String kept = saved();
+        Ui.setDate(w.form.date, d(day));
         w.form.start.setValue("22:00");
         w.save.doClick();
-        assertEquals(List.of(true, d(22), 480, "22:00", false, "다음 날 04:00까지 끝나야 해요", List.of()), List.of(w.form.period.isSelected(),
-                Ui.dateOf(w.form.due), w.form.minutes.getValue(), w.form.start.getValue(), w.form.start.isEnabled(),
-                w.form.error("시작 시각"), closed));
-        assertEquals("과제 18 null 480 18~22", saved());
+        assertEquals(List.of(true, d(22), 480, "22:00", false, false, "다음 날 04:00까지 끝나야 해요", List.of()), List.of(
+                w.form.period.isSelected(), Ui.dateOf(w.form.due), w.form.minutes.getValue(), w.form.start.getValue(),
+                w.form.start.isEnabled(), w.form.timed.isEnabled(), w.form.error("시작 시각"), closed));
+        assertEquals(kept, saved());
         return w;
     }
 
-    @Test
-    void tTwo53Shorter() throws Exception {
-        TaskDialog w = periodOn();
+    private TaskDialog periodOn() throws Exception {
+        return periodOn(18, task("과제", d(18)).period(d(18), d(22)));
+    }
+
+    /** 360분까지 줄여 저장한다. */
+    private void shorter(String then, TaskDialog w, LocalDate first) {
+        assertEquals(first, Ui.dateOf(w.form.date));
         w.form.minutes.setValue(365);
         assertEquals("다음 날 04:00까지 끝나야 해요", w.form.error("시작 시각"));
         w.form.minutes.setValue(360);
         assertEquals("", w.form.error("시작 시각"));
         w.save.doClick();
-        assertEquals(List.of("과제 18 22:00 360 18~22", List.of("닫음")), List.of(saved(), closed));
+        assertEquals(List.of(then, List.of("닫음")), List.of(saved(), closed));
+    }
+
+    @Test
+    void tTwo53Shorter() throws Exception {
+        shorter("과제 18 22:00 360 18~22", periodOn(), d(18));
+    }
+
+    @Test
+    void tTwo55OtherFirstDay() throws Exception {
+        shorter("과제 18 22:00 360 17~22", periodOn(18, task("과제", d(17)).period(d(17), d(22))), d(17));
+    }
+
+    @Test
+    void tTwo55DayToo() throws Exception {
+        shorter("과제 19 22:00 360 19~22", periodOn(19, task("과제", d(18)).period(d(18), d(22))), d(19));
+    }
+
+    /** A가 시각도 정했다(S476). */
+    private TaskDialog placed() throws Exception {
+        return periodOn(18, task("과제", d(18)).period(d(18), d(22)), task("과제", d(18)).period(d(18), d(22)).at("10:00"));
+    }
+
+    @Test
+    void tTwo55PlacedToo() throws Exception {
+        shorter("과제 18 22:00 360 18~22", placed(), d(18));
+    }
+
+    @Test
+    void tTwo55PlacedCancel() throws Exception {
+        placed().cancel.doClick();
+        assertEquals(List.of("과제 18 10:00 480 18~22", List.of("닫음")), List.of(saved(), closed));
     }
 
     /** A가 11-18 16:00에 놓았고 B가 기간을 first부터 due까지로 저장한다(S472, S473). */

@@ -192,7 +192,7 @@ public final class TaskDialog {
         if (merged != null) { // 다른 앱이 바꾼 칸과 합치면 저장할 수 없다(D-146). 다음 저장은 지금의 최신 값과 견준다.
             editing = data.getBook().find(editing.getId());
             opened = form(data, clock, editing, null).draft();
-            form.show(merged, opened);
+            form.show(merged, editing);
             form.showErrors(form.draft().validate());
         }
         return saved;
