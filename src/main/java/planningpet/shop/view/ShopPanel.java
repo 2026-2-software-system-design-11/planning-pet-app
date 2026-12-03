@@ -40,6 +40,8 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import planningpet.app.controller.Change;
 import planningpet.app.model.AppData;
+import planningpet.app.model.PromptEvents.Answer;
+import planningpet.app.model.PromptEvents.Prompt;
 import planningpet.common.model.Words;
 import planningpet.common.view.AppIcon;
 import planningpet.common.view.Card;
@@ -47,6 +49,7 @@ import planningpet.common.view.CircleButton;
 import planningpet.common.view.Icons;
 import planningpet.common.view.Images;
 import planningpet.common.view.Pill;
+import planningpet.common.view.Prompts;
 import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.Switch;
 import planningpet.common.view.Theme;
@@ -547,7 +550,9 @@ public final class ShopPanel extends Card {
         int[] answer = new int[1];
         AppData opened = data.copy();
         JOptionPane pane = buyPane(item(selected), data.getPoints());
-        hold.accept(() -> answer[0] = watched(pane, follow(pane, item(selected), opened)));
+        ItemId wanted = selected;
+        hold.accept(() -> answer[0] = Prompts.ask(data, Prompt.BUY, wanted,
+                () -> watched(pane, follow(pane, item(wanted), opened)), Answer.CANCEL, Answer.YES));
         if (answer[0] == 1) {
             BuyResult result = controller.buy(selected);
             String why = result == null ? null : switch (result.outcome()) {

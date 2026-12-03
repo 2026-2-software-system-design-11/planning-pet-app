@@ -41,6 +41,7 @@ import planningpet.common.view.Ui;
 import planningpet.pet.controller.PetController;
 import planningpet.pet.model.Bond;
 import planningpet.pet.model.PetEvents;
+import planningpet.pet.model.PetEvents.Adopt;
 import planningpet.pet.model.PetEvents.From;
 import planningpet.pet.model.PetEvents.Place;
 import planningpet.pet.model.PetEvents.Tab;
@@ -465,11 +466,17 @@ public final class PetScreen extends JPanel {
             return;
         }
         AdoptDialog d = new AdoptDialog(kind, motion != null && motion.reduced());
-        JOptionPane pane;
+        Adopt outcome;
         do {
-            pane = d.pane();
+            JOptionPane pane = d.pane();
             showAdopt.accept(d, pane);
-        } while (d.answer(pane, pets) && data.pet(kind) == null);
+            outcome = d.answer(pane, pets);
+            adoptClosed(outcome);
+        } while (outcome != Adopt.CANCEL && data.pet(kind) == null);
+    }
+
+    private void adoptClosed(Adopt outcome) {
+        data.usage().record(() -> PetEvents.adoptClosed(outcome));
     }
 
     /** 지금 데이터로 머리 카드, 펫 칩, 펫 패널을 다시 채우고 방을 다시 그린다. */

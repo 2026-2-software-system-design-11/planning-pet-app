@@ -28,11 +28,11 @@ record PastRuns(String runId, End end, String appVersion, int open) {
     private static final Pattern NAME = Pattern.compile("run-\\d{8}T\\d{6}Z-(.+)\\.jsonl(?:\\.gz)?");
     private static final Pattern VERSION = Pattern.compile("\"app_version\":\"([^\"\\\\]*)\"");
 
-    /** own을 뺀 이름이 가장 늦은 실행. 머리가 없는 파일은 아직 켜지는 중이라 앞 실행으로 치지 않고 잠가 보지도 않는다. */
+    /** own의 이름을 뺀 이름이 가장 늦은 실행. 제 파일은 열었다 닫기만 해도 잠금이 풀린다(POSIX). 머리가 없는 파일은 아직 켜지는 중이라 앞 실행으로 치지 않고 잠가 보지도 않는다. */
     static PastRuns look(Path folder, Path own) {
         List<Path> others;
         try (Stream<Path> all = Files.list(folder)) {
-            others = all.filter(p -> !p.equals(own) && NAME.matcher(name(p)).matches() && !packed(p))
+            others = all.filter(p -> !p.getFileName().equals(own.getFileName()) && NAME.matcher(name(p)).matches() && !packed(p))
                     .sorted(Comparator.comparing(PastRuns::name).reversed()).toList();
         } catch (IOException e) {
             return NONE;
@@ -45,6 +45,11 @@ record PastRuns(String runId, End end, String appVersion, int open) {
             }
         }
         return new PastRuns(null, End.NONE, null, open);
+    }
+
+    /** 줄이지 않은 실행 파일의 이름인가. */
+    static boolean isRun(Path p) {
+        return !zipped(p) && NAME.matcher(name(p)).matches();
     }
 
     private static String name(Path p) { return p.getFileName().toString(); }
@@ -97,7 +102,7 @@ record PastRuns(String runId, End end, String appVersion, int open) {
     }
 
     /** 실행 파일의 글. head는 첫 머리이고 없으면 null이다. unlocked는 켜져 있다는 잠금을 잡지 못한 머리가 있는가다. */
-    private record Text(String head, boolean unlocked, boolean quit, boolean ended) {
+    record Text(String head, boolean unlocked, boolean quit, boolean ended) {
         static Text read(Path p) throws IOException {
             try (InputStream raw = Files.newInputStream(p); InputStream in = zipped(p) ? new GZIPInputStream(raw) : raw) {
                 return read(in);
