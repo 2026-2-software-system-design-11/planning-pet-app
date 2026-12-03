@@ -105,6 +105,7 @@ public final class MainScreen extends JPanel {
         this.data = data;
         calendar = new CalendarPanel(data, home, app);
         rows = new TaskRows(data, reward, (t, by) -> onEdit.accept(t, by), t -> onDelete.accept(t), (t, day, at, by) -> onTime.open(t, day, at, by));
+        rows.filter = () -> filter;
         rows.resort = this::refresh;
         rows.gone = () -> onGone.run();
         rows.mouse = () -> rows.isShowing() ? rows.getMousePosition(true) : null;
