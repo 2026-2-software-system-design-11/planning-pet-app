@@ -85,7 +85,7 @@ public final class PetController {
             app.say(line, null);
             app.sayInRoom(line);
             return kind;
-        });
+        }, made -> data.usage().record(() -> PetEvents.adopted(made, name)));
     }
 
     /**

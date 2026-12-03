@@ -43,6 +43,11 @@ public final class PetEvents {
         return Event.of("pet_patted").with("pet_kind", kind).with("level", level);
     }
 
+    /** name은 이름 칸의 글이고 쳤는지만 적는다. */
+    public static Event adopted(PetKind kind, String name) {
+        return Event.of("pet_adopted").with("pet_kind", kind).with("name_given", !name.isBlank());
+    }
+
     public static Event selected(PetKind kind, Via via) {
         return Event.of("pet_selected").with("pet_kind", kind).with("via", via);
     }
