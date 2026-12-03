@@ -220,7 +220,7 @@ class LiveTimeTest {
 
     /** 다른 앱이 기간을 켜거나 껐으면 두 칸 모두 그대로다. 쳐 넣는 중이어도 걸리는 시간만 홀로 바뀌지 않는다. */
     @Test
-    void T_LIVE_120_toggled() throws Exception {
+    void T_LIVE_130_toggled() throws Exception {
         Tasks.Spec[][] changes = {{at("14:00"), plan().minutes(480)}, {plan().at("14:00"), at("15:00").minutes(480)}};
         for (Tasks.Spec[] c : changes) {
             for (String typed : new String[] {"14:00", "13:00"}) {
