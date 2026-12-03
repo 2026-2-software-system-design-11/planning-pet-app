@@ -229,4 +229,39 @@ class TourTest {
         data.addPet(new PetState(PetKind.CAT, "초코"));
         assertEquals("예시만 지우고 계속하기", Tour.keep(data));
     }
+
+    /** 물은 글과 부른 예시 지우기. 답은 answer다. */
+    private List<String> end(int answer) {
+        List<String> got = new ArrayList<>();
+        new TourController(data, app).end((question, keep) -> {
+            got.add(question + " / " + keep);
+            return answer;
+        }, () -> got.add("예시만 지우기"));
+        return got;
+    }
+
+    @Test
+    void T_TOUR_11_answers() {
+        choose(true);
+        String asked = "처음부터 시작하면 예시와 보리가 사라져요. / 예시만 지우고 보리와 계속하기";
+        List<Object> before = Filled.values(data);
+        for (int cancel : new int[] {2, -1}) {
+            assertEquals(List.of(asked), end(cancel));
+            assertEquals(before, Filled.values(data));
+        }
+        assertEquals(List.of(asked, "예시만 지우기"), end(1));
+        assertEquals(before, Filled.values(data));
+        assertEquals(List.of(asked), end(0));
+        assertEquals(List.of(), data.getPets());
+        assertEquals(List.of(), end(0));
+    }
+
+    /** 다음 날이 되었으면 묻지 않는다. */
+    @Test
+    void T_TOUR_11_notTouring() {
+        choose(true);
+        clock.now = LocalDateTime.parse("2026-11-19T04:00");
+        assertEquals(List.of(), end(0));
+        assertEquals(1, data.getPets().size());
+    }
 }
