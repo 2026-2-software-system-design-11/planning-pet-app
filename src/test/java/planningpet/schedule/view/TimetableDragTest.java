@@ -34,7 +34,7 @@ class TimetableDragTest {
     private static TimetablePanel panel(String now, Task... tasks) {
         AppData data = Apps.data(now, tasks);
         RewardController reward = new RewardController(data, new AppController(data, new MemoryStore(), e -> { }));
-        TimetablePanel panel = new TimetablePanel(data, reward, (t, by) -> { }, t -> { });
+        TimetablePanel panel = new TimetablePanel(data, reward, (t, by) -> { }, (t, by) -> { });
         panel.monday = d(16);
         panel.setSize(752, H);
         return panel;
