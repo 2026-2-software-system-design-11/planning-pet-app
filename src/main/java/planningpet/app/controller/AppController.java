@@ -179,6 +179,11 @@ public final class AppController {
      * 되돌린다. 어느 길이든 데이터 변경 알림을 한 번 보낸다. 나의 방의 한 번 말은 처음에 비운다(D-56). 저장했으면 참, 되돌렸으면 거짓이다(06 22번 출력).
      */
     public boolean change(String what, Runnable edit) {
+        return change(what, edit, () -> { }, () -> { });
+    }
+
+    /** onSaved는 커밋하고 잠금을 놓은 뒤, onFailed는 되돌린 뒤에 한 번 부른다. 둘 다 화면에 알리기 앞이고 기록만 한다(D-161). */
+    public boolean change(String what, Runnable edit, Runnable onSaved, Runnable onFailed) {
         Bubble said = bubble.copy();
         LocalDate day = said.getRecountDay() != null ? said.getRecountDay() : homeDay.get();
         String list = talk.listKey(day);
@@ -207,6 +212,7 @@ public final class AppController {
         } finally {
             opened(opened);
         }
+        data.usage().safely(saved ? onSaved : onFailed);
         if (saved && !missed.isEmpty()) {
             told = missed.last();
             missed.clear();

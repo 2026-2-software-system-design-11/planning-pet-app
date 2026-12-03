@@ -45,6 +45,7 @@ package planningpet.app.controller {
     + peek() : void
     + deleted(task : Task) : boolean
     + change(what : String, edit : Runnable) : boolean
+    + change(what : String, edit : Runnable, onSaved : Runnable, onFailed : Runnable) : boolean
     + make(what : String, edit : Supplier<T>) : Change<T>
     + onWindowShown() : void
     + startedOver() : void
