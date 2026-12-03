@@ -10,6 +10,9 @@ import java.awt.event.KeyEvent;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Iterator;
 import java.util.List;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -239,27 +242,32 @@ public final class TaskDialog {
         String first = (String) pane.getMessage();
         String finished = quoted(task, "은", "는") + " 다른 창에서 끝낸 할 일이에요. "
                 + (task.getSeriesId() == null ? "삭제할까요?" : "반복 일정이에요.");
-        JLabel label = label(pane, first);
+        List<JLabel> lines = new ArrayList<>();
+        lines(pane, lines);
+        String[] shown = {first};
         return () -> {
             Task now = latest.get();
-            String text = now == null ? label.getText() : !now.isDone() ? first
+            String text = now == null ? shown[0] : !now.isDone() ? first
                     : finished + (now.getRewardPoints() > 0 ? " 받은 " + now.getRewardPoints() + "P는 남아요" : "");
-            if (!text.equals(label.getText())) {
-                label.setText(text);
+            if (!text.equals(shown[0])) {
+                shown[0] = text;
+                // 줄바꿈은 제목에만 있어 글이 바뀌어도 줄 수가 같다.
+                Iterator<String> next = Arrays.stream(text.split("\n")).filter(l -> !l.isBlank()).iterator();
+                lines.forEach(l -> l.setText(next.next()));
                 fit(SwingUtilities.getWindowAncestor(pane));
             }
         };
     }
 
-    /** pane이 보이는 글. setMessage는 단추까지 새로 만들어 골라 둔 것을 잃으므로 이 글만 바꾼다. */
-    private static JLabel label(Container in, String text) {
+    /** pane이 보이는 글의 줄(빈 줄은 빼고). setMessage는 단추까지 새로 만들어 골라 둔 것을 잃으므로 이 글만 바꾼다. */
+    private static void lines(Container in, List<JLabel> out) {
         for (Component c : in.getComponents()) {
-            JLabel found = c instanceof JLabel l && text.equals(l.getText()) ? l : c instanceof Container k ? label(k, text) : null;
-            if (found != null) {
-                return found;
+            if (c instanceof JLabel l && l.getText() != null && !l.getText().isBlank()) {
+                out.add(l);
+            } else if (c instanceof Container k) {
+                lines(k, out);
             }
         }
-        return null;
     }
 
     /** 바뀐 글에 맞춘다. 가운데를 두어 단추가 제자리다. */

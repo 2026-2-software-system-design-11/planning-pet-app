@@ -139,6 +139,18 @@ class TaskDialogAskTest {
                 texts(task("운동", true), task("운동", true), done, paid));
     }
 
+    /** 붙여 넣은 제목의 줄바꿈과 빈 줄은 처음 글처럼 나뉜 채다(QA F1). 나뉜 줄은 이어서 본다. */
+    @Test
+    void eAsk6LineBreakTitle() {
+        for (String title : List.of("통계 과제\n3장 연습", "통계 과제\n\n3장 연습")) {
+            Task open = todo(title).task();
+            Task paid = todo(title).done(DAY).reward(7, 7, DAY, PetKind.CAT).task();
+            String name = "'" + title.replace("\n", "") + "'";
+            assertEquals(List.of(name + "을 삭제할까요?", name + "은 다른 창에서 끝낸 할 일이에요. 삭제할까요? 받은 7P는 남아요",
+                    name + "을 삭제할까요?"), texts(open, open, paid, open));
+        }
+    }
+
     @Test
     void eAsk5Answer() {
         JOptionPane pane = TaskDialog.scopePane(task("과제", true));
