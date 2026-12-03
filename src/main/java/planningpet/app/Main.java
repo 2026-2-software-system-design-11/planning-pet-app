@@ -589,9 +589,8 @@ public final class Main {
         settings.touring = () -> Tour.on(data);
         settings.samples = () -> Examples.samples(data).size();
         // 홈 띠와 설정의 "예시 지우기"는 같은 확인 창을 거쳐 controller가 지운다(docs/porting/examples.md C5c).
-        Runnable clearSamples = () -> tasks.clearSamples(shell::confirmSamples);
-        home.clearSamples = clearSamples;
-        settings.clearSamples = clearSamples;
+        home.clearSamples = () -> tasks.clearSamples(shell::confirmSamples, TaskController.SamplePlace.HOME);
+        settings.clearSamples = () -> tasks.clearSamples(shell::confirmSamples, TaskController.SamplePlace.SETTINGS);
         // 둘러보기 끝내기(06 31번, D-153). 예시만 지우기는 더 묻지 않는다(S517).
         TourController tour = new TourController(data, app);
         window.touring = () -> Tour.on(data);
