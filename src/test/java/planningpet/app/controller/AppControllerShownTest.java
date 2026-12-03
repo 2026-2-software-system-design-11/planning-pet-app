@@ -314,4 +314,15 @@ class AppControllerShownTest {
         assertEquals(List.of("missed_save 6"), snapshots(log));
         assertEquals(50L, log.only("state_snapshot").get("points"));
     }
+
+    /** 여는 저장 사이에 다른 앱이 처음부터 시작했으면 곧 첫 화면이 될 창이라 남기지 않는다. */
+    @Test
+    void nothingIsRecordedWhenAnotherAppStartedOver() {
+        at(16, 10, d(15), 5);
+        MemoryUsageLog log = MemoryUsageLog.on(data, Clock.systemDefaultZone());
+        app.setEnded(latest -> { });
+        app.setRead(data::clearPets);
+        app.onWindowShown(WindowEvents.Trigger.LAUNCH);
+        assertEquals(List.of(List.of(), List.of()), List.of(log.all("window_shown"), log.all("state_snapshot")));
+    }
 }
