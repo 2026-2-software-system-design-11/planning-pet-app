@@ -143,6 +143,8 @@ public final class ScheduleScreen extends JPanel {
         untimed.dropOn = table;
         untimed.place = (t, day, minute) -> onPlace.place(t, day, minute);
         untimed.undo = () -> onUndo.get();
+        untimed.deleted = app::deleted;
+        untimed.catchUp = app::peek;
         prev.addActionListener(e -> move(start.minusWeeks(1)));
         next.addActionListener(e -> move(start.plusWeeks(1)));
         today.addActionListener(e -> move(thisWeekStart()));
@@ -411,6 +413,7 @@ public final class ScheduleScreen extends JPanel {
         // 다른 화면으로 가면 놓은 자리 옆 글 상자를 닫는다(05 일정관리 "끌어 놓기").
         if (!visible) {
             table.note.close();
+            untimed.lost.close();
         }
         wasShown = visible;
         table.repaint();

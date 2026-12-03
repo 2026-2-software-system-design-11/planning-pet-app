@@ -43,6 +43,7 @@ package planningpet.app.controller {
     - errors : Consumer<String>
     + refresh() : void
     + peek() : void
+    + deleted(task : Task) : boolean
     + change(what : String, edit : Runnable) : boolean
     + onWindowShown() : void
     + startedOver() : void
