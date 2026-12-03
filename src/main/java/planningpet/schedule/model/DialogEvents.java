@@ -11,4 +11,7 @@ public final class DialogEvents {
     /** 창을 연 길과 그 일정이 보인 자리. 추가 창이면 place가 null이다. */
     public record By(From from, ListPlace place) {
     }
+
+    /** 창이 닫힌 길. APP_CLOSE는 다른 앱이 처음부터 시작해 앱이 닫은 것이다. */
+    public enum Outcome { SAVED, CLEARED, DELETED, CANCEL, ESC, WINDOW_CLOSE, APP_CLOSE }
 }

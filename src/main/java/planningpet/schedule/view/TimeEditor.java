@@ -34,6 +34,7 @@ import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DefaultDates;
+import planningpet.schedule.model.DialogEvents.Outcome;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.FieldError;
 import planningpet.schedule.model.Kind;
@@ -109,8 +110,6 @@ public final class TimeEditor extends LiveWindow {
     private boolean followed;
     /** 다른 앱이 옮긴 날에 놓인 시작을 따라가기 앞의 열 때의 값. "밤 4시"가 그 날을 없애면 시작을 보지 않은 것으로 본다(D-148). */
     private TaskDraft unseen;
-    /** 창을 닫는다. 띄우는 쪽(S5f)이 넣는다. */
-    Runnable close = () -> { };
 
     /** 할 일 task를 창을 연 목록의 날 day와 앱 시계의 지금 now로 연다. */
     TimeEditor(Task task, LocalDate day, LocalDateTime now, BiPredicate<Task, TaskDraft> onSave,
@@ -164,7 +163,7 @@ public final class TimeEditor extends LiveWindow {
         buttons.add(Ui.flow(clear), BorderLayout.WEST);
         buttons.add(Ui.flow(cancel, save), BorderLayout.EAST);
         panel.add(buttons, BorderLayout.SOUTH);
-        cancel.addActionListener(e -> close.run());
+        cancel.addActionListener(e -> close(Outcome.CANCEL));
         save.addActionListener(e -> save());
         clear.addActionListener(e -> clear());
         for (JSpinner s : new JSpinner[] {start, minutes}) {
@@ -228,7 +227,7 @@ public final class TimeEditor extends LiveWindow {
             checked = true;
             error.setText(problem);
         } else if (work(() -> onSave.test(task, draft()))) {
-            close.run();
+            close(Outcome.SAVED);
         }
     }
 
@@ -327,7 +326,7 @@ public final class TimeEditor extends LiveWindow {
             return scope != null && onClear.test(task, scope);
         });
         if (cleared) {
-            close.run();
+            close(Outcome.CLEARED);
         }
     }
 
@@ -374,7 +373,7 @@ public final class TimeEditor extends LiveWindow {
     void into(JRootPane root) {
         root.setContentPane(panel);
         root.setDefaultButton(save);
-        root.registerKeyboardAction(e -> close.run(), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
+        root.registerKeyboardAction(e -> close(Outcome.ESC), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
     }
 
     /**
@@ -392,6 +391,7 @@ public final class TimeEditor extends LiveWindow {
         into(d.getRootPane());
         relayout = d::pack;
         close = d::dispose;
+        listen(d);
         d.pack();
         d.setLocation(spot(anchor, d.getSize(), root, root.getLocationOnScreen()));
         return d;
