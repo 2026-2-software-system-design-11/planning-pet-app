@@ -553,6 +553,31 @@ class BlockedSaveTest {
         assertEquals(List.of("과제 17 22:00 360 17~22", List.of("닫음")), List.of(saved(), closed));
     }
 
+    /** 마감을 놓을 날보다 전으로 바꿨으면 시작일을 함께 바꿔도 막는다. 마감 17 뒤 시작일 16(S591), 거꾸로(S592), 시작일을 되돌림(S593). */
+    @Test
+    void tTwo79DueAndStart() throws Exception {
+        for (int[] dates : new int[][] {{-17, 16}, {16, -17}, {-17, 16, 17}}) {
+            TaskDialog w = periodOn(18, task("과제", d(17)).period(d(17), d(22)));
+            for (int day : dates) {
+                Ui.setDate(day < 0 ? w.form.due : w.form.date, d(Math.abs(day)));
+            }
+            w.form.minutes.setValue(360);
+            w.save.doClick();
+            assertEquals(List.of("마감일이 시각을 정해 둔 11/18(수)보다 전이에요", List.of(), "과제 17 null 480 17~22"),
+                    List.of(w.form.errorText(), closed, saved()));
+        }
+    }
+
+    /** 마감을 되돌려 칸이 시작일만 바꾼 때(S573)와 같으면 결과도 같다(S593). */
+    @Test
+    void tTwo80DueBack() throws Exception {
+        TaskDialog w = periodOn(18, task("과제", d(17)).period(d(17), d(22)));
+        Ui.setDate(w.form.due, d(17));
+        Ui.setDate(w.form.date, d(16));
+        Ui.setDate(w.form.due, d(22));
+        shorter("과제 18 22:00 360 16~22", w, d(16));
+    }
+
     @Test
     void tTwo53Cancel() throws Exception {
         periodOn().cancel.doClick();

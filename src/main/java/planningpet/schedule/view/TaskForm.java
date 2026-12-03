@@ -138,6 +138,8 @@ final class TaskForm {
     /** 지금의 시작일에서 놓을 날과 그 시작일. 시작일이 바뀔 때만 다시 정한다. 마감이 이날보다 전이면 막는다(S582). */
     private LocalDate heldOn;
     private LocalDate heldStart;
+    /** 막힌 창을 보이거나 끈 사이 날을 바꿨을 때 놓을 날이 마감보다 후인가. 아니면 마감 때문에는 옮기지 않는다(S574, S591). */
+    private boolean heldLate;
     /** 막힌 창에서 기간을 끌 때의 시작일과 끈 뒤의 날짜 칸. 날짜를 두고 다시 켜면 그 시작일로 돌아온다(S564, S584). */
     private LocalDate offFirst;
     private LocalDate offDay;
@@ -521,16 +523,18 @@ final class TaskForm {
         if (Ui.dateOf(date).equals(offDay)) {
             Ui.setDate(date, offFirst);
         } else {
+            boolean late = heldLate || !held.isAfter(Ui.dateOf(due));
             held = Ui.dateOf(date);
+            heldLate = late && held.isAfter(Ui.dateOf(due));
             heldFirst = held;
             heldOn = held;
             heldStart = held;
         }
     }
 
-    /** 기간이 first부터 last까지일 때 놓을 날. 놓을 날이 기간 안이면 남고 밖이면 시작일이다(S563, S573, S574). */
+    /** 기간이 first부터 last까지일 때 놓을 날. 놓을 날이 기간 안이면 남고 밖이면 시작일이다(S563, S573, S574). 마감을 바꿔 밖이면 남는다(S591). */
     private LocalDate place(LocalDate first, LocalDate last) {
-        return held.isBefore(first) || held.isAfter(last) ? first : held;
+        return held.isBefore(first) || heldLate && held.isAfter(last) ? first : held;
     }
 
     /** 막힌 창에서 기간을 끈 사이 시작 시각을 비우고 다시 켰는가(S539). */
@@ -557,7 +561,9 @@ final class TaskForm {
         placed = latest.period() && latest.timed() ? latest.getDate() : null;
         boolean stays = placed != null && placed.equals(d.placed()) && d.startMinute() == latest.startMinute();
         boolean empty = emptied() && d.dueDate() != null && d.startTime() == null;
+        heldLate = true;
         held = empty ? place(d.date(), d.dueDate()) : d.startTime() == null || stays ? null : d.placed();
+        heldLate = held != null && d.dueDate() != null && held.isAfter(d.dueDate());
         heldFirst = d.date();
         heldOn = held;
         heldStart = heldFirst;
