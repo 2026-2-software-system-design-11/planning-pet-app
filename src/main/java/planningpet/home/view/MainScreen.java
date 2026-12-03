@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 import javax.swing.BorderFactory;
@@ -36,11 +37,14 @@ import planningpet.common.view.RoundField;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.home.controller.HomeController;
-import planningpet.home.model.HomeEvents.Outcome;
 import planningpet.home.model.HomeEvents;
 import planningpet.home.model.HomeEvents.By;
 import planningpet.home.model.HomeEvents.Filter;
+import planningpet.home.model.HomeEvents.Outcome;
+import planningpet.home.model.HomeEvents.Result;
+import planningpet.home.model.HomeEvents.SubmitVia;
 import planningpet.reward.controller.RewardController;
+import planningpet.schedule.controller.TaskSave;
 import planningpet.schedule.model.DayPlan;
 import planningpet.schedule.model.DefaultDates;
 import planningpet.schedule.model.DialogEvents;
@@ -50,6 +54,7 @@ import planningpet.schedule.model.Parsed;
 import planningpet.schedule.model.Screen;
 import planningpet.schedule.model.ScheduleParser;
 import planningpet.schedule.model.Task;
+import planningpet.schedule.model.TaskDiff;
 import planningpet.schedule.model.TaskDraft;
 import planningpet.schedule.view.TaskRows;
 
@@ -96,7 +101,7 @@ public final class MainScreen extends JPanel {
     public BiConsumer<LocalDate, From> openAdd = (day, from) -> { };
     public Runnable clearSamples = () -> { };
     public Runnable openCharacter = () -> { };
-    public Predicate<TaskDraft> onQuickAdd = d -> false;
+    public Function<TaskDraft, TaskSave> onQuickAdd = d -> new TaskSave(TaskSave.How.CANCELED, TaskDiff.NONE, null);
     public BiConsumer<Task, DialogEvents.By> onEdit = (t, by) -> { };
     public Consumer<Task> onDelete = t -> { };
     /** 다른 앱이 지운 줄을 체크했다(S259). */
@@ -317,15 +322,25 @@ public final class MainScreen extends JPanel {
                 BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.CARD_EDGE),
                 BorderFactory.createEmptyBorder(10, 0, 0, 0)));
         Ui.limit(quick, 100);
-        Runnable put = () -> {
+        Consumer<SubmitVia> put = via -> {
+            ScheduleParser.Reading read = ScheduleParser.read(quick.getText(), data.now(), data.getWeekStart());
             TaskDraft draft = quickDraft();
+            HomeEvents.Typing typing = compose.typing();
+            boolean warned = read.parsed().warned(quickDay(), quickMinutes, data.now());
+            BiConsumer<Result, Task> ended = (result, added) -> data.usage()
+                    .record(() -> HomeEvents.submitted(result, via, read, quickMinutes, draft, warned, typing, added));
             List<FieldError> wrong = quick.getText().isBlank() ? List.of() : draft.validate();
             if (!wrong.isEmpty()) {
                 // D-119 Q13: 읽은 값이 검사에 걸리면 넣지 않고 칸 글을 둔 채 빨간 글로 보인다.
                 quickWrong = true;
                 quickNote.setText(wrong.get(0).message());
                 quickNote.setForeground(Theme.SUNDAY);
-            } else if (onQuickAdd.test(draft)) {
+                ended.accept(Result.INVALID, null);
+                return;
+            }
+            TaskSave save = onQuickAdd.apply(draft);
+            ended.accept(quick.getText().isBlank() ? Result.BLANK : result(save.how()), save.diff().added().stream().findFirst().orElse(null));
+            if (save.done()) {
                 compose.ended(Outcome.SUBMITTED);
                 quick.setText("");
                 List<Task> all = data.getBook().getTasks();
@@ -335,8 +350,8 @@ public final class MainScreen extends JPanel {
                 }
             }
         };
-        quick.addActionListener(e -> put.run());
-        quickButton.addActionListener(e -> put.run());
+        quick.addActionListener(e -> put.accept(SubmitVia.ENTER));
+        quickButton.addActionListener(e -> put.accept(SubmitVia.BUTTON));
         quickButton.putClientProperty(RoundButtonUI.PRIMARY, Boolean.TRUE);
         quickButton.setEnabled(false);
         quick.getDocument().addDocumentListener(new DocumentListener() {
@@ -406,6 +421,15 @@ public final class MainScreen extends JPanel {
             refresh();
             filterChanged(By.AUTO);
         }
+    }
+
+    private static Result result(TaskSave.How how) {
+        return switch (how) {
+            case SAVED -> Result.ADDED;
+            case INVALID -> Result.INVALID;
+            case CANCELED -> Result.OVERLAP_CANCEL;
+            default -> Result.SAVE_FAILED;
+        };
     }
 
     private LocalDate quickDay() {
