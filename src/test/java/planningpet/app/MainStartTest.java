@@ -96,8 +96,11 @@ import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.Category;
 import planningpet.schedule.model.DeleteScope;
+import planningpet.schedule.model.DialogEvents.By;
+import planningpet.schedule.model.DialogEvents.From;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Kind;
+import planningpet.schedule.model.ListPlace;
 import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
@@ -1228,6 +1231,8 @@ class MainStartTest {
                 parts(schedule, JLabel.class).stream().map(JLabel::getText).filter(t -> t != null && t.contains("150px")).toList());
     }
 
+    private static final By PILL = new By(From.HOME_PILL, ListPlace.HOME);
+
     /** today에 일정 have로 연 앱의 홈 알약과 일정관리 시계 단추가 받는 여는 함수. */
     private TaskRows.TimeOpener opener(String today, Task... have) {
         Main.start(store(LoadResult.loaded(Apps.data(today, have)), false), folder, Apps.clock(today), shell, false);
@@ -1240,10 +1245,10 @@ class MainStartTest {
         Task apply = task("지원서", d(16)).period(d(16), d(22)).task();
         Task toeic = task("토익", d(19)).done(d(19)).task();
         TaskRows.TimeOpener open = opener("2026-11-19T10:00", apply, toeic);
-        open.open(apply, d(17), new JButton());
-        open.open(toeic, d(19), new JButton());
+        open.open(apply, d(17), new JButton(), PILL);
+        open.open(toeic, d(19), new JButton(), PILL);
         assertEquals(List.of(false, d(16), false), List.of(calls.contains("시각 창"), apply.getDate(), apply.timed()));
-        open.open(apply, d(19), new JButton());
+        open.open(apply, d(19), new JButton(), PILL);
         assertEquals("시각 창", calls.get(calls.size() - 1));
     }
 
@@ -1252,7 +1257,7 @@ class MainStartTest {
     void tEdit42PastDueNoWindow() {
         Task q = task("Q", d(10)).period(d(10), d(16)).task();
         opener("2026-11-18T10:00", q);
-        parts(root, ScheduleScreen.class).get(0).onTime.open(q, d(16), new JButton());
+        parts(root, ScheduleScreen.class).get(0).onTime.open(q, d(16), new JButton(), PILL);
         assertEquals(List.of(false, d(10), false), List.of(calls.contains("시각 창"), q.getDate(), q.timed()));
     }
 

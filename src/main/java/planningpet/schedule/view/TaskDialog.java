@@ -81,8 +81,6 @@ public final class TaskDialog extends LiveWindow {
     Predicate<Overlap> ask;
     Supplier<EditScope> scope;
     ToIntFunction<JOptionPane> confirm;
-    /** 창을 닫는다. dialog가 넣는다. */
-    Runnable close = () -> { };
     /** 다른 앱이 바꾼 자리나 걸리는 시간이 이 창에 보이는가. 이 창이 바꾸지 않았으면 겹침을 묻지 않는다(S355, S382). */
     private boolean followed;
     /** 막힌 창이 다시 보일 때 이 창의 시각이 새 기간 밖이라 빠졌는가. 빠졌으면 shown이 그때 보인 시작이다(S572). */

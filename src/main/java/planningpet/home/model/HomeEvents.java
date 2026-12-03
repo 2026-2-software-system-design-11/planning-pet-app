@@ -10,6 +10,20 @@ public final class HomeEvents {
     /** 날짜를 고른 길. */
     public enum Via { CELL, TODAY }
 
+    public static Event chipPicked(int minutes) {
+        return Event.of("quick_chip_picked").with("minutes", minutes);
+    }
+
+    /** 홈 목록의 거르기. */
+    public enum Filter { ALL, UNDONE, DUE_SOON }
+
+    /** 거르기를 바꾼 길. AUTO는 앱이 전체로 돌린 것이다(D-144). */
+    public enum By { CLICK, AUTO }
+
+    public static Event filterChanged(Filter filter, By via, int rows) {
+        return Event.of("list_filter_changed").with("filter", filter).with("via", via).with("visible_rows", rows);
+    }
+
     /** days는 오늘부터의 날짜 차이고 지난 날이 음수다. */
     public static Event datePicked(Via via, long days) {
         return Event.of("date_picked").with("via", via).with("days_from_today", days);
