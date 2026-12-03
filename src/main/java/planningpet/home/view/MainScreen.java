@@ -391,8 +391,10 @@ public final class MainScreen extends JPanel {
         allTasks.addAll(full.untimed());
         int totalCount = allTasks.size();
         int doneCount = (int) allTasks.stream().filter(Task::isDone).count();
-        int remainCount = totalCount - doneCount;
-        int remainMinutes = allTasks.stream().filter(t -> !t.isDone()).mapToInt(Task::getDurationMinutes).sum();
+        // 남은 할 일과 예상은 "기간 안에 할 일"도 세고 달성은 세지 않는다(D-151).
+        int remainCount = totalCount - doneCount + full.period().size();
+        int remainMinutes = Stream.concat(allTasks.stream().filter(t -> !t.isDone()), full.period().stream())
+                .mapToInt(Task::getDurationMinutes).sum();
         List<Task> dueSoon = data.getBook().dueSoon();
 
         summaryRemain.setText("남은 할 일 " + remainCount + "건");
@@ -402,7 +404,7 @@ public final class MainScreen extends JPanel {
 
         int allWithPeriod = totalCount + full.period().size();
         filterAll.setText("전체 " + allWithPeriod);
-        filterOpen.setText("미완료 " + (remainCount + (int) full.period().stream().filter(t -> !t.isDone()).count()));
+        filterOpen.setText("미완료 " + remainCount);
         filterDue.setText("마감 임박 " + dueSoon.stream().filter(t -> !t.isDone()).count());
 
         // "마감 임박"은 고른 날과 관계없다(D-140). 나머지는 그날 목록을 거른다(D-133).

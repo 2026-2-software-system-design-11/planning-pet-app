@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static planningpet.schedule.model.Tasks.d;
 
 import java.awt.Color;
 import java.awt.Component;
@@ -51,6 +52,7 @@ import planningpet.schedule.model.Category;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Task;
+import planningpet.schedule.model.Tasks;
 import planningpet.schedule.model.TaskDraft;
 import planningpet.schedule.view.TaskRows;
 
@@ -470,6 +472,43 @@ class MainScreenTest {
             m.showDay(LocalDate.of(2026, 11, day));
             assertEquals("마감 임박 3 [ ] A / [ ] B / [ ] E", pill(m, "마감 임박").getText() + " " + rows(m.rows));
         }
+    }
+
+    /** 막대의 글 가운데 name으로 시작하는 것. 남은 할 일과 예상은 한 줄의 두 글이다. */
+    private static String bar(Container c, String name) {
+        for (Component k : c.getComponents()) {
+            String text = k instanceof JLabel l && l.getText() != null && l.getText().contains(name) ? l.getText()
+                    : k instanceof Container in ? bar(in, name) : "";
+            if (!text.isEmpty()) {
+                return text.substring(text.indexOf(name));
+            }
+        }
+        return "";
+    }
+
+    private static List<String> counts(MainScreen m) {
+        return List.of(bar(m, "남은 할 일 "), bar(m, "예상 "), bar(m, "달성 "), pill(m, "전체").getText(), pill(m, "미완료").getText());
+    }
+
+    /** 06 T-LIST-16: 막대의 남은 할 일과 예상은 "기간 안에 할 일"도 센다(D-151). 시각을 정한 기간 할 일은 한 번만 센다. */
+    @Test
+    void tList16CountsPeriod() {
+        for (int i = 0; i < 7; i++) {
+            task("할 일" + i, 11, 14, i == 0 ? "09:00" : null, 30, false);
+        }
+        tasks.add(Tasks.task("놓음", d(14)).seq(8).at("16:00").minutes(30).period(d(10), d(17)).task());
+        for (int i = 0; i < 3; i++) {
+            task("끝" + i, 11, 14, null, 30, true);
+            task("뒤" + i, 11, 16, null, 30, false);
+        }
+        for (String title : List.of("기간", "기간 둘")) {
+            tasks.add(Tasks.task(title, d(10)).seq(tasks.size() + 1).minutes(60).period(d(10), d(17)).task());
+        }
+        MainScreen m = screen();
+        data.changed();
+        assertEquals(List.of("남은 할 일 10건", "예상 6시간", "달성 3/11 (27%)", "전체 13", "미완료 10"), counts(m));
+        m.showDay(d(16));
+        assertEquals(List.of("남은 할 일 5건", "예상 3시간 30분", "달성 0/3 (0%)", "전체 5", "미완료 5"), counts(m));
     }
 
     /** "마감 임박"을 누르고 마감이 가까운 기간 할 일 둘 가운데 하나를 끝내 내려보낸 홈 화면. */
