@@ -59,7 +59,7 @@ public record Covered(String id, Set<Column> columns, TaskDraft other, TaskDraft
         return columns.size() > 1 ? "되돌리기" : (theirs == null ? "시각 없이" : theirs + Words.ro(theirs)) + " 되돌리기";
     }
 
-    private String name(Column c) {
+    String name(Column c) {
         return switch (c) {
             case TITLE -> "제목";
             case CATEGORY -> "유형";
@@ -70,8 +70,8 @@ public record Covered(String id, Set<Column> columns, TaskDraft other, TaskDraft
         };
     }
 
-    /** 글에 적는 값. 시각이 없으면 null이다. */
-    private static String value(Column c, TaskDraft d) {
+    /** 글에 적는 값. 시각이나 마감이 없으면 null이다. */
+    static String value(Column c, TaskDraft d) {
         return switch (c) {
             case TITLE -> d.title();
             case CATEGORY -> d.category().label();
@@ -83,7 +83,7 @@ public record Covered(String id, Set<Column> columns, TaskDraft other, TaskDraft
     }
 
     private static String day(LocalDate d) {
-        return d.getMonthValue() + "월 " + d.getDayOfMonth() + "일";
+        return d == null ? null : d.getMonthValue() + "월 " + d.getDayOfMonth() + "일";
     }
 
     /** 시작 시각을 덮었는가. 기간 할 일의 창은 시작 칸이 빈 채 열리므로 최신 값은 놓여 있던 시각과 견준다. 기간을 켜 없어진 시각은 세지 않는다. */
