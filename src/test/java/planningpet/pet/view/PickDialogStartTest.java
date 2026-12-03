@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.Rectangle;
 import java.awt.event.KeyEvent;
 import java.awt.event.WindowListener;
 import java.io.IOException;
@@ -13,6 +14,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import javax.swing.Action;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
@@ -25,7 +27,9 @@ import planningpet.app.model.AppData;
 import planningpet.app.model.DataStore;
 import planningpet.app.model.LoadResult;
 import planningpet.pet.controller.PetController;
+import planningpet.pet.model.OnboardingEvents;
 import planningpet.pet.model.PetKind;
+import planningpet.usage.MemoryUsageLog;
 
 /** 고르기 창의 바로 시작, Enter, 닫기. 번호는 docs/porting/pick.md 2절의 E-PWIN. 지금은 11-16 10:00, 첫 실행이다. */
 class PickDialogStartTest {
@@ -112,12 +116,26 @@ class PickDialogStartTest {
 
     @Test
     void ePwin5CloseButtonOnly() {
-        WindowListener listener = PickDialog.onClose(() -> calls.add("닫았다"));
+        WindowListener listener = pick.onClose(() -> calls.add("닫았다"));
         listener.windowClosed(null);
         assertEquals(List.of(), calls, "바로 시작 뒤의 dispose");
         listener.windowClosing(null);
         assertEquals(List.of("닫았다"), calls);
         assertEquals(List.of(), pets());
+    }
+
+    /** 800x500 화면에 뜬 고르기 창. */
+    private MemoryUsageLog shown() {
+        MemoryUsageLog log = MemoryUsageLog.on(data, Clock.systemDefaultZone());
+        pick.record(data.usage(), OnboardingEvents.Reason.START_OVER);
+        pick.shown(new Rectangle(800, 500), 1.5);
+        assertEquals(Map.of("reason", "start_over", "screen_w", 800L, "screen_h", 500L, "scale_pct", 150L), log.only("onboarding_shown"));
+        return log;
+    }
+
+    @Test
+    void eventsOfShown() {
+        shown();
     }
 
     @Test
