@@ -12,6 +12,7 @@ import static planningpet.schedule.model.Tasks.task;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Dimension;
 import java.awt.Rectangle;
 import java.awt.SecondaryLoop;
 import java.awt.Toolkit;
@@ -595,6 +596,19 @@ class MainStartTest {
         assertEquals(List.of("오늘도 계획을 세우고, 조금씩 성장해요!"),
                 parts(root, JLabel.class).stream().map(JLabel::getText).filter(t -> t != null && t.startsWith("오늘도")).toList());
         assertEquals(0, panels(parts(home, TaskRows.class).get(0), new ArrayList<>()).stream().filter(JPanel::isOpaque).count());
+    }
+
+    /** D-155의 검사가 쓰는 나의 방과 상점 칸의 크기가 창 안의 크기와 맞는다(최소 창 안 984x641과 1000x652는 운영체제 창 틀을 뺀 짐작). */
+    @Test
+    void eMain46RoomSizeInSmallWindows() {
+        Main.start(store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, false);
+        menu().get(2).doClick();
+        for (int[] w : new int[][] {{984, 641, 744, 511}, {1000, 652, 760, 529}, {1000, 680, 760, 557}, {1120, 720, 880, 597}}) {
+            Snap.layOut(root, w[0], w[1]);
+            Snap.layOut(root, w[0], w[1]);
+            assertEquals(new Dimension(w[2], w[3]), parts(root, PetScreen.class).get(0).getSize());
+            assertEquals(new Dimension(w[2], 236), parts(root, ShopPanel.class).get(0).getSize());
+        }
     }
 
     /** 홈 펫 카드를 누르면 캐릭터 창을 상태 탭으로 연다(docs/porting/character.md S8h E-CDLG-5). */
