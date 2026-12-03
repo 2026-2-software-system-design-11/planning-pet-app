@@ -19,9 +19,6 @@ concurrency:
 jobs:
   convention:
     uses: 2026-2-software-system-design-11/.github/.github/workflows/convention.yml@main
-    # prototype 폴더를 한 번에 지우는 PR(#857)에만 둔다. 다음 PR에서 되돌린다
-    with:
-      exclude-paths: prototype/*
 
   test:
     uses: 2026-2-software-system-design-11/.github/.github/workflows/test.yml@main
