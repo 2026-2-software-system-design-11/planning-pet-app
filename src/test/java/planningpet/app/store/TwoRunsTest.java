@@ -1186,7 +1186,27 @@ class TwoRunsTest {
                 covered(plan().at("14:00"), plan().at("15:00").period(d(18), d(22)), plan().at("16:00")));
     }
 
-    /** 덮지 않았거나 알리기로 정하지 않은 저장(06 4번). 차례로 다른 칸, 같은 값, 한쪽만, 제목 하나, 걸리는 시간 하나, 시각을 뺀 둘, 유형, 날짜, 메모. */
+    /** A나 B가 시각을 뺀 것도 덮는다(S423, S424). */
+    @Test
+    void T_TWO_100_coveredClear() throws IOException {
+        Tasks.Spec at = plan().at("14:00");
+        assertEquals(List.of("B 가 [START] 가 null 30 > 가 16:00 30"), covered(at, plan(), plan().at("16:00")));
+        assertEquals(List.of("B 가 [START] 가 15:00 30 > 가 null 30"), covered(at, plan().at("15:00"), plan()));
+        assertEquals(List.of("가 기타 18 null 30 "), plans());
+        assertEquals(List.of(), covered(at, plan(), plan())); // 둘 다 뺐다.
+        assertEquals(List.of("B 가 [START, MINUTES] 가 15:00 90 > 가 null 120"),
+                covered(at, plan().at("15:00").minutes(90), plan().minutes(120)));
+    }
+
+    /** A가 시각을 건드리지 않았으면 B가 뺀 시각은 덮은 칸이 아니다(S548). */
+    @Test
+    void T_TWO_101_coveredBesideClear() throws IOException {
+        assertEquals(List.of("B 가 [TITLE, MINUTES] 2장 14:00 90 > 3장 null 120"), covered(plan().at("14:00").minutes(60),
+                task("2장", d(18)).at("14:00").minutes(90), task("3장", d(18)).minutes(120)));
+        assertEquals(List.of("3장 기타 18 null 120 "), plans());
+    }
+
+    /** 덮지 않았거나 알리기로 정하지 않은 저장(06 4번). 차례로 다른 칸, 같은 값, 한쪽만, 제목 하나, 걸리는 시간 하나, 유형, 날짜, 메모. */
     @Test
     void E_TWO_19_notCovered() throws IOException {
         Tasks.Spec at = plan().at("14:00");
@@ -1194,7 +1214,7 @@ class TwoRunsTest {
         Tasks.Spec four = plan().at("16:00");
         Tasks.Spec[][] saves = {{three, plan().at("14:00").minutes(90)}, {three, plan().at("15:00")}, {at, four}, {three, at},
                 {task("나", d(18)).at("14:00"), task("다", d(18)).at("14:00")}, {plan().at("14:00").minutes(60), plan().at("14:00").minutes(90)},
-                {plan(), four}, {three, plan()}, {plan().at("15:00").category(Category.STUDY), plan().at("16:00").category(Category.EXERCISE)},
+                {plan().at("15:00").category(Category.STUDY), plan().at("16:00").category(Category.EXERCISE)},
                 {task("가", d(19)).at("15:00"), task("가", d(20)).at("16:00")}, {plan().at("15:00").memo("A"), plan().at("16:00").memo("B")}};
         for (Tasks.Spec[] s : saves) {
             assertEquals(List.of(), covered(at, s[0], s[1]), s[0].draft() + " " + s[1].draft());

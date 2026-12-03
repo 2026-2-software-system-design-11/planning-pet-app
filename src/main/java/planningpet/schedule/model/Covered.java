@@ -28,9 +28,8 @@ public record Covered(String id, Set<Column> columns, TaskDraft other, TaskDraft
         if (covers(TaskDraft::durationMinutes, opened, draft, latest, saved)) {
             columns.add(Column.MINUTES);
         }
-        boolean cleared = columns.contains(Column.START) && (latest.startTime() == null || saved.startTime() == null);
         boolean told = columns.size() > 1 || columns.contains(Column.START);
-        return told && !cleared ? new Covered(id, columns, latest, saved) : null;
+        return told ? new Covered(id, columns, latest, saved) : null;
     }
 
     /** 시작 시각을 덮었는가. 기간 할 일의 창은 시작 칸이 빈 채 열리므로 최신 값은 놓여 있던 시각과 견준다. 기간을 켜 없어진 시각은 세지 않는다. */

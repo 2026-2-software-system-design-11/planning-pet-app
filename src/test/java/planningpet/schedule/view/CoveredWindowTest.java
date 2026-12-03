@@ -160,6 +160,23 @@ class CoveredWindowTest {
         }
     }
 
+    /** 막힌 창에서 비운 시각이 A가 놓은 시각을 없앤다(S562). A가 막힌 뒤에 놓아도 같고(S575) 놓지 않았으면 덮은 칸이 없다. */
+    @Test
+    void tTwo97EmptiedAfterBlock() throws Exception {
+        for (String when : List.of("전", "후", "없음")) {
+            TaskDialog w = blocked(when.equals("전"));
+            w.form.period.doClick(0);
+            w.form.timed.doClick(0);
+            w.form.period.doClick(0);
+            if (when.equals("후")) {
+                new Run().save(task("과제", d(18)).period(d(18), d(22)).minutes(480).at("10:00"));
+            }
+            w.save.doClick();
+            assertEquals("null 480", b.task.getStartTime() + " " + b.task.getDurationMinutes());
+            assertEquals(when.equals("없음") ? List.of() : List.of("[START]"), told, when);
+        }
+    }
+
     /** 놓여 있던 시각은 막힌 뒤에도 B가 안다. A는 걸리는 시간만 바꿨다. */
     @Test
     void seenStaysAfterBlock() throws Exception {
