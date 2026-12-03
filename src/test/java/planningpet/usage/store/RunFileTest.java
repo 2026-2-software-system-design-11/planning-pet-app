@@ -1,6 +1,7 @@
 package planningpet.usage.store;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -28,8 +29,10 @@ class RunFileTest {
     private final FakeDisk disk = new FakeDisk();
     private RunFile run;
 
-    /** 다음 쓰기에서 쓰고 실패할 바이트 수(음수면 실패하지 않음). */
+    /** 남은 자리, 시각, 다음 쓰기에서 쓰고 실패할 바이트 수(음수면 실패하지 않음). */
     static final class FakeDisk extends RunFile.Disk {
+        long usable = RunFile.ROOM;
+        long nanos;
         int failAfter = -1;
 
         @Override
@@ -40,6 +43,16 @@ class RunFileTest {
                 throw new IOException("쓰기 실패");
             }
             super.write(ch, text);
+        }
+
+        @Override
+        long usable(Path folder) {
+            return usable;
+        }
+
+        @Override
+        long nanos() {
+            return nanos;
         }
     }
 
@@ -69,7 +82,7 @@ class RunFileTest {
 
     @Test
     void headEventsAndEnd() throws IOException {
-        open().write(List.of());
+        assertTrue(open().write(List.of()));
         assertEquals(1, read().heads().size());
         run.write(events(1, 2));
         run.write(events(3));
@@ -118,5 +131,30 @@ class RunFileTest {
             assertTrue(f.dropped() <= 2);
             run.close();
         }
+    }
+
+    /** 남은 자리가 모자라면 쓰지 않고, 10초에 한 번까지 다시 본다. */
+    @Test
+    void waitsForRoom() throws IOException {
+        disk.usable = RunFile.ROOM - 1;
+        assertFalse(open().write(events(1)));
+        run.end(1, 0, 0);
+        assertFalse(Files.exists(file()));
+        disk.usable = RunFile.ROOM;
+        disk.nanos = 9_999_999_999L;
+        assertFalse(run.write(events(1)));
+        disk.nanos++;
+        assertTrue(run.write(events(1)));
+        assertEquals(List.of(1L), read().seqs());
+    }
+
+    /** 폴더를 만들 수 없으면 던지고, 만들 수 있게 된 뒤 다시 부르면 쓴다. */
+    @Test
+    void folderThatCannotBeMade() throws IOException {
+        Files.createFile(folder());
+        assertThrows(IOException.class, () -> open().write(events(1)));
+        Files.delete(folder());
+        assertTrue(run.write(events(1)));
+        assertEquals(List.of(1L), read().seqs());
     }
 }

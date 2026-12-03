@@ -22,7 +22,7 @@ final class RunFile implements Closeable {
     record Entry(long seq, ZonedDateTime at, long up, Event event) {
     }
 
-    /** 디스크에 하는 일. 검사가 실패를 흉내 낸다. */
+    /** 디스크에 하는 일. 검사가 실패와 남은 자리를 흉내 낸다. */
     static class Disk {
         void write(FileChannel ch, ByteBuffer text) throws IOException {
             while (text.hasRemaining()) {
@@ -33,10 +33,21 @@ final class RunFile implements Closeable {
         void force(FileChannel ch) throws IOException {
             ch.force(false);
         }
+
+        long usable(Path folder) throws IOException {
+            return Files.getFileStore(folder).getUsableSpace();
+        }
+
+        long nanos() {
+            return System.nanoTime();
+        }
     }
 
     /** 켜져 있는 동안 잠그는 자리. 글이 있는 자리가 아니라 다른 프로세스가 글을 읽을 수 있다. */
     static final long LIVE_AT = Long.MAX_VALUE - 1;
+    /** 남은 자리가 이보다 적으면 쓰지 않는다. 마지막 자리는 저장이 쓴다(임시). */
+    static final long ROOM = 64L << 20;
+    private static final long ROOM_NANOS = 10_000_000_000L;
     private static final DateTimeFormatter NAME = DateTimeFormatter.ofPattern("uuuuMMdd'T'HHmmss'Z'", Locale.ROOT);
     private final Path folder;
     private final Path file;
@@ -51,6 +62,8 @@ final class RunFile implements Closeable {
     private boolean head;
     /** 앞선 쓰기가 가운데서 끊겼을 수 있는가. */
     private boolean cut;
+    private boolean room;
+    private Long roomAt;
 
     RunFile(Path folder, String runId, ZonedDateTime started, RunInfo info, Disk disk) {
         this.folder = folder;
@@ -61,24 +74,38 @@ final class RunFile implements Closeable {
         this.disk = disk;
     }
 
-    /** 머리가 없으면 머리부터 쓰고 entries를 쓴다. */
-    void write(List<Entry> entries) throws IOException {
+    /** 머리가 없으면 머리부터 쓰고 entries를 쓴다. 남은 자리가 모자라면 쓰지 않고 거짓이다. */
+    boolean write(List<Entry> entries) throws IOException {
         Files.createDirectories(folder);
+        if (!room()) {
+            return false;
+        }
         open();
         StringBuilder text = new StringBuilder();
         entries.forEach(e -> text.append(Lines.event(e.seq, e.at, e.up, e.event, install::hash)));
         put(text.toString());
+        return true;
     }
 
-    /** 끝 줄을 쓰고 디스크까지 보낸다. */
+    /** 끝 줄을 쓰고 디스크까지 보낸다. 남은 자리가 모자라면 쓰지 않는다. */
     void end(long last, long lost, long writeFailures) throws IOException {
-        write(List.of());
-        put(Lines.end(last, lost, writeFailures));
-        disk.force(ch);
+        if (write(List.of())) {
+            put(Lines.end(last, lost, writeFailures));
+            disk.force(ch);
+        }
     }
 
     void force() throws IOException {
         disk.force(ch);
+    }
+
+    private boolean room() throws IOException {
+        long now = disk.nanos();
+        if (roomAt == null || now - roomAt >= ROOM_NANOS) {
+            room = disk.usable(folder) >= ROOM;
+            roomAt = now;
+        }
+        return room;
     }
 
     /** 없으면 만들고 머리를 쓴다. */
