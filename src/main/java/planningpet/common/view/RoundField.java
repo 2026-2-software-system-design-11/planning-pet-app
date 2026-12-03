@@ -85,6 +85,11 @@ public final class RoundField extends JTextField {
         return this;
     }
 
+    /** 칸이 비었을 때 보이는 안내 글. */
+    public String placeholder() {
+        return placeholder;
+    }
+
     /** 칸 안 글자 수 표시. 세지 않는 칸이면 빈 글이다. */
     public String countText() {
         String t = getText();

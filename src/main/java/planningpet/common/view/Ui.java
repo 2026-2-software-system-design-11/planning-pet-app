@@ -73,6 +73,16 @@ public final class Ui {
         return l;
     }
 
+    /** 운영체제별 전역 단축키 접두사. macOS는 ⌘, Windows·Linux는 Ctrl+다. */
+    public static String shortcutPrefix() {
+        return shortcutPrefix(System.getProperty("os.name", ""));
+    }
+
+    /** 주어진 os.name 문자열에 맞는 전역 단축키 접두사(⌘ 또는 Ctrl+)를 돌려준다. */
+    public static String shortcutPrefix(String osName) {
+        return osName != null && osName.toLowerCase(Locale.ROOT).contains("mac") ? "⌘" : "Ctrl+";
+    }
+
     /** HTML 라벨과 툴팁에 넣을 글자. 할 일 제목이나 펫 말의 꺾쇠와 앰퍼샌드가 태그로 읽히지 않게 한다(docs/porting/home.md S3q). */
     public static String esc(String s) {
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");

@@ -793,4 +793,24 @@ class MainScreenTest {
         assertEquals(List.of("수정 보고서", "삭제 보고서", "시각 보고서 2026-11-14 true", "예시 지우기", "캐릭터 창", "일정 추가 2026-11-14",
                 "일정 추가 2026-11-18"), heard);
     }
+
+    @Test
+    void quickAddPlaceholderMatchesOsShortcut() {
+        base();
+        String prev = System.getProperty("os.name");
+        try {
+            System.setProperty("os.name", "Mac OS X");
+            assertEquals("할 일을 쓰고 Enter (⌘K)", screen().quick.placeholder());
+            System.setProperty("os.name", "Windows 11");
+            assertEquals("할 일을 쓰고 Enter (Ctrl+K)", screen().quick.placeholder());
+            System.setProperty("os.name", "Linux");
+            assertEquals("할 일을 쓰고 Enter (Ctrl+K)", screen().quick.placeholder());
+        } finally {
+            if (prev == null) {
+                System.clearProperty("os.name");
+            } else {
+                System.setProperty("os.name", prev);
+            }
+        }
+    }
 }
