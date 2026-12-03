@@ -61,6 +61,7 @@ import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DefaultDates;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.Screen;
+import planningpet.schedule.model.AutoPlacer;
 import planningpet.schedule.view.AutoPlaceDialog;
 import planningpet.schedule.view.ScheduleScreen;
 import planningpet.schedule.view.TaskDialog;
@@ -509,6 +510,10 @@ public final class Main {
             schedule.think(() -> {
                 if (!app.over()) { // 고민하는 사이 첫 화면이 되었으면 띄우지 않는다(D-153).
                     notes.hold(() -> shell.autoPlace(plan));
+                    String why = AutoPlacer.goneText(plan.gone()); // 놓을 일이 없어 닫은 까닭(D-150)
+                    if (why != null) {
+                        notes.show(why);
+                    }
                 }
             });
         };
