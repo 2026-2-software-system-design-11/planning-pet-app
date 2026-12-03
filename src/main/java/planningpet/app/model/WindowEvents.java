@@ -34,6 +34,10 @@ public final class WindowEvents {
     /** 단축키. NAV_1부터는 메뉴의 차례다. */
     public enum Key { K, N, NAV_1, NAV_2, NAV_3, NAV_4, NAV_5 }
 
+    /** 지금 창의 모습. active는 이 앱의 창이 활성 창인가, modal은 막는 창이 떠 있는가, tray는 트레이 아이콘을 달았는가이다. */
+    public record Seen(boolean visible, boolean active, boolean modal, boolean tray) {
+    }
+
     /** 첫 화면이면 before가 null이다. typed는 빠른 추가 칸에 글이 남았는가이고 홈이 없으면 null이다. */
     public static Event screenViewed(String screen, String before, Via via, Boolean typed) {
         return left(Event.of("screen_viewed").with("screen", Screen.of(screen))
@@ -52,6 +56,11 @@ public final class WindowEvents {
 
     public static Event shortcutUsed(Key key, String screen) {
         return Event.of("shortcut_used").with("key", key).with("screen", Screen.of(screen));
+    }
+
+    /** days는 앞의 앱 날짜에서 지금 앱 날짜까지의 날이다. */
+    public static Event dayRolled(long days, Seen seen) {
+        return Event.of("day_rolled").with("visible", seen.visible).with("modal", seen.modal).with("days_jumped", days);
     }
 
     public static Event resized(int width, int height) {

@@ -44,7 +44,7 @@ public final class TaskEvents {
         return first.period() ? e.with("due_offset_days", ChronoUnit.DAYS.between(data.today(), first.getDueDate())) : e;
     }
 
-    private static Event ref(AppData data, String name, Task t) {
+    static Event ref(AppData data, String name, Task t) {
         return Event.of(name).with("task_ref", Ref.task(t.getId())).with("series_ref", Ref.series(t.getSeriesId()))
                 .with("is_sample", data.getSampleIds().contains(t.getId()));
     }

@@ -4,6 +4,7 @@ import java.awt.Component;
 import java.awt.Desktop;
 import java.awt.Dialog;
 import java.awt.Frame;
+import java.awt.KeyboardFocusManager;
 import java.awt.Rectangle;
 import java.awt.Toolkit;
 import java.awt.Window;
@@ -37,6 +38,7 @@ import planningpet.app.model.LoadResult;
 import planningpet.app.model.LoadResult.Reason;
 import planningpet.app.model.Tour;
 import planningpet.app.model.TourState;
+import planningpet.app.model.WindowEvents;
 import planningpet.app.store.ErrorLog;
 import planningpet.app.store.SqliteDataStore;
 import planningpet.app.view.AppWindow;
@@ -168,6 +170,9 @@ public final class Main {
 
         /** 지금 창이 보이는가. 트레이에 숨었거나 최소화되어 있으면 거짓이다. */
         boolean visible();
+
+        /** 이 앱의 창(대화 창도 든다)이 활성 창인가. */
+        default boolean active() { return false; }
 
         /** 캐릭터 창을 앱 창 위에 띄운다. dress면 꾸미기 탭으로 연다(D-58, D-93). */
         void character(CharacterDialog character, boolean dress);
@@ -356,6 +361,7 @@ public final class Main {
         public boolean asking() { return !asks().isEmpty(); }
         public boolean busy() { return busy.now(); }
         public void closeAsks() { asks().forEach(Window::dispose); }
+        public boolean active() { return KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow() != null; }
         public boolean visible() { return front.isVisible() && !iconified(); }
 
         private List<Window> asks() {
@@ -443,8 +449,13 @@ public final class Main {
         boolean trayOn = shell.tray(tray);
         shell.onMinimizedClose(() -> AppWindow.close(app, trayOn, shell::hide, tray::notice));
         shell.signal(() -> { }); // 고르기 창일 때의 신호는 15번을 부르지 않는다(E-ONE-5).
+        seen(app, shell, trayOn);
         shell.timer(tray);
         pick(data, app, reason, shown, tray::stop, typed, store, folder, clock, shell);
+    }
+
+    private static void seen(AppController app, Shell shell, boolean trayOn) {
+        app.setSeen(() -> new WindowEvents.Seen(shell.visible(), shell.active(), shell.input() || shell.asking(), trayOn));
     }
 
     /**
@@ -660,6 +671,7 @@ public final class Main {
             schedule.windowClosed();
             window.close(trayOn, shell::hide, tray::notice);
         });
+        seen(app, shell, trayOn);
         // 트레이가 없으면 창 없이 남지 않는다(페르소나 투표 전 잠정, docs/porting/tray.md). 최소화된 창이 남아 있으면 그대로다(S581).
         if (!autostart || !trayOn && !shell.minimized()) {
             shell.front();
