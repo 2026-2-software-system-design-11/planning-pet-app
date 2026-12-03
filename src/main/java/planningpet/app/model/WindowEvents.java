@@ -1,5 +1,6 @@
 package planningpet.app.model;
 
+import planningpet.pet.model.Situation;
 import planningpet.usage.model.Event;
 
 /** 앱 창의 사용 기록(docs/data/events-b.md, events-f.md). */
@@ -36,6 +37,26 @@ public final class WindowEvents {
 
     /** 지금 창의 모습. active는 이 앱의 창이 활성 창인가, modal은 막는 창이 떠 있는가, tray는 트레이 아이콘을 달았는가이다. */
     public record Seen(boolean visible, boolean active, boolean modal, boolean tray) {
+    }
+
+    /** 창이 보이게 된 까닭(docs/data/events-b.md). */
+    public enum Trigger { LAUNCH, TRAY_MENU, TRAY_ICON, NOTIFICATION_GUESS, SECOND_INSTANCE, DAY_ROLL }
+
+    /** 앱 창의 화면과 창 안의 크기. */
+    public record View(String screen, int width, int height) {
+    }
+
+    /** 06 15번이 고른 것. daysSince는 연 적이 없으면, saved는 저장하지 않으면 null이다. */
+    public record Opening(boolean first, Long daysSince, Situation situation, Boolean saved) {
+    }
+
+    /** view는 앱 창이 없으면 null이다. */
+    public static Event shown(Trigger trigger, boolean wasVisible, Opening o, int streak, Seen seen, View view) {
+        Event e = Event.of("window_shown").with("trigger", trigger).with("was_visible", wasVisible).with("first_of_day", o.first)
+                .with("streak", streak).with("situation", o.situation).with("modal", seen.modal);
+        e = o.daysSince == null ? e : e.with("days_since_last_open", o.daysSince);
+        e = o.saved == null ? e : e.with("saved", o.saved);
+        return view == null ? e : e.with("screen", Screen.of(view.screen));
     }
 
     /** 첫 화면이면 before가 null이다. typed는 빠른 추가 칸에 글이 남았는가이고 홈이 없으면 null이다. */

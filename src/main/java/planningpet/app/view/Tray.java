@@ -16,6 +16,7 @@ import javax.swing.Timer;
 import planningpet.app.controller.AppController;
 import planningpet.app.controller.DayWatcher;
 import planningpet.app.model.RunEvents;
+import planningpet.app.model.WindowEvents.Trigger;
 import planningpet.app.model.WindowEvents;
 import planningpet.common.view.AppIcon;
 import planningpet.home.view.MainScreen;
@@ -101,13 +102,13 @@ public final class Tray {
         LocalDate day = alerted;
         alerted = null;
         if (day == null || watcher == null) {
-            open();
+            open(Trigger.TRAY_ICON);
             return;
         }
         front.run();
         window.show("홈", WindowEvents.Via.NOTIFICATION_GUESS);
         home.showDay(day);
-        app.onWindowShown();
+        app.onWindowShown(Trigger.NOTIFICATION_GUESS);
     }
 
     /** 처음 창 닫기 안내(UC-19 1a). 제목은 앱 이름이다. 남은 일정 시작 알림의 날짜를 지워 다음 사건은 열기와 같다. */
@@ -175,15 +176,15 @@ public final class Tray {
     /** 트레이 메뉴의 이름과 할 일(06 25번). 열기는 창을 보이고 15번을 부르고, 끝내기는 앱을 끝낸다. */
     public Map<String, Runnable> menu() {
         Map<String, Runnable> menu = new LinkedHashMap<>();
-        menu.put("열기", this::open);
+        menu.put("열기", () -> open(Trigger.TRAY_MENU));
         menu.put("끝내기", () -> app.quit(RunEvents.Via.TRAY));
         return menu;
     }
 
-    private void open() {
+    private void open(Trigger trigger) {
         front.run();
         if (watcher != null) {
-            app.onWindowShown();
+            app.onWindowShown(trigger);
         }
     }
 }

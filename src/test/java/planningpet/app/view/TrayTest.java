@@ -307,4 +307,17 @@ class TrayTest {
             assertEquals(List.of(false, false), List.of(t.timer().isRunning(), t.dayTimer().isRunning()));
         }
     }
+
+    /** 일정 알림 뒤 첫 사건은 알림으로, 날 바뀜은 사람이 한 일이 아닌 것으로 적는다. */
+    @Test
+    void shownIsRecordedAfterAlertAndDayRoll() {
+        open(moving("2026-11-16T14:50"), stats());
+        MemoryUsageLog log = MemoryUsageLog.on(data, Clock.systemDefaultZone());
+        tray.tick(now);
+        tray.clicked();
+        tray.clicked();
+        fire(tray.dayTimer(), "2026-11-17T04:00:00.400");
+        assertEquals(List.of("notification_guess", "tray_icon", "day_roll"),
+                log.all("window_shown").stream().map(p -> p.get("trigger")).toList());
+    }
 }

@@ -22,6 +22,9 @@ import planningpet.app.model.PerfEvents.Op;
 import planningpet.app.model.RunEvents;
 import planningpet.app.model.SaveEvents;
 import planningpet.app.model.Visits;
+import planningpet.app.model.WindowEvents.Opening;
+import planningpet.app.model.WindowEvents.Trigger;
+import planningpet.app.model.WindowEvents.View;
 import planningpet.app.model.WindowEvents;
 import planningpet.pet.model.Bubble;
 import planningpet.pet.model.PetEvents;
@@ -58,6 +61,8 @@ public final class AppController {
     private Long shownAt;
     /** 홈의 빠른 추가 칸에 글이 남았는가. 앱 창이 없으면 null이다. */
     private BooleanSupplier quickTyped;
+    /** 앱 창의 모습. 앱 창이 없으면 null을 돌려준다. 사용 기록에만 쓴다. */
+    private Supplier<View> view = () -> null;
     /** 연속 접속을 세는 저장이 실패한 날. 다음 저장이 함께 센다(06 12번, D-134). */
     private final NavigableSet<LocalDate> missed = new TreeSet<>();
     /** quit가 부르는 끝내기. Main이 넣는다(docs/porting/tray.md). */
@@ -94,6 +99,8 @@ public final class AppController {
     public Perf perf() { return perf; }
     public boolean isWindowVisible() { return windowVisible; }
     public void setHomeDay(Supplier<LocalDate> homeDay) { this.homeDay = homeDay; }
+    public void setView(Supplier<View> view) { this.view = view; }
+
     public void setQuickTyped(BooleanSupplier quickTyped) { this.quickTyped = quickTyped; }
     /** 홈의 빠른 추가 칸에 글이 남았는가. 앱 창이 없으면 null이다. */
     public Boolean quickTyped() { return quickTyped == null ? null : quickTyped.getAsBoolean(); }
@@ -360,18 +367,21 @@ public final class AppController {
 
     /** 켜 둔 채 날이 바뀌었다(06 23번). 창이 보이는 때만 부른다. */
     void onDayRolled() {
-        shown(PetEvents.Trigger.DAY_ROLL);
+        onWindowShown(Trigger.DAY_ROLL);
     }
 
     /** 06 15번. 그날 처음이면 연속 접속을 세고(12번) 말한다. BRIEFING과 WELCOME_BACK은 오늘 목록을 따라 다시 센다(D-106). */
     public void onWindowShown() {
-        shown(PetEvents.Trigger.WINDOW);
+        onWindowShown(Trigger.LAUNCH);
     }
 
-    private void shown(PetEvents.Trigger trigger) {
+    /** cause는 사용 기록에만 쓴다. */
+    public void onWindowShown(Trigger cause) {
+        PetEvents.Trigger trigger = cause == Trigger.DAY_ROLL ? PetEvents.Trigger.DAY_ROLL : PetEvents.Trigger.WINDOW;
         if (over()) { // 곧 첫 화면이 된다(D-153).
             return;
         }
+        boolean was = windowVisible;
         if (!windowVisible) {
             shownAt = System.nanoTime();
         }
@@ -379,6 +389,7 @@ public final class AppController {
         LocalDate today = data.today();
         LocalDate last = data.getLastOpenDay();
         if (today.equals(last) && today.equals(told)) {
+            recordShown(cause, was, new Opening(false, 0L, Situation.USUAL, null));
             say(talk.say(Situation.USUAL), today);
             spoke(PetEvents.Spoken.USUAL, PetEvents.Balloon.HOME, trigger);
             return;
@@ -386,23 +397,33 @@ public final class AppController {
         LocalDate before = today.equals(last) ? openedBefore : last;
         Situation situation = before == null ? joined ? Situation.USUAL : Situation.FIRST_RUN
                 : ChronoUnit.DAYS.between(before, today) >= 8 ? Situation.WELCOME_BACK : Situation.BRIEFING;
+        Long days = before == null ? null : ChronoUnit.DAYS.between(before, today);
+        boolean[] first = {!today.equals(last)};
         Runnable shown = brief(situation, today, trigger);
         missed.remove(today); // 지금 다시 세고 브리핑한다.
         boolean saved = change("연속 접속", () -> {
             if (over()) {
                 return;
             }
+            first[0] = !today.equals(data.getLastOpenDay());
             Runnable latest = brief(situation, today, trigger); // 목록과 같은 최신 값의 말이다(D-130).
             new Visits(data).recordOpen(today);
             latest.run();
             bubble.setBriefedDay(today);
-        });
+        }, () -> recordShown(cause, was, new Opening(first[0], days, situation, true)),
+                () -> recordShown(cause, was, new Opening(first[0], days, situation, false)));
         if (saved) {
             told = today;
         } else { // 저장에 실패해 되돌렸어도 브리핑은 보인다(02 UC-01 4a).
             missed.add(today);
             shown.run();
             data.changed();
+        }
+    }
+
+    private void recordShown(Trigger trigger, boolean was, Opening opening) {
+        if (!over()) {
+            data.usage().record(() -> WindowEvents.shown(trigger, was, opening, data.getStreak(), seen(), view.get()));
         }
     }
 
