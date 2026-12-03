@@ -1,17 +1,24 @@
 package planningpet.schedule.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.HeadlessException;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Iterator;
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import org.junit.jupiter.api.Test;
+import planningpet.pet.model.PetKind;
 import planningpet.schedule.model.Category;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
@@ -19,6 +26,7 @@ import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Overlap;
 import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
+import planningpet.schedule.model.Tasks;
 
 /** 일정 입력 창의 물음 창 셋. 번호는 docs/porting/task-dialog.md S4a 2절. 창은 띄우지 않고 내용과 답 바꾸기를 본다. */
 class TaskDialogAskTest {
@@ -77,6 +85,55 @@ class TaskDialogAskTest {
         List<String> scopes = List.of("이 일정만", "이후 반복 모두", "취소");
         assertEquals(asked("'대학수학'은 반복 일정이에요.", scopes, "취소"), shown(TaskDialog.deletePane(task("대학수학", true))));
         assertEquals(asked("'과제'는 반복 일정이에요.", scopes, "취소"), shown(TaskDialog.deletePane(task("과제", true))));
+    }
+
+    /** 창이 보이는 글. */
+    private static String text(Container in) {
+        return Arrays.stream(in.getComponents()).map(c -> c instanceof JLabel l && l.getText() != null ? l.getText()
+                : c instanceof Container k ? text(k) : "").collect(Collectors.joining());
+    }
+
+    /** opened의 삭제 창이 떠 있을 때 최신 값이 차례로 now이면 그때마다의 글. 단추는 같은 부품이다. */
+    private static List<String> texts(Task opened, Task... now) {
+        JOptionPane pane = TaskDialog.deletePane(opened);
+        Component buttons = pane.getComponent(pane.getComponentCount() - 1);
+        Iterator<Task> next = Arrays.asList(now).iterator();
+        Runnable tick = TaskDialog.follow(pane, opened, next::next);
+        List<String> out = new ArrayList<>();
+        for (Task t : now) {
+            tick.run();
+            out.add(text(pane));
+            assertSame(buttons, pane.getComponent(pane.getComponentCount() - 1));
+        }
+        assertEquals("취소", pane.getInitialValue());
+        return out;
+    }
+
+    private static Tasks.Spec todo(String title) {
+        return Tasks.task(title, DAY);
+    }
+
+    @Test
+    void tDel5DoneElsewhere() {
+        Task paid = todo("통계 과제").done(DAY).reward(10, 10, DAY, PetKind.CAT).task();
+        Task unpaid = todo("통계 과제").done(DAY).task();
+        Task open = todo("통계 과제").task();
+        String first = "'통계 과제'를 삭제할까요?";
+        String done = "'통계 과제'는 다른 창에서 끝낸 할 일이에요. 삭제할까요?";
+        assertEquals(List.of(first, done + " 받은 10P는 남아요", first, done), texts(open, open, paid, open, unpaid));
+        // 정하지 않아 지금 글을 두는 것: 지워짐, 제목이 바뀜, 열 때 이미 끝냄
+        assertEquals(List.of(first, done, done), texts(todo("통계 과제").task(), null, unpaid, null));
+        assertEquals(List.of(first), texts(open, todo("과제").task()));
+        assertEquals(List.of(first), texts(unpaid, paid));
+    }
+
+    @Test
+    void tDel6SeriesDoneElsewhere() {
+        Task done = todo("운동").done(DAY).task();
+        Task paid = todo("운동").done(DAY).reward(10, 10, DAY, PetKind.CAT).task();
+        String text = "'운동'은 다른 창에서 끝낸 할 일이에요. 반복 일정이에요.";
+        assertEquals(List.of("'운동'은 반복 일정이에요.", text, text + " 받은 10P는 남아요"),
+                texts(task("운동", true), task("운동", true), done, paid));
     }
 
     @Test

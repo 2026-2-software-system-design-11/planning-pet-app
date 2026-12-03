@@ -2,6 +2,7 @@ package planningpet.schedule.view;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.Dialog;
 import java.awt.FlowLayout;
 import java.awt.event.KeyEvent;
@@ -15,6 +16,7 @@ import java.util.function.Supplier;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JRootPane;
@@ -208,6 +210,36 @@ public final class TaskDialog {
     /** 삭제 확인(D-41). 반복 사본이면 범위도 묻는다. 취소나 창 닫기는 null이고 TaskController.delete를 부르지 않는다. latest는 그 일의 최신 값. */
     public static DeleteScope confirmDelete(Component parent, Task task, Supplier<Task> latest) {
         return deleteScope(task, choose(parent, DELETE, deletePane(task)));
+    }
+
+    /** 삭제 창의 글을 최신 값에 맞춘다(06 5번, D-145). 열 때 끝낸 일이면 읽지 않고, 지워졌으면 글을 바꾸지 않는다. */
+    static Runnable follow(JOptionPane pane, Task task, Supplier<Task> latest) {
+        if (task.isDone()) {
+            return () -> { };
+        }
+        String first = (String) pane.getMessage();
+        String finished = quoted(task, "은", "는") + " 다른 창에서 끝낸 할 일이에요. "
+                + (task.getSeriesId() == null ? "삭제할까요?" : "반복 일정이에요.");
+        JLabel label = label(pane, first);
+        return () -> {
+            Task now = latest.get();
+            String text = now == null ? label.getText() : !now.isDone() ? first
+                    : finished + (now.getRewardPoints() > 0 ? " 받은 " + now.getRewardPoints() + "P는 남아요" : "");
+            if (!text.equals(label.getText())) {
+                label.setText(text);
+            }
+        };
+    }
+
+    /** pane이 보이는 글. setMessage는 단추까지 새로 만들어 골라 둔 것을 잃으므로 이 글만 바꾼다. */
+    private static JLabel label(Container in, String text) {
+        for (Component c : in.getComponents()) {
+            JLabel found = c instanceof JLabel l && text.equals(l.getText()) ? l : c instanceof Container k ? label(k, text) : null;
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
     }
 
     /** 반복 사본의 시각 빼기 범위(D-72, 05 그 밖의 창과 알림). 취소나 창 닫기는 null. TimeEditor가 부른다. */
