@@ -1050,6 +1050,41 @@ class TwoRunsTest {
                 covered(plan().at("14:00"), plan().at("00:30").nextDay(), plan().at("16:00")));
     }
 
+    @Test
+    void T_TWO_50_coveredMany() throws IOException {
+        Tasks.Spec at = plan().at("14:00").minutes(60);
+        assertEquals(List.of("B 가 [TITLE, START, MINUTES] 통계 과제 2장 15:00 90 > 통계 과제 3장 16:00 120"),
+                covered(at, task("통계 과제 2장", d(18)).at("15:00").minutes(90), task("통계 과제 3장", d(18)).at("16:00").minutes(120)));
+        assertEquals(List.of("통계 과제 3장 기타 18 16:00 120 "), plans());
+        assertEquals(List.of("B 가 [START, MINUTES] 가 15:00 90 > 가 16:00 120"),
+                covered(at, plan().at("15:00").minutes(90), plan().at("16:00").minutes(120)));
+        assertEquals(List.of("B 가 [TITLE, MINUTES] 나 14:00 90 > 다 14:00 120"),
+                covered(at, task("나", d(18)).at("14:00").minutes(90), task("다", d(18)).at("14:00").minutes(120)));
+        assertEquals(List.of("B 가 [START] 나 15:00 60 > 나 16:00 120"),
+                covered(at, task("나", d(18)).at("15:00").minutes(60), plan().at("16:00").minutes(120)));
+    }
+
+    /** 덮지 않았거나 알리기로 정하지 않은 저장(06 4번). 차례로 다른 칸, 같은 값, 한쪽만, 제목 하나, 걸리는 시간 하나, 시각을 뺀 둘, 유형, 날짜, 메모. */
+    @Test
+    void E_TWO_19_notCovered() throws IOException {
+        Tasks.Spec at = plan().at("14:00");
+        Tasks.Spec three = plan().at("15:00");
+        Tasks.Spec four = plan().at("16:00");
+        Tasks.Spec[][] saves = {{three, plan().at("14:00").minutes(90)}, {three, plan().at("15:00")}, {at, four}, {three, at},
+                {task("나", d(18)).at("14:00"), task("다", d(18)).at("14:00")}, {plan().at("14:00").minutes(60), plan().at("14:00").minutes(90)},
+                {plan(), four}, {three, plan()}, {plan().at("15:00").category(Category.STUDY), plan().at("16:00").category(Category.EXERCISE)},
+                {task("가", d(19)).at("15:00"), task("가", d(20)).at("16:00")}, {plan().at("15:00").memo("A"), plan().at("16:00").memo("B")}};
+        for (Tasks.Spec[] s : saves) {
+            assertEquals(List.of(), covered(at, s[0], s[1]), s[0].draft() + " " + s[1].draft());
+        }
+        Tasks.Spec period = plan().period(d(18), d(22)); // 기간 할 일로 바꾼 쪽이 있으면 재지 않는다.
+        assertEquals(List.of(), covered(period, three, four));
+        assertEquals(List.of(), covered(at, plan().at("15:00").period(d(18), d(22)), four));
+        assertEquals(List.of(), covered(at, three, plan().at("16:00").period(d(18), d(22))));
+        Tasks.Spec night = plan().at("20:00").minutes(60); // 합친 값을 저장할 수 없음(#783)
+        assertEquals(List.of(), covered(night, plan().at("21:00").minutes(420), plan().at("22:00").minutes(60)));
+    }
+
     /** 매일 19:00인 사본 셋. id는 "가", "가19", "가20"이다. */
     private void daily() throws IOException {
         start(0, copy(18).id("가").task(), copy(19).id("가19").task(), copy(20).id("가20").task());
