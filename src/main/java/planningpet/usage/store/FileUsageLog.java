@@ -169,6 +169,10 @@ public final class FileUsageLog implements UsageLog, AutoCloseable {
         return false;
     }
 
+    synchronized long lost() {
+        return lost;
+    }
+
     private synchronized boolean closing() {
         return closing;
     }

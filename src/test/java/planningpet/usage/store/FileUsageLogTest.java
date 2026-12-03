@@ -1,10 +1,12 @@
 package planningpet.usage.store;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTimeout;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.file.Files;
@@ -12,6 +14,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.ZonedDateTime;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -22,6 +25,7 @@ import java.util.function.Predicate;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 import java.util.stream.Stream;
+import java.util.zip.GZIPInputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import planningpet.usage.UsageFile;
@@ -205,6 +209,7 @@ class FileUsageLogTest {
         until(() -> disk.forced.get() == 1);
         busy.close();
         assertEquals(2, disk.forced.get());
+        Files.delete(files().get(0)); // 줄이는 일도 디스크까지 보낸다.
         try (FileUsageLog idle = open(new FileUsageLog.Limits(20, 50, 10_000, 10))) {
             add(idle, "x");
             until(() -> disk.forced.get() == 3);
@@ -225,6 +230,65 @@ class FileUsageLogTest {
         until(() -> wrote(f -> f.end() != null));
         log.close();
         assertEquals(List.of(oneTo(10), 990L), List.of(read().seqs(), read().end().get("lost")));
+    }
+
+    /** T-USE-10: 켜면 끝난 실행을 줄인다. 줄이는 실행의 기록은 그대로 이어진다. */
+    @Test
+    void endedRunsArePackedWhileIdle() throws Exception {
+        disk.usable = 2 * RunFile.ROOM; // 줄일 자리
+        FileUsageLog first = open(QUICK);
+        add(first, "a");
+        first.close();
+        Path ended = files().get(0);
+        byte[] text = Files.readAllBytes(ended);
+        Path gz = Path.of(ended + ".gz");
+        FileUsageLog second = open(QUICK);
+        until(() -> Files.exists(gz) && Files.notExists(ended));
+        add(second, "b");
+        second.close();
+        try (GZIPInputStream in = new GZIPInputStream(Files.newInputStream(gz))) {
+            assertArrayEquals(text, in.readAllBytes());
+        }
+        assertEquals(List.of(oneTo(1), "closed"), List.of(read().seqs(), read().heads().get(0).get("prev_run_end")));
+    }
+
+    /** 폴더가 한도에 닿으면 새 이벤트를 적지 않고 센다. 앞 기록은 그대로다. */
+    @Test
+    void fullFolderStopsNewEvents() throws Exception {
+        Path big = Files.createDirectories(data.resolve("usage")).resolve("big");
+        try (RandomAccessFile f = new RandomAccessFile(big.toFile(), "rw")) {
+            f.setLength(RunPacker.FOLDER_MAX);
+        }
+        FileUsageLog log = open(QUICK);
+        until(() -> wrote(f -> true));
+        long[] added = {0};
+        until(() -> {
+            add(log, "x");
+            added[0]++;
+            return log.lost() > 0;
+        });
+        log.close();
+        UsageFile f = read();
+        assertEquals(added[0], f.seqs().size() + (Long) f.end().get("lost"));
+        assertEquals(RunPacker.FOLDER_MAX, Files.size(big));
+    }
+
+    /** 이 실행의 파일이 한도에 닿으면 이미 받은 것까지 쓰고 끝 줄을 적는다. */
+    @Test
+    void fullRunStopsNewEvents() throws Exception {
+        FileUsageLog log = open(QUICK);
+        Event large = Event.of("x").with("n", Collections.nCopies(200, Long.MAX_VALUE));
+        for (int i = 0; i < 4_300; i++) {
+            log.add(ZonedDateTime.now(), large);
+        }
+        until(() -> {
+            add(log, "late");
+            return log.lost() > 0;
+        });
+        log.close();
+        UsageFile f = read();
+        assertTrue(Files.size(files().get(0)) >= RunPacker.RUN_MAX);
+        assertEquals((Long) f.end().get("last"), f.seqs().size() + (Long) f.end().get("lost"));
     }
 
     @Test
