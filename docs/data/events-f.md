@@ -34,14 +34,13 @@
 
 ## screen_viewed
 
-메뉴나 단축키로 다섯 화면 가운데 하나를 고른 때. 같은 화면을 다시 고르면 `screen`과 `prev_screen`이 같다. 켤 때의 첫 화면과 일정 알림을 눌러 열린 홈은 아직 남기지 않는다.
+메뉴나 단축키로 다섯 화면 가운데 하나를 고른 때, 앱 창이 처음 뜬 때, 일정 알림을 누른 것으로 보아 홈을 연 때. 같은 화면을 다시 고르면 `screen`과 `prev_screen`이 같다. 숨겼던 창을 다시 열면 남기지 않는다. 처음부터 시작한 뒤의 새 앱 창은 다시 처음이다.
 
 | 속성 | 종류 | 값이나 부호 | 빈 값 | 들어간 앱 버전 |
 |---|---|---|---|---|
-| `screen`, `prev_screen` | 목록 | `home`, `schedule`, `room`, `stats`, `settings`, `other`. 고른 화면과 그 앞의 화면 | 없음 | 1.0.3 다음 |
-| `via` | 목록 | `menu`, `shortcut`(숫자 키와 K) | 없음 | 1.0.3 다음 |
-
-이슈에 있던 `quick_text_left`(빠른 추가 칸에 글이 남았는가)는 아직 적지 않는다. 홈의 값을 앱 창에 잇는 일은 `window_hidden`과 함께 한다.
+| `screen`, `prev_screen` | 목록 | `home`, `schedule`, `room`, `stats`, `settings`, `other`. 고른 화면과 그 앞의 화면 | `via`가 `initial`이면 `prev_screen` | 1.0.3 다음 |
+| `via` | 목록 | `menu`, `shortcut`(숫자 키와 K), `initial`(앱 창이 처음 뜸. 사람이 고른 것이 아니다), `notification_guess`(일정 알림을 띄운 뒤 첫 트레이 사건. Java가 알림과 트레이 아이콘을 가르지 못해 아이콘을 누른 것도 든다) | 없음 | 1.0.3 다음 |
+| `quick_text_left` | 참거짓 | 그때 홈의 빠른 추가 칸에 빈칸이 아닌 글이 남았는가. 글은 남기지 않는다 | 없음 | 1.0.3 다음 |
 
 ## shortcut_used
 
