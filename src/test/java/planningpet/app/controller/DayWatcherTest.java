@@ -9,12 +9,15 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import planningpet.app.model.AppData;
 import planningpet.app.model.DataStore;
 import planningpet.app.model.LoadResult;
+import planningpet.app.model.WindowEvents;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
+import planningpet.usage.MemoryUsageLog;
 
 /** 06 23번과 docs/porting/app-window.md 2절의 E-DAYW 경계. 시계는 tick이 옮기고, 고양이 "나비"가 있다. */
 class DayWatcherTest {
@@ -186,5 +189,22 @@ class DayWatcherTest {
         assertEquals("오늘은 할 일이 없어. 아래 칸에 하나 적어 볼까?", app.getBubble().getLine());
         assertEquals(d(16), data.getLastOpenDay());
         assertEquals(1, data.getStreak());
+    }
+
+    /** 날 바뀜의 기록. 브리핑보다 먼저 남고 같은 날에는 남지 않는다. */
+    @Test
+    void dayRolledIsRecorded() {
+        start(t(16, 23, 0, 0), d(16));
+        MemoryUsageLog log = MemoryUsageLog.on(data, Clock.systemDefaultZone());
+        tick(t(17, 3, 59, 59));
+        assertEquals(List.of(), log.all("day_rolled"));
+        app.onWindowShown();
+        tick(t(17, 4, 0, 0));
+        app.setSeen(() -> new WindowEvents.Seen(false, true, true, true));
+        tick(t(17, 4, 0, 30));
+        tick(t(20, 9, 0, 0));
+        tick(t(19, 9, 0, 0));
+        assertEquals(List.of(Map.of("visible", true, "modal", false, "days_jumped", 1L), Map.of("visible", false, "modal", true, "days_jumped", 3L),
+                Map.of("visible", false, "modal", true, "days_jumped", -1L)), log.all("day_rolled"));
     }
 }
