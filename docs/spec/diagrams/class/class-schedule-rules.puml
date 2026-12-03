@@ -13,6 +13,7 @@ package planningpet.schedule.controller {
   class TaskController {
     + add(draft : TaskDraft, ask : Predicate<Overlap>) : boolean
     + update(task : Task, opened : TaskDraft, draft : TaskDraft, ask : Predicate<Overlap>, chooseScope : Supplier<EditScope>) : boolean
+    + blocked(task : Task, opened : TaskDraft, draft : TaskDraft) : TaskDraft
     + savedDay(task : Task, opened : TaskDraft, draft : TaskDraft) : LocalDate
     + clearTime(task : Task, scope : EditScope) : boolean
     + placeAt(task : Task, day : LocalDate, minute : int, ask : Predicate<Overlap>, chooseScope : Supplier<EditScope>) : String

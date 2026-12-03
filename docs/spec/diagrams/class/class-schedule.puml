@@ -71,6 +71,7 @@ package planningpet.schedule.model {
     + add(draft : TaskDraft) : List<Task>
     + overlap(draft : TaskDraft, self : Task) : Overlap
     + overlap(task : Task, opened : TaskDraft, draft : TaskDraft) : Overlap
+    + blocked(task : Task, opened : TaskDraft, draft : TaskDraft) : TaskDraft
     + savedDay(task : Task, opened : TaskDraft, draft : TaskDraft) : LocalDate
     + save(task : Task, opened : TaskDraft, draft : TaskDraft, scope : EditScope) : void
     + update(task : Task, draft : TaskDraft, scope : EditScope) : void
