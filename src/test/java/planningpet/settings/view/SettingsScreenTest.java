@@ -323,4 +323,19 @@ class SettingsScreenTest {
         Motion m = new AppWindow(data, new AppController(data, store, errors::add)).motion();
         assertEquals(List.of(true, true), List.of(screen().reduceMotion.isSelected(), m.reduced()));
     }
+
+    /** 둘러보는 중에는 "예시 일정" 줄이 없고 카드의 부제가 다르다(S497, S522). */
+    @Test
+    void E_TOUR_7_touringHidesSampleRow() {
+        SettingsScreen s = screen();
+        s.samples = () -> 3;
+        s.touring = () -> true;
+        s.refresh();
+        assertEquals(List.of(false, false, "현재 설치된 버전을 확인해요"),
+                List.of(s.sampleLabel.isVisible(), s.sampleRow.isVisible(), s.infoSubtitle.getText()));
+        s.touring = () -> false;
+        s.refresh();
+        assertEquals(List.of(true, true, "예시 일정 정리와 현재 설치된 버전을 확인해요"),
+                List.of(s.sampleLabel.isVisible(), s.sampleRow.isVisible(), s.infoSubtitle.getText()));
+    }
 }

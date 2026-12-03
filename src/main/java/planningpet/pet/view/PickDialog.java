@@ -89,7 +89,7 @@ public final class PickDialog {
         panel.add(Box.createVerticalStrut(12));
         panel.add(center(nameBar()));
         panel.add(Box.createVerticalStrut(10));
-        JLabel later = Ui.hint("예시는 나중에 '예시 지우기'로 한 번에 지울 수 있어요");
+        JLabel later = Ui.hint("예시는 나중에 '둘러보기 끝내기'로 한 번에 지울 수 있어요");
         JPanel choose = clear(new BorderLayout(0, 6));
         later.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 6));
         later.setHorizontalAlignment(SwingConstants.CENTER);

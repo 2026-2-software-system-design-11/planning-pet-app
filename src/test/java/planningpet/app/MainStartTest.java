@@ -65,6 +65,7 @@ import planningpet.app.model.LoadResult.Reason;
 import planningpet.app.store.ErrorLog;
 import planningpet.app.store.SqliteDataStore;
 import planningpet.app.view.Tray;
+import planningpet.app.view.Trays;
 import planningpet.common.view.Card;
 import planningpet.common.view.Input;
 import planningpet.common.view.Motion;
@@ -220,6 +221,11 @@ class MainStartTest {
         public boolean confirmSamples(String question) {
             window("예시 확인 " + question);
             return clearSamples;
+        }
+
+        public int endTour(String question, String keep) {
+            calls.add("끝내기 물음 " + question + " / " + keep);
+            return answer;
         }
 
         public void time(TimeEditor t, Component anchor) {
@@ -497,7 +503,18 @@ class MainStartTest {
         pick.examples.doClick();
         String card = parts(root, PetCard.class).get(0).getAccessibleContext().getAccessibleDescription();
         assertTrue(card.endsWith(", 처음 만났네! 나는 콩이야. 예시 일정을 넣어 뒀어."), card);
-        assertEquals("true true [예시 일정 21개가 남아 있어요]", samplesShown());
+        assertEquals("false false true", tourShown()); // 둘러보는 중에는 "예시 지우기" 대신 "둘러보기 끝내기"(D-153)
+    }
+
+    /** 홈 띠가 보이는지, 설정의 "예시 일정" 줄이 보이는지, "둘러보기 끝내기"가 보이는지. */
+    private String tourShown() {
+        JButton home = sampleButton(parts(root, MainScreen.class).get(0));
+        JButton clear = sampleButton(parts(root, SettingsScreen.class).get(0));
+        return home.isVisible() + " " + clear.getParent().isVisible() + " " + tourEnd().getParent().isVisible();
+    }
+
+    private JButton tourEnd() {
+        return parts(root, JButton.class).stream().filter(b -> b.getText().equals("둘러보기 끝내기")).findFirst().orElseThrow();
     }
 
     @Test
@@ -1193,12 +1210,21 @@ class MainStartTest {
         notes.on(pane);
         notes.show("다른 창에서 지운 할 일이에요");
         PickDialog first = pick;
-        parts(root, JButton.class).stream().filter(b -> b.getText().startsWith("출석")).findFirst().orElseThrow().doClick();
-        assertEquals(List.of(), calls);
+        Tray old = tray;
+        old.start();
+        assertEquals(List.of(true, true), Trays.running(old));
+        List<String> pressed = new ArrayList<>(List.of("아직 누르지 않음"));
+        SwingUtilities.invokeAndWait(() -> { // 화면 스레드에서 눌러야 미룬 일이 누른 사건 뒤에 돈다.
+            parts(root, JButton.class).stream().filter(b -> b.getText().startsWith("출석")).findFirst().orElseThrow().doClick();
+            pressed.clear();
+            pressed.addAll(calls);
+        });
+        assertEquals(List.of(), pressed);
         SwingUtilities.invokeAndWait(() -> { });
         assertEquals(List.of("메인 창 버림", "Cmd+Q", "트레이", "타이머", "고르기 창"), calls);
         assertNotSame(first, pick);
         assertEquals(1, pane.getLayeredPane().getComponentCount()); // 버린 앱 창의 짧은 글은 없어진다(T-SN-12).
+        assertEquals(List.of(false, false), Trays.running(old));
         calls.clear();
         signalled.run();
         tray.menu().get("열기").run();
@@ -1227,5 +1253,42 @@ class MainStartTest {
             assertEquals("끝내기 0", calls.get(calls.size() - 1));
         }
         assertEquals(List.of(), new SqliteDataStore(folder, CLOCK).load().data().getPets());
+    }
+
+    /** "둘러보기 끝내기"에서 취소, 예시만 지우기, 처음부터 시작하기(D-153). */
+    @Test
+    void eMain44EndTour() throws Exception {
+        run();
+        pick.examples.doClick();
+        calls.clear();
+        tourEnd().doClick();
+        String asked = "끝내기 물음 처음부터 시작하면 예시와 나비가 사라져요. / 예시만 지우고 나비와 계속하기";
+        assertEquals(List.of(asked), calls);
+        answer = 0;
+        tourEnd().doClick();
+        SwingUtilities.invokeAndWait(() -> { });
+        assertEquals(List.of(asked, asked, "메인 창 버림", "Cmd+Q", "트레이", "타이머", "고르기 창"), calls);
+        assertEquals(List.of(), new SqliteDataStore(folder, CLOCK).load().data().getPets());
+        pick.examples.doClick();
+        assertEquals("false false true", tourShown());
+        answer = 1;
+        calls.clear();
+        tourEnd().doClick();
+        assertEquals(List.of(asked, "false true false"), List.of(String.join(",", calls), tourShown()));
+        AppData read = new SqliteDataStore(folder, CLOCK).load().data();
+        assertEquals(List.of(0, 1), List.of(read.getBook().getTasks().size(), read.getPets().size()));
+    }
+
+    /** 다음 날에는 단추가 없고 남은 예시의 홈 띠와 설정 줄이 다시 있다(S496). */
+    @Test
+    void eMain45DayAfterTour() throws IOException {
+        AppData data = saved();
+        Examples.fill(data);
+        data.setTourDay(LocalDate.of(2026, 11, 15));
+        Main.start(store(LoadResult.loaded(data), false), folder, CLOCK, shell, false);
+        assertEquals("true true false", tourShown());
+        data.setTourDay(LocalDate.of(2026, 11, 16));
+        data.changed();
+        assertEquals("false false true", tourShown());
     }
 }
