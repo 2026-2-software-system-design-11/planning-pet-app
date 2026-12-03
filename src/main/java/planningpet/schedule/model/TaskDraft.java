@@ -68,7 +68,9 @@ public record TaskDraft(Kind kind, String title, Category category, LocalDate da
         // 시각 고치기 창에는 날짜 칸이 없어, 옮긴 날이 아니면 기간 할 일일 때만 창의 날이다.
         LocalDate on = time == latest ? kept : timeOnly && !day && opened.dueDate == null && due == null ? first
                 : due != null && placed != null ? placed : date;
-        if (due != null && time.startTime != null && (on.isBefore(first) || on.isAfter(due))) {
+        // 이 창이 바꾼 시각은 이 창의 날짜가 마감보다 후라 어차피 막힐 때도 남는다. 마감을 고치면 그날에 놓인다(S542).
+        boolean waits = !timeOnly && time == this && due != null && due.isBefore(first) && !on.isBefore(first);
+        if (due != null && time.startTime != null && !waits && (on.isBefore(first) || on.isAfter(due))) {
             time = latest.dueDate == null ? null : latest;
             on = kept;
         }
@@ -77,8 +79,9 @@ public record TaskDraft(Kind kind, String title, Category category, LocalDate da
                 timeOnly ? on : first, timeOnly ? null : due, put ? time.startTime : null,
                 pick(durationMinutes, opened.durationMinutes, latest.durationMinutes), pick(memo, opened.memo, latest.memo),
                 repeat, repeatEnd, put && time.nextDay, !timeOnly && put && due != null ? on : null, latest.today, editing, timeOnly);
-        // 수정 창은 기간 할 일의 시각을 보지 않는다. 최신 값 그대로 둔 시각도 검사하지 않는다.
-        boolean keeps = !timeOnly && due != null && time == latest;
+        // 수정 창은 기간 할 일의 시각을 보지 않는다. 최신 값과 같은 자리도 검사하지 않는다.
+        boolean same = put && Objects.equals(time.startMinute(), latest.startMinute()) && on.equals(latest.placed);
+        boolean keeps = !timeOnly && due != null && (time == latest || same);
         return new Merged(out, out.validate().stream().filter(e -> !keeps || !e.field().equals("시작 시각")).toList());
     }
 

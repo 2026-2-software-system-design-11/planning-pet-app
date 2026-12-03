@@ -504,6 +504,10 @@ final class TaskForm {
         boolean stays = placed != null && placed.equals(d.placed()) && d.startMinute() == latest.startMinute();
         held = d.startTime() == null || stays ? null : d.placed();
         doneTask = latest.isDone();
+        if (nightFrom != null) { // 합친 날짜는 옮기기 전 날로 돌아가지 않는다.
+            nightFrom = null;
+            startTyped.clear();
+        }
         title.setText(d.title());
         category.setSelectedItem(d.category().label());
         Ui.setDate(date, d.date());

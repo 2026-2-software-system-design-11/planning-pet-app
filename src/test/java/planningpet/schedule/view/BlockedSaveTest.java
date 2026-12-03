@@ -253,6 +253,55 @@ class BlockedSaveTest {
         assertEquals(List.of("과제 10 null 30 10~18", List.of("닫음")), List.of(saved(), closed));
     }
 
+    /** "밤 4시"로 옮긴 날짜와 시각은 막힌 창에도 남는다. */
+    @Test
+    void tTwo60Night() throws Exception {
+        start(night("과제"));
+        TaskDialog w = dialog();
+        new Run().save(task("과제", d(18)).period(d(18), d(18)).minutes(60));
+        TypedFieldTest.type(w.form.start, "밤 4시");
+        w.save.doClick();
+        assertEquals(List.of(d(19), d(18), "04:00", false, "마감일이 시작일보다 전이에요", List.of()), List.of(Ui.dateOf(w.form.date),
+                Ui.dateOf(w.form.due), w.form.start.getValue(), w.form.startNotice.isVisible(), w.form.errorText(), closed));
+        Ui.setDate(w.form.due, d(22));
+        w.save.doClick();
+        assertEquals(List.of("과제 19 04:00 60 19~22", List.of("닫음")), List.of(saved(), closed));
+    }
+
+    /** 다른 앱이 놓은 자리와 같은 자리면 시작 시각의 오류를 세지 않는다. */
+    @Test
+    void tTwo61SamePlace() throws Exception {
+        start(night("과제"));
+        TaskDialog w = dialog();
+        new Run().save(task("과제", d(18)).period(d(18), d(22)).minutes(60));
+        new Run().save(task("과제", d(18)).period(d(18), d(22)).minutes(60).at("22:00"));
+        Run a = new Run();
+        TaskDialog longer = new TaskDialog(a.data, Apps.clock(NOW), a.tasks, a.task, d(18));
+        longer.form.minutes.setValue(480);
+        longer.save.doClick();
+        w.form.start.setValue("22:00");
+        w.save.doClick();
+        assertEquals(List.of("과제 18 22:00 480 18~22", List.of("닫음")), List.of(saved(), closed));
+    }
+
+    /** 마감에 막혀도 시작 시각은 남는다(S542). */
+    @Test
+    void tTwo64DueBlocks() throws Exception {
+        start(night("과제"));
+        TaskDialog w = dialog();
+        new Run().save(task("과제", d(18)).period(d(18), d(20)).minutes(60));
+        Ui.setDate(w.form.date, d(25));
+        w.form.start.setValue("22:00");
+        w.save.doClick();
+        assertEquals(List.of(d(25), d(20), "22:00", false, "마감일이 시작일보다 전이에요", List.of()), List.of(Ui.dateOf(w.form.date),
+                Ui.dateOf(w.form.due), w.form.start.getValue(), w.form.start.isEnabled(), w.form.errorText(), closed));
+        assertEquals("과제 18 null 60 18~20", saved());
+        Ui.setDate(w.form.due, d(27));
+        assertEquals("", w.form.errorText());
+        w.save.doClick();
+        assertEquals(List.of("과제 25 22:00 60 25~27", List.of("닫음")), List.of(saved(), closed));
+    }
+
     @Test
     void tTwo53Cancel() throws Exception {
         periodOn().cancel.doClick();
