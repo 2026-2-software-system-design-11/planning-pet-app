@@ -7,10 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.RandomAccessFile;
 import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
@@ -176,5 +178,76 @@ class RunPackerTest {
                 }
             }
         };
+    }
+
+    /** 앞서 남은 줄인 것이 다르거나 풀 수 없으면 둘 다 그대로다. */
+    @Test
+    void brokenOldPackStays() throws IOException {
+        Path run = file("05", "a", TEXT);
+        for (byte[] old : List.of("망가진 글".getBytes(), new byte[0])) {
+            Files.write(gz(run), old);
+            assertEquals(0, all(packer()));
+            assertEquals(TEXT, Files.readString(run));
+            assertArrayEquals(old, Files.readAllBytes(gz(run)));
+        }
+    }
+
+    /** 견준 뒤 글이 늘거나 같은 이름의 다른 파일이 되면 지우지 않는다. */
+    @Test
+    void changedWhilePackingStays() throws IOException {
+        Path run = file("05", "a", TEXT);
+        boolean keys = Files.readAttributes(run, BasicFileAttributes.class).fileKey() != null; // 없는 곳(Windows)은 연 파일의 이름을 다시 쓸 수 없다.
+        for (boolean replaced : keys ? new boolean[] {false, true} : new boolean[] {false}) {
+            all(new RunPacker(folder, own, "me", disk) {
+                @Override
+                void link(Path gz, Path tmp) throws IOException {
+                    super.link(gz, tmp);
+                    if (replaced) {
+                        Files.delete(run);
+                    }
+                    Files.writeString(run, "새 글", StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+                }
+            });
+            assertTrue(Files.readString(run).endsWith("새 글"));
+            Files.delete(gz(run));
+            Files.writeString(run, TEXT);
+        }
+    }
+
+    /** 멈추라면 멈춘다. 남은 자리가 모자라면 하지 않는다. */
+    @Test
+    void stopsAndNeedsRoom() throws IOException {
+        Path run = file("05", "a", TEXT);
+        int[] asked = {0};
+        assertFalse(packer().next(() -> asked[0]++ == 2));
+        assertTrue(asked[0] >= 3);
+        disk.usable = RunFile.ROOM;
+        assertEquals(0, all(packer()));
+        assertEquals(of(run), names());
+        assertEquals(TEXT, Files.readString(run));
+    }
+
+    /** 멈춘 앱이 남긴 임시 파일은 그 파일을 줄일 때 지운다. */
+    @Test
+    void leftoversAreCleaned() throws IOException {
+        Path run = file("05", "a", TEXT);
+        Files.writeString(folder.resolve(gz(run).getFileName() + ".past.tmp"), "덜 쓴 글");
+        assertEquals(1, all(packer()));
+        assertEquals(of(gz(run)), names());
+    }
+
+    @Test
+    void usedCountsEveryFile() throws IOException {
+        file("05", "a", "12345");
+        Files.writeString(folder.resolve("install.json"), "123");
+        assertEquals(HEAD.length() + 8, RunPacker.used(folder));
+        assertFalse(RunPacker.folderFull(folder));
+        assertFalse(RunPacker.folderFull(folder.resolve("없는 폴더")));
+        try (RandomAccessFile big = new RandomAccessFile(path("05", "a").toFile(), "rw")) {
+            big.setLength(RunPacker.FOLDER_MAX - HEAD.length() - 4);
+            assertFalse(RunPacker.folderFull(folder));
+            big.setLength(RunPacker.FOLDER_MAX - HEAD.length() - 3);
+            assertTrue(RunPacker.folderFull(folder));
+        }
     }
 }
