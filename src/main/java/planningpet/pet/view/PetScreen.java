@@ -178,6 +178,9 @@ public final class PetScreen extends JPanel {
     /** 구매 확인 창을 띄우는 일을 감쌀 것을 상점에 넘긴다. */
     public void hold(Consumer<Runnable> hold) { shop.hold = hold; }
 
+    /** 못 산 까닭의 짧은 글을 보일 곳을 상점에 넘긴다(D-149). */
+    public void onNote(Consumer<String> onNote) { shop.onNote = onNote; }
+
     /** 방의 펫과 초상이 앱의 Motion 시계로 숨쉰다(design-system.md 11절). 데려오기 창은 움직임 줄이기를 따른다. */
     public void motion(Motion m) {
         motion = m;

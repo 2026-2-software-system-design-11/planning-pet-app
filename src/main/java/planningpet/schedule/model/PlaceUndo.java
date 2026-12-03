@@ -3,9 +3,11 @@ package planningpet.schedule.model;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import planningpet.common.model.Words;
 
 /** 끌어 놓기의 되돌리기(06 4번, D-138). 놓을 날마다 놓기 전 값과 놓은 값을 적고, 놓은 값 그대로인 날만 놓기 전으로 돌린다. */
@@ -85,15 +87,38 @@ final class PlaceUndo {
         if (days.size() == 1 && late) {
             return "끝이 다음 날 04:00을 넘어 되돌리지 않았어요";
         }
-        if (days.size() == 1 && other) {
-            Task t = book.find(days.get(0).id);
-            Spot after = days.get(0).after;
-            String at = t.timed() ? Task.hhmm(t.startMinute()) + (t.isNextDay() ? "(다음 날)" : "") : "";
-            return !t.timed() || t.getStartTime().equals(after.start()) && t.isNextDay() == after.nextDay() ? null
-                    : "그 사이 다른 창에서 " + at + Words.josa(at, "으로", "로") + " 바꿔서 되돌리지 않았어요";
+        if (!back) {
+            return others(book);
         }
         String left = done ? own || other ? "바꾸거나 끝낸 날은" : "끝낸 날은" : own ? "바꾼 날은" : other ? "다른 창에서 바꾼 날은" : null;
-        return back && left != null ? left + " 그대로 두고 되돌렸어요" : null;
+        return left == null ? null : left + " 그대로 두고 되돌렸어요";
+    }
+
+    /** 돌린 날이 없을 때, 다른 앱이 모든 날에 한 같은 일을 알리는 글(S258, S369부터 S373). 정하지 않은 때는 null. */
+    private String others(TaskBook book) {
+        Set<String> did = new HashSet<>();
+        days.forEach(d -> did.add(otherDid(d, book.find(d.id), days.size() == 1)));
+        String one = did.size() == 1 ? did.iterator().next() : null;
+        return one == null ? null : "그 사이 다른 창에서 " + one + " 되돌리지 않았어요";
+    }
+
+    /** 다른 앱이 그 날에 한 일. 이 앱이 한 일과 글을 정하지 않은 일은 null. */
+    private static String otherDid(Day d, Task t, boolean single) {
+        if (t == null) {
+            return single && d.mine != null ? "지워서" : null;
+        }
+        Spot now = Spot.of(t);
+        if (t.isDone()) {
+            return single && now.equals(d.after) ? "끝내서" : null;
+        }
+        if (now.equals(d.mine) || !t.timed()) {
+            return null;
+        }
+        String at = Task.hhmm(t.startMinute()) + (t.isNextDay() ? "(다음 날)" : "");
+        if (now.equals(new Spot(now.date(), d.after.start(), d.after.nextDay()))) {
+            at = single ? now.date().getMonthValue() + "월 " + now.date().getDayOfMonth() + "일" : null;
+        }
+        return at == null ? null : at + Words.ro(at) + " 바꿔서";
     }
 
     /** 지금 돌릴 날이 있는가. */
