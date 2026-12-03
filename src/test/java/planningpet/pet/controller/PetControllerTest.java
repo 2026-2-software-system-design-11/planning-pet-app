@@ -20,6 +20,7 @@ import planningpet.app.controller.Change;
 import planningpet.app.model.AppData;
 import planningpet.app.model.DataStore;
 import planningpet.app.model.LoadResult;
+import planningpet.pet.model.PetEvents;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.Pose;
@@ -200,7 +201,7 @@ class PetControllerTest {
     void T_PET_5_missingPetNotSelected() {
         data.addPet(new PetState(PetKind.CAT, "나비"));
         data.setActiveKind(PetKind.CAT);
-        pets.select(PetKind.DOG);
+        pets.select(PetKind.DOG, PetEvents.Via.CHIP);
         assertEquals(PetKind.CAT, data.getActiveKind());
         assertEquals("", app.getBubble().getLine());
         assertEquals(0, saves);
@@ -211,7 +212,7 @@ class PetControllerTest {
     void E_PET_16_alreadySelected() {
         data.addPet(new PetState(PetKind.CAT, "나비"));
         data.setActiveKind(PetKind.CAT);
-        pets.select(PetKind.CAT);
+        pets.select(PetKind.CAT, PetEvents.Via.CHIP);
         assertEquals("", app.getBubble().getLine());
         assertEquals(0, saves);
         assertEquals(0, heard);
@@ -220,7 +221,7 @@ class PetControllerTest {
     @Test
     void T_PET_6_selectedTalks() {
         twoPetsThreeTasks();
-        pets.select(PetKind.CAT);
+        pets.select(PetKind.CAT, PetEvents.Via.CHIP);
         assertEquals(PetKind.CAT, data.getActiveKind());
         assertEquals("이제 경험치는 내가 받을게! 오늘 할 일 3개 남았어.", app.getBubble().getLine());
         assertNull(app.getBubble().getRoomLine());
@@ -232,7 +233,7 @@ class PetControllerTest {
     void E_PET_17_recountAfterSelect() {
         twoPetsThreeTasks();
         app.setHomeDay(() -> LocalDate.of(2026, 11, 20)); // 메인에서 다른 날을 골라도 SELECTED는 오늘 목록을 따른다
-        pets.select(PetKind.CAT);
+        pets.select(PetKind.CAT, PetEvents.Via.CHIP);
         int said = app.getBubble().getNewLines();
         app.change("일정 삭제", () -> data.getBook().delete(data.getBook().getTasks().get(0), DeleteScope.ONLY_THIS));
         assertEquals("오늘 할 일 2개 남았어.", app.getBubble().getLine());
@@ -243,7 +244,7 @@ class PetControllerTest {
     void E_PET_18_selectSaveFails() {
         twoPetsThreeTasks();
         failing = true;
-        pets.select(PetKind.CAT);
+        pets.select(PetKind.CAT, PetEvents.Via.CHIP);
         assertEquals(PetKind.DOG, data.getActiveKind());
         assertEquals("", app.getBubble().getLine());
         assertEquals(List.of("고른 펫 바꾸기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);

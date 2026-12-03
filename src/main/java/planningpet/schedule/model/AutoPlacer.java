@@ -88,17 +88,32 @@ public final class AutoPlacer {
                 : days(t, p.weekStart(), p.today()).isEmpty() ? Gone.MOVED : Gone.DAY;
     }
 
+    /** 놓지 못한 까닭의 종류(D-76): 그날, 마감까지, 이번 주(다음 주에는 자리가 있다), 이번 주와 다음 주의 빈 시간이 모자라다. */
+    public enum Why { DAY_FULL, BEFORE_DUE_FULL, THIS_WEEK_FULL, TWO_WEEKS_FULL }
+
     /**
-     * 놓지 못한 까닭(D-76). 마감이 보이는 주의 마지막 날보다 뒤인 기간 할 일은 다음 주에 놓을 자리가 있는지 알린다(D-94). 그 밖은
+     * 놓지 못한 까닭(D-76). 마감이 보이는 주의 마지막 날보다 뒤인 기간 할 일은 다음 주에 놓을 자리가 있는지 본다(D-94). 그 밖은
      * 기간 할 일이면 마감까지, 아니면 그날의 빈 시간이 모자란 것이다.
      */
-    public static String reason(Task task, TaskBook book, LocalDate weekStart, LocalDateTime now) {
+    public static Why why(Task task, TaskBook book, LocalDate weekStart, LocalDateTime now) {
         if (task.period() && task.getDueDate().isAfter(weekStart.plusDays(6))) {
-            return nextWeekFits(task, book, weekStart.plusDays(7), now)
-                    ? "이번 주엔 자리가 없어요. 마감 " + monthDay(task.getDueDate()) + "까지 시간이 있으니 다음 주에서 자동 배치하면 놓을 수 있어요"
-                    : "이번 주엔 자리가 없어요. 다음 주에도 자리가 없어요. 걸리는 시간을 나누거나 다른 일을 옮겨 보세요";
+            return nextWeekFits(task, book, weekStart.plusDays(7), now) ? Why.THIS_WEEK_FULL : Why.TWO_WEEKS_FULL;
         }
-        return task.period() ? "마감까지 빈 시간이 모자라요" : "그날 빈 시간이 모자라요";
+        return task.period() ? Why.BEFORE_DUE_FULL : Why.DAY_FULL;
+    }
+
+    /** 놓지 못한 까닭의 글. */
+    public static String reason(Task task, Why why) {
+        return switch (why) {
+            case THIS_WEEK_FULL -> "이번 주엔 자리가 없어요. 마감 " + monthDay(task.getDueDate()) + "까지 시간이 있으니 다음 주에서 자동 배치하면 놓을 수 있어요";
+            case TWO_WEEKS_FULL -> "이번 주엔 자리가 없어요. 다음 주에도 자리가 없어요. 걸리는 시간을 나누거나 다른 일을 옮겨 보세요";
+            case BEFORE_DUE_FULL -> "마감까지 빈 시간이 모자라요";
+            case DAY_FULL -> "그날 빈 시간이 모자라요";
+        };
+    }
+
+    public static String reason(Task task, TaskBook book, LocalDate weekStart, LocalDateTime now) {
+        return reason(task, why(task, book, weekStart, now));
     }
 
     /** 놓지 못한 일의 날짜 글: 기간 할 일은 "마감 11/22(일)", 그 밖은 "날짜 11/22(일)"(06 18번, D-71). */

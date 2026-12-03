@@ -3,7 +3,6 @@ package planningpet.schedule.controller;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -253,36 +252,46 @@ public final class TaskController {
      * UC-05, 06 4번 끌어 놓기(D-99, seq-uc05-drag). minute은 손을 놓은 자리의 앱 하루의 분이고 dropStart로 놓을 시작을 구한다.
      * 마감이 지난 기간 할 일은 글 없이 null, 놓을 수 없는 날이면 바꾸지 않고 까닭 글이다. 끝낸 일이면 null이고, 겹치면 ask, 반복
      * 사본이면 chooseScope에 이 차례로 묻고 취소면 null이다. 놓으면 놓은 자리 옆 글(당겼으면 당긴 까닭)이고, 저장에 실패해
-     * 되돌렸으면 null이라 글 상자 없이 저장 실패 창만 보인다(S4 O1). 펫은 말하지 않는다(프로토타입 drop).
+     * 되돌렸으면 글이 null이라 글 상자 없이 저장 실패 창만 보인다(S4 O1). 펫은 말하지 않는다(프로토타입 drop).
      * 묻기 전과 변경 안에서 최신 값으로 본다(D-137). 다른 실행이 지운 일이면 null이다.
      */
-    public String placeAt(Task held, LocalDate day, int minute, Predicate<Overlap> ask, Supplier<EditScope> chooseScope) {
+    public TaskSave placeAt(Task held, LocalDate day, int minute, Predicate<Overlap> ask, Supplier<EditScope> chooseScope) {
         app.refresh();
         TaskBook book = data.getBook();
         if (book.find(held.getId()) == null) {
-            return null;
+            return TaskSave.of(How.INVALID);
         }
         Drop[] at = {drop(held, day, minute)};
         Overlap overlap = at[0].overlap();
-        if (!at[0].can() || at[0].task().isDone() || overlap != null && !ask.test(overlap)) {
-            return at[0].why();
+        if (!at[0].can() || at[0].task().isDone()) {
+            return TaskSave.of(How.INVALID).with(at[0].why());
+        }
+        if (overlap != null && !ask.test(overlap)) {
+            return TaskSave.of(How.CANCELED);
         }
         EditScope scope = at[0].task().getSeriesId() == null ? EditScope.ONLY_THIS : chooseScope.get();
+        if (scope == null) {
+            return TaskSave.of(How.CANCELED);
+        }
         String[] said = new String[1];
-        if (scope == null || How.SAVED != change(PLACE, overlap, ask, () -> (at[0] = drop(held, day, minute)).overlap(), () -> {
+        TaskDiff[] diff = {TaskDiff.NONE};
+        How how = change(PLACE, overlap, ask, () -> (at[0] = drop(held, day, minute)).overlap(), () -> {
             if (at[0].can()) {
-                book.keep(at[0].task(), scope);
-                Task placed = book.placeAt(at[0].task(), day, at[0].start(), scope);
-                // 변경 뒤의 데이터는 앞의 값일 수 있다(D-153).
-                said[0] = placed == null ? null : md(placed.getDate()) + " " + book.timeText(placed) + "에 놓았어요";
+                diff[0] = TaskDiff.of(book, () -> {
+                    book.keep(at[0].task(), scope);
+                    Task placed = book.placeAt(at[0].task(), day, at[0].start(), scope);
+                    // 변경 뒤의 데이터는 앞의 값일 수 있다(D-153).
+                    said[0] = placed == null ? null : md(placed.getDate()) + " " + book.timeText(placed) + "에 놓았어요";
+                });
             }
-        })) {
-            return null;
+        });
+        if (how != How.SAVED) {
+            return TaskSave.of(how);
         }
         int start = at[0].start();
-        return said[0] == null ? at[0].why() : Math.max(0, minute) / 30 * 30 > start
+        return new TaskSave(how, diff[0], said[0] == null ? at[0].why() : Math.max(0, minute) / 30 * 30 > start
                 ? "다음 날 04:00까지 끝나야 해서 " + Task.hhmm(start) + (start >= Task.DAY ? "(다음 날)" : "") + "에 놓았어요"
-                : said[0];
+                : said[0]);
     }
 
     /** 최신 값의 일(지워졌으면 잡아 둔 일), 놓을 수 있는가와 없는 까닭 글(없으면 null), 놓을 시작, 겹침. */
@@ -313,10 +322,12 @@ public final class TaskController {
         return new Drop(task, true, null, start, live == null || task.isDone() ? null : book.overlap(at, task));
     }
 
-    /** UC-05, 06 4번 끌어 놓기의 되돌리기(D-99). 묻지 않고 change 하나로 놓은 날을 돌리고 남은 날의 글을 돌려준다(D-138). 없거나 저장에 실패하면 null이다. 펫은 말하지 않는다. */
-    public String undoPlace() {
+    /** UC-05, 06 4번 끌어 놓기의 되돌리기(D-99). 묻지 않고 change 하나로 놓은 날을 돌리고 남은 날의 글을 돌려준다(D-138). 없거나 저장에 실패하면 글이 null이다. 펫은 말하지 않는다. */
+    public TaskSave undoPlace() {
+        TaskBook book = data.getBook();
         String[] text = new String[1];
-        return app.change(UNDO_PLACE, () -> text[0] = data.getBook().undoPlace()) ? text[0] : null;
+        Change<TaskDiff> made = app.make(UNDO_PLACE, () -> TaskDiff.of(book, () -> text[0] = book.undoPlace()));
+        return made.failed() ? TaskSave.of(How.NOT_SAVED) : new TaskSave(How.SAVED, made.value(), text[0]);
     }
 
     /** 덮은 칸을 되돌릴 수 있는가. 이 앱이 그 칸을 또 바꾸거나 끝내거나 지우면 거짓이다(S417). */
@@ -326,17 +337,23 @@ public final class TaskController {
 
     /**
      * 06 4번 덮은 칸의 되돌리기(D-148). 덮은 칸만 다른 앱의 값으로 한다. 되돌리면 새로 겹치는 일이 있으면 ask에 묻고 취소면 그대로다(S554).
-     * 되돌리지 않은 것을 알리는 글, 없거나 저장에 실패하면 null을 돌려준다.
+     * 되돌리지 않은 것을 알리는 글, 없거나 저장에 실패하면 글이 null이다.
      */
-    public String undoCovered(Covered c, Predicate<Overlap> ask) {
+    public TaskSave undoCovered(Covered c, Predicate<Overlap> ask) {
         app.refresh();
         TaskBook book = data.getBook();
         Overlap overlap = book.coveredOverlap(c);
-        if (!book.canUndoCovered(c) || overlap != null && !ask.test(overlap)) {
-            return null;
+        if (!book.canUndoCovered(c)) {
+            return TaskSave.of(How.INVALID);
+        }
+        if (overlap != null && !ask.test(overlap)) {
+            return TaskSave.of(How.CANCELED);
         }
         String[] text = new String[1];
-        return change(UNDO_PLACE, overlap, ask, () -> book.coveredOverlap(c), () -> text[0] = book.undoCovered(c)) == How.SAVED ? text[0] : null;
+        TaskDiff[] diff = new TaskDiff[1];
+        How how = change(UNDO_PLACE, overlap, ask, () -> book.coveredOverlap(c),
+                () -> diff[0] = TaskDiff.of(book, () -> text[0] = book.undoCovered(c)));
+        return how == How.SAVED ? new TaskSave(how, diff[0], text[0]) : TaskSave.of(how);
     }
 
     private static String md(LocalDate d) {
@@ -344,33 +361,41 @@ public final class TaskController {
     }
 
     /**
-     * 06 31번 예시 지우기(D-74, D-94). 남은 예시가 없으면 묻지 않고 0이다. 있으면 confirm에 물음 글(고친 예시가 있으면 그 수의 꼬리)을
-     * 묻고 취소면 0이다. 지우기면 change 하나 안에서 최신 값의 남은 예시를 다시 골라(06 22번) 하나씩 지우고 sampleIds와
-     * sampleLooks, 둘러보기를 시작한 날(D-153)을 비운 뒤 펫이 SAMPLES_CLEARED를 말한다. 남은 예시가 없으면 아무것도 바꾸지 않는다. 받은 보상은 그대로다(D-19). 지운 수를 돌려주고, 저장에 실패해 되돌렸으면 0이다(S4 O1).
+     * 06 31번 예시 지우기(D-74, D-94). 남은 예시가 없으면 묻지 않고 그대로다. 있으면 confirm에 물음 글(고친 예시가 있으면 그 수의 꼬리)을
+     * 묻고 취소면 그대로다. 지우기면 change 하나 안에서 최신 값의 남은 예시를 다시 골라(06 22번) 하나씩 지우고 sampleIds와
+     * sampleLooks, 둘러보기를 시작한 날(D-153)을 비운 뒤 펫이 SAMPLES_CLEARED를 말한다. 남은 예시가 없으면 아무것도 바꾸지 않는다. 받은 보상은 그대로다(D-19). 결과는 지운 수와 고쳐서 남은 예시의 수다(06 22번).
      */
-    public int clearSamples(Predicate<String> confirm) {
+    public Change<Cleared> clearSamples(Predicate<String> confirm) {
         List<Task> list = Examples.samples(data);
         if (list.isEmpty()) {
-            return 0;
+            return Change.none();
         }
-        long kept = data.getBook().getTasks().stream()
-                .filter(t -> data.getSampleIds().contains(t.getId()) && Examples.edited(data, t)).count();
+        int kept = editedSamples();
         if (!confirm.test("예시 일정 " + list.size() + "개를 지울까요? 새로 넣은 일정은 그대로 남아요."
                 + (kept > 0 ? " 고친 예시 " + kept + "개는 남아요." : ""))) {
-            return 0;
+            return Change.none();
         }
-        List<Task> left = new ArrayList<>();
-        boolean saved = app.change(CLEAR_SAMPLES, () -> {
-            left.addAll(Examples.samples(data));
+        return app.make(CLEAR_SAMPLES, () -> {
+            List<Task> left = List.copyOf(Examples.samples(data));
             if (left.isEmpty()) {
-                return;
+                return null;
             }
+            int edited = editedSamples();
             left.forEach(t -> data.getBook().delete(t, DeleteScope.ONLY_THIS));
             data.setSamples(Set.of(), Map.of());
             data.setTourDay(null);
             app.say(talk.say(Situation.SAMPLES_CLEARED), null);
+            return new Cleared(left.size(), edited);
         });
-        return saved ? left.size() : 0;
+    }
+
+    private int editedSamples() {
+        return (int) data.getBook().getTasks().stream()
+                .filter(t -> data.getSampleIds().contains(t.getId()) && Examples.edited(data, t)).count();
+    }
+
+    /** 예시 지우기의 결과: 지운 수와 고쳐서 남은 예시의 수. */
+    public record Cleared(int deleted, int kept) {
     }
 
     /**
@@ -383,23 +408,26 @@ public final class TaskController {
         TaskBook book = data.getBook();
         boolean[] fits = {AutoPlacer.fits(p, book, data.now())};
         if (fits[0]) {
-            boolean saved = app.change(AUTO_PLACE, () -> {
+            Change<TaskDiff> made = app.make(AUTO_PLACE, () -> {
                 fits[0] = AutoPlacer.fits(p, book, data.now());
-                if (fits[0]) {
-                    p.placed().forEach(x -> book.placeAt(book.find(x.task().getId()), x.day(),
-                            x.start().getHour() * 60 + x.start().getMinute(), EditScope.ONLY_THIS));
-                }
+                return !fits[0] ? null : TaskDiff.of(book, () -> p.placed().forEach(x -> book.placeAt(book.find(x.task().getId()), x.day(),
+                        x.start().getHour() * 60 + x.start().getMinute(), EditScope.ONLY_THIS)));
             });
-            if (!saved || fits[0]) {
-                return new Applied(saved, null, Set.of());
+            if (made.failed() || fits[0]) {
+                return new Applied(made, null, Set.of());
             }
         }
         LocalDateTime now = data.now();
         Placement next = AutoPlacer.place(book, p.weekStart(), now);
-        return next.count() > 0 ? new Applied(false, next, Set.of()) : new Applied(false, null, AutoPlacer.gone(p, book, now));
+        return next.count() > 0 ? new Applied(Change.none(), next, Set.of())
+                : new Applied(Change.none(), null, AutoPlacer.gone(p, book, now));
     }
 
-    /** 적용의 결과: 저장했는가, 같은 창에 다시 보일 안(없으면 null), 놓을 일이 없어 닫는 까닭. */
-    public record Applied(boolean saved, Placement next, Set<Placement.Gone> gone) {
+    /** 적용의 결과: 저장 실패와 놓은 일(06 22번), 같은 창에 다시 보일 안(없으면 null), 놓을 일이 없어 닫는 까닭. */
+    public record Applied(Change<TaskDiff> made, Placement next, Set<Placement.Gone> gone) {
+        /** 놓아서 저장했는가. */
+        public boolean saved() {
+            return made.changed();
+        }
     }
 }

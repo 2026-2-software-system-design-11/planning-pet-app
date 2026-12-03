@@ -40,6 +40,7 @@ import planningpet.app.model.Examples;
 import planningpet.app.model.Filled;
 import planningpet.app.model.LoadResult;
 import planningpet.pet.controller.PetController;
+import planningpet.pet.model.PetEvents;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.Pose;
@@ -355,7 +356,7 @@ class TwoRunsTest {
         start(0, todo("가"));
         a.pets.adopt(PetKind.DOG, "초코");
         a.reward.complete(a.task("가"));
-        a.pets.select(PetKind.CAT);
+        a.pets.select(PetKind.CAT, PetEvents.Via.CHIP);
         assertEquals(Change.none(), b.pets.adopt(PetKind.DOG, "보리"));
         AppData saved = new Run().data;
         assertEquals(List.of("나비", "초코"), saved.getPets().stream().map(PetState::getName).toList());
@@ -533,8 +534,8 @@ class TwoRunsTest {
         assertEquals(List.of(0, 1, List.of()), List.of(heard[0], b.data.getBook().getTasks().size(), errors));
     }
 
-    /** 예시 21개를 저장하고 A와 B가 읽는다. B의 물음에 답하는 사이 A가 one을 한다. 돌려주는 값은 B가 지운 수다. */
-    private int clearWhile(Runnable one) throws IOException {
+    /** 예시 21개를 저장하고 A와 B가 읽는다. B의 물음에 답하는 사이 A가 one을 한다. 돌려주는 값은 B의 결과다. */
+    private Change<TaskController.Cleared> clearWhile(Runnable one) throws IOException {
         AppData first = Apps.data(NOW);
         Examples.fill(first);
         start(first);
@@ -550,7 +551,7 @@ class TwoRunsTest {
 
     @Test
     void E_TWO_10_editedSampleStays() throws IOException {
-        assertEquals(19, clearWhile(() -> {
+        assertEquals(new Change<>(false, new TaskController.Cleared(19, 1)), clearWhile(() -> {
             Tasks.Spec opened = task("자소서 초안", d(16)).at("14:00").minutes(90);
             assertTrue(save(a, titled(a, "자소서 초안"), opened, task("내 자소서", d(16)).at("14:00").minutes(90), false, EditScope.ONLY_THIS));
             a.tasks.delete(titled(a, "토익 단어"), DeleteScope.ONLY_THIS);
@@ -563,16 +564,16 @@ class TwoRunsTest {
 
     @Test
     void E_TWO_10_nothingLeft() throws IOException {
-        assertEquals(0, clearWhile(() -> assertEquals(21, a.tasks.clearSamples(q -> true))));
+        assertEquals(Change.none(), clearWhile(() -> assertEquals(21, a.tasks.clearSamples(q -> true).value().deleted())));
         assertEquals(List.of(), new Run().data.getBook().getTasks());
         assertFalse("예시를 지웠어. 수업부터 넣어 볼까?".equals(b.app.getBubble().getLine()));
-        assertEquals(0, clearWhile(() -> Examples.samples(a.data).forEach(t -> a.tasks.delete(t, DeleteScope.ONLY_THIS))));
+        assertEquals(Change.none(), clearWhile(() -> Examples.samples(a.data).forEach(t -> a.tasks.delete(t, DeleteScope.ONLY_THIS))));
         assertEquals(21, new Run().data.getSampleIds().size());
     }
 
     /** B가 held를 day 일 hour시에 끌어 놓는다. 물음은 asked에 적고 answer를 하고 나서 그 결과로 답한다. */
     private String drop(Task held, int day, int hour, List<String> asked, BooleanSupplier answer, Supplier<EditScope> scope) {
-        return b.tasks.placeAt(held, d(day), hour * 60, o -> asked.add(o.question()) && answer.getAsBoolean(), scope);
+        return b.tasks.placeAt(held, d(day), hour * 60, o -> asked.add(o.question()) && answer.getAsBoolean(), scope).text();
     }
 
     private String drop(int hour, List<String> asked, BooleanSupplier answer) {
@@ -728,7 +729,7 @@ class TwoRunsTest {
         start(0, plan().task());
         a.tasks.placeAt(a.task("가"), d(18), 900, o -> true, () -> null);
         one.run();
-        return a.tasks.undoPlace();
+        return a.tasks.undoPlace().text();
     }
 
     @Test
@@ -759,7 +760,7 @@ class TwoRunsTest {
         start(0, plan().task());
         a.tasks.placeAt(a.task("가"), d(18), 1470, o -> true, () -> null);
         assertTrue(window(b, plan().at("00:30").nextDay(), plan().at("00:30")));
-        assertEquals("그 사이 다른 창에서 00:30으로 바꿔서 되돌리지 않았어요", a.tasks.undoPlace());
+        assertEquals("그 사이 다른 창에서 00:30으로 바꿔서 되돌리지 않았어요", a.tasks.undoPlace().text());
     }
 
     /** 다른 앱이 날짜와 시각을 함께 바꿨으면 시각을 알린다. 시각을 뺐으면 글이 없다(S372). */
@@ -788,7 +789,7 @@ class TwoRunsTest {
             assertTrue(move(b, 18, first));
         }
         second.accept(b.task("가19"));
-        return a.tasks.undoPlace();
+        return a.tasks.undoPlace().text();
     }
 
     private static boolean move(Run r, int day, String at) {
@@ -825,7 +826,7 @@ class TwoRunsTest {
         Tasks.Spec own = task("가", d(19)).at("15:00");
         assertTrue(save(a, a.task("가19"), task("가", d(19)).at("14:00"), own, true, EditScope.ONLY_THIS));
         assertTrue(save(b, b.task("가19"), own, task("가", d(19)).at("14:00").minutes(480), true, EditScope.ONLY_THIS));
-        assertEquals("바꾼 날은 그대로 두고 되돌렸어요", a.tasks.undoPlace());
+        assertEquals("바꾼 날은 그대로 두고 되돌렸어요", a.tasks.undoPlace().text());
         assertEquals(List.of("가 기타 18 null 30 ", "가 기타 19 14:00 480 "), plans());
     }
 
@@ -839,7 +840,7 @@ class TwoRunsTest {
             if (mine) {
                 save(a, a.task("가20"), task("가", d(20)).at("20:00"), task("가", d(20)).at("22:00"), true, EditScope.ONLY_THIS);
             }
-            texts.add(a.tasks.undoPlace());
+            texts.add(a.tasks.undoPlace().text());
             assertEquals(List.of("가 기타 18 null 30 ", "가 기타 19 21:00 30 ", "가 기타 20 " + (mine ? "22:00" : null) + " 30 "), plans());
         }
         assertEquals(List.of("다른 창에서 바꾼 날은 그대로 두고 되돌렸어요", "바꾼 날은 그대로 두고 되돌렸어요"), texts);
@@ -1481,7 +1482,7 @@ class TwoRunsTest {
     /** 펫이 없는 파일에 무엇을 눌러도 예외가 없고 새 펫, 포인트, 출석이 생기지 않는다. 화면에는 알리지 않고 ended를 한 번 부른다(D-153). */
     @Test
     void T_TOUR_7_nothingForNoPet() throws IOException {
-        List<Runnable> presses = List.of(() -> b.pets.select(PetKind.DOG), () -> b.pets.rename(PetKind.CAT, "콩"),
+        List<Runnable> presses = List.of(() -> b.pets.select(PetKind.DOG, PetEvents.Via.CHIP), () -> b.pets.rename(PetKind.CAT, "콩"),
                 () -> b.pets.pose(PetKind.CAT, Pose.SING), () -> b.reward.attend(), () -> b.shop.buy(ItemId.CUSHION),
                 () -> b.pets.applyWear(PetKind.CAT, Map.of(), Map.of(Slot.HAT, WearId.CROWN)));
         for (Runnable press : presses) {
@@ -1522,7 +1523,7 @@ class TwoRunsTest {
     }
 
     private String drop(String id) {
-        return b.tasks.placeAt(b.task(id), d(19), 600, o -> true, () -> EditScope.ONLY_THIS);
+        return b.tasks.placeAt(b.task(id), d(19), 600, o -> true, () -> EditScope.ONLY_THIS).text();
     }
 
     private void pressOver(Runnable before, Runnable press) throws IOException {

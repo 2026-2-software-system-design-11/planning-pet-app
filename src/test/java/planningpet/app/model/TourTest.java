@@ -17,6 +17,7 @@ import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import planningpet.app.controller.AppController;
+import planningpet.app.controller.Change;
 import planningpet.app.controller.TourController;
 import planningpet.pet.controller.PetController;
 import planningpet.pet.model.PetKind;
@@ -86,7 +87,7 @@ class TourTest {
     void T_TOUR_1_notAfterClear() {
         choose(true);
         TaskController tasks = new TaskController(data, app);
-        assertEquals(0, tasks.clearSamples(q -> false));
+        assertEquals(Change.none(), tasks.clearSamples(q -> false));
         assertTrue(Tour.on(data));
         tasks.clearSamples(q -> true);
         assertNull(data.getTourDay());

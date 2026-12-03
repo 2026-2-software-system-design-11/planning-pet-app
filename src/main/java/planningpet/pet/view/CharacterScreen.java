@@ -370,7 +370,8 @@ final class CharacterScreen extends JPanel {
         asking = true;
         int answer;
         try {
-            answer = Prompts.ask(data, Prompt.LEAVE_WEAR, null, () -> ask.applyAsInt(LEAVE, leavePane()), Answer.YES, Answer.DISCARD, Answer.CANCEL);
+            answer = Prompts.ask(data, Prompt.LEAVE_WEAR, null, null, () -> ask.applyAsInt(LEAVE, leavePane()), Answer.YES, Answer.DISCARD,
+                    Answer.CANCEL);
         } finally {
             asking = false;
         }
@@ -437,7 +438,7 @@ final class CharacterScreen extends JPanel {
         named = naming.getText();
         int answer;
         try {
-            answer = Prompts.ask(data, Prompt.RENAME, null, () -> ask.applyAsInt(RENAME, pane), Answer.CANCEL, Answer.YES);
+            answer = Prompts.ask(data, Prompt.RENAME, null, null, () -> ask.applyAsInt(RENAME, pane), Answer.CANCEL, Answer.YES);
         } finally {
             naming = null;
         }
@@ -705,7 +706,7 @@ final class CharacterScreen extends JPanel {
             tab.addActionListener(e -> {
                 // D-61: 입혀 본 것이 있으면 묻고, 취소면 고른 펫과 탭을 그대로 둔다.
                 if (kind != pet().getKind() && confirmLeave()) {
-                    pets.select(kind);
+                    pets.select(kind, PetEvents.Via.CHAR_TAB);
                     chosen();
                 } else {
                     refresh();

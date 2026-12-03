@@ -88,6 +88,7 @@ class TaskDialogEventsTest {
         got.add(edit(t, w -> w.save.doClick(0)).get("outcome"));
         got.add(edit(t, w -> w.cancel.doClick(0)).get("outcome"));
         got.add(edit(t, w -> w.delete.doClick(0)).get("outcome"));
+        assertEquals(log.only("task_dialog_opened").get("dialog_ref"), log.only("prompt_answered").get("dialog_ref"));
         got.add(edit(t, w -> {
             JRootPane root = new JRootPane();
             w.into(root);

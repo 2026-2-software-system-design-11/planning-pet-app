@@ -16,6 +16,7 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import planningpet.app.model.AppData;
 import planningpet.app.model.DataStore;
+import planningpet.app.model.SaveEvents;
 import planningpet.app.model.Visits;
 import planningpet.pet.model.Bubble;
 import planningpet.pet.model.PetTalk;
@@ -179,12 +180,17 @@ public final class AppController {
      * 되돌린다. 어느 길이든 데이터 변경 알림을 한 번 보낸다. 나의 방의 한 번 말은 처음에 비운다(D-56). 저장했으면 참, 되돌렸으면 거짓이다(06 22번 출력).
      */
     public boolean change(String what, Runnable edit) {
+        return change(what, edit, () -> { }, () -> { });
+    }
+
+    /** onSaved는 커밋하고 잠금을 놓은 뒤, onFailed는 되돌린 뒤에 한 번 부른다. 둘 다 화면에 알리기 앞이고 기록만 한다(D-161). */
+    public boolean change(String what, Runnable edit, Runnable onSaved, Runnable onFailed) {
         Bubble said = bubble.copy();
         LocalDate day = said.getRecountDay() != null ? said.getRecountDay() : homeDay.get();
         String list = talk.listKey(day);
         bubble.setRoomLine(null);
         saidAtHome = false;
-        boolean saved = true;
+        IOException failure = null;
         AppData before = shown();
         LocalDate opened = data.getLastOpenDay();
         Runnable[] kept = new Runnable[1];
@@ -203,10 +209,16 @@ public final class AppController {
             throw e;
         } catch (IOException e) {
             bubble.restore(said);
-            saved = false;
+            failure = e;
         } finally {
             opened(opened);
         }
+        boolean saved = failure == null;
+        if (!saved) {
+            IOException cause = failure;
+            data.usage().record(() -> SaveEvents.failed(what, cause));
+        }
+        data.usage().safely(saved ? onSaved : onFailed);
         if (saved && !missed.isEmpty()) {
             told = missed.last();
             missed.clear();
@@ -226,16 +238,30 @@ public final class AppController {
 
     /** change와 같고, edit가 최신 값에서 바꾼 것을 결과로 돌려준다. 바꾸지 않았으면 edit가 null을 돌려준다. */
     public <T> Change<T> make(String what, Supplier<T> edit) {
+        return make(what, edit, made -> { });
+    }
+
+    /** changed는 바뀐 것이 저장된 때만 그 값으로 부른다(Change.changed()와 같은 조건). */
+    public <T> Change<T> make(String what, Supplier<T> edit, Consumer<T> changed) {
+        return make(what, edit, changed, () -> { });
+    }
+
+    /** changed와 onFailed는 change의 onSaved, onFailed와 같은 때에 부르고 기록만 한다. */
+    public <T> Change<T> make(String what, Supplier<T> edit, Consumer<T> changed, Runnable onFailed) {
         AtomicReference<T> made = new AtomicReference<>();
-        boolean saved = change(what, () -> made.set(edit.get()));
+        boolean saved = change(what, () -> made.set(edit.get()), () -> {
+            if (made.get() != null) {
+                changed.accept(made.get());
+            }
+        }, onFailed);
         return new Change<>(!saved, saved ? made.get() : null);
     }
 
-    /** edit를 하는 동안 say가 알림을 보내지 않게 한다. */
+    /** edit를 하는 동안 say가 알림을 보내지 않게 하고, 그 안에서 부른 기록은 버린다(D-161). */
     private void apply(Runnable edit) {
         changing = true;
         try {
-            edit.run();
+            data.usage().inEdit(edit);
         } finally {
             changing = false;
         }

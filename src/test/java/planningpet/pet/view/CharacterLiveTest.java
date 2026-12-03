@@ -25,6 +25,7 @@ import planningpet.app.model.Apps;
 import planningpet.app.store.SqliteDataStore;
 import planningpet.common.view.ThemeOn;
 import planningpet.pet.controller.PetController;
+import planningpet.pet.model.PetEvents;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.Slot;
@@ -138,7 +139,7 @@ class CharacterLiveTest {
     @Test
     void T_LIVE_85_keepsPet() {
         a.app.change("데려오기", () -> a.data.addPet(new PetState(PetKind.DOG, "바둑이")));
-        a.pets.select(PetKind.DOG);
+        a.pets.select(PetKind.DOG, PetEvents.Via.CHIP);
         tick();
         assertEquals(List.of("나비", PIN, true, false), shown());
         screen.apply.doClick(0);
@@ -152,11 +153,11 @@ class CharacterLiveTest {
         assertEquals(List.of("나비", PIN, true, false), shown());
         assertEquals(PetKind.CAT, new Run().data.getActiveKind());
         a.app.peek();
-        a.pets.select(PetKind.DOG);
+        a.pets.select(PetKind.DOG, PetEvents.Via.CHIP);
         tick();
         screen.nextPet.doClick(0);
         assertEquals(List.of("바둑이", NECK, false, true), shown());
-        a.pets.select(PetKind.CAT);
+        a.pets.select(PetKind.CAT, PetEvents.Via.CHIP);
         tick();
         screen.opened(false);
         assertEquals("나비", screen.name.getText());
@@ -168,14 +169,14 @@ class CharacterLiveTest {
         a.app.change("데려오기", () -> a.data.addPet(new PetState(PetKind.DOG, "바둑이")));
         b.app.peek();
         b.app.say("안녕", null);
-        a.pets.select(PetKind.DOG);
+        a.pets.select(PetKind.DOG, PetEvents.Via.CHIP);
         rename(f -> f.setText("나나"));
         tick();
         rename(f -> f.setText("하양"));
         assertEquals(List.of("하양", "바둑이", "안녕"), List.of(new Run().data.pet(PetKind.CAT).getName(),
                 new Run().data.activePet().getName(), b.app.getBubble().getLine()));
         a.app.peek();
-        a.pets.select(PetKind.CAT);
+        a.pets.select(PetKind.CAT, PetEvents.Via.CHIP);
         rename(f -> f.setText("나나"));
         assertEquals("이제 내 이름은 나나야.", b.app.getBubble().getLine());
     }
