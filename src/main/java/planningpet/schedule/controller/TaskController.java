@@ -289,10 +289,19 @@ public final class TaskController {
         return data.getBook().canUndoCovered(c);
     }
 
-    /** 06 4번 덮은 칸의 되돌리기(D-148). 덮은 칸만 다른 앱의 값으로 한다. 되돌리지 않은 것을 알리는 글, 없거나 저장에 실패하면 null을 돌려준다. */
-    public String undoCovered(Covered c) {
+    /**
+     * 06 4번 덮은 칸의 되돌리기(D-148). 덮은 칸만 다른 앱의 값으로 한다. 되돌리면 새로 겹치는 일이 있으면 ask에 묻고 취소면 그대로다(S554).
+     * 되돌리지 않은 것을 알리는 글, 없거나 저장에 실패하면 null을 돌려준다.
+     */
+    public String undoCovered(Covered c, Predicate<Overlap> ask) {
+        app.refresh();
+        TaskBook book = data.getBook();
+        Overlap overlap = book.coveredOverlap(c);
+        if (!book.canUndoCovered(c) || overlap != null && !ask.test(overlap)) {
+            return null;
+        }
         String[] text = new String[1];
-        return canUndoCovered(c) && app.change(UNDO_PLACE, () -> text[0] = data.getBook().undoCovered(c)) ? text[0] : null;
+        return change(UNDO_PLACE, overlap, ask, () -> book.coveredOverlap(c), () -> text[0] = book.undoCovered(c)) ? text[0] : null;
     }
 
     private static String md(LocalDate d) {

@@ -25,6 +25,7 @@ import planningpet.schedule.model.Category;
 import planningpet.schedule.model.Covered;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
+import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
@@ -39,6 +40,8 @@ class CoveredUndoTest {
     @TempDir
     Path folder;
     private final List<String> errors = new ArrayList<>();
+    private final List<String> asked = new ArrayList<>();
+    private boolean answer = true;
     private Run a;
     private Run b;
     private Covered c;
@@ -100,6 +103,7 @@ class CoveredUndoTest {
         b = new Run();
         c = null;
         b.tasks.setOnCovered(v -> c = v);
+        asked.clear();
     }
 
     /** 칸 하나짜리 일과 다른 일에서 A가 one을, B가 two를 저장해 B가 덮는다. */
@@ -110,7 +114,10 @@ class CoveredUndoTest {
     }
 
     private String undo() {
-        return b.tasks.undoCovered(c);
+        return b.tasks.undoCovered(c, o -> {
+            asked.add(o.question());
+            return answer;
+        });
     }
 
     /** 새로 읽은 일의 제목, 유형, 날짜, 시작, 걸리는 시간, 메모, 기간, 끝냄. */
@@ -285,6 +292,35 @@ class CoveredUndoTest {
         assertTrue(b.tasks.canUndoCovered(c));
     }
 
+    /** 저장할 때부터 있던 일과 겹치면 묻지 않고, 그 뒤에 생기거나 옮겨 온 일이면 묻는다. 취소하면 그대로다(S429, S554, S560). */
+    @Test
+    void T_TWO_114_overlap() throws IOException {
+        Tasks.Spec study = task("스터디", d(18)).seq(2).kind(Kind.FIXED).at("15:30");
+        start(at("14:00").minutes(60), study);
+        assertTrue(a.save(at("14:00").minutes(60), at("15:00").minutes(60)) && b.save(at("14:00").minutes(60), at("16:00").minutes(60)));
+        assertNull(undo());
+        assertEquals(List.of(), asked);
+        assertEquals("가 기타 18 15:00 60", plans().get(0));
+        for (boolean moved : new boolean[] {false, true}) {
+            start(at("14:00").minutes(60), task("스터디2", d(18)).seq(2).kind(Kind.FIXED).at("12:00"));
+            assertTrue(a.save(at("14:00").minutes(60), at("15:00").minutes(60)) && b.save(at("14:00").minutes(60), at("16:00").minutes(60)));
+            if (moved) {
+                assertTrue(a.tasks.update(a.task("스터디2"), draft(task("스터디2", d(18)).kind(Kind.FIXED).at("12:00"), false),
+                        draft(task("스터디2", d(18)).kind(Kind.FIXED).at("15:30"), false), o -> true, () -> EditScope.ONLY_THIS));
+            } else {
+                a.add(study);
+            }
+            answer = false;
+            assertNull(undo());
+            assertEquals("가 기타 18 16:00 60", plans().get(0));
+            answer = true;
+            assertNull(undo());
+            String q = "15:30~16:00 '스터디" + (moved ? "2'와" : "'와") + " 30분 겹쳐요. 그래도 넣을까요?";
+            assertEquals(List.of(q, q), asked);
+            assertEquals("가 기타 18 15:00 60", plans().get(0));
+        }
+    }
+
     /** 되돌리면 끝이 04:00을 넘으면 하나도 되돌리지 않는다. 또 바뀐 것이 먼저다(S430, S555, S550). */
     @Test
     void T_TWO_115_late() throws IOException {
@@ -326,7 +362,7 @@ class CoveredUndoTest {
                 throw new IOException("저장 실패");
             }
         });
-        assertNull(failing.undoCovered(c));
+        assertNull(failing.undoCovered(c, o -> true));
         assertEquals(List.of("되돌리기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
         assertEquals("16:00", b.task("가").getStartTime().toString());
         undone(null, "가 기타 18 15:00 30");

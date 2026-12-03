@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -20,13 +21,16 @@ final class CoveredUndo {
     /** 저장할 때 이미 끝낸 일인가(S547). */
     private final boolean wasDone;
     private final Map<Column, Object> saved;
+    /** 저장할 때 시간표의 자리. 그때 그 자리에 있던 일과 겹치면 묻지 않는다(S429). */
+    private final Map<String, Object> places = new HashMap<>();
 
     /** 저장한 바로 뒤에 만든다. */
-    CoveredUndo(Covered covered, boolean timeOnly, Task task) {
+    CoveredUndo(Covered covered, boolean timeOnly, Task task, TaskBook book) {
         this.covered = covered;
         withDay = timeOnly && !covered.other().date().equals(covered.mine().date());
         wasDone = task.isDone();
         saved = values(task);
+        book.getTasks().stream().filter(Task::timed).forEach(t -> places.put(t.getId(), place(t)));
     }
 
     /** 덮은 칸의 지금 값과 끝냈는가. */
@@ -72,6 +76,14 @@ final class CoveredUndo {
         String names = changed.stream().map(covered::name).collect(Collectors.joining(", "));
         return new Plan(next, changed.isEmpty() ? null
                 : "그 사이 다른 창에서 바꾼 " + names + Words.josa(names, "은", "는") + " 되돌리지 않았어요");
+    }
+
+    /** 되돌리면 새로 겹치는 일. 저장할 때 그 자리에 있던 일과 지금 이미 겹치는 일은 묻지 않는다(S429, S554). */
+    Overlap overlap(TaskBook book) {
+        Task next = plan(book).next();
+        Task t = book.find(covered.id());
+        return next == null || !next.timed() ? null : book.overlapOn(next.getDate(), next.startMinute(), next.getDurationMinutes(), t,
+                o -> !place(o).equals(places.get(o.getId())) && !meets(t, o));
     }
 
     private static String kept(String why) {
@@ -141,5 +153,17 @@ final class CoveredUndo {
             case START -> Arrays.asList(t.getStartTime(), t.isNextDay(), t.timed() && (withDay || t.period()) ? t.getDate() : null);
             case MINUTES -> t.getDurationMinutes();
         };
+    }
+
+    private static Object place(Task t) {
+        return List.of(t.getDate(), t.startMinute(), t.getDurationMinutes());
+    }
+
+    private static boolean meets(Task a, Task b) {
+        return a.timed() && at(a) < at(b) + b.getDurationMinutes() && at(b) < at(a) + a.getDurationMinutes();
+    }
+
+    private static long at(Task t) {
+        return t.getDate().toEpochDay() * Task.DAY + t.startMinute();
     }
 }
