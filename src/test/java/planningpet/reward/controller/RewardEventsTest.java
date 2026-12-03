@@ -4,16 +4,20 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
+import planningpet.app.store.SqliteDataStore;
 import planningpet.schedule.model.ListPlace;
 import planningpet.schedule.model.Task;
 import planningpet.usage.MemoryUsageLog;
@@ -78,5 +82,25 @@ class RewardEventsTest {
         reward.uncomplete(timed, ListPlace.HOME);
         assertEquals(Map.of("is_sample", false, "list", "home", "points_back", 10L, "balance_after", -10L, "level_down", false, "same_day", false),
                 last("task_uncompleted"));
+    }
+
+    /** 이 앱이 끝낸 일을 다른 앱이 풀고 다시 끝냈으면 이 앱이 끝낸 것이 아니라 초가 없다. */
+    @Test
+    void doneAgainByOther(@TempDir Path folder) throws IOException {
+        SqliteDataStore one = new SqliteDataStore(folder, clock);
+        one.save(Apps.data((Clock) clock, task("운동", d(18)).task()));
+        AppData mine = one.load().data();
+        MemoryUsageLog seen = MemoryUsageLog.on(mine, clock);
+        AppController app = new AppController(mine, one, e -> { });
+        RewardController a = new RewardController(mine, app);
+        SqliteDataStore two = new SqliteDataStore(folder, clock);
+        AppData theirs = two.load().data();
+        RewardController b = new RewardController(theirs, new AppController(theirs, two, e -> { }));
+        a.complete(mine.getBook().find("운동"), ListPlace.HOME, null);
+        b.uncomplete(theirs.getBook().find("운동"), ListPlace.HOME);
+        app.refresh();
+        b.complete(theirs.getBook().find("운동"), ListPlace.HOME, null);
+        a.uncomplete(mine.getBook().find("운동"), ListPlace.HOME);
+        assertEquals(false, seen.only("task_uncompleted").containsKey("seconds_since_done"));
     }
 }

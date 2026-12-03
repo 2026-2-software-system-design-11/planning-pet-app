@@ -21,6 +21,7 @@ import planningpet.app.model.Apps;
 import planningpet.app.model.DataStore;
 import planningpet.app.model.MemoryStore;
 import planningpet.pet.controller.PetController;
+import planningpet.pet.model.PetEvents;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.Pose;
@@ -200,11 +201,11 @@ class SaveResultTest {
     @Test
     void T_SAVE_14_select() throws IOException {
         start(twoPets());
-        assertEquals(new Change<>(false, PetKind.CAT), a.pets.select(PetKind.DOG));
+        assertEquals(new Change<>(false, PetKind.CAT), a.pets.select(PetKind.DOG, PetEvents.Via.CHIP));
         assertEquals("그대로", how(b.pets.step(1)));
         assertEquals(new Change<>(false, PetKind.DOG), b.pets.step(1));
-        assertEquals("그대로", how(b.pets.select(PetKind.CAT)));
-        assertEquals("실패", how(failing(twoPets()).pets.select(PetKind.DOG)));
+        assertEquals("그대로", how(b.pets.select(PetKind.CAT, PetEvents.Via.CHIP)));
+        assertEquals("실패", how(failing(twoPets()).pets.select(PetKind.DOG, PetEvents.Via.CHIP)));
     }
 
     /** 앞의 이름, 자세, 장신구는 최신 값에서 잰다. 최신 값과 같으면 그대로다. */
@@ -221,11 +222,11 @@ class SaveResultTest {
         Map<Slot, WearId> none = Map.of();
         Map<Slot, WearId> bare = new EnumMap<>(a.data.pet(PetKind.CAT).getWear());
         Map<Slot, WearId> ribbon = Map.of(Slot.NECK, WearId.RIBBON_NECKLACE);
-        assertEquals(new Change<>(false, bare), a.pets.applyWear(PetKind.CAT, bare, ribbon));
-        assertEquals("그대로", how(b.pets.applyWear(PetKind.CAT, bare, ribbon)));
-        assertEquals(new Change<>(false, ribbon), b.pets.applyWear(PetKind.CAT, ribbon, none));
+        assertEquals(new Change<>(false, bare), a.pets.applyWear(PetKind.CAT, bare, ribbon, PetEvents.WearVia.APPLY_BUTTON));
+        assertEquals("그대로", how(b.pets.applyWear(PetKind.CAT, bare, ribbon, PetEvents.WearVia.APPLY_BUTTON)));
+        assertEquals(new Change<>(false, ribbon), b.pets.applyWear(PetKind.CAT, ribbon, none, PetEvents.WearVia.APPLY_BUTTON));
         Run full = failing(twoPets());
         assertEquals(List.of("실패", "실패", "실패"), List.of(how(full.pets.rename(PetKind.CAT, "콩")),
-                how(full.pets.pose(PetKind.CAT, Pose.SING)), how(full.pets.applyWear(PetKind.CAT, bare, ribbon))));
+                how(full.pets.pose(PetKind.CAT, Pose.SING)), how(full.pets.applyWear(PetKind.CAT, bare, ribbon, PetEvents.WearVia.APPLY_BUTTON))));
     }
 }

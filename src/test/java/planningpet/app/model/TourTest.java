@@ -12,7 +12,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import planningpet.app.controller.AppController;
 import planningpet.app.controller.Change;
@@ -29,6 +31,7 @@ import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskBook;
 import planningpet.shop.model.ItemId;
+import planningpet.usage.MemoryUsageLog;
 
 /** 06 31번 T-TOUR의 날짜 몫(D-153). 첫 실행이고 11-18 10:00에 시작한다. */
 class TourTest {
@@ -242,6 +245,29 @@ class TourTest {
             return answer;
         }, () -> got.add("예시만 지우기"));
         return got;
+    }
+
+    /** 창의 답과, 저장된 처음부터 시작하기에서 사라진 것의 수를 기록한다(#790). */
+    @Test
+    void eventsOfEnd() {
+        breadDone();
+        data.setOwnedItems(Set.of(ItemId.values()[0]));
+        data.setAttendDays(Set.of(d(17), d(18)));
+        MemoryUsageLog log = MemoryUsageLog.on(data, clock);
+        for (int button : new int[] {2, -1, 1}) {
+            end(button);
+        }
+        failing = true;
+        end(0);
+        assertEquals(List.of(), log.all("started_over"));
+        failing = false;
+        clock.now = LocalDateTime.parse("2026-11-19T04:01");
+        assertEquals(Stream.of("cancel", "closed", "clear_samples", "start_over").map(a -> Map.<String, Object>of("answer", a)).toList(),
+                log.without("seconds", "tour_end_answered"));
+        assertTrue(startOver());
+        assertFalse(startOver());
+        assertEquals(Map.of("points_lost", 10L, "tasks_cleared", 21L, "items_lost", 1L, "attend_days_lost", 2L, "tour_days", 1L),
+                log.only("started_over"));
     }
 
     @Test

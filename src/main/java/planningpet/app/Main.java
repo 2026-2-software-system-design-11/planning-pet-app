@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
@@ -53,6 +54,7 @@ import planningpet.common.view.Theme;
 import planningpet.home.controller.HomeController;
 import planningpet.home.view.MainScreen;
 import planningpet.pet.controller.PetController;
+import planningpet.pet.model.OnboardingEvents;
 import planningpet.pet.view.AdoptDialog;
 import planningpet.pet.view.CharacterDialog;
 import planningpet.pet.view.PetIcon;
@@ -175,8 +177,8 @@ public final class Main {
         /** 휴지통의 삭제 확인 창을 메인 창 내용 가운데에 띄우고 고른 단추의 번호를 돌려준다(TaskDialog.confirmDelete의 ask). */
         int confirmDelete(JOptionPane pane);
 
-        /** 예시 지우기 확인 창에 question을 묻고 지우기를 골랐으면 참이다(06 31번, docs/porting/examples.md C5c). */
-        boolean confirmSamples(String question);
+        /** 예시 지우기 확인 창에 question을 묻고 고른 단추의 번호를 돌려준다(TaskDialog.confirmSamples의 show). */
+        int confirmSamples(String question);
 
         /** 둘러보기 끝내기 창에 question을 묻고 고른 단추의 번호를 돌려준다. keep은 가운데 단추의 글이다(D-153). */
         int endTour(String question, String keep);
@@ -361,7 +363,7 @@ public final class Main {
         public void adopt(AdoptDialog adopt, JOptionPane pane) { adopt.show(root, pane); }
         public void task(TaskDialog task) { input(() -> task.dialog(root).setVisible(true)); }
         public int confirmDelete(JOptionPane pane) { return TaskDialog.chooseDelete(root, pane); }
-        public boolean confirmSamples(String question) { return TaskDialog.confirmSamples(root, question); }
+        public int confirmSamples(String question) { return TaskDialog.chooseSamples(root, question); }
         public int endTour(String question, String keep) { return TourDialog.choose(root, question, keep); }
         public void time(TimeEditor time, Component anchor) { input(() -> time.dialog(root, anchor).setVisible(true)); }
         public void autoPlace(AutoPlaceDialog autoPlace) { autoPlace.dialog(root).setVisible(true); }
@@ -395,7 +397,7 @@ public final class Main {
             case LOADED -> {
                 AppData data = result.data();
                 if (data.getPets().isEmpty()) { // 처음부터 시작한 뒤 첫 화면을 닫은 파일(D-153)
-                    back(data, new AppController(data, store, shell::saveFailed), true, "", store, folder, clock, shell);
+                    back(data, new AppController(data, store, shell::saveFailed), OnboardingEvents.Reason.REOPENED, true, "", store, folder, clock, shell);
                 } else {
                     open(data, new AppController(data, store, shell::saveFailed), store, folder, clock, shell, autostart,
                             Motion.swing(data.isReduceMotion()), "");
@@ -406,15 +408,15 @@ public final class Main {
 
     /** 첫 실행. 빈 AppData이고 고르기 창과 메인 창이 controller 하나를 같이 쓴다(07 seq-uc01, docs/porting/main.md). */
     private static void pick(AppData data, DataStore store, Path folder, Clock clock, Shell shell) {
-        pick(data, new AppController(data, store, shell::saveFailed), true, () -> { }, "", store, folder, clock, shell);
+        pick(data, new AppController(data, store, shell::saveFailed), OnboardingEvents.Reason.FIRST_RUN, true, () -> { }, "", store, folder, clock, shell);
     }
 
     /**
      * 돌아간 첫 화면(D-153). data에는 남은 일정이 있고 펫이 없다. 남은 일정의 알림이 오고 트레이 아이콘이 있다(S524). 앱 창이 숨어 있었으면
      * shown이 거짓이고 열기에 띄운다(S531). typed는 앞 앱 창의 빠른 추가 칸의 글이다(S532).
      */
-    private static void back(AppData data, AppController app, boolean shown, String typed, DataStore store, Path folder, Clock clock,
-            Shell shell) {
+    private static void back(AppData data, AppController app, OnboardingEvents.Reason reason, boolean shown, String typed, DataStore store,
+            Path folder, Clock clock, Shell shell) {
         Tray tray = new Tray(app, clock, shell::front);
         app.setQuit(() -> shell.exit(0));
         shell.quitKey(app::quit);
@@ -422,19 +424,20 @@ public final class Main {
         shell.onMinimizedClose(() -> AppWindow.close(app, trayOn, shell::hide, tray::notice));
         shell.signal(() -> { }); // 고르기 창일 때의 신호는 15번을 부르지 않는다(E-ONE-5).
         shell.timer(tray);
-        pick(data, app, shown, tray::stop, typed, store, folder, clock, shell);
+        pick(data, app, reason, shown, tray::stop, typed, store, folder, clock, shell);
     }
 
     /**
      * 고르기 창. 펫이 생기면 picked를 부르고 메인 창을 띄운다(docs/porting/tray.md). 닫으면 0으로 끝낸다(프로토타입 Main). 다른 실행이 먼저
      * 시작했으면 1초 안에 창을 닫고 메인 창을 띄운다(S270). 숨은 고르기 창이면 메인 창도 숨긴 채다.
      */
-    private static void pick(AppData data, AppController app, boolean shown, Runnable picked, String typed, DataStore store,
-            Path folder, Clock clock, Shell shell) {
+    private static void pick(AppData data, AppController app, OnboardingEvents.Reason reason, boolean shown, Runnable picked, String typed,
+            DataStore store, Path folder, Clock clock, Shell shell) {
         // 고르기 창도 앱의 Motion으로 누름이 움직이고 메인 창이 이어 쓴다(motion-spec.md 9.2절, #720).
         Motion motion = Motion.swing(data.isReduceMotion());
         Press.use(motion);
         PickDialog pick = new PickDialog();
+        pick.record(data.usage(), reason);
         BiConsumer<Boolean, Boolean> start = (hidden, joined) -> {
             picked.run();
             if (joined) {
@@ -507,9 +510,9 @@ public final class Main {
         });
         home.openAdd = (day, from) -> add.accept(DefaultDates.forAdd(Screen.MAIN, day, null, data.today()), from);
         // 빠른 추가는 같은 add로 넣는다. 겹침 물음은 입력 창과 같지만 시각이 없어 불리지 않는다(docs/porting/quick-add.md C4a).
-        home.onQuickAdd = d -> tasks.add(d, o -> TaskDialog.askOverlap(home, o)).done();
+        home.onQuickAdd = d -> tasks.add(d, o -> TaskDialog.askOverlap(data, null, home, o)).done();
         // 다른 앱의 저장을 덮었으면 창이 닫힌 뒤 짧은 글과 되돌리기를 보인다(D-148).
-        CoveredNotes covered = new CoveredNotes(tasks, notes, o -> TaskDialog.askOverlap(window.root(), o));
+        CoveredNotes covered = new CoveredNotes(tasks, notes, o -> TaskDialog.askOverlap(data, null, window.root(), o));
         window.watch(covered::refresh);
         // 떠 있는 동안 건드리지 않은 칸이 다른 앱의 저장을 따라간다(D-157).
         home.onEdit = (t, by) -> covered.open(() -> {
@@ -518,7 +521,7 @@ public final class Main {
         });
         // 휴지통은 확인과 범위를 먼저 묻고 취소면 지우지 않는다(seq-uc06, 프로토타입 TaskController.delete).
         home.onDelete = (t, by) -> {
-            DeleteScope scope = notes.hold(() -> TaskDialog.confirmDelete(t, () -> tasks.latest(t), shell::confirmDelete));
+            DeleteScope scope = notes.hold(() -> TaskDialog.confirmDelete(data, null, t, () -> tasks.latest(t), shell::confirmDelete));
             if (scope != null) {
                 tasks.delete(t, scope, TaskEvents.Way.delete(by));
             }
@@ -557,8 +560,8 @@ public final class Main {
         };
         // 목록 줄을 시간표에 놓으면 controller가 놓고, 글 상자의 "되돌리기"가 되돌린다. 겹침과 범위는 일정 입력 창과 같은 물음 창이다
         // (docs/porting/drag.md C2b, 프로토타입 TaskRows의 control.drop).
-        schedule.onPlace = (t, day, minute) -> tasks.placeAt(t, day, minute, o -> TaskDialog.askOverlap(schedule, o),
-                () -> TaskDialog.chooseScope(schedule, t)).text();
+        schedule.onPlace = (t, day, minute) -> tasks.placeAt(t, day, minute, o -> TaskDialog.askOverlap(data, null, schedule, o),
+                () -> TaskDialog.chooseScope(data, null, schedule, t)).text();
         schedule.onUndo = () -> tasks.undoPlace().text();
         schedule.shown = () -> window.current().equals("일정관리");
         schedule.redraw = window::redraw;
@@ -589,8 +592,9 @@ public final class Main {
         settings.touring = () -> Tour.on(data);
         settings.samples = () -> Examples.samples(data).size();
         // 홈 띠와 설정의 "예시 지우기"는 같은 확인 창을 거쳐 controller가 지운다(docs/porting/examples.md C5c).
-        home.clearSamples = () -> tasks.clearSamples(shell::confirmSamples, TaskController.SamplePlace.HOME);
-        settings.clearSamples = () -> tasks.clearSamples(shell::confirmSamples, TaskController.SamplePlace.SETTINGS);
+        Predicate<String> sure = q -> TaskDialog.confirmSamples(data, () -> shell.confirmSamples(q));
+        home.clearSamples = () -> tasks.clearSamples(sure, TaskController.SamplePlace.HOME);
+        settings.clearSamples = () -> tasks.clearSamples(sure, TaskController.SamplePlace.SETTINGS);
         // 둘러보기 끝내기(06 31번, D-153). 예시만 지우기는 더 묻지 않는다(S517).
         TourController tour = new TourController(data, app);
         window.touring = () -> Tour.on(data);
@@ -620,7 +624,7 @@ public final class Main {
             AppController next = new AppController(latest, store, shell::saveFailed);
             next.keepSent(app);
             if (latest.getPets().isEmpty()) {
-                back(latest, next, shown, home.typed(), store, folder, clock, shell);
+                back(latest, next, OnboardingEvents.Reason.START_OVER, shown, home.typed(), store, folder, clock, shell);
             } else {
                 next.join();
                 joined(latest, open(latest, next, store, folder, clock, shell, !shown, Motion.swing(latest.isReduceMotion()), home.typed()));
