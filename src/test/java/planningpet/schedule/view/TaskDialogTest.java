@@ -264,6 +264,34 @@ class TaskDialogTest {
                 "11/18(수) 16:00~16:30 '스터디'와 30분 겹쳐요. 그래도 넣을까요?"), asked);
     }
 
+    /** 16:00의 겹침을 묻는 날(11-19)이 이 창이 고른 날이면 취소해도 고른 날이다. 다른 앱이 메모를 고쳤거나 일을 지웠어도 그날로 들어간다. */
+    @Test
+    void cancelKeepsOwnDay() {
+        List<String> saved = new ArrayList<>();
+        for (boolean delete : new boolean[] {false, true}) {
+            Task t = task("과제", d(18)).task();
+            insert = false;
+            TaskDialog dialog = open(t, t, task("스터디", d(19)).at("16:00").task());
+            dialog.form.timed.doClick(0);
+            dialog.form.start.setValue("16:00");
+            Ui.setDate(dialog.form.date, d(19));
+            if (delete) {
+                data.getBook().delete(t, DeleteScope.ONLY_THIS);
+            } else {
+                data.getBook().update(t, task("과제", d(18)).memo("A").draft(), EditScope.ONLY_THIS);
+            }
+            dialog.save.doClick(0);
+            assertEquals(d(19), Ui.dateOf(dialog.form.date));
+            dialog.form.start.setValue("10:00");
+            insert = true;
+            dialog.save.doClick(0);
+            Task now = data.getBook().getTasks().stream().filter(x -> x.getTitle().equals("과제")).findFirst().orElseThrow();
+            saved.add(now.getDate().getDayOfMonth() + " " + now.getStartTime() + " " + now.getMemo());
+        }
+        assertEquals(List.of("19 10:00 A", "19 10:00 "), saved);
+        assertEquals(List.of("16:00~16:30 '스터디'와 30분 겹쳐요. 그래도 넣을까요?", "16:00~16:30 '스터디'와 30분 겹쳐요. 그래도 넣을까요?"), asked);
+    }
+
     /** 창 몸을 좋은 크기에 놓은 뒤 t.panel 좌표로 부품 자리를 돌려준다. */
     private static Rectangle boundsOf(TaskDialog t, JComponent c) {
         return SwingUtilities.convertRectangle(c.getParent(), c.getBounds(), t.panel);

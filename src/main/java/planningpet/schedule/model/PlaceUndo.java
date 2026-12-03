@@ -68,16 +68,22 @@ final class PlaceUndo {
         boolean done = false;
         boolean own = false;
         boolean other = false;
+        boolean late = false;
         for (Day d : days) {
             Task t = book.find(d.id);
-            if (t != null && stays(d, t)) {
+            if (t != null && stays(d, t) && !late(d, t)) {
                 back(d, t, book);
                 back = true;
             } else if (t != null) {
+                boolean mine = stays(d, t) || Spot.of(t).equals(d.mine);
+                late |= stays(d, t);
                 done |= t.isDone();
-                own |= !t.isDone() && Spot.of(t).equals(d.mine);
-                other |= !t.isDone() && !Spot.of(t).equals(d.mine);
+                own |= !t.isDone() && mine;
+                other |= !t.isDone() && !mine;
             }
+        }
+        if (days.size() == 1 && late) {
+            return "끝이 다음 날 04:00을 넘어 되돌리지 않았어요";
         }
         if (days.size() == 1 && other) {
             Task t = book.find(days.get(0).id);
@@ -104,10 +110,21 @@ final class PlaceUndo {
         return !t.isDone() && Spot.of(t).equals(d.after);
     }
 
+    /** 놓기 전 날짜가 기간 밖인가. */
+    private static boolean out(Day d, Task t) {
+        return t.period() && (d.before.date().isBefore(t.getStartDay()) || d.before.date().isAfter(t.getDueDate()));
+    }
+
+    /** 돌리면 끝이 다음 날 04:00을 넘는가(S384). */
+    private static boolean late(Day d, Task t) {
+        Spot b = d.before;
+        int start = b.start() == null || out(d, t) ? 0 : (b.nextDay() ? Task.DAY : 0) + b.start().getHour() * 60 + b.start().getMinute();
+        return start + (t.getDurationMinutes() == d.placedMinutes ? d.minutes : t.getDurationMinutes()) > Task.DAY_END;
+    }
+
     private static void back(Day d, Task t, TaskBook book) {
-        LocalDate day = d.before.date();
-        boolean out = t.period() && (day.isBefore(t.getStartDay()) || day.isAfter(t.getDueDate()));
-        t.setDate(out ? book.untimedDay(t) : day);
+        boolean out = out(d, t);
+        t.setDate(out ? book.untimedDay(t) : d.before.date());
         t.setStart(out ? null : d.before.start(), !out && d.before.nextDay());
         if (t.getDurationMinutes() == d.placedMinutes) {
             t.setDurationMinutes(d.minutes);

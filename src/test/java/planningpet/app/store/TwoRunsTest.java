@@ -379,8 +379,21 @@ class TwoRunsTest {
         Tasks.Spec title = task("보고서", d(18));
         assertEquals(List.of(), questions(() -> window(a, plan(), plan().at("16:00")), title, false));
         assertEquals("보고서 기타 18 16:00 30 ", plans().get(0));
-        assertEquals(List.of(), questions(() -> window(a, plan(), plan().at("16:00")), plan().minutes(45), false));
-        assertEquals("가 기타 18 16:00 45 ", plans().get(0));
+        assertEquals(List.of(), questions(() -> window(a, plan(), plan().at("16:00")), plan().minutes(15), false));
+        assertEquals("가 기타 18 16:00 15 ", plans().get(0));
+    }
+
+    /** 다른 앱이 정한 자리에서 걸리는 시간을 늘리면 묻고(S380, S381), 겹치지 않거나 줄였으면(S382, 위) 묻지 않는다. 시각 고치기 창도 같다. */
+    @Test
+    void T_TWO_43_asksForLonger() throws IOException {
+        Runnable on = () -> window(a, plan(), plan().at("16:00"));
+        Runnable before = () -> window(a, plan(), plan().at("15:00"));
+        assertEquals(List.of("16:00~17:00 '스터디'와 45분 겹쳐요. 그래도 넣을까요?"), questions(on, plan().minutes(45), false));
+        assertEquals(List.of(), questions(before, plan().minutes(45), false));
+        assertEquals(List.of("16:00~17:00 '스터디'와 30분 겹쳐요. 그래도 넣을까요?"), questions(before, plan().minutes(90), false));
+        Runnable moved = () -> window(a, plan(), task("가", d(18)).at("15:00"));
+        assertEquals(List.of("16:00~17:00 '스터디'와 30분 겹쳐요. 그래도 넣을까요?"), questions(moved, plan().minutes(90), true));
+        assertEquals(List.of(), questions(moved, plan().minutes(45), true));
     }
 
     /** 물을 자리: 놓인 기간 할 일과 시각 고치기 창의 지운 일, 끝낸 일은 묻지 않고, 나머지는 합친 날과 걸리는 시간으로 묻는다. */
@@ -401,6 +414,18 @@ class TwoRunsTest {
         assertEquals(List.of(one, List.of()), List.of(questions(done, at, false), questions(done, at, true)));
         assertEquals(List.of("16:00~17:00 '스터디'와 60분 겹쳐요. 그래도 넣을까요?"),
                 questions(() -> window(a, plan(), plan().minutes(120)), plan().at("15:00"), true));
+    }
+
+    /** 다른 앱이 기간을 꺼 보통 할 일이 되면 기간 할 일의 수정 창이 걸리는 시간을 늘려도 묻는다(D-141). */
+    @Test
+    void E_TWO_13_asksWhenPeriodTurnedOff() throws IOException {
+        List<String> asked = new ArrayList<>();
+        Tasks.Spec period = task("가", d(17)).period(d(17), d(22));
+        start(0, period.task(), task("스터디", d(19)).kind(Kind.FIXED).at("16:00").minutes(60).task());
+        window(a, period, task("가", d(19)).at("16:00"));
+        TaskDraft longer = draft(task("가", d(17)).period(d(17), d(22)).minutes(45), false);
+        assertFalse(b.tasks.update(b.task("가"), draft(period, false), longer, o -> !asked.add(o.question()), () -> EditScope.ONLY_THIS));
+        assertEquals(List.of("11/19(목) 16:00~17:00 '스터디'와 45분 겹쳐요. 그래도 넣을까요?"), asked);
     }
 
     /** 앞날 밤의 일이 창이 보이는 날의 일이면 날짜를 붙이지 않는다. */
@@ -637,6 +662,32 @@ class TwoRunsTest {
         assertEquals(List.of("가 기타 18 15:00 30  끝"), plans());
         undoAfter(() -> b.tasks.delete(b.task("가"), DeleteScope.ONLY_THIS));
         assertEquals(List.of(), plans());
+    }
+
+    /** 다른 앱이 날짜만 옮긴 일은 옮긴 날에 두고 글이 없다(S258, 글은 정하지 않음). 반복의 모든 날을 다른 앱이 바꾸면 돌린 날이 없어 "되돌렸어요"가 없다. */
+    @Test
+    void E_TWO_18_undoLeavesMovedDayAndAll() throws IOException {
+        assertNull(undoAfter(() -> window(b, plan().at("15:00"), task("가", d(19)).at("15:00"))));
+        assertEquals(List.of("가 기타 19 15:00 30 "), plans());
+        start(0, untimed(18).id("가18").task(), untimed(19).id("가19").task());
+        a.tasks.placeAt(a.task("가18"), d(18), 1200, o -> true, () -> EditScope.THIS_AND_AFTER);
+        for (int day : new int[] {18, 19}) {
+            assertTrue(save(b, b.task("가" + day), task("가", d(day)).at("20:00"), task("가", d(day)).at("21:00"), true, EditScope.ONLY_THIS));
+        }
+        assertNull(a.tasks.undoPlace());
+        assertEquals(List.of("가 기타 18 21:00 30 ", "가 기타 19 21:00 30 "), plans());
+    }
+
+    /** 이 앱이 옮긴 날을 다른 앱이 놓은 자리로 돌리고 늘려 04:00을 넘으면 다른 창이 바꾼 날이 아니라 바꾼 날이라고 알린다. */
+    @Test
+    void E_TWO_18_undoLateAfterMovedBack() throws IOException {
+        start(0, untimed(18).id("가18").task(), untimed(19).id("가19").at("22:00").task());
+        a.tasks.placeAt(a.task("가18"), d(18), 840, o -> true, () -> EditScope.THIS_AND_AFTER);
+        Tasks.Spec own = task("가", d(19)).at("15:00");
+        assertTrue(save(a, a.task("가19"), task("가", d(19)).at("14:00"), own, true, EditScope.ONLY_THIS));
+        assertTrue(save(b, b.task("가19"), own, task("가", d(19)).at("14:00").minutes(480), true, EditScope.ONLY_THIS));
+        assertEquals("바꾼 날은 그대로 두고 되돌렸어요", a.tasks.undoPlace());
+        assertEquals(List.of("가 기타 18 null 30 ", "가 기타 19 14:00 480 "), plans());
     }
 
     @Test

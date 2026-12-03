@@ -623,7 +623,7 @@ class TimeEditorTest {
         assertEquals("빨래 20 04:00 30", times().get(0));
     }
 
-    /** 걸리는 시간만 고친 창은 다른 앱이 옮긴 기간 할 일의 놓인 날로 묻지 않는다(S355). */
+    /** 걸리는 시간만 줄인 창은 다른 앱이 옮긴 기간 할 일의 놓인 날로 묻지 않고(S355, S382), 늘렸으면 묻는다(S381). */
     @Test
     void minutesOnlyKeepsQuietForPeriod() {
         app("2026-11-17T10:00", report(d(17), "16:00"), task("스터디", d(18)).at("16:00").task());
@@ -632,7 +632,11 @@ class TimeEditorTest {
         e.askOverlap = o -> !calls.add(o.question());
         e.minutes.setValue(45);
         e.save.doClick(0);
-        assertEquals(List.of(List.of("닫음"), "보고서 18 16:00 45"), List.of(calls, times().get(0)));
+        assertEquals(List.of("11/18(수) 16:00~16:30 '스터디'와 30분 겹쳐요. 그래도 넣을까요?"), calls);
+        calls.clear();
+        e.minutes.setValue(15);
+        e.save.doClick(0);
+        assertEquals(List.of(List.of("닫음"), "보고서 18 16:00 15"), List.of(calls, times().get(0)));
     }
 
     private static int y(JComponent c) {

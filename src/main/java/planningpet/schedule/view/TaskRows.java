@@ -717,8 +717,8 @@ public final class TaskRows extends JPanel implements Scrollable {
                 dropOn.dropped(text, u, live != null && live.timed() && !live.isDone() ? live : null, p);
                 // 놓을 수 없는 날에 놓아도 상자가 줄 자리로 돌아간다(까닭 글은 dropped가 띄운다). 물음에서 취소해 글이 없으면 돌아가는
                 // 상자도 없다(열린 선택 O7, 05, 06이 정하지 않음, 페르소나 투표 전 잠정, README.md 일정관리 절).
-                // 최신 값을 읽어 목록이 다시 그려졌으면 새 줄 자리다(E-DRAG-6).
-                JComponent to = text == null || u != null ? null : parts[0].getParent() == TaskRows.this ? parts[0] : rowOf(live);
+                // 최신 값을 읽어 목록이 다시 그려졌으면 새 줄 자리다(E-DRAG-6). 지워졌으면 줄이 없다(E-DRAG-10).
+                JComponent to = text == null || u != null || live == null ? null : parts[0].getParent() == TaskRows.this ? parts[0] : rowOf(live);
                 if (to != null) {
                     DragReturn.start(to, SwingUtilities.convertPoint(dropOn, p, to), dropOn.boxSize(t));
                 }
