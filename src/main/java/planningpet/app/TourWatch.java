@@ -1,6 +1,5 @@
 package planningpet.app;
 
-import java.util.Objects;
 import java.util.function.Consumer;
 import javax.swing.SwingUtilities;
 import planningpet.app.controller.AppController;
@@ -9,7 +8,7 @@ import planningpet.app.model.DataStore;
 import planningpet.app.model.Tour;
 import planningpet.app.model.TourState;
 
-/** 앱 창이 다른 실행의 둘러보기 끝내기를 따라간다(06 31번, D-153). 0.5초마다 tick을 부른다. 둘러보는 중이 아니면 파일을 열지 않는다. */
+/** 앱 창이 다른 실행의 저장(06 22번, D-157)과 둘러보기 끝내기(06 31번, D-153)를 따라간다. 0.5초마다 tick을 부른다. */
 final class TourWatch {
     private final AppData data;
     private final AppController app;
@@ -43,13 +42,10 @@ final class TourWatch {
         }
         toured |= Tour.on(data);
         TourState now = toured && data.getTourDay() != null ? store.tour() : null;
-        if (now == null) { // 읽지 않거나 못 읽음
-            return;
-        }
-        if (!now.pets()) {
+        if (now != null && !now.pets()) {
             app.startedOver();
-        } else if (!shell.input() && !shell.asking() && !Objects.equals(now.tourDay(), data.getTourDay())) {
-            app.peek(); // 예시만 지웠다.
+        } else if (!shell.input() && !shell.asking() && !shell.busy()) {
+            app.peek(); // 잠겨 있으면 다음 tick에 읽는다.
         }
     }
 

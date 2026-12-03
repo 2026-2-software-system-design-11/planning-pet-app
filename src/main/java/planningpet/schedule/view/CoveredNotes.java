@@ -38,7 +38,7 @@ public final class CoveredNotes {
     }
 
     private void undo(Covered c) {
-        String text = tasks.undoCovered(c);
+        String text = tasks.undoCovered(c, o -> true);
         if (text != null) {
             notes.brief(text);
         }

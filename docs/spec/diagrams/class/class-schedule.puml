@@ -71,7 +71,9 @@ package planningpet.schedule.model {
   class CoveredUndo {
     - covered : Covered
     - saved : Map<Column, Object>
+    - places : Map<String, Object>
     + plan(book : TaskBook) : Plan
+    + overlap(book : TaskBook) : Overlap
   }
   class PlaceUndo {
     - days : List<Day>
@@ -98,6 +100,7 @@ package planningpet.schedule.model {
     + canUndoPlace() : boolean
     + undoPlace() : String
     + canUndoCovered(c : Covered) : boolean
+    + coveredOverlap(c : Covered) : Overlap
     + undoCovered(c : Covered) : String
     + dropRange(task : Task, today : LocalDate) : List<LocalDate>
     + dropStart(minute : int, durationMinutes : int) : int
