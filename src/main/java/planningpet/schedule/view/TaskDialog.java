@@ -193,7 +193,6 @@ public final class TaskDialog {
             editing = data.getBook().find(editing.getId());
             opened = form(data, clock, editing, null).draft();
             form.show(merged, editing);
-            form.showErrors(form.draft().validate());
         }
         return saved;
     }

@@ -180,9 +180,10 @@ class BlockedSaveTest {
     @Test
     void tTwo54DueBeforePlaced() throws Exception {
         TaskDialog w = placedOutside(16, 17, "마감일이 시각을 정해 둔 11/18(수)보다 전이에요");
+        new Run().save(task("과제", d(18)).period(d(16), d(22)).at("17:00")); // 이 창은 시각을 바꾸지 않았다.
         Ui.setDate(w.form.due, d(19));
         w.save.doClick();
-        assertEquals(List.of("과제 18 16:00 30 16~19", List.of("닫음")), List.of(saved(), closed));
+        assertEquals(List.of("과제 18 17:00 30 16~19", List.of("닫음")), List.of(saved(), closed));
     }
 
     @Test
@@ -196,6 +197,9 @@ class BlockedSaveTest {
         TaskDialog w = periodOn();
         w.form.period.doClick(0);
         assertEquals(List.of("22:00", true), List.of(w.form.start.getValue(), w.form.start.isEnabled()));
+        w.form.timed.doClick(0);
+        assertEquals(null, w.form.draft().startTime());
+        w.form.timed.doClick(0);
         w.form.minutes.setValue(60);
         w.save.doClick();
         assertEquals(List.of("과제 18 22:00 60", List.of("닫음")), List.of(saved(), closed));
@@ -205,6 +209,20 @@ class BlockedSaveTest {
     void tTwo53Cancel() throws Exception {
         periodOn().cancel.doClick();
         assertEquals(List.of("과제 18 null 480 18~22", List.of("닫음")), List.of(saved(), closed));
+    }
+
+    /** 합친 시작 시각은 날짜를 바꿔도 그대로다. */
+    @Test
+    void tTwo18StartStays() throws Exception {
+        start(task("과제", d(18)));
+        TaskDialog w = dialog();
+        new Run().save(task("과제", d(18)).at("23:00"));
+        w.form.minutes.setValue(600);
+        w.save.doClick();
+        assertEquals(List.of(true, "23:00", "다음 날 04:00까지 끝나야 해요"), List.of(w.form.timed.isSelected(), w.form.start.getValue(),
+                w.form.error("시작 시각")));
+        Ui.setDate(w.form.date, d(19));
+        assertEquals("23:00", w.form.start.getValue());
     }
 
     @Test

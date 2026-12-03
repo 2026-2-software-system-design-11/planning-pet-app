@@ -1061,13 +1061,17 @@ class TwoRunsTest {
     @Test
     void T_TWO_52_unstorableWhileAsked() throws IOException {
         Tasks.Spec night = plan().at("20:00").minutes(60);
-        start(0, night.task(), task("스터디", d(18)).kind(Kind.FIXED).at("22:00").minutes(60).task());
+        Tasks.Spec study = task("스터디", d(18)).kind(Kind.FIXED).at("22:00").minutes(60);
+        start(0, night.task(), study.task());
         List<String> asked = new ArrayList<>();
         assertFalse(b.tasks.update(b.task("가"), draft(night, false), draft(plan().at("22:00").minutes(60), false), o -> {
             asked.add(o.question());
+            Tasks.Spec moved = task("스터디", d(18)).kind(Kind.FIXED).at("22:30").minutes(60); // 겹침도 바뀐다.
+            assertTrue(save(a, a.task("스터디"), study, moved, false, EditScope.ONLY_THIS));
             return window(a, night, plan().at("20:00").minutes(480));
         }, () -> EditScope.ONLY_THIS));
         assertEquals(1, asked.size());
+        assertFalse(b.tasks.update(b.task("가"), draft(night, false), draft(plan().at("22:00").minutes(60), false), o -> fail(), () -> fail()));
         assertEquals("가 기타 18 20:00 480 ", plans().get(0));
     }
 
