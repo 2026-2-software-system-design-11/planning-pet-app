@@ -60,7 +60,7 @@ public final class MainScreen extends JPanel {
     final TaskRows rows;
     final PetCard pet;
     final JLabel listTitle = new JLabel();
-    final RoundField quick = new RoundField(Icons.Kind.PENCIL, "할 일을 쓰고 Enter (⌘K)");
+    final RoundField quick = new RoundField(Icons.Kind.PENCIL, "할 일을 쓰고 Enter (" + Ui.shortcutPrefix() + "K)");
     final JButton quickButton = new JButton("추가");
     final JButton addButton = new JButton("일정 추가");
     final JButton sampleButton = new JButton("예시 지우기");

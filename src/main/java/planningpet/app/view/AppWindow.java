@@ -47,6 +47,7 @@ import planningpet.common.view.NavRail;
 import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.StatCard;
 import planningpet.common.view.Theme;
+import planningpet.common.view.Ui;
 import planningpet.pet.view.PetArt;
 import planningpet.reward.controller.RewardController;
 
@@ -225,7 +226,7 @@ public final class AppWindow {
         JToggleButton b = new JToggleButton(name);
         menuRow(b, kind);
         if (index <= 5) {
-            b.setToolTipText(name + " (단축키 " + shortcutPrefix() + index + ")");
+            b.setToolTipText(name + " (단축키 " + Ui.shortcutPrefix() + index + ")");
         }
         navGroup.add(b);
         nav.add(b);
@@ -360,7 +361,7 @@ public final class AppWindow {
 
     /** 사이드바 하단 컴팩트 단축키 카드. 바쁜 사용자가 마우스 없이 빠르게 쓰도록 돕는다. */
     private JPanel shortcutGuide() {
-        String mod = shortcutPrefix();
+        String mod = Ui.shortcutPrefix();
         JPanel box = new JPanel(new GridLayout(0, 1, 0, 4)) {
             @Override
             protected void paintComponent(Graphics graphics) {
@@ -395,10 +396,6 @@ public final class AppWindow {
         row.add(l, BorderLayout.WEST);
         row.add(k, BorderLayout.EAST);
         return row;
-    }
-
-    private static String shortcutPrefix() {
-        return System.getProperty("os.name", "").toLowerCase().contains("mac") ? "⌘" : "Ctrl+";
     }
 
     /** 본문 위 줄: 왼쪽은 화면 머리, 오른쪽은 연속 접속, 출석, 보유 포인트. */
