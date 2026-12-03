@@ -21,6 +21,7 @@ import planningpet.app.model.Apps;
 import planningpet.app.model.DataStore;
 import planningpet.app.model.MemoryStore;
 import planningpet.pet.controller.PetController;
+import planningpet.pet.model.PetEvents.Via;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.Pose;
@@ -200,11 +201,11 @@ class SaveResultTest {
     @Test
     void T_SAVE_14_select() throws IOException {
         start(twoPets());
-        assertEquals(new Change<>(false, PetKind.CAT), a.pets.select(PetKind.DOG));
+        assertEquals(new Change<>(false, PetKind.CAT), a.pets.select(PetKind.DOG, Via.CHIP));
         assertEquals("그대로", how(b.pets.step(1)));
         assertEquals(new Change<>(false, PetKind.DOG), b.pets.step(1));
-        assertEquals("그대로", how(b.pets.select(PetKind.CAT)));
-        assertEquals("실패", how(failing(twoPets()).pets.select(PetKind.DOG)));
+        assertEquals("그대로", how(b.pets.select(PetKind.CAT, Via.CHIP)));
+        assertEquals("실패", how(failing(twoPets()).pets.select(PetKind.DOG, Via.CHIP)));
     }
 
     /** 앞의 이름, 자세, 장신구는 최신 값에서 잰다. 최신 값과 같으면 그대로다. */

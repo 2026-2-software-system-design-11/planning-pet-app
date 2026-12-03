@@ -17,6 +17,9 @@ public final class PetEvents {
 
     private enum Action { ON, OFF }
 
+    /** 펫을 고른 길. */
+    public enum Via { CHIP, PANEL_TAB, CHAR_TAB, ARROW }
+
     public static Event opened(From from, Tab tab) {
         return Event.of("character_opened").with("from", from).with("tab", tab);
     }
@@ -38,6 +41,10 @@ public final class PetEvents {
 
     public static Event patted(PetKind kind, int level) {
         return Event.of("pet_patted").with("pet_kind", kind).with("level", level);
+    }
+
+    public static Event selected(PetKind kind, Via via) {
+        return Event.of("pet_selected").with("pet_kind", kind).with("via", via);
     }
 
     /** on이면 입혀 봤고 아니면 벗겨 봤다. */

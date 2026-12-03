@@ -40,6 +40,7 @@ import planningpet.app.model.Examples;
 import planningpet.app.model.Filled;
 import planningpet.app.model.LoadResult;
 import planningpet.pet.controller.PetController;
+import planningpet.pet.model.PetEvents.Via;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.Pose;
@@ -355,7 +356,7 @@ class TwoRunsTest {
         start(0, todo("가"));
         a.pets.adopt(PetKind.DOG, "초코");
         a.reward.complete(a.task("가"));
-        a.pets.select(PetKind.CAT);
+        a.pets.select(PetKind.CAT, Via.CHIP);
         assertEquals(Change.none(), b.pets.adopt(PetKind.DOG, "보리"));
         AppData saved = new Run().data;
         assertEquals(List.of("나비", "초코"), saved.getPets().stream().map(PetState::getName).toList());
@@ -1481,7 +1482,7 @@ class TwoRunsTest {
     /** 펫이 없는 파일에 무엇을 눌러도 예외가 없고 새 펫, 포인트, 출석이 생기지 않는다. 화면에는 알리지 않고 ended를 한 번 부른다(D-153). */
     @Test
     void T_TOUR_7_nothingForNoPet() throws IOException {
-        List<Runnable> presses = List.of(() -> b.pets.select(PetKind.DOG), () -> b.pets.rename(PetKind.CAT, "콩"),
+        List<Runnable> presses = List.of(() -> b.pets.select(PetKind.DOG, Via.CHIP), () -> b.pets.rename(PetKind.CAT, "콩"),
                 () -> b.pets.pose(PetKind.CAT, Pose.SING), () -> b.reward.attend(), () -> b.shop.buy(ItemId.CUSHION),
                 () -> b.pets.applyWear(PetKind.CAT, Map.of(), Map.of(Slot.HAT, WearId.CROWN)));
         for (Runnable press : presses) {
