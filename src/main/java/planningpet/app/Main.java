@@ -63,6 +63,7 @@ import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.Screen;
 import planningpet.schedule.model.AutoPlacer;
 import planningpet.schedule.view.AutoPlaceDialog;
+import planningpet.schedule.view.CoveredNotes;
 import planningpet.schedule.view.ScheduleScreen;
 import planningpet.schedule.view.TaskDialog;
 import planningpet.schedule.view.TaskRows;
@@ -483,7 +484,9 @@ public final class Main {
                 new TaskDialog(data, clock, tasks, null, DefaultDates.forAdd(Screen.MAIN, day, null, data.today()))));
         // 빠른 추가는 같은 add로 넣는다. 겹침 물음은 입력 창과 같지만 시각이 없어 불리지 않는다(docs/porting/quick-add.md C4a).
         home.onQuickAdd = d -> tasks.add(d, o -> TaskDialog.askOverlap(home, o));
-        home.onEdit = t -> notes.hold(() -> shell.task(new TaskDialog(data, clock, tasks, t, t.getDate())));
+        // 다른 앱의 저장을 덮었으면 창이 닫힌 뒤 짧은 글과 되돌리기를 보인다(D-148).
+        CoveredNotes covered = new CoveredNotes(tasks, notes);
+        home.onEdit = t -> covered.open(() -> shell.task(new TaskDialog(data, clock, tasks, t, t.getDate())));
         // 휴지통은 확인과 범위를 먼저 묻고 취소면 지우지 않는다(seq-uc06, 프로토타입 TaskController.delete).
         home.onDelete = t -> {
             DeleteScope scope = notes.hold(() -> TaskDialog.confirmDelete(t, () -> tasks.latest(t), shell::confirmDelete));

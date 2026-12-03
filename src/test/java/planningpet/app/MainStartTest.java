@@ -96,10 +96,12 @@ import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.Category;
 import planningpet.schedule.model.DeleteScope;
+import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
+import planningpet.schedule.model.Tasks;
 import planningpet.schedule.view.AutoPlaceDialog;
 import planningpet.schedule.view.ScheduleScreen;
 import planningpet.schedule.view.TaskDialog;
@@ -143,6 +145,8 @@ class MainStartTest {
     private Runnable inPlan = () -> { };
     /** 삭제 확인 창에서 고른 단추의 번호. -1은 닫기다. */
     private int answer = -1;
+    /** 입력 창이나 시각 고치기 창이 떠 있는 동안 하는 일. */
+    private Consumer<JComponent> inWindow = w -> { };
     /** 잠금을 기다리지 않고 읽을 때 다른 실행이 바꾸어 둔 것. */
     private Runnable other = () -> { };
     /** 삭제 확인 창이 떠 있는 동안 하는 일. */
@@ -234,6 +238,7 @@ class MainStartTest {
         public void task(TaskDialog t) {
             task = t;
             window("입력 창");
+            inWindow.accept(t.content());
         }
 
         public int confirmDelete(JOptionPane pane) {
@@ -1028,6 +1033,59 @@ class MainStartTest {
     private static void resize(JRootPane pane, int w, int h) throws Exception {
         SwingUtilities.invokeAndWait(() -> Snap.layOut(pane, w, h));
         SwingUtilities.invokeAndWait(() -> { });
+    }
+
+    /** 한 파일을 쓰는 앱 B를 켜고 first의 창을 연다. 떠 있는 동안 앱 A가 one을, B가 시작 start와 걸리는 시간 minutes를 저장한다. */
+    private void covering(Class<? extends Container> screen, String open, Tasks.Spec first, Tasks.Spec one, int minutes) throws Exception {
+        new SqliteDataStore(folder, CLOCK).save(saved(first.task()));
+        Main.start(new SqliteDataStore(folder, CLOCK), folder, CLOCK, shell, false);
+        JRootPane pane = new JRootPane();
+        pane.setContentPane(root);
+        notes.on(pane);
+        Snap.layOut(pane, 1000, 680);
+        inWindow = w -> {
+            SqliteDataStore store = new SqliteDataStore(folder, CLOCK);
+            AppData a = store.load().data();
+            Task t = a.getBook().getTasks().get(0);
+            new TaskController(a, new AppController(a, store, calls::add)).update(t, TaskDraft.of(t, d(16)), TaskDraft.of(one.task(), d(16)),
+                    o -> true, () -> EditScope.ONLY_THIS);
+            spin(w, "\\d\\d:\\d\\d.*").setValue("16:00");
+            spin(w, "\\d+").setValue(minutes);
+            button(w, "저장").doClick(0);
+            assertEquals(List.of(), noteTexts(), "창이 닫히기 전이다");
+        };
+        button(parts(root, screen).get(0), open).doClick(0);
+    }
+
+    /** 값이 pattern인 첫 칸. */
+    private static JSpinner spin(Container w, String pattern) {
+        return parts(w, JSpinner.class).stream().filter(s -> String.valueOf(s.getValue()).matches(pattern)).findFirst().orElseThrow();
+    }
+
+    /** 앱 창의 짧은 글과 [단추]. */
+    private List<String> noteTexts() {
+        List<String> out = new ArrayList<>();
+        for (Component c : SwingUtilities.getRootPane(root).getLayeredPane().getComponentsInLayer(JLayeredPane.PALETTE_LAYER)) {
+            parts(c, JLabel.class).forEach(l -> out.add(l.getText()));
+            parts(c, AbstractButton.class).forEach(b -> out.add("[" + b.getText() + "]"));
+        }
+        return out;
+    }
+
+    private void fileHas(String want) {
+        Task t = new SqliteDataStore(folder, CLOCK).load().data().getBook().getTasks().get(0);
+        assertEquals(want, t.getDate().getDayOfMonth() + " " + t.getStartTime() + " " + t.getDurationMinutes());
+    }
+
+    /** 홈에서 연 수정 창이 닫힌 뒤 글이 보이고 단추가 A의 값으로 되돌린다(S250). */
+    @Test
+    void T_TWO_128_coveredWindows() throws Exception {
+        covering(MainScreen.class, "수정", task("가", d(16)).at("14:00"), task("가", d(16)).at("15:00"), 30);
+        assertEquals(List.of("다른 창에서 15:00으로 바꾼 것을 16:00으로 바꿨어요", "[15:00으로 되돌리기]"), noteTexts());
+        fileHas("16 16:00 30");
+        button(SwingUtilities.getRootPane(root), "15:00으로 되돌리기").doClick(0);
+        assertEquals(List.of(), noteTexts());
+        fileHas("16 15:00 30");
     }
 
     /** 삭제 물음이 떠 있는 동안 0.5초 타이머가 글을 바꾸고(D-145) 짧은 글의 시간은 멈춰 있다. 닫으면 다시 간다(06 36번 T-SN-9). */
