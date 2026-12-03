@@ -20,6 +20,7 @@ import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.reward.model.Rewards;
 import planningpet.schedule.model.Category;
+import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
@@ -97,9 +98,18 @@ class ShopTest {
         assertEquals("-1, 150P", shop.sell(SOFA) + ", " + data.getPoints() + "P");
     }
 
-    /** 구매 확인 창을 띄운 뒤 다른 앱이 other를 했을 때의 글. 처음에 포인트 points이고 화분을 가졌다. */
+    /** 구매 확인 창을 띄운 뒤 다른 앱이 other를 했을 때의 글. 처음에 포인트 points, 화분, 끝낸 할 일 0과 1, 할 일 2가 있다. */
     private static String spent(int points, Consumer<Other> other) {
         Other o = new Other(new AppData(Clock.systemDefaultZone()));
+        o.data.addPet(new PetState(PetKind.CAT, "나비"));
+        o.data.setActiveKind(PetKind.CAT);
+        LocalDate today = o.data.today();
+        for (int i = 0; i < 3; i++) {
+            o.data.getBook().add(new TaskDraft(Kind.TASK, "할 일", Category.OTHER, today, null, null, 30, "", null, null,
+                    false, null, today, false));
+        }
+        o.check(0);
+        o.check(1);
         o.data.setOwnedItems(Set.of(ItemId.PLANT));
         o.data.setPoints(points);
         AppData opened = o.data.copy();
@@ -110,6 +120,18 @@ class ShopTest {
     private record Other(AppData data) {
         void buy(ItemId... items) {
             List.of(items).forEach(new Shop(data)::buy);
+        }
+
+        void check(int i) {
+            new Rewards(data).complete(data.getBook().getTasks().get(i), data.today());
+        }
+
+        void uncheck(int i) {
+            new Rewards(data).uncomplete(data.getBook().getTasks().get(i), data.today());
+        }
+
+        void delete(int i) {
+            data.getBook().delete(data.getBook().getTasks().get(i), DeleteScope.ONLY_THIS);
         }
     }
 
@@ -129,6 +151,46 @@ class ShopTest {
                     o.buy(RUG);
                     new Shop(o.data).sell(ItemId.PLANT);
                 })));
+    }
+
+    /** 체크를 푼 것은 하나여도 둘이어도, 푼 뒤 지워도 같다(S410, S455). */
+    @Test
+    void T_SHOP_16_spentByUncheck() {
+        assertEquals(List.of(75, 65, 75), List.<Consumer<Other>>of(o -> o.uncheck(0), o -> {
+            o.uncheck(0);
+            o.uncheck(1);
+        }, o -> {
+            o.uncheck(0);
+            o.delete(0);
+        }).stream().map(m -> points("체크를 풀어", spent(85, m))).toList());
+        assertEquals(-5, points("체크를 풀어", spent(5, o -> o.uncheck(0))));
+    }
+
+    /** 산 것이나 푼 것에 다른 것이 섞이면 여럿이다(S260, S453). 값이 꼭 맞아도, 끝낸 일을 지웠어도 같다. */
+    @Test
+    void T_SHOP_17_spentAndEarned() {
+        List<Consumer<Other>> more = List.of(o -> o.check(2), o -> o.uncheck(0), o -> new Rewards(o.data).attend(o.data.today()), o -> {
+            o.check(2);
+            o.uncheck(0);
+        }, o -> {
+            o.check(2);
+            o.delete(2);
+        });
+        assertEquals(List.of(30, 10, 40, 20, 30), more.stream().map(m -> points("포인트가 바뀌어", spent(120, o -> {
+            o.buy(RUG);
+            m.accept(o);
+        }))).toList());
+        assertEquals(75, points("포인트가 바뀌어", spent(85, o -> {
+            o.uncheck(0);
+            o.uncheck(1);
+            o.check(2);
+        })));
+    }
+
+    /** 글이 까닭 why이면 지금 포인트, 아니면 null. */
+    private static Integer points(String why, String text) {
+        String head = "다른 창에서 " + why + " 지금 ";
+        return text.startsWith(head) ? Integer.valueOf(text.substring(head.length(), text.length() - "P예요".length())) : null;
     }
 
     /** 줄지 않았으면 글이 없다. */
