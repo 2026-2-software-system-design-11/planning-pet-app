@@ -114,4 +114,24 @@ class ShopEventsTest {
         return Map.of("item", item, "price", price, "points", 50L, "lack", lack, "owned", owned, "placed", false, "via_category",
                 category, "mode", "shop", "found_by", by);
     }
+
+    /** 구매 확인 창의 답마다 하나다. 창을 닫으면 closed이고, 산 답은 사기 앞에 남는다. 모자라면 물음이 없다. */
+    @Test
+    void buyAsked() {
+        data.setPoints(5_000);
+        shop.refresh();
+        press(ItemId.BONE);
+        for (int button : List.of(0, -1, 1)) {
+            shop.ask = (title, pane) -> button;
+            shop.action.doClick(0);
+        }
+        assertEquals(List.of(buy("cancel"), buy("closed"), buy("yes")), log.without("seconds", "prompt_answered"));
+        assertTrue(data.getOwnedItems().contains(ItemId.BONE));
+        shop.action.doClick(0); // 놓기는 묻지 않는다.
+        assertEquals(3, log.all("prompt_answered").size());
+    }
+
+    private static Map<String, Object> buy(String answer) {
+        return Map.of("prompt", "buy", "answer", answer, "item", "bone");
+    }
 }
