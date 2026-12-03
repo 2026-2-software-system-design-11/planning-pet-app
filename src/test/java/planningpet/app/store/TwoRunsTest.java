@@ -1501,4 +1501,58 @@ class TwoRunsTest {
         assertEquals(List.of("빵 사기"), asked);
         assertEquals(List.of("가", "나", "빵 사기"), new Run().data.getBook().getTasks().stream().map(Task::getTitle).toList());
     }
+
+    /** 다른 앱이 막히는 값으로 고치고 처음부터 시작한 예시의 저장은 되살리지 않고 참이다(S537). */
+    @Test
+    void E_TOUR_43_blockedSampleIsGone() throws IOException {
+        startedOver();
+        a = new Run();
+        a.pets.choose(PetKind.CAT, "콩", true);
+        b = new Run();
+        b.app.setEnded(latest -> { });
+        Task sample = b.data.getBook().getTasks().stream().filter(t -> t.getTitle().equals("자소서 초안")).findFirst().orElseThrow();
+        TaskDraft opened = TaskDraft.of(sample, d(16));
+        a = new Run();
+        assertTrue(a.tasks.update(sample, opened, task("자소서 초안", d(16)).at("20:00").minutes(480).draft(), o -> true, () -> null));
+        b.app.refresh();
+        TaskDraft wrote = task("자소서 초안", d(16)).at("22:00").minutes(90).draft();
+        assertEquals(480, b.tasks.blocked(sample, opened, wrote).durationMinutes());
+        assertTrue(new TourController(a.data, a.app).startOver());
+        assertTrue(b.tasks.update(sample, opened, wrote, o -> true, () -> null));
+        assertEquals(List.of("가", "나"), new Run().data.getBook().getTasks().stream().map(Task::getTitle).toList());
+    }
+
+    /** 다른 앱이 처음부터 시작한 뒤의 막힘과 보일 값은 파일의 값이다(06 4번, D-146). */
+    @Test
+    void E_TOUR_44_blockedByFile() throws IOException {
+        Tasks.Spec night = plan().at("20:00").minutes(60);
+        touring(night);
+        assertTrue(window(a, night, plan().at("20:00").minutes(480)));
+        assertTrue(new TourController(a.data, a.app).startOver());
+        TaskDraft wrote = draft(plan().at("22:00").minutes(60), false);
+        assertFalse(b.tasks.update(b.task("가"), draft(night, false), wrote, o -> fail(), () -> fail()));
+        TaskDraft shown = b.tasks.blocked(b.task("가"), draft(night, false), wrote);
+        assertEquals(List.of(LocalTime.of(22, 0), 480), List.of(shown.startTime(), shown.durationMinutes()));
+        assertEquals(List.of("가 기타 18 20:00 480 "), plans());
+    }
+
+    @Test
+    void E_TOUR_45_notBlockedByFile() throws IOException {
+        Tasks.Spec night = plan().at("20:00").minutes(60);
+        Tasks.Spec longer = plan().at("20:00").minutes(480);
+        touring(night);
+        assertTrue(window(a, night, longer));
+        b.app.refresh();
+        assertTrue(window(a, longer, night));
+        assertTrue(new TourController(a.data, a.app).startOver());
+        assertTrue(window(b, night, plan().at("22:00").minutes(60)));
+        assertEquals(List.of("가 기타 18 22:00 60 "), plans());
+    }
+
+    private void touring(Tasks.Spec first) throws IOException {
+        AppData data = Apps.data(NOW, first.task());
+        data.setTourDay(d(16));
+        start(data);
+        b.app.setEnded(latest -> { });
+    }
 }
