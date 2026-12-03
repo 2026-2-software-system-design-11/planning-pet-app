@@ -1101,7 +1101,7 @@ class MainStartTest {
 
     /** 켠 앱에서 연 수정 창이 떠 있는 동안 0.5초 타이머로 다른 앱의 저장을 따라간다(S249). 누르는 중인지 먼저 묻는다. */
     @Test
-    void T_LIVE_82_editFollows() {
+    void T_LIVE_102_editFollows() {
         AppData data = saved(task("보고서", d(16)).task());
         MainScreen home = home(data);
         other = () -> data.getBook().update(data.getBook().getTasks().get(0), task("리포트", d(16)).draft(), EditScope.ONLY_THIS);

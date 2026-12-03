@@ -241,7 +241,7 @@ public final class TaskDialog {
         Task live = tasks.latest(editing);
         if (live != null) {
             TaskDraft was = opened;
-            opened = form.follow(was, TaskDraft.of(live, data.today()));
+            opened = form.follow(was, TaskDraft.of(live, data.today()), live.isDone());
             followed |= opened.moves(was) || was.durationMinutes() > opened.durationMinutes();
         }
     }

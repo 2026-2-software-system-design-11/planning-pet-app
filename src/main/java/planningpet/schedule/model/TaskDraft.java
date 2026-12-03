@@ -117,7 +117,7 @@ public record TaskDraft(Kind kind, String title, Category category, LocalDate da
         boolean at = Objects.equals(startMinute(), opened.startMinute());
         boolean on = dueDate != null;
         if (on != (opened.dueDate != null) || on != (latest.dueDate != null)) {
-            day &= last && at;
+            day &= last && at && !placeKept;
             last = day;
             at = day;
             minutesKept |= !day;
