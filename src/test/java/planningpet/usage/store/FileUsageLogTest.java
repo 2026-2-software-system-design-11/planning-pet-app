@@ -1,6 +1,7 @@
 package planningpet.usage.store;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTimeout;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -9,11 +10,16 @@ import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.ZonedDateTime;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
+import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -29,15 +35,24 @@ class FileUsageLogTest {
     Path data;
     private final FakeDisk disk = new FakeDisk();
 
-    /** 볼 때마다 10초가 지난 시계. 남은 자리, 실패할 쓰기의 수, 디스크까지 보낸 횟수를 둔다. */
+    /** 볼 때마다 10초가 지난 시계. 남은 자리, 실패할 쓰기의 수, 멈춘 쓰기, 디스크까지 보낸 횟수를 둔다. */
     static final class FakeDisk extends RunFile.Disk {
         final AtomicInteger forced = new AtomicInteger();
         final AtomicInteger fails = new AtomicInteger();
+        final CountDownLatch stuck = new CountDownLatch(1);
+        volatile boolean stick;
         volatile long usable = RunFile.ROOM;
         private long nanos;
 
         @Override
         void write(FileChannel ch, ByteBuffer text) throws IOException {
+            if (stick) {
+                try {
+                    stuck.await();
+                } catch (InterruptedException e) {
+                    throw new IOException(e);
+                }
+            }
             if (fails.getAndUpdate(n -> Math.max(0, n - 1)) > 0) {
                 super.write(ch, text.slice(0, text.limit() / 2));
                 throw new IOException("쓰기 실패");
@@ -112,6 +127,19 @@ class FileUsageLogTest {
         assertEquals(1, disk.forced.get());
     }
 
+    /** 여러 스레드가 함께 불러도 순번이 빠지지 않고 파일의 차례가 순번의 차례다. */
+    @Test
+    void manyThreads() throws Exception {
+        FileUsageLog log = open(QUICK);
+        List<Thread> all = IntStream.range(0, 4).mapToObj(i -> new Thread(() -> IntStream.range(0, 1_000).forEach(n -> add(log, "x")))).toList();
+        all.forEach(Thread::start);
+        for (Thread t : all) {
+            t.join();
+        }
+        log.close();
+        assertEquals(oneTo(4_000), read().seqs());
+    }
+
     /** 쓰다 끊기면 들고 있다가 이어 쓴다. */
     @Test
     void failedWritesAreKept() throws Exception {
@@ -183,5 +211,37 @@ class FileUsageLogTest {
             Thread.sleep(200);
             assertEquals(3, disk.forced.get());
         }
+    }
+
+    /** 디스크가 멈춰도 부른 스레드는 기다리지 않고, 닫기는 정한 만큼만 기다린다. */
+    @Test
+    void stuckDiskDoesNotHoldTheCaller() throws Exception {
+        disk.stick = true;
+        FileUsageLog log = open(new FileUsageLog.Limits(20, 60_000, 100, 10));
+        assertTimeout(Duration.ofSeconds(2), () -> IntStream.range(0, 1_000).forEach(i -> add(log, "x")));
+        assertTimeout(Duration.ofSeconds(2), log::close);
+        disk.stuck.countDown();
+        until(() -> wrote(f -> f.end() != null));
+        log.close();
+        assertEquals(List.of(oneTo(10), 990L), List.of(read().seqs(), read().end().get("lost")));
+    }
+
+    @Test
+    void T_USE_7_twoRunsTogether() throws IOException {
+        FileUsageLog one = open(QUICK);
+        FileUsageLog two = FileUsageLog.open(data, Clock.systemUTC(), INFO, QUICK, new FakeDisk());
+        add(one, "a");
+        add(two, "b");
+        one.close();
+        two.close();
+        Set<Object> installs = new HashSet<>();
+        Set<Object> runs = new HashSet<>();
+        for (Path p : files()) {
+            UsageFile f = UsageFile.read(p);
+            installs.add(f.heads().get(0).get("install_id"));
+            runs.add(f.heads().get(0).get("run_id"));
+            assertEquals(oneTo(1), f.seqs());
+        }
+        assertEquals(List.of(2, 1, 2), List.of(files().size(), installs.size(), runs.size()));
     }
 }
