@@ -19,7 +19,6 @@ import java.awt.Toolkit;
 import java.awt.event.MouseEvent;
 import java.io.IOException;
 import java.lang.reflect.Field;
-import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -117,6 +116,9 @@ import planningpet.shop.view.ShopPanel;
 import planningpet.stats.model.Rate;
 import planningpet.stats.view.StatsScreen;
 import planningpet.usage.MemoryUsageLog;
+import planningpet.usage.model.Usage;
+import planningpet.usage.store.FileUsageLog;
+import planningpet.usage.store.RunInfo;
 
 /** Main.start의 갈래. 번호는 docs/porting/main.md 2절. 지금은 11-16(월) 10:00이고, 창은 띄우지 않고 부른 차례만 적는다. */
 class MainStartTest {
@@ -389,6 +391,48 @@ class MainStartTest {
         assertFalse(panels.get(1).isOpaque(), "알림마다 Theme.clear를 다시 건다");
     }
 
+    /** 켜는 길마다 같은 기록을 잇는다(D-161). 기록을 넘기지 않으면 기록하지 않는다. */
+    @Test
+    void usageIsSharedByEveryWayIn() {
+        Usage usage = new Usage(CLOCK, new MemoryUsageLog());
+        AppData loaded = saved();
+        Main.start(null, store(LoadResult.loaded(loaded), false), folder, CLOCK, shell, false, usage);
+        assertSame(usage, loaded.usage());
+        AppData over = new AppData(CLOCK); // 처음부터 시작한 뒤 첫 화면을 닫은 파일(D-153)
+        Main.start(null, store(LoadResult.loaded(over), false), folder, CLOCK, shell, false, usage);
+        assertSame(usage, over.usage());
+        AppData[] first = new AppData[1];
+        Main.start(null, new DataStore() {
+            public LoadResult load() { return LoadResult.firstRun(); }
+            public void save(AppData d) { first[0] = d; }
+        }, folder, CLOCK, shell, false, usage);
+        pick.start.doClick();
+        assertSame(usage, first[0].usage());
+        AppData none = saved();
+        Main.start(store(LoadResult.loaded(none), false), folder, CLOCK, shell, false);
+        assertSame(Usage.NONE, none.usage());
+    }
+
+    /** T-USE-6: 기록을 쓸 수 없어도 켜지고 꺼진다. */
+    @Test
+    void usageThatCannotBeWrittenDoesNotStopTheApp() throws IOException {
+        Files.writeString(folder.resolve("usage"), "남의 글");
+        try (FileUsageLog log = FileUsageLog.open(folder, CLOCK, Main.runInfo(new String[0], "Mac OS X", null))) {
+            Main.start(null, store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, false, new Usage(CLOCK, log));
+            closing.run();
+        }
+        assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "앞으로", "저장", "타이머", "끝내기 0"), calls);
+        assertEquals("남의 글", Files.readString(folder.resolve("usage")));
+    }
+
+    @Test
+    void usageHeadSaysHowTheAppRuns() {
+        String v = SettingsScreen.VERSION;
+        assertEquals(new RunInfo(v, "macos", "jar", false), Main.runInfo(new String[] {"--autostart"}, "Mac OS X", null));
+        assertEquals(new RunInfo(v, "windows", "installer", true), Main.runInfo(new String[] {"--data-dir", "D:/a"}, "Windows 11", "C:/a.exe"));
+        assertEquals(List.of("linux", "other"), List.of(Main.runInfo(new String[0], "Linux", null).osFamily(), Main.runInfo(new String[0], "SunOS", null).osFamily()));
+    }
+
     @Test
     void eMain20SignalAfterMain() {
         AppData data = saved();
@@ -405,6 +449,18 @@ class MainStartTest {
         Main.start(store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, false);
         tray.menu().get("끝내기").run();
         assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "앞으로", "저장", "타이머", "끝내기 0"), calls);
+    }
+
+    /** 빠른 추가 칸에 글을 쓰다가 앱을 끝낸 것을 기록한다(#792). */
+    @Test
+    void eventsOfQuit() {
+        AppData data = saved();
+        Main.start(store(LoadResult.loaded(data), false), folder, CLOCK, shell, false);
+        MemoryUsageLog log = MemoryUsageLog.on(data, CLOCK);
+        parts(root, MainScreen.class).get(0).type("빵");
+        tray.menu().get("끝내기").run();
+        assertEquals("closed", log.only("quick_compose_ended").get("outcome"));
+        assertEquals("끝내기 0", calls.get(calls.size() - 1));
     }
 
     @Test
@@ -1551,28 +1607,28 @@ class MainStartTest {
         assertEquals(List.of(), new SqliteDataStore(folder, CLOCK).load().data().getPets());
     }
 
-    /** 고르기 창이 뜬 까닭(#790). 켤 때 펫이 없는 파일과, 켜져 있다가 처음부터 시작한 것이다. */
+    /** 고르기 창이 뜬 까닭(#790). 첫 실행, 켜져 있다가 처음부터 시작한 것, 켤 때 펫이 없는 파일이다. */
     @Test
     void eventsOfReason() throws Exception {
+        assertEquals("first_run", reason(u -> Main.start(null, new SqliteDataStore(folder, CLOCK), folder, CLOCK, shell, false, u)));
+        pick.examples.doClick();
+        answer = 0;
+        assertEquals("start_over", reason(u -> {
+            Main.start(null, new SqliteDataStore(folder, CLOCK), folder, CLOCK, shell, false, u);
+            tourEnd().doClick();
+        }));
         AppData none = saved();
         none.clearPets();
         none.setActiveKind(null);
-        assertEquals("reopened", reason(MemoryUsageLog.on(none, CLOCK), () -> Main.start(store(LoadResult.loaded(none), false), folder, CLOCK, shell, false)));
-        run();
-        pick.examples.doClick();
-        SqliteDataStore file = new SqliteDataStore(folder, CLOCK);
-        LoadResult read = file.load();
-        MemoryUsageLog log = MemoryUsageLog.on(read.data(), CLOCK);
-        DataStore loaded = (DataStore) Proxy.newProxyInstance(DataStore.class.getClassLoader(), new Class<?>[] {DataStore.class},
-                (p, m, args) -> m.getName().equals("load") ? read : m.invoke(file, args));
-        Main.start(loaded, folder, CLOCK, shell, false);
-        answer = 0;
-        assertEquals("start_over", reason(log, () -> tourEnd().doClick()));
+        assertEquals("reopened", reason(u -> Main.start(null, store(LoadResult.loaded(none), false), folder, CLOCK, shell, false, u)));
     }
 
-    /** show로 뜬 고르기 창이 남기는 까닭. */
-    private Object reason(MemoryUsageLog log, Runnable show) throws Exception {
-        show.run();
+    /** show가 받은 기록으로 켜서 뜬 고르기 창이 남기는 까닭. */
+    private Object reason(Consumer<Usage> show) throws Exception {
+        MemoryUsageLog log = new MemoryUsageLog();
+        show.accept(new Usage(CLOCK, log, e -> {
+            throw new AssertionError("기록하다 난 오류", e);
+        }));
         SwingUtilities.invokeAndWait(() -> { });
         pick.shown(new Rectangle(9, 9), 1);
         return log.only("onboarding_shown").get("reason");

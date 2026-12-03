@@ -15,7 +15,11 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Clock;
 import java.time.ZonedDateTime;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.LongStream;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -23,21 +27,36 @@ import org.junit.jupiter.api.io.TempDir;
 import planningpet.usage.UsageFile;
 import planningpet.usage.model.Event;
 
-/** T-USE-8. 새 JVM의 Loop를 기록 도중 강제 종료(SIGKILL)하고 읽기를 다섯 번 되풀이한다. 창을 열지 않는다. */
+/** T-USE-8, T-USE-9. 새 JVM의 Loop를 기록 도중 강제 종료(SIGKILL)하고 읽기를 다섯 번 되풀이한다. 창을 열지 않는다. */
 class UsageKillTest {
     @TempDir
     Path data;
 
-    private Path file() throws IOException {
-        try (Stream<Path> all = Files.list(data.resolve("usage"))) {
-            return all.filter(p -> p.toString().endsWith(".jsonl")).findFirst().orElseThrow();
-        }
-    }
+    private Path file() throws IOException { return files().iterator().next(); }
 
     /** 다른 프로세스가 잠그고 있는가. */
     private static boolean live(Path file) throws IOException {
         try (FileChannel ch = FileChannel.open(file, StandardOpenOption.READ); FileLock lock = ch.tryLock(RunFile.LIVE_AT, 1, true)) {
             return lock == null;
+        }
+    }
+
+    /** 이 JVM에서 새 실행을 켰다 끄고 그 머리에 적힌 앞 실행의 끝과 켜져 있는 다른 실행의 수. */
+    private List<Object> next() throws IOException {
+        Set<Path> before = files();
+        FileUsageLog.open(data, Clock.systemDefaultZone(), new RunInfo("1", "macos", "jar", false)).close();
+        Set<Path> made = files();
+        made.removeAll(before);
+        assertEquals(1, made.size());
+        Path file = made.iterator().next();
+        Map<String, Object> head = UsageFile.read(file).heads().get(0);
+        Files.delete(file);
+        return List.of(head.get("prev_run_end"), head.get("other_runs_open"));
+    }
+
+    private Set<Path> files() throws IOException {
+        try (Stream<Path> all = Files.list(data.resolve("usage"))) {
+            return all.filter(p -> p.toString().endsWith(".jsonl")).collect(Collectors.toCollection(HashSet::new));
         }
     }
 
@@ -55,6 +74,7 @@ class UsageKillTest {
             Thread.sleep(1_000);
             Path file = file();
             assertTrue(live(file));
+            assertEquals(List.of("running", 1L), next()); // T-USE-9
             p.toHandle().destroyForcibly();
             p.waitFor();
             UsageFile f = UsageFile.read(file);
@@ -64,7 +84,9 @@ class UsageKillTest {
             assertEquals(List.of(1, "held"), List.of(f.heads().size(), f.heads().get(0).get("lock")));
             assertNull(f.end());
             assertFalse(live(file));
-            Files.delete(file);
+            assertEquals(List.of("unclean", 0L), next());
+            Files.deleteIfExists(file);
+            Files.deleteIfExists(Path.of(file + ".gz"));
         }
     }
 

@@ -106,6 +106,8 @@ public final class AppWindow {
     public Runnable onQuickFocus = () -> { };
     public Runnable onNewTask = () -> { };
     private String current = "";
+    /** 화면에 뜬 적이 있는가. */
+    private boolean opened;
     private final Motion motion;
 
     /** 타이머 없는 Motion으로 만든다. 창을 띄우지 않는 검사가 쓴다. */
@@ -149,6 +151,11 @@ public final class AppWindow {
             @Override
             public void componentResized(ComponentEvent e) {
                 settled.restart();
+            }
+        });
+        root.addHierarchyListener(e -> {
+            if (root.isShowing()) {
+                first();
             }
         });
         watch(this::refresh);
@@ -203,10 +210,23 @@ public final class AppWindow {
     }
 
     private void selectNav(String name, Via via) {
-        String before = current;
         onShow.getOrDefault(name, () -> { }).run();
+        show(name, via);
+    }
+
+    /** 사람이 via로 고른 화면을 보이고 기록한다. */
+    void show(String name, Via via) {
+        String before = current;
         show(name);
-        data.usage().record(() -> WindowEvents.screenViewed(name, before, via));
+        data.usage().record(() -> WindowEvents.screenViewed(name, before, via, app.quickTyped()));
+    }
+
+    /** 이 창이 처음 화면에 떴다. */
+    private void first() {
+        if (!opened) {
+            opened = true;
+            data.usage().record(() -> WindowEvents.screenViewed(current, null, Via.INITIAL, app.quickTyped()));
+        }
     }
 
     private void used(Key key) {

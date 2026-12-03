@@ -75,6 +75,7 @@ package planningpet.schedule.model {
   }
   class ScheduleParser {
     {static} + parse(text : String, now : LocalDateTime, weekStart : DayOfWeek) : Parsed
+    {static} + read(text : String, now : LocalDateTime, weekStart : DayOfWeek) : Reading
   }
   class Parsed <<record>> {
     + draft(selected : LocalDate, chipMinutes : int, today : LocalDate) : TaskDraft

@@ -80,6 +80,9 @@ import planningpet.settings.controller.SettingsController;
 import planningpet.settings.store.OsAutostart;
 import planningpet.settings.view.SettingsScreen;
 import planningpet.stats.view.StatsScreen;
+import planningpet.usage.model.Usage;
+import planningpet.usage.store.FileUsageLog;
+import planningpet.usage.store.RunInfo;
 
 /** 진입점. 실행 인자로 데이터 폴더를 정하고 클래스를 만들어 잇는다(07 실행 모드). */
 public final class Main {
@@ -109,7 +112,10 @@ public final class Main {
         Theme.install(); // 부품을 만들기 전에 건다(프로토타입 Main).
         AppIcon.install(PetIcon::draw); // 창 아이콘의 큰 크기, Dock, macOS 알림 그림은 펫 얼굴 그림 파일, 없으면 PetIcon(D-121, D-126)
         Clock clock = Clock.systemDefaultZone();
-        SwingUtilities.invokeLater(() -> start(one.failure(), new SqliteDataStore(folder, clock), folder, clock, swing, autostart));
+        FileUsageLog log = FileUsageLog.open(folder, clock, runInfo(args, System.getProperty("os.name"), System.getProperty("jpackage.app-path")));
+        Runtime.getRuntime().addShutdownHook(new Thread(log::close, "사용 기록 닫기")); // 끝내기와 운영체제의 끝내라는 신호가 지난다
+        Usage usage = new Usage(clock, log);
+        SwingUtilities.invokeLater(() -> start(one.failure(), new SqliteDataStore(folder, clock), folder, clock, swing, autostart, usage));
     }
 
     /** 창을 띄우고 앱을 끝내는 일. 검사가 창 없이 바꿔 끼운다(docs/porting/main.md). */
@@ -372,6 +378,12 @@ public final class Main {
         public void exit(int code) { System.exit(code); }
     }
 
+    /** 사용 기록의 머리에 적을 것. installed는 설치된 앱의 자리(D-114)이고 JAR면 null이다. */
+    static RunInfo runInfo(String[] args, String os, String installed) {
+        String family = os.startsWith("Mac") ? "macos" : os.startsWith("Windows") ? "windows" : os.startsWith("Linux") ? "linux" : "other";
+        return new RunInfo(SettingsScreen.VERSION, family, installed == null ? "jar" : "installer", List.of(args).contains("--data-dir"));
+    }
+
     /** 이미 켜져 있는지 확인한 실행. */
     static void start(DataStore store, Path folder, Clock clock, Shell shell, boolean autostart) {
         start(null, store, folder, clock, shell, autostart);
@@ -382,6 +394,11 @@ public final class Main {
      * 켜져 있는지 확인하지 못한 까닭(06 24번)이고, 있으면 앱이 켜지면서 그것을 알리는 창이 함께 뜬다(02 UC-01 1c, D-129).
      */
     static void start(IOException failure, DataStore store, Path folder, Clock clock, Shell shell, boolean autostart) {
+        start(failure, store, folder, clock, shell, autostart, Usage.NONE);
+    }
+
+    /** usage에 기록한다(D-161). 처음부터 시작한 뒤의 새 앱 창도 같은 기록을 쓴다. */
+    static void start(IOException failure, DataStore store, Path folder, Clock clock, Shell shell, boolean autostart, Usage usage) {
         LoadResult result = store.load();
         if (failure != null && result.status() != LoadResult.Status.UNREADABLE) {
             // 첫 창을 띄운 뒤에 뜨게 뒤로 넣는다. 고르기 창은 막는 창이라 그 뒤의 문장은 고르기가 끝나야 돈다(07).
@@ -393,9 +410,14 @@ public final class Main {
                 shell.unreadable(result.reason(), folder.resolve(SqliteDataStore.FILE));
                 shell.exit(1);
             }
-            case FIRST_RUN -> pick(new AppData(clock), store, folder, clock, shell);
+            case FIRST_RUN -> {
+                AppData data = new AppData(clock);
+                data.useUsage(usage);
+                pick(data, store, folder, clock, shell);
+            }
             case LOADED -> {
                 AppData data = result.data();
+                data.useUsage(usage);
                 if (data.getPets().isEmpty()) { // 처음부터 시작한 뒤 첫 화면을 닫은 파일(D-153)
                     back(data, new AppController(data, store, shell::saveFailed), OnboardingEvents.Reason.REOPENED, true, "", store, folder, clock, shell);
                 } else {
@@ -510,7 +532,7 @@ public final class Main {
         });
         home.openAdd = (day, from) -> add.accept(DefaultDates.forAdd(Screen.MAIN, day, null, data.today()), from);
         // 빠른 추가는 같은 add로 넣는다. 겹침 물음은 입력 창과 같지만 시각이 없어 불리지 않는다(docs/porting/quick-add.md C4a).
-        home.onQuickAdd = d -> tasks.add(d, o -> TaskDialog.askOverlap(data, null, home, o)).done();
+        home.onQuickAdd = d -> tasks.add(d, o -> TaskDialog.askOverlap(data, null, home, o));
         // 다른 앱의 저장을 덮었으면 창이 닫힌 뒤 짧은 글과 되돌리기를 보인다(D-148).
         CoveredNotes covered = new CoveredNotes(tasks, notes, o -> TaskDialog.askOverlap(data, null, window.root(), o));
         window.watch(covered::refresh);
@@ -630,7 +652,10 @@ public final class Main {
                 joined(latest, open(latest, next, store, folder, clock, shell, !shown, Motion.swing(latest.isReduceMotion()), home.typed()));
             }
         });
-        app.setQuit(() -> shell.exit(0)); // 끝내기는 오류가 아니다(docs/porting/tray.md).
+        app.setQuit(() -> { // 끝내기는 오류가 아니다(docs/porting/tray.md).
+            home.quitting();
+            shell.exit(0);
+        });
         shell.quitKey(app::quit);
         boolean trayOn = shell.tray(tray);
         shell.main(window.root(), notes, () -> {

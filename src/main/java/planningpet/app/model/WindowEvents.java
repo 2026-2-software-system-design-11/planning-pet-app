@@ -28,21 +28,26 @@ public final class WindowEvents {
         }
     }
 
-    /** 화면을 고른 길. */
-    public enum Via { MENU, SHORTCUT }
+    /** 화면을 고른 길. NOTIFICATION_GUESS는 일정 알림을 띄운 뒤 첫 트레이 사건이고, INITIAL은 앱 창의 첫 화면이다. */
+    public enum Via { MENU, SHORTCUT, NOTIFICATION_GUESS, INITIAL }
 
     /** 단축키. NAV_1부터는 메뉴의 차례다. */
     public enum Key { K, N, NAV_1, NAV_2, NAV_3, NAV_4, NAV_5 }
 
-    public static Event screenViewed(String screen, String before, Via via) {
-        return Event.of("screen_viewed").with("screen", Screen.of(screen)).with("prev_screen", Screen.of(before)).with("via", via);
+    /** 첫 화면이면 before가 null이다. typed는 빠른 추가 칸에 글이 남았는가이고 홈이 없으면 null이다. */
+    public static Event screenViewed(String screen, String before, Via via, Boolean typed) {
+        return left(Event.of("screen_viewed").with("screen", Screen.of(screen))
+                .with("prev_screen", before == null ? null : Screen.of(before)).with("via", via), typed);
+    }
+
+    private static Event left(Event e, Boolean typed) {
+        return typed == null ? e : e.with("quick_text_left", typed);
     }
 
     /** typed는 빠른 추가 칸에 글이 남았는가, seconds는 열려 있던 초이다. 앱 창이 없으면 null이다. */
     public static Event hidden(boolean notice, Boolean typed, Long seconds) {
-        Event e = Event.of("window_hidden").with("first_notice", notice);
-        Event left = typed == null ? e : e.with("quick_text_left", typed);
-        return seconds == null ? left : left.with("seconds_shown", seconds);
+        Event e = left(Event.of("window_hidden").with("first_notice", notice), typed);
+        return seconds == null ? e : e.with("seconds_shown", seconds);
     }
 
     public static Event shortcutUsed(Key key, String screen) {
