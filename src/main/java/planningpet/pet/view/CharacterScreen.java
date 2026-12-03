@@ -34,6 +34,8 @@ import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
 import planningpet.app.model.AppData;
+import planningpet.app.model.PromptEvents.Answer;
+import planningpet.app.model.PromptEvents.Prompt;
 import planningpet.common.view.AppIcon;
 import planningpet.common.view.Bar;
 import planningpet.common.view.Breath;
@@ -42,6 +44,7 @@ import planningpet.common.view.CircleButton;
 import planningpet.common.view.Icons;
 import planningpet.common.view.Images;
 import planningpet.common.view.Pill;
+import planningpet.common.view.Prompts;
 import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.Press;
 import planningpet.common.view.Theme;
@@ -367,7 +370,7 @@ final class CharacterScreen extends JPanel {
         asking = true;
         int answer;
         try {
-            answer = ask.applyAsInt(LEAVE, leavePane());
+            answer = Prompts.ask(data, Prompt.LEAVE_WEAR, null, () -> ask.applyAsInt(LEAVE, leavePane()), Answer.YES, Answer.DISCARD, Answer.CANCEL);
         } finally {
             asking = false;
         }
@@ -434,7 +437,7 @@ final class CharacterScreen extends JPanel {
         named = naming.getText();
         int answer;
         try {
-            answer = ask.applyAsInt(RENAME, pane);
+            answer = Prompts.ask(data, Prompt.RENAME, null, () -> ask.applyAsInt(RENAME, pane), Answer.CANCEL, Answer.YES);
         } finally {
             naming = null;
         }
