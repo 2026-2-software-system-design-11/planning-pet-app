@@ -345,8 +345,8 @@ class BlockedSaveTest {
     }
 
     /** 마감에 막혀도 시작 시각은 남는다(S542). */
-    @Test
-    void tTwo64DueBlocks() throws Exception {
+    /** A가 기간을 11-18부터 11-20까지로 켰고 B는 11-25 22:00을 저장해 막혔다(S542). */
+    private TaskDialog dueBlocks() throws Exception {
         start(night("과제"));
         TaskDialog w = dialog();
         new Run().save(task("과제", d(18)).period(d(18), d(20)).minutes(60));
@@ -356,6 +356,12 @@ class BlockedSaveTest {
         assertEquals(List.of(d(25), d(20), "22:00", false, "마감일이 시작일보다 전이에요", List.of()), List.of(Ui.dateOf(w.form.date),
                 Ui.dateOf(w.form.due), w.form.start.getValue(), w.form.start.isEnabled(), w.form.errorText(), closed));
         assertEquals("과제 18 null 60 18~20", saved());
+        return w;
+    }
+
+    @Test
+    void tTwo64DueBlocks() throws Exception {
+        TaskDialog w = dueBlocks();
         Ui.setDate(w.form.due, d(27));
         assertEquals("", w.form.errorText());
         w.save.doClick();
@@ -468,7 +474,7 @@ class BlockedSaveTest {
         shorter("과제 18 22:00 360 18~22", w, d(18));
     }
 
-    /** 놓을 날이 다른 앱의 첫날보다 전이면 시각이 빠진다. 장면을 정하지 않아 지금 동작이다. */
+    /** 놓을 날이 다른 앱의 첫날보다 전이면 시각이 빠진다(S572). */
     @Test
     void tTwo72FirstMovedPastDue() throws Exception {
         TaskDialog w = periodOn();
@@ -481,6 +487,43 @@ class BlockedSaveTest {
         Ui.setDate(w.form.due, d(22));
         w.save.doClick();
         assertEquals(List.of("과제 20 null 360 20~22", List.of("닫음")), List.of(saved(), closed));
+    }
+
+    /** 시작일을 놓을 날보다 전으로 바꾸면 놓을 날은 그대로다(S573). */
+    @Test
+    void tTwo73StartEarlier() throws Exception {
+        TaskDialog w = periodOn();
+        Ui.setDate(w.form.date, d(17));
+        shorter("과제 18 22:00 360 17~22", w, d(17));
+    }
+
+    /** 놓을 날이 새 기간 밖이면 시작일로 옮긴다(S574). */
+    @Test
+    void tTwo74OutsideMoves() throws Exception {
+        TaskDialog w = dueBlocks();
+        Ui.setDate(w.form.date, d(19));
+        assertEquals(List.of("", "22:00"), List.of(w.form.errorText(), w.form.start.getValue()));
+        w.save.doClick();
+        assertEquals(List.of("과제 19 22:00 60 19~20", List.of("닫음")), List.of(saved(), closed));
+    }
+
+    /** 비운 뒤 다른 앱이 놓은 시각도 뺀다(S575). */
+    @Test
+    void tTwo75PlacedAfterEmpty() throws Exception {
+        TaskDialog w = offOn(f -> f.timed.doClick(0));
+        new Run().save(task("과제", d(18)).period(d(18), d(22)).minutes(480).at("10:00"));
+        assertEquals("과제 18 10:00 480 18~22", saved());
+        w.save.doClick();
+        assertEquals(List.of("과제 18 null 480 18~22", List.of("닫음")), List.of(saved(), closed));
+    }
+
+    /** 기간을 켠 채 바꾼 시작일은 기간을 꺼도 남는다(S576). */
+    @Test
+    void tTwo76OffKeepsChanged() throws Exception {
+        TaskDialog w = periodOn(18, task("과제", d(17)).period(d(17), d(22)));
+        Ui.setDate(w.form.date, d(16));
+        w.form.period.doClick(0);
+        assertEquals(d(16), Ui.dateOf(w.form.date));
     }
 
     @Test

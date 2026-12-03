@@ -497,7 +497,7 @@ final class TaskForm {
         return new TaskDraft(fixed.isSelected() ? Kind.FIXED : Kind.TASK, title.getText(),
                 Category.values()[category.getSelectedIndex()], Ui.dateOf(date), period.isSelected() ? Ui.dateOf(due) : null,
                 s == null ? null : LocalTime.of(s % Task.DAY / 60, s % 60), (int) minutes.getValue(), memo.getText(), how,
-                how == null ? null : Ui.dateOf(repeatEnd), s != null && s >= Task.DAY, holds ? on(Ui.dateOf(date)) : held != null ? null : placed,
+                how == null ? null : Ui.dateOf(repeatEnd), s != null && s >= Task.DAY, holds ? on(Ui.dateOf(date), Ui.dateOf(due)) : held != null ? null : placed,
                 today(), editing);
     }
 
@@ -514,9 +514,9 @@ final class TaskForm {
         }
     }
 
-    /** 시작일이 first일 때 놓을 날. 켠 채 바꾼 시작일이 놓을 날보다 후면 그날이다(S563). */
-    private LocalDate on(LocalDate first) {
-        return first.isAfter(held) ? first : held;
+    /** 기간이 first부터 last까지일 때 놓을 날. 놓을 날이 기간 안이면 남고 밖이면 시작일이다(S563, S573, S574). */
+    private LocalDate on(LocalDate first, LocalDate last) {
+        return held.isBefore(first) || held.isAfter(last) ? first : held;
     }
 
     /** 막힌 창에서 기간을 끈 사이 시작 시각을 비우고 다시 켰는가(S539). */
@@ -543,7 +543,7 @@ final class TaskForm {
         placed = latest.period() && latest.timed() ? latest.getDate() : null;
         boolean stays = placed != null && placed.equals(d.placed()) && d.startMinute() == latest.startMinute();
         boolean empty = emptied() && d.dueDate() != null && d.startTime() == null;
-        held = empty ? on(d.date()) : d.startTime() == null || stays ? null : d.placed();
+        held = empty ? on(d.date(), d.dueDate()) : d.startTime() == null || stays ? null : d.placed();
         heldFirst = d.date();
         doneTask = latest.isDone();
         if (nightFrom != null) { // 합친 날짜는 옮기기 전 날로 돌아가지 않는다.
