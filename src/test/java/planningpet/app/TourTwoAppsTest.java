@@ -630,6 +630,34 @@ class TourTwoAppsTest {
         assertEquals(List.of("끝냄: 나", "끝냄: 회의", "시각 없는 할 일", "끝냄: 라", "끝낸 일 1개", "끝냄 취소: 가"), list());
     }
 
+    /** 마우스를 목록 위에 둔 채 10초 움직이지 않으면 줄이 바뀌고, 그 뒤에는 바로 바뀐다. 다시 움직이면 다시 붙잡는다(S282). */
+    @Test
+    void T_LIVE_20_idleTenSeconds() throws Exception {
+        Other a = two("가");
+        TaskController tasks = new TaskController(a.data, a.app);
+        Press.use(new Motion(() -> nanos, true), c -> true);
+        rows().mouse = () -> new Point(5, 5);
+        tick();
+        tasks.add(task("나", d(16)).draft(), o -> true);
+        nanos = 9_900_000_000L;
+        tick();
+        rows().mouse = () -> new Point(6, 5);
+        tick();
+        nanos = 19_800_000_000L;
+        tick();
+        assertEquals(List.of("시각 없는 할 일", "끝냄: 가"), list());
+        nanos = 19_900_000_000L;
+        tick();
+        assertEquals(List.of("시각 없는 할 일", "끝냄: 가", "끝냄: 나"), list());
+        tasks.add(task("다", d(16)).draft(), o -> true);
+        tick();
+        assertEquals(List.of("시각 없는 할 일", "끝냄: 가", "끝냄: 나", "끝냄: 다"), list());
+        rows().mouse = () -> new Point(7, 5);
+        tasks.add(task("라", d(16)).draft(), o -> true);
+        tick();
+        assertEquals(4, list().size());
+    }
+
     /** 보이는 짧은 글. */
     private List<String> notes() {
         return parts(pane.getLayeredPane(), JLabel.class).stream().map(JLabel::getText).toList();

@@ -32,6 +32,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -93,6 +94,9 @@ public final class TaskRows extends JPanel implements Scrollable {
     private final Set<Task> open = new HashSet<>();
     /** 목록 위의 마우스 자리. 밖이면 null이다. 홈이 넣고 없으면 줄을 붙잡지 않는다(S246). */
     public Supplier<Point> mouse = () -> null;
+    /** 지난번에 본 마우스 자리와 그 자리로 온 시각. */
+    private Point at;
+    private long movedAt;
     /** 지난번에 그린 묶음과 그 날과 거르기, 같은 것을 지금 값으로 다시 묶는 일. */
     private Map<String, List<Task>> drawn = Map.of();
     private String view = "";
@@ -174,7 +178,7 @@ public final class TaskRows extends JPanel implements Scrollable {
         }
     }
 
-    /** 마우스가 목록 밖으로 나갔으면 붙잡은 줄을 놓는다. 앱 창이 0.5초마다 부른다. */
+    /** 마우스가 목록 밖으로 나갔거나 10초 그대로면 붙잡은 줄을 놓는다. 앱 창이 0.5초마다 부른다. */
     public void follow() {
         if (!held() && holding()) {
             resort.run();
@@ -190,8 +194,15 @@ public final class TaskRows extends JPanel implements Scrollable {
         return !pinned.isEmpty() || !hidden.isEmpty();
     }
 
+    /** 마우스가 목록 위에 있고 10초 안에 움직였는가(S246, S282). */
     private boolean held() {
-        return mouse.get() != null;
+        Point p = mouse.get();
+        long now = Press.motion().now();
+        if (!Objects.equals(p, at)) {
+            at = p;
+            movedAt = now;
+        }
+        return p != null && now - movedAt < 10_000_000_000L;
     }
 
     /** 이 앱에서 t를 고친다. 그 줄은 바로 옮겨 간다(S246). */
