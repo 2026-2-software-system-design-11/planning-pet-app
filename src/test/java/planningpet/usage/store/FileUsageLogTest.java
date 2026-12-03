@@ -257,6 +257,43 @@ class FileUsageLogTest {
         assertTrue((long) f.end().get("write_failures") >= 3, f.end().toString());
     }
 
+    /** 남긴 것이 없으면 알리지 않고, 잇달아 알려도 순번이 이어진다. */
+    @Test
+    void reportsFollowEachOther() throws Exception {
+        open(QUICK).close();
+        assertEquals(List.of(List.of(), 0L), List.of(read().events(), read().end().get("last")));
+        Files.delete(files().get(0));
+        FileUsageLog log = open(QUICK);
+        until(() -> wrote(f -> !f.heads().isEmpty()));
+        for (int i = 1; i <= 3; i++) {
+            int n = i;
+            disk.fails.set(1);
+            add(log, "x");
+            until(() -> wrote(f -> reports(f).size() == n));
+        }
+        log.close();
+        UsageFile f = read();
+        assertEquals(oneTo(7), f.seqs());
+        assertEquals(List.of(report("recovered", 1, 1, 0, 1L, 0), report("recovered", 2, 3, 0, 1L, 0), report("recovered", 4, 5, 0, 1L, 0),
+                report("close", 6, 6, 0, 0L, 0)), reports(f).stream().peek(p -> p.put("file_kb", 0L)).toList());
+    }
+
+    /** 닫을 때의 알림을 쓰지 못해도 끝 줄은 쓴다. 그 순번은 비고 lost에 든다. */
+    @Test
+    void endLineSurvivesTheReport() throws Exception {
+        for (AtomicInteger broken : List.of(disk.errors, disk.fails)) {
+            FileUsageLog log = open(QUICK);
+            add(log, "x");
+            until(() -> wrote(f -> f.events().size() == 1));
+            broken.set(1);
+            log.close();
+            UsageFile f = read();
+            assertEquals(oneTo(1), f.seqs());
+            assertEquals(List.of(2L, 1L, 1L), List.of(f.end().get("last"), f.end().get("lost"), f.end().get("write_failures")));
+            Files.delete(files().get(0));
+        }
+    }
+
     /** 끝 줄을 쓰다 난 Error는 스레드 밖으로 나가지 않는다. */
     @Test
     void errorInTheEndLineStaysInside() throws Exception {
@@ -367,6 +404,9 @@ class FileUsageLogTest {
         log.close();
         UsageFile f = read();
         assertTrue(Files.size(files().get(0)) >= RunPacker.RUN_MAX);
+        long last = (Long) f.end().get("last") - 1;
+        assertEquals(List.of(report("close", 1, last, (Long) f.end().get("lost"), 0L, RunPacker.RUN_MAX / 1024)), reports(f).stream()
+                .peek(p -> p.computeIfPresent("file_kb", (k, kb) -> Math.min((Long) kb, RunPacker.RUN_MAX / 1024))).toList());
         assertEquals((Long) f.end().get("last"), f.seqs().size() + (Long) f.end().get("lost"));
     }
 
