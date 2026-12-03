@@ -149,4 +149,72 @@ class LiveTimeTest {
             }
         }
     }
+
+    /** 쳐 넣는 중인 칸은 그대로이고 다른 칸은 바뀐다. "밤 4시"로 읽은 시작은 옮길 날과 함께 그대로다(D-98). */
+    @Test
+    void T_LIVE_113_typing() throws Exception {
+        TimeEditor w = open(at("14:00"));
+        field(w.start).setText("13");
+        other(at("15:00").minutes(90));
+        w.follow();
+        assertEquals(List.of("14:00 90", "13:00"), List.of(shown(w), field(w.start).getText()));
+        field(w.start).setValue("14:00");
+        field(w.minutes).setText("4");
+        other(at("15:00").minutes(120));
+        w.follow();
+        assertEquals(List.of("15:00 90", "4"), List.of(shown(w), field(w.minutes).getText()));
+        w = open(at("04:00"));
+        field(w.start).setText("밤 4시");
+        field(w.start).commitEdit();
+        other(task("과제", d(20)).at("15:00"));
+        w.follow();
+        assertEquals(List.of("04:00 30", d(19)), List.of(shown(w), w.draft().date()));
+    }
+
+    private static JFormattedTextField field(JSpinner s) {
+        return ((JSpinner.DefaultEditor) s.getEditor()).getTextField();
+    }
+
+    /** 이 창이 자리를 바꾸지 않았으면 다른 앱이 바꾼 자리로 묻지 않는다(S355, S382). 바꿨거나 늘렸거나 다른 앱이 바꾸지 않은 자리면 묻는다. */
+    @Test
+    void T_LIVE_114_notAsked() throws Exception {
+        List<String> asked = new ArrayList<>();
+        for (int how = 0; how < 5; how++) {
+            TimeEditor w = open(at(how < 4 ? "14:00" : "16:30").minutes(60), study());
+            w.askOverlap = o -> asked.add(o.question());
+            other(how < 4 ? at("16:30").minutes(60) : at("16:30").minutes(60).memo("초안"));
+            w.follow();
+            switch (how) {
+                case 1 -> w.minutes.setValue(45);
+                case 2 -> w.minutes.setValue(90);
+                case 3 -> w.start.setValue("16:40");
+                default -> { } // 4는 열 때부터 겹친 자리다.
+            }
+            w.save.doClick();
+            assertEquals(List.of("닫음"), closed);
+            assertEquals(how < 2 ? 0 : how - 1, asked.size());
+        }
+    }
+
+    private static Tasks.Spec study() {
+        return task("스터디", d(18)).seq(2).at("16:00").minutes(60);
+    }
+
+    /** 시각 없이 연 창과 다른 앱이 시각을 뺀 창의 시작 칸, 지운 일은 그대로다. */
+    @Test
+    void T_LIVE_115_startKept() throws Exception {
+        Tasks.Spec[][] changes = {{task("과제", d(18)), at("15:00").minutes(90)}, {at("14:00"), task("과제", d(18)).minutes(90)}};
+        for (Tasks.Spec[] c : changes) {
+            TimeEditor w = open(c[0]);
+            Object start = w.start.getValue();
+            other(c[1]);
+            w.follow();
+            assertEquals(start + " 90", shown(w));
+        }
+        TimeEditor w = open(at("14:00"));
+        Run a = new Run();
+        a.tasks.delete(a.task, DeleteScope.ONLY_THIS);
+        w.follow();
+        assertEquals("14:00 30", shown(w));
+    }
 }
