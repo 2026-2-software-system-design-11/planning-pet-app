@@ -72,6 +72,9 @@ public final class ShortNotes {
         Note note = new Note(text, BUTTON);
         note.button.setText(button);
         note.button.putClientProperty(RoundButtonUI.NAV, Boolean.TRUE);
+        // 위아래 여백을 상자와 단추로 나눠 단추 없는 한 줄과 같은 높이다(S492).
+        note.setBorder(BorderFactory.createEmptyBorder(2, 10, 2, 6));
+        note.button.setBorder(BorderFactory.createEmptyBorder(4, 12, 4, 12));
         note.button.setFont(Theme.bold(12));
         note.button.setForeground(Theme.TASK_TEXT);
         note.button.addActionListener(e -> {
