@@ -506,9 +506,9 @@ public final class Main {
         });
         home.openAdd = (day, from) -> add.accept(DefaultDates.forAdd(Screen.MAIN, day, null, data.today()), from);
         // 빠른 추가는 같은 add로 넣는다. 겹침 물음은 입력 창과 같지만 시각이 없어 불리지 않는다(docs/porting/quick-add.md C4a).
-        home.onQuickAdd = d -> tasks.add(d, o -> TaskDialog.askOverlap(home, o)).done();
+        home.onQuickAdd = d -> tasks.add(d, o -> TaskDialog.askOverlap(data, null, home, o)).done();
         // 다른 앱의 저장을 덮었으면 창이 닫힌 뒤 짧은 글과 되돌리기를 보인다(D-148).
-        CoveredNotes covered = new CoveredNotes(tasks, notes, o -> TaskDialog.askOverlap(window.root(), o));
+        CoveredNotes covered = new CoveredNotes(tasks, notes, o -> TaskDialog.askOverlap(data, null, window.root(), o));
         window.watch(covered::refresh);
         // 떠 있는 동안 건드리지 않은 칸이 다른 앱의 저장을 따라간다(D-157).
         home.onEdit = (t, by) -> covered.open(() -> {
@@ -556,8 +556,8 @@ public final class Main {
         };
         // 목록 줄을 시간표에 놓으면 controller가 놓고, 글 상자의 "되돌리기"가 되돌린다. 겹침과 범위는 일정 입력 창과 같은 물음 창이다
         // (docs/porting/drag.md C2b, 프로토타입 TaskRows의 control.drop).
-        schedule.onPlace = (t, day, minute) -> tasks.placeAt(t, day, minute, o -> TaskDialog.askOverlap(schedule, o),
-                () -> TaskDialog.chooseScope(schedule, t));
+        schedule.onPlace = (t, day, minute) -> tasks.placeAt(t, day, minute, o -> TaskDialog.askOverlap(data, null, schedule, o),
+                () -> TaskDialog.chooseScope(data, null, schedule, t));
         schedule.onUndo = tasks::undoPlace;
         schedule.shown = () -> window.current().equals("일정관리");
         schedule.redraw = window::redraw;

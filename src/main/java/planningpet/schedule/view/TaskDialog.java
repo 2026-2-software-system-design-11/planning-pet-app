@@ -34,8 +34,11 @@ import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import planningpet.app.model.AppData;
+import planningpet.app.model.PromptEvents.Answer;
+import planningpet.app.model.PromptEvents.Prompt;
 import planningpet.common.model.Words;
 import planningpet.common.view.AppIcon;
+import planningpet.common.view.Prompts;
 import planningpet.common.view.Ui;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DeleteScope;
@@ -50,6 +53,7 @@ import planningpet.schedule.model.Overlap;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
 import planningpet.usage.model.Event;
+import planningpet.usage.model.Ref;
 
 /**
  * 일정 입력 창(05 일정 입력 창, UC-03, UC-05, UC-06). 추가와 수정에 같은 창을 쓴다. 창 내용은 창 없이 만들어 검사하고, 물음 창 넷(05 그 밖의
@@ -65,6 +69,7 @@ public final class TaskDialog extends LiveWindow {
     /** 떠 있는 삭제 창이 최신 값을 보는 사이. */
     private static final int WATCH_MS = 500;
     private static final String[] SCOPES = {"이 일정만", "이후 반복 모두", "취소"};
+    private static final Answer[] SCOPE_ANSWERS = {Answer.ONLY_THIS, Answer.FOLLOWING, Answer.CANCEL};
     /**
      * S4 O2: 수정 창의 삭제가 저장에 실패하면 창을 남긴다(06 22번 "일정 입력 창은 이때 닫지 않고 입력값을 남긴다"). 거짓이면 지우기를 고른 뒤
      * 늘 닫는다(프로토타입). 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
@@ -107,8 +112,8 @@ public final class TaskDialog extends LiveWindow {
         this.editing = editing;
         form = form(data, clock, editing, date);
         opened = editing == null ? form.draft() : form.draft().seen(TaskDraft.of(editing, data.today()).startMinute());
-        ask = o -> askOverlap(parent, o);
-        scope = () -> chooseScope(parent, this.editing);
+        ask = o -> askOverlap(data, ref, parent, o);
+        scope = () -> chooseScope(data, ref, parent, this.editing);
         confirm = pane -> chooseDelete(parent, pane);
         form.saveWith(save);
         form.hear((field, r) -> data.usage().record(() -> DialogEvents.typed(Place.TASK_DIALOG, field, r)));
@@ -287,14 +292,22 @@ public final class TaskDialog extends LiveWindow {
         }
     }
 
-    /** 겹침 물음(D-87). 넣기를 고르면 참. TaskController의 ask로 넘긴다. */
-    public static boolean askOverlap(Component parent, Overlap overlap) {
-        return insert(choose(parent, OVERLAP, overlapPane(overlap)));
+    /** 겹침 물음(D-87). 넣기를 고르면 참. TaskController의 ask로 넘긴다. dialog는 물은 창이고 없으면 null이다(사용 기록). */
+    public static boolean askOverlap(AppData data, Ref dialog, Component parent, Overlap overlap) {
+        return overlap(data, dialog, () -> choose(parent, OVERLAP, overlapPane(overlap)));
+    }
+
+    static boolean overlap(AppData data, Ref dialog, IntSupplier show) {
+        return insert(Prompts.ask(data, Prompt.OVERLAP, null, dialog, show, Answer.YES, Answer.CANCEL));
     }
 
     /** 반복 사본 저장 범위(D-42). 취소나 창 닫기는 null. TaskController의 chooseScope로 넘긴다. */
-    public static EditScope chooseScope(Component parent, Task task) {
-        return editScope(choose(parent, SCOPE, scopePane(task)));
+    public static EditScope chooseScope(AppData data, Ref dialog, Component parent, Task task) {
+        return scope(data, dialog, Prompt.SCOPE_EDIT, () -> choose(parent, SCOPE, scopePane(task)));
+    }
+
+    static EditScope scope(AppData data, Ref dialog, Prompt prompt, IntSupplier show) {
+        return editScope(Prompts.ask(data, prompt, null, dialog, show, SCOPE_ANSWERS));
     }
 
     /**
@@ -372,8 +385,8 @@ public final class TaskDialog extends LiveWindow {
     }
 
     /** 반복 사본의 시각 빼기 범위(D-72, 05 그 밖의 창과 알림). 취소나 창 닫기는 null. TimeEditor가 부른다. */
-    static EditScope chooseClear(Component parent, Task task) {
-        return editScope(choose(parent, CLEAR, clearPane(task)));
+    static EditScope chooseClear(AppData data, Ref dialog, Component parent, Task task) {
+        return scope(data, dialog, Prompt.SCOPE_CLEAR, () -> choose(parent, CLEAR, clearPane(task)));
     }
 
     /** 예시 지우기 확인(D-74, 06 31번). 지우기를 고르면 참이고 취소나 창 닫기는 거짓이다. TaskController.clearSamples의 confirm으로 넘긴다. */
