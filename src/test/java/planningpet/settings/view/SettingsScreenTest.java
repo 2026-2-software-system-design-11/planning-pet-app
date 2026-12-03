@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.time.DayOfWeek;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import javax.swing.JLabel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
@@ -30,6 +31,7 @@ import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
 import planningpet.settings.controller.SettingsController;
 import planningpet.settings.model.Autostart;
+import planningpet.usage.MemoryUsageLog;
 
 /** 설정 화면. 번호는 docs/porting/settings.md S10b 2절. 창과 파일 탐색기는 띄우지 않고 받은 것을 적는다. */
 @ExtendWith(ThemeOn.class)
@@ -152,6 +154,21 @@ class SettingsScreenTest {
         s.alerting = dialog -> alerts.add("띄움");
         s.autostart.doClick();
         assertEquals(List.of("띄움"), alerts);
+    }
+
+    /** 사용 기록(docs/data/events-f.md). 열지 못해도 누름마다 하나다. */
+    @Test
+    void openFolderIsRecorded() {
+        MemoryUsageLog log = MemoryUsageLog.on(data, new Apps.Moving("2026-11-18T10:00"));
+        SettingsScreen s = screen();
+        s.opener = f -> { };
+        s.open.doClick();
+        s.opener = f -> {
+            throw new IOException("열 수 없다");
+        };
+        s.open.doClick();
+        assertEquals(List.of("data_folder_opened", "data_folder_opened"), log.names());
+        assertEquals(List.of(Map.of(), Map.of()), log.all("data_folder_opened"));
     }
 
     @Test
