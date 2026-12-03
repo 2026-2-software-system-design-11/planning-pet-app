@@ -17,6 +17,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
+import javax.swing.Timer;
 import org.junit.jupiter.api.Test;
 import planningpet.pet.model.PetKind;
 import planningpet.schedule.model.Category;
@@ -125,6 +126,8 @@ class TaskDialogAskTest {
         assertEquals(List.of(first, done, done), texts(todo("통계 과제").task(), null, unpaid, null));
         assertEquals(List.of(first), texts(open, todo("과제").task()));
         assertEquals(List.of(first), texts(unpaid, paid));
+        Timer watch = TaskDialog.watch(() -> { });
+        assertEquals(List.of(500, 500, true), List.of(watch.getInitialDelay(), watch.getDelay(), watch.isRepeats()));
     }
 
     @Test
