@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static planningpet.schedule.model.Tasks.d;
+import static planningpet.schedule.model.Tasks.task;
 
 import java.io.IOException;
 import java.time.LocalDate;
@@ -15,6 +17,10 @@ import planningpet.app.controller.AppController;
 import planningpet.pet.controller.PetController;
 import planningpet.pet.model.PetKind;
 import planningpet.schedule.controller.TaskController;
+import planningpet.schedule.model.DeleteScope;
+import planningpet.schedule.model.EditScope;
+import planningpet.schedule.model.Task;
+import planningpet.schedule.model.TaskBook;
 
 /** 06 31번 T-TOUR의 날짜 몫(D-153). 첫 실행이고 11-18 10:00에 시작한다. */
 class TourTest {
@@ -75,5 +81,34 @@ class TourTest {
         tasks.clearSamples(q -> true);
         assertNull(data.getTourDay());
         assertFalse(Tour.on(data));
+    }
+
+    /** 예시를 하나씩 다 지우거나 남은 것을 다 고치면 둘러보는 중이 아니다(S515, S516). */
+    @Test
+    void T_TOUR_4_noUneditedSample() {
+        choose(true);
+        TaskBook book = data.getBook();
+        Task last = book.getTasks().stream().filter(t -> t.getTitle().equals("토익 단어")).findFirst().orElseThrow();
+        List.copyOf(book.getTasks()).stream().filter(t -> t != last)
+                .forEach(t -> book.delete(t, DeleteScope.ONLY_THIS));
+        assertTrue(Tour.on(data));
+        book.update(last, task("내 단어", d(18)).minutes(30).draft(), EditScope.ONLY_THIS);
+        assertFalse(Tour.on(data));
+        book.delete(last, DeleteScope.ONLY_THIS);
+        assertFalse(Tour.on(data));
+    }
+
+    /** 저장에 실패하면 시작한 날도 함께 되돌아간다(06 22번). */
+    @Test
+    void E_TOUR_2_saveFails() {
+        failing = true;
+        choose(true);
+        assertNull(data.getTourDay());
+        failing = false;
+        choose(true);
+        failing = true;
+        new TaskController(data, app).clearSamples(q -> true);
+        assertTrue(Tour.on(data));
+        assertEquals(2, errors.size());
     }
 }
