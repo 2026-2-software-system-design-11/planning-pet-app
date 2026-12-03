@@ -170,4 +170,80 @@ class TourTwoAppsTest {
     private List<String> titles() {
         return file().getBook().getTasks().stream().map(Task::getTitle).toList();
     }
+
+    private static <T> List<T> parts(Component c, Class<T> type) {
+        List<T> out = new ArrayList<>(type.isInstance(c) ? List.of(type.cast(c)) : List.of());
+        if (c instanceof Container k) {
+            for (Component child : k.getComponents()) {
+                out.addAll(parts(child, type));
+            }
+        }
+        return out;
+    }
+
+    private JButton tourEnd() {
+        return parts(root, JButton.class).stream().filter(b -> b.getText().equals("둘러보기 끝내기")).findFirst().orElseThrow();
+    }
+
+    /** 홈의 빠른 추가 칸. */
+    private RoundField quick() {
+        return parts(parts(root, MainScreen.class).get(0), RoundField.class).get(0);
+    }
+
+    @Test
+    void E_TOUR_10_followsStartOver() throws Exception {
+        touring();
+        tick();
+        assertEquals(List.of(), calls);
+        new Other().tour.startOver();
+        tick();
+        assertEquals(FIRST, calls);
+        tick();
+        assertEquals(FIRST, calls);
+    }
+
+    @Test
+    void E_TOUR_11_followsClearSamples() throws Exception {
+        touring();
+        Other a = new Other();
+        new TaskController(a.data, a.app).clearSamples(q -> true);
+        tick();
+        assertEquals(List.of(List.of(), false), List.of(calls, tourEnd().getParent().isVisible()));
+    }
+
+    /** 물음 창, 결과 창, 캐릭터 창은 닫고 바로 첫 화면이다(S525, S527~S530). */
+    @Test
+    void E_TOUR_13_closesAsks() throws Exception {
+        touring();
+        asking = true;
+        new Other().tour.startOver();
+        tick();
+        assertEquals("물음 창 닫기", calls.remove(0));
+        assertEquals(FIRST, calls);
+    }
+
+    /** 숨은 앱은 아무것도 보이지 않다가 열기에 첫 화면이다(S531). */
+    @Test
+    void E_TOUR_14_hidden() throws Exception {
+        touring();
+        visible = false;
+        new Other().tour.startOver();
+        tick();
+        assertEquals(List.of("메인 창 버림", "Cmd+Q", "트레이", "타이머", "고르기 창 숨음"), calls);
+        calls.clear();
+        tray.menu().get("열기").run();
+        assertEquals(List.of("앞으로"), calls);
+    }
+
+    @Test
+    void E_TOUR_15_keepsTyped() throws Exception {
+        touring();
+        quick().setText("통계 과제");
+        JComponent before = root;
+        new Other().tour.startOver();
+        tick();
+        assertSame(before, root);
+        pick.start.doClick();
+        assertEquals(List.of("통계 과제", List.of()), List.of(quick().getText(), titles()));
+    }
 }
