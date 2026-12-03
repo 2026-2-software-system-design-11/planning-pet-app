@@ -91,4 +91,15 @@ class ResourceLogTest {
         pass(10, 3);
         assertEquals(List.of("10 null true", "10 null true", "10 5 true"), samples());
     }
+
+    /** 운영체제에서 CPU를 읽는다. */
+    @Test
+    void readsThisProcess() {
+        long[] at = {0};
+        ResourceLog real = new ResourceLog(data, () -> true, () -> "홈", () -> at[0], ResourceLog::processCpu);
+        real.tick();
+        at[0] = Duration.ofMinutes(10).toNanos();
+        real.tick();
+        assertTrue(log.only("resource_sampled").get("cpu_pct") instanceof Long v && v >= 0);
+    }
 }
