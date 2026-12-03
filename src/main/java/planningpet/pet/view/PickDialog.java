@@ -29,6 +29,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JRootPane;
 import javax.swing.SwingConstants;
+import planningpet.app.controller.Change;
 import planningpet.app.model.AppData;
 import planningpet.common.view.AppIcon;
 import planningpet.common.view.Card;
@@ -39,6 +40,7 @@ import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.pet.controller.PetController;
 import planningpet.pet.model.OnboardingEvents;
+import planningpet.pet.model.OnboardingEvents.Outcome;
 import planningpet.pet.model.PetKind;
 import planningpet.usage.model.Usage;
 
@@ -69,6 +71,8 @@ public final class PickDialog {
     private boolean done;
     private Usage usage = Usage.NONE;
     private OnboardingEvents.Reason reason;
+    /** 화면에 뜬 때(nanoTime). 아직 보이지 않았으면 null이다. */
+    private Long shownAt;
 
     public PickDialog() {
         Ui.limit(name, 10);
@@ -135,18 +139,39 @@ public final class PickDialog {
 
     /** 창이 배율 scale인 화면에 처음 보였다. */
     public void shown(Rectangle screen, double scale) {
+        shownAt = System.nanoTime();
         usage.record(() -> OnboardingEvents.shown(reason, screen.width, screen.height, (int) Math.round(scale * 100)));
     }
 
+    private void finished(Outcome outcome) {
+        if (shownAt != null) {
+            usage.record(() -> OnboardingEvents.finished(outcome, kind(), !name.getText().isBlank(),
+                    (System.nanoTime() - shownAt) / 1_000_000_000L));
+        }
+    }
+
+    private PetKind kind() {
+        return dog.isSelected() ? PetKind.DOG : PetKind.CAT;
+    }
+
     private void pick(PetController pets, AppData data, Consumer<Boolean> picked, boolean withExamples) {
-        boolean made = pets.choose(dog.isSelected() ? PetKind.DOG : PetKind.CAT, name.getText(), withExamples).changed();
-        closeIfPicked(data, () -> picked.accept(!made));
+        Change<PetKind> made = pets.choose(kind(), name.getText(), withExamples);
+        if (made.failed()) {
+            finished(Outcome.SAVE_FAILED);
+        }
+        Outcome outcome = !made.changed() ? Outcome.OTHER_APP_FIRST : withExamples ? Outcome.EXAMPLES : Outcome.START;
+        closeIfPicked(data, () -> picked.accept(!made.changed()), outcome);
     }
 
     /** 펫이 생겼으면 창을 닫고 then을 부른다. 다른 실행이 먼저 시작한 때도 부르고(D-153), 한 번만 한다. */
     public void closeIfPicked(AppData data, Runnable then) {
+        closeIfPicked(data, then, Outcome.OTHER_APP_FIRST);
+    }
+
+    private void closeIfPicked(AppData data, Runnable then, Outcome outcome) {
         if (data.activePet() != null && !done) {
             done = true;
+            finished(outcome);
             close.run();
             then.run();
         }
@@ -183,6 +208,7 @@ public final class PickDialog {
 
             @Override
             public void windowClosing(WindowEvent e) {
+                finished(Outcome.CLOSED);
                 closed.run();
             }
         };
