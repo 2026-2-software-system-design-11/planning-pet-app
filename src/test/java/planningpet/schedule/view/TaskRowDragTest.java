@@ -38,10 +38,12 @@ import planningpet.common.view.Snap;
 import planningpet.common.view.ThemeOn;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
+import planningpet.schedule.controller.TaskSave;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
+import planningpet.schedule.model.TaskDiff;
 
 /**
  * 목록 줄 끌기. 번호는 docs/porting/drag.md C2f 2절. 앱 창 1000x680의 일정관리(804 x 564)를 뿌리 판에 넣어 배치하고 시간표 맨 위는
@@ -68,6 +70,11 @@ class TaskRowDragTest {
         screen.scroll.getViewport().setViewPosition(new Point(0, 572));
     }
 
+    /** 글이 text인 놓기의 결과. */
+    private static TaskSave said(String text) {
+        return new TaskSave(TaskSave.How.SAVED, TaskDiff.NONE, text);
+    }
+
     /** 놓기 함수 자리에 받은 값을 적는 가짜를 넣는다. reason이 null이면 그 자리에 놓고 "놓았어요", 아니면 reason을 돌려준다. */
     private void fake(String reason) {
         screen.onPlace = (t, day, minute) -> {
@@ -75,7 +82,7 @@ class TaskRowDragTest {
             if (reason == null) {
                 data.getBook().placeAt(t, day, data.getBook().dropStart(minute, t.getDurationMinutes()), EditScope.ONLY_THIS);
             }
-            return reason == null ? "놓았어요" : reason;
+            return said(reason == null ? "놓았어요" : reason);
         };
         screen.onUndo = () -> {
             got.add("되돌리기");
@@ -165,7 +172,7 @@ class TaskRowDragTest {
             open("2026-11-17T10:00", task("과제", d(17)).task());
             screen.onPlace = (t, day, minute) -> {
                 data.getBook().delete(t, DeleteScope.ONLY_THIS);
-                return "11/20 14:00~14:30에 놓았어요";
+                return said("11/20 14:00~14:30에 놓았어요");
             };
             drag(title(0), at(19));
             move(title(0), MOUSE_RELEASED, at(19));
@@ -183,7 +190,7 @@ class TaskRowDragTest {
                 data.getBook().placeAt(t, d(17), 540, EditScope.ONLY_THIS);
                 new RewardController(data, new AppController(data, new MemoryStore(), e -> { })).complete(t);
                 screen.refresh();
-                return "11/20 14:00~14:30에 놓았어요";
+                return said("11/20 14:00~14:30에 놓았어요");
             };
             JComponent held = title(0);
             drag(held, at(19));
@@ -200,7 +207,7 @@ class TaskRowDragTest {
             screen.onPlace = (t, day, minute) -> {
                 data.getBook().update(t, task("과제", d(20)).period(d(20), d(22)).draft(), EditScope.ONLY_THIS);
                 screen.refresh();
-                return "까닭";
+                return said("까닭");
             };
             JComponent held = title(0);
             drag(held, at(18));
@@ -217,7 +224,7 @@ class TaskRowDragTest {
     private AppController wire() {
         AppController app = new AppController(data, new MemoryStore(), e -> { });
         TaskController tasks = new TaskController(data, app);
-        screen.onPlace = (t, day, minute) -> tasks.placeAt(t, day, minute, o -> true, () -> EditScope.THIS_AND_AFTER).text();
+        screen.onPlace = (t, day, minute) -> tasks.placeAt(t, day, minute, o -> true, () -> EditScope.THIS_AND_AFTER);
         screen.onUndo = () -> tasks.undoPlace().text();
         data.onChange(screen::refresh);
         return app;
@@ -287,7 +294,7 @@ class TaskRowDragTest {
             screen.onPlace = (t, day, minute) -> {
                 data.getBook().delete(t, DeleteScope.ONLY_THIS);
                 screen.refresh();
-                return "까닭";
+                return said("까닭");
             };
             JComponent held = title(0);
             drag(held, at(16));
@@ -307,7 +314,7 @@ class TaskRowDragTest {
                         open("2026-11-17T10:00", task("과제", d(18)).task());
                         screen.onPlace = (t, to, minute) -> {
                             screen.refresh();
-                            return text;
+                            return said(text);
                         };
                         JComponent held = title(0);
                         drag(held, at(day));

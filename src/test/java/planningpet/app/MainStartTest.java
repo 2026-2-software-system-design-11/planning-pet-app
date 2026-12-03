@@ -1518,7 +1518,7 @@ class MainStartTest {
         Task hw = task("과제", d(17)).task();
         Main.start(store(LoadResult.loaded(Apps.data("2026-11-17T10:00", hw)), false), folder, Apps.clock("2026-11-17T10:00"), shell, false);
         ScheduleScreen schedule = parts(root, ScheduleScreen.class).get(0);
-        String text = schedule.onPlace.place(hw, d(19), 14 * 60 + 7);
+        String text = schedule.onPlace.place(hw, d(19), 14 * 60 + 7).text();
         List<Object> placed = List.of(hw.getDate(), hw.getStartTime().toString());
         schedule.onUndo.get();
         assertEquals(List.of("11/19 14:00~14:30에 놓았어요", List.of(d(19), "14:00"), d(17), false),
