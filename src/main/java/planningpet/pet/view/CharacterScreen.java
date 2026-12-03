@@ -161,17 +161,12 @@ final class CharacterScreen extends JPanel {
         return Arrays.asList(pane.getOptions()).indexOf(pane.getValue());
     };
 
-    /** 물음 창이나 이름 변경 창이 떠 있는가. 그동안 다른 앱의 저장을 읽지 않는다(D-157). */
+    /** 물음 창이 떠 있는가. 그동안 다른 앱의 저장을 읽지 않는다(D-157). */
     boolean asking;
-
-    private int answer(String title, JOptionPane pane) {
-        asking = true;
-        try {
-            return ask.applyAsInt(title, pane);
-        } finally {
-            asking = false;
-        }
-    }
+    /** 떠 있는 이름 변경 창의 칸. 없으면 null이다. */
+    private JTextField naming;
+    /** 이름 변경 창을 열 때의 이름이나 다른 앱을 따라간 이름. 칸이 이것과 같으면 건드리지 않은 것이다(S249). */
+    private String named;
 
     CharacterScreen(AppData data, PetController pets) {
         super(new BorderLayout());
@@ -351,7 +346,13 @@ final class CharacterScreen extends JPanel {
         if (draft.equals(p.getWear())) {
             return true;
         }
-        int answer = answer(LEAVE, leavePane());
+        asking = true;
+        int answer;
+        try {
+            answer = ask.applyAsInt(LEAVE, leavePane());
+        } finally {
+            asking = false;
+        }
         if (answer == 0) {
             return applyDraft();
         }
@@ -404,12 +405,34 @@ final class CharacterScreen extends JPanel {
         return (JTextField) ((JPanel) pane.getMessage()).getComponent(0);
     }
 
-    /** 저장(1)이면 칸의 글로 rename을 부른다(06 30번). 취소와 창 닫기(-1)는 바꾸지 않는다. 저장 실패는 rename이 되돌리고 알린다. */
+    /**
+     * 저장(1)이면 칸의 글로 rename을 부른다(06 30번). 건드리지 않은 칸이면 이름을 쓰지 않는다(S249). 취소와 창 닫기(-1)는 바꾸지 않는다.
+     * 저장 실패는 rename이 되돌리고 알린다.
+     */
     private void askRename() {
         PetState p = pet();
         JOptionPane pane = renamePane(p);
-        if (answer(RENAME, pane) == 1) {
-            pets.rename(p.getKind(), nameField(pane).getText());
+        naming = nameField(pane);
+        named = naming.getText();
+        int answer;
+        try {
+            answer = ask.applyAsInt(RENAME, pane);
+        } finally {
+            naming = null;
+        }
+        if (answer == 1) {
+            String text = nameField(pane).getText();
+            pets.rename(p.getKind(), text.equals(named) ? null : text);
+        }
+    }
+
+    /** 다른 앱의 저장을 읽은 뒤 떠 있는 이름 변경 창의 건드리지 않은 칸에 새 이름을 보인다. 커서 자리는 둔다(S249). */
+    void follow() {
+        if (naming != null && pet() != null && naming.getText().equals(named) && !named.equals(pet().getName())) {
+            named = pet().getName();
+            int at = naming.getCaretPosition();
+            naming.setText(named);
+            naming.setCaretPosition(Math.min(at, named.length()));
         }
     }
 

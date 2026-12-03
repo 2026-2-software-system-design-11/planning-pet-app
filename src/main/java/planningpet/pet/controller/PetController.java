@@ -115,15 +115,25 @@ public final class PetController {
         select(all.get(Math.floorMod(all.indexOf(data.activePet()) + delta, all.size())).getKind());
     }
 
-    /** UC-23(D-57). D-27 규칙으로 이름을 바꾸고 그 펫이 RENAMED를 메인 말풍선에 말한다(D-62). 종류는 바꾸지 않는다. */
+    /**
+     * UC-23(D-57). D-27 규칙으로 이름을 바꾸고 그 펫이 RENAMED를 메인 말풍선에 말한다(D-62). 고른 펫이 아니면 홈에 없어 말하지 않는다.
+     * name이 null이면 칸을 건드리지 않은 것이라 최신 이름이 남는다(S249). 종류는 바꾸지 않는다.
+     */
     public void rename(PetKind kind, String name) {
-        PetState pet = data.pet(kind);
-        if (pet == null) { // 그 종류의 펫이 없으면 select처럼 아무것도 하지 않는다. 프로토타입은 NullPointerException이다(E-PET-25)
+        if (data.pet(kind) == null) { // 그 종류의 펫이 없으면 select처럼 아무것도 하지 않는다. 프로토타입은 NullPointerException이다(E-PET-25)
             return;
         }
         app.change("펫 이름 바꾸기", () -> {
-            pet.setName(nameOf(kind, name));
-            app.say(talk.say(Situation.RENAMED, pet), null);
+            PetState pet = data.pet(kind);
+            if (pet == null) { // 다른 실행이 처음부터 시작했다(D-153)
+                return;
+            }
+            if (name != null) {
+                pet.setName(nameOf(kind, name));
+            }
+            if (data.getActiveKind() == kind) {
+                app.say(talk.say(Situation.RENAMED, pet), null);
+            }
         });
     }
 

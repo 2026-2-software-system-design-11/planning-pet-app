@@ -56,6 +56,7 @@ public final class CharacterDialog {
     private void follow() {
         if (!busy.getAsBoolean() && !screen.asking) {
             pets.latest();
+            screen.follow();
         }
     }
 

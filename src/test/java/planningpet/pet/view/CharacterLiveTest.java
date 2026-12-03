@@ -12,7 +12,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import javax.swing.AbstractButton;
+import javax.swing.JTextField;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -100,7 +102,7 @@ class CharacterLiveTest {
         assertTrue(screen.apply.isEnabled());
     }
 
-    /** 누르고 있거나 물음 창, 이름 변경 창이 떠 있는 동안은 읽지 않고 그 뒤에 읽는다. */
+    /** 누르고 있거나 물음 창이 떠 있는 동안은 읽지 않고 그 뒤에 읽는다. 이름 변경 창이 떠 있는 동안은 읽는다(S249). */
     @Test
     void T_LIVE_82_waits() {
         List<Object> seen = new ArrayList<>();
@@ -114,10 +116,9 @@ class CharacterLiveTest {
             seen.add(title + " " + (screen.draft.get(Slot.HAT) == null));
             return -1;
         };
-        screen.rename.doClick(0);
         assertFalse(screen.confirmLeave());
-        assertEquals(List.of(true, "이름 변경 true", "꾸미기 true"), seen);
-        tick();
+        screen.rename.doClick(0);
+        assertEquals(List.of(true, "꾸미기 true", "이름 변경 false"), seen);
         assertEquals(BOTH, screen.draft);
     }
 
@@ -159,6 +160,80 @@ class CharacterLiveTest {
         tick();
         screen.opened(false);
         assertEquals("나비", screen.name.getText());
+    }
+
+    /** 고른 펫이 아닌 연 펫의 이름을 바꾸면 홈에 있는 펫의 말은 그대로다. 다른 앱이 고른 것을 읽기 전에도 같다. */
+    @Test
+    void T_LIVE_150_otherPetKeepsLine() {
+        a.app.change("데려오기", () -> a.data.addPet(new PetState(PetKind.DOG, "바둑이")));
+        b.app.peek();
+        b.app.say("안녕", null);
+        a.pets.select(PetKind.DOG);
+        rename(f -> f.setText("나나"));
+        tick();
+        rename(f -> f.setText("하양"));
+        assertEquals(List.of("하양", "바둑이", "안녕"), List.of(new Run().data.pet(PetKind.CAT).getName(),
+                new Run().data.activePet().getName(), b.app.getBubble().getLine()));
+        a.app.peek();
+        a.pets.select(PetKind.CAT);
+        rename(f -> f.setText("나나"));
+        assertEquals("이제 내 이름은 나나야.", b.app.getBubble().getLine());
+    }
+
+    /** 떠 있는 이름 변경 창의 건드리지 않은 칸은 다른 앱의 이름을 따라가고 커서는 그 자리다. 저장하면 다른 앱의 이름이 남는다(S249). */
+    @Test
+    void T_LIVE_151_untouchedNameFollows() {
+        rename(f -> {
+            f.setCaretPosition(1);
+            a.pets.rename(PetKind.CAT, "하양이");
+            tick();
+            assertEquals(List.of("하양이", 1), List.of(f.getText(), f.getCaretPosition()));
+        });
+        assertEquals(List.of("하양이", "하양이", "이제 내 이름은 하양이야."), named());
+        rename(f -> {
+            a.pets.rename(PetKind.CAT, "하양");
+            tick();
+            f.setText("나나");
+        });
+        assertEquals(List.of("나나", "나나", "이제 내 이름은 나나야."), named());
+    }
+
+    /** 고친 칸은 따라가지 않고 고친 이름이 저장된다. 앱이 하나일 때 고치지 않고 저장해도 전처럼 말한다. */
+    @Test
+    void T_LIVE_152_typedNameWins() {
+        rename(f -> { });
+        assertEquals(List.of("나비", "나비", "이제 내 이름은 나비야."), named());
+        for (String typed : List.of("나나", "")) {
+            rename(f -> {
+                f.setText(typed);
+                a.pets.rename(PetKind.CAT, "하양");
+                tick();
+                assertEquals(typed, f.getText());
+            });
+            String name = typed.isEmpty() ? "나비" : typed;
+            assertEquals(List.of(name, name, "이제 내 이름은 " + name + "야."), named());
+        }
+    }
+
+    /** 이름 변경 창이 떠 있는 사이 다른 앱이 이름을 바꾸고 이 창이 읽기 전에 건드리지 않은 칸을 저장해도 다른 앱의 이름이 남는다. */
+    @Test
+    void T_LIVE_153_savedBeforeRead() {
+        rename(f -> a.pets.rename(PetKind.CAT, "하양"));
+        assertEquals(List.of("하양", "하양", "이제 내 이름은 하양이야."), named());
+    }
+
+    /** 이름 변경 창을 띄워 칸에 typing을 하고 저장한다. */
+    private void rename(Consumer<JTextField> typing) {
+        screen.ask = (title, pane) -> {
+            typing.accept(CharacterScreen.nameField(pane));
+            return 1;
+        };
+        screen.rename.doClick(0);
+    }
+
+    /** 파일의 이름, 창의 이름, 홈의 말. */
+    private List<String> named() {
+        return List.of(new Run().data.activePet().getName(), screen.name.getText(), b.app.getBubble().getLine());
     }
 
     /** 창의 이름, 입혀 보는 것, 고양이와 강아지 탭이 골라졌는가. */
