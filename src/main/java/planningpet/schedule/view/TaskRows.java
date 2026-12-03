@@ -202,6 +202,11 @@ public final class TaskRows extends JPanel implements Scrollable {
         return drawn.values().stream().flatMap(List::stream);
     }
 
+    /** 지금 보이는 일정 줄의 수. 접은 "끝낸 일"은 세지 않는다. */
+    public int visible() {
+        return drawn.entrySet().stream().filter(e -> !doneFolded || !e.getKey().equals("done")).mapToInt(e -> e.getValue().size()).sum();
+    }
+
     private boolean holding() {
         return !pinned.isEmpty() || !hidden.isEmpty();
     }
