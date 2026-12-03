@@ -1167,7 +1167,7 @@ class TwoRunsTest {
         b.reward.attend();
         a.tasks.delete(a.task("가"), DeleteScope.ONLY_THIS);
         save(b, held, at, plan().at("16:00"), true, EditScope.ONLY_THIS);
-        assertTrue(b.tasks.clearTime(held, EditScope.ONLY_THIS));
+        assertFalse(b.tasks.clearTime(held, EditScope.ONLY_THIS).failed());
         assertEquals(LocalTime.of(10, 0), new Run().data.getBook().getDeletedRewarded().get(0).getStartTime());
         assertEquals(List.of(), plans());
     }
@@ -1176,7 +1176,7 @@ class TwoRunsTest {
     void T_TWO_23_clearTimeKeepsDone() throws IOException {
         daily();
         a.reward.complete(a.task("가"));
-        assertTrue(b.tasks.clearTime(b.task("가"), EditScope.THIS_AND_AFTER));
+        assertFalse(b.tasks.clearTime(b.task("가"), EditScope.THIS_AND_AFTER).failed());
         assertEquals(List.of("가 기타 18 19:00 30  끝", "가 기타 19 null 30 ", "가 기타 20 null 30 "), plans());
     }
 
@@ -1511,7 +1511,7 @@ class TwoRunsTest {
         Placement[] plan = new Placement[1];
         pressOver(() -> { }, () -> assertEquals("11/19 10:00~10:30에 놓았어요", drop("가")));
         pressOver(() -> { }, () -> assertEquals("11/19 10:00~10:30에 놓았어요", drop("다")));
-        pressOver(() -> { }, () -> assertTrue(b.tasks.clearTime(b.task("다"), EditScope.ONLY_THIS)));
+        pressOver(() -> { }, () -> assertFalse(b.tasks.clearTime(b.task("다"), EditScope.ONLY_THIS).failed()));
         pressOver(() -> plan[0] = AutoPlacer.place(b.data.getBook(), d(16), b.data.now()),
                 () -> assertTrue(b.tasks.applyPlacement(plan[0]).saved()));
         pressOver(() -> drop("가"), () -> b.tasks.undoPlace());

@@ -479,7 +479,7 @@ class TaskControllerTest {
     @Test
     void E_TCTL_11_clearTimeSavesOnce() {
         open(task("과제", d(16)).at("14:00").task(), task("수업", d(16)).kind(Kind.FIXED).at("09:00").task());
-        assertTrue(tasks.clearTime(at(d(16)), EditScope.ONLY_THIS));
+        assertFalse(tasks.clearTime(at(d(16)), EditScope.ONLY_THIS).failed());
         assertEquals(List.of(false, 1, 1), List.of(at(d(16)).timed(), store.saves, heard));
         tasks.clearTime(data.getBook().getTasks().get(1), EditScope.ONLY_THIS);
         assertEquals("09:00", data.getBook().getTasks().get(1).getStartTime().toString());
@@ -490,7 +490,7 @@ class TaskControllerTest {
     void E_TCTL_12_clearTimeSaveFails() {
         open(task("과제", d(16)).at("14:00").task());
         store.failing = true;
-        assertFalse(tasks.clearTime(at(d(16)), EditScope.ONLY_THIS));
+        assertTrue(tasks.clearTime(at(d(16)), EditScope.ONLY_THIS).failed());
         assertEquals(List.of(true, List.of("일정 수정 저장에 실패해서 바꾸기 전으로 돌렸어요.")), List.of(at(d(16)).timed(), errors));
     }
 

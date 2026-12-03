@@ -12,6 +12,7 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import planningpet.app.controller.AppController;
+import planningpet.app.controller.Change;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Examples;
 import planningpet.pet.model.PetTalk;
@@ -24,6 +25,7 @@ import planningpet.schedule.model.Overlap;
 import planningpet.schedule.model.Placement;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskBook;
+import planningpet.schedule.model.TaskDiff;
 import planningpet.schedule.model.TaskDraft;
 
 /** 일정 controller(07). 일정 입력 창의 넣기, 고치기, 지우기를 받아 TaskBook을 바꾸고 22번 change로 감싼다(docs/porting/task-dialog.md S4d, S4e). */
@@ -227,18 +229,20 @@ public final class TaskController {
     }
 
     /**
-     * UC-05, 06 4번 시각 빼기(D-72). 범위는 시각 고치기 창이 먼저 묻는다(seq-uc05). 고정 일정은 TaskBook이 바꾸지 않는다. 뺐으면 참이고,
-     * 저장에 실패해 되돌렸으면 거짓이라 창이 남는다(O1). 펫은 말하지 않는다(프로토타입 clearTime).
+     * UC-05, 06 4번 시각 빼기(D-72). 범위는 시각 고치기 창이 먼저 묻는다(seq-uc05). 고정 일정은 TaskBook이 바꾸지 않는다. 저장에
+     * 실패하면 창이 남는다(O1). 펫은 말하지 않는다(프로토타입 clearTime).
      */
-    public boolean clearTime(Task task, EditScope scope) {
-        return app.change(UPDATE, () -> data.getBook().clearTime(task, scope));
+    public Change<TaskDiff> clearTime(Task task, EditScope scope) {
+        TaskBook book = data.getBook();
+        return app.make(UPDATE, () -> TaskDiff.of(book, () -> book.clearTime(task, scope)).orNull());
     }
 
     /** UC-06, 06 5번. 확인과 범위는 부르는 쪽이 먼저 묻는다(seq-uc06). 저장에 실패하면 change가 되돌리고 알린다. 펫은 말하지 않는다. */
-    public void delete(Task task, DeleteScope scope) {
-        app.change(DELETE, () -> {
-            Task live = data.getBook().find(task.getId()); // 다른 실행이 되살린 일은 새 객체다(D-130).
-            data.getBook().delete(live != null ? live : task, scope);
+    public Change<TaskDiff> delete(Task task, DeleteScope scope) {
+        TaskBook book = data.getBook();
+        return app.make(DELETE, () -> {
+            Task live = book.find(task.getId()); // 다른 실행이 되살린 일은 새 객체다(D-130).
+            return TaskDiff.of(book, () -> book.delete(live != null ? live : task, scope)).orNull();
         });
     }
 

@@ -355,7 +355,7 @@ public final class TimeEditor extends LiveWindow {
                 e[0].show(merged, live);
             }
             return saved;
-        }, tasks::clearTime);
+        }, (t, s) -> !tasks.clearTime(t, s).failed());
         e[0].latest = () -> tasks.latest(task);
         return e[0];
     }
