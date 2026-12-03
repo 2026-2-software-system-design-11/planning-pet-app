@@ -2,6 +2,7 @@ package planningpet.app.store;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.schedule.model.Tasks.d;
@@ -11,8 +12,9 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.function.BooleanSupplier;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import planningpet.app.controller.AppController;
@@ -332,14 +334,71 @@ class CoveredUndoTest {
         assertEquals(List.of(), asked);
     }
 
-    /** 묻는 사이 다른 앱이 또 바꾸면 그대로이고 까닭을 알린다. */
+    /** 묻는 사이 다른 앱이 또 바꾸거나 지우거나 끝내면 그대로이고 까닭을 알린다. 다른 일이 또 겹치면 다시 묻는다. */
     @Test
     void T_TWO_114_changedWhileAsking() throws IOException {
-        cover(at("14:00").minutes(60), at("15:00").minutes(60), at("16:00").minutes(60));
-        a.add(task("스터디", d(18)).at("15:30"));
-        BooleanSupplier late = () -> a.save(at("16:00").minutes(60), at("17:00").minutes(60));
-        assertEquals("그 사이 다른 창에서 17:00으로 바꿔서" + KEPT, b.tasks.undoCovered(c, o -> late.getAsBoolean()));
-        assertEquals("가 기타 18 17:00 60", plans().get(0));
+        Map<String, Runnable> late = new LinkedHashMap<>();
+        late.put("17:00으로 바꿔서", () -> a.save(at("16:00").minutes(60), at("17:00").minutes(60)));
+        late.put("지워서", () -> a.tasks.delete(a.task("가"), DeleteScope.ONLY_THIS));
+        late.put("끝내서", () -> a.done());
+        late.put("", () -> a.add(task("회의", d(18)).at("15:00")));
+        for (Map.Entry<String, Runnable> e : late.entrySet()) {
+            cover(at("14:00").minutes(60), at("15:00").minutes(60), at("16:00").minutes(60));
+            a.add(task("스터디", d(18)).at("15:30"));
+            assertEquals(e.getKey().isEmpty() ? null : "그 사이 다른 창에서 " + e.getKey() + KEPT, b.tasks.undoCovered(c, o -> {
+                asked.add(o.question());
+                if (asked.size() == 1) {
+                    e.getValue().run();
+                }
+                return asked.size() == 1;
+            }));
+            assertEquals(e.getKey().isEmpty() ? 2 : 1, asked.size());
+            String left = plans().get(0);
+            assertTrue(left.startsWith(e.getKey().startsWith("17") ? "가 기타 18 17:00 60" : e.getKey().equals("지워서") ? "스터디 " : "가 기타 18 16:00 60"), left);
+        }
+    }
+
+    /** 포인트와 경험치, 그 일의 보상은 되돌려도 그대로다. */
+    @Test
+    void T_TWO_118_reward() throws IOException {
+        start(at("14:00"));
+        assertTrue(a.save(at("14:00"), at("15:00")));
+        a.done();
+        assertTrue(b.save(at("14:00"), at("16:00")));
+        assertNull(undo());
+        AppData saved = new Run().data;
+        Task t = saved.getBook().find("가");
+        assertEquals("15:00", t.getStartTime().toString());
+        assertEquals(List.of(10, 10, 10, 10), List.of(saved.getPoints(), saved.activePet().getExp(), t.getRewardPoints(), t.getRewardExp()));
+    }
+
+    /** 덮은 뒤 끌어 놓으면 덮은 쪽의 되돌리기가 없어지고 놓기를 되돌려도 돌아오지 않는다. 놓은 뒤 다른 칸을 덮으면 저마다 자기 값만 돌린다. */
+    @Test
+    void T_TWO_119_place() throws IOException {
+        cover(at("14:00"), at("15:00"), at("16:00"));
+        assertNotNull(b.tasks.placeAt(b.task("가"), d(18), 18 * 60, o -> true, () -> null));
+        assertFalse(b.tasks.canUndoCovered(c));
+        b.tasks.undoPlace();
+        assertFalse(b.tasks.canUndoCovered(c));
+        assertNull(undo());
+        assertEquals(List.of("가 기타 18 16:00 30", OTHER), plans());
+        for (boolean place : new boolean[] {true, false}) {
+            start(plan());
+            b.tasks.placeAt(b.task("가"), d(18), 600, o -> true, () -> null);
+            assertTrue(a.save(at("10:00"), at("10:00").minutes(90)) && b.save(at("10:00"), at("10:00").minutes(120)));
+            if (place) {
+                b.tasks.undoPlace();
+            } else {
+                assertNull(undo());
+            }
+            assertEquals(List.of(place ? "가 기타 18 null 120" : "가 기타 18 10:00 90"), plans());
+            if (place) {
+                assertNull(undo());
+            } else {
+                b.tasks.undoPlace();
+            }
+            assertEquals(List.of("가 기타 18 null 90"), plans());
+        }
     }
 
     /** 되돌리면 끝이 04:00을 넘으면 하나도 되돌리지 않는다. 또 바뀐 것이 먼저다(S430, S555, S550). */
