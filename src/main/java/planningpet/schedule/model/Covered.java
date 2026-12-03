@@ -10,32 +10,32 @@ import java.util.stream.Stream;
 public record Covered(String id, Set<Column> columns, TaskDraft other, TaskDraft mine) {
     public enum Column { TITLE, START, MINUTES }
 
-    /** 저장이 덮은 칸, 알리기로 정한 모음이 아니면 null이다. draft는 창의 값, merged는 최신 값 latest와 합쳐 저장한 값이다. */
-    static Covered of(String id, TaskDraft opened, TaskDraft draft, TaskDraft latest, TaskDraft merged) {
+    /** 저장이 덮은 칸, 알리기로 정한 모음이 아니면 null이다. draft는 창의 값, latest는 다른 앱의 값, saved는 저장한 값이다. */
+    static Covered of(String id, TaskDraft opened, TaskDraft draft, TaskDraft latest, TaskDraft saved) {
         boolean period = Stream.of(opened, draft, latest).anyMatch(d -> d.dueDate() != null);
-        if (draft.timeOnly() || merged == draft || period || covers(TaskDraft::category, opened, draft, latest, merged)
-                || covers(TaskDraft::date, opened, draft, latest, merged) || covers(TaskDraft::memo, opened, draft, latest, merged)) {
+        if (draft.timeOnly() || period || covers(TaskDraft::category, opened, draft, latest, saved)
+                || covers(TaskDraft::date, opened, draft, latest, saved) || covers(TaskDraft::memo, opened, draft, latest, saved)) {
             return null;
         }
         Set<Column> columns = EnumSet.noneOf(Column.class);
-        if (covers(TaskDraft::title, opened, draft, latest, merged) && !merged.title().strip().equals(latest.title())) {
+        if (covers(TaskDraft::title, opened, draft, latest, saved)) {
             columns.add(Column.TITLE);
         }
-        if (covers(TaskDraft::startMinute, opened, draft, latest, merged)) {
+        if (covers(TaskDraft::startMinute, opened, draft, latest, saved)) {
             columns.add(Column.START);
         }
-        if (covers(TaskDraft::durationMinutes, opened, draft, latest, merged)) {
+        if (covers(TaskDraft::durationMinutes, opened, draft, latest, saved)) {
             columns.add(Column.MINUTES);
         }
-        boolean cleared = columns.contains(Column.START) && (latest.startTime() == null || merged.startTime() == null);
+        boolean cleared = columns.contains(Column.START) && (latest.startTime() == null || saved.startTime() == null);
         boolean told = columns.size() > 1 || columns.contains(Column.START);
-        return told && !cleared ? new Covered(id, columns, latest, merged) : null;
+        return told && !cleared ? new Covered(id, columns, latest, saved) : null;
     }
 
     /** 창의 값과 최신 값이 저마다 창을 열 때의 값과 다르고 저장한 값이 최신 값과 다른가. */
-    private static boolean covers(Function<TaskDraft, Object> of, TaskDraft opened, TaskDraft draft, TaskDraft latest, TaskDraft merged) {
+    private static boolean covers(Function<TaskDraft, Object> of, TaskDraft opened, TaskDraft draft, TaskDraft latest, TaskDraft saved) {
         Object first = of.apply(opened);
         return !Objects.equals(of.apply(draft), first) && !Objects.equals(of.apply(latest), first)
-                && !Objects.equals(of.apply(merged), of.apply(latest));
+                && !Objects.equals(of.apply(saved), of.apply(latest));
     }
 }

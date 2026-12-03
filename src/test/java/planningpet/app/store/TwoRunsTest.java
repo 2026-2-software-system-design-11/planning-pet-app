@@ -1048,11 +1048,25 @@ class TwoRunsTest {
         assertEquals(List.of("가 기타 18 16:00 30 "), plans());
         assertEquals(List.of("B 가 [START] 가 00:30(다음 날) 30 > 가 16:00 30"),
                 covered(plan().at("14:00"), plan().at("00:30").nextDay(), plan().at("16:00")));
+        assertEquals(List.of("B 가 [START] 가 00:30 30 > 가 00:30(다음 날) 30"),
+                covered(plan().at("14:00"), plan().at("00:30"), plan().at("00:30").nextDay()));
+        // 유형, 날짜, 메모는 한쪽만 바꿨으면 덮지 않았다.
+        Tasks.Spec[][] oneSide = {{plan().at("15:00").category(Category.STUDY), plan().at("16:00")}, {task("가", d(19)).at("15:00"), plan().at("16:00")},
+                {plan().at("15:00").memo("A"), plan().at("16:00")}, {plan().at("15:00"), plan().at("16:00").category(Category.STUDY)},
+                {plan().at("15:00"), task("가", d(19)).at("16:00")}, {plan().at("15:00"), plan().at("16:00").memo("B")}};
+        for (Tasks.Spec[] s : oneSide) {
+            assertEquals(List.of("B 가 [START] 가 15:00 30 > 가 16:00 30"), covered(plan().at("14:00"), s[0], s[1]), s[0].draft() + " " + s[1].draft());
+        }
     }
 
     @Test
     void T_TWO_50_coveredMany() throws IOException {
         Tasks.Spec at = plan().at("14:00").minutes(60);
+        // 저장한 값의 제목은 저장할 때처럼 앞뒤 빈칸을 뺀다.
+        assertEquals(List.of("B 가 [TITLE, START] 2장 15:00 60 > 3장 16:00 60"),
+                covered(at, task("2장", d(18)).at("15:00").minutes(60), task(" 3장 ", d(18)).at("16:00").minutes(60)));
+        assertEquals(List.of("B 가 [START] 2장 15:00 60 > 2장 16:00 60"),
+                covered(at, task("2장", d(18)).at("15:00").minutes(60), task("2장 ", d(18)).at("16:00").minutes(60)));
         assertEquals(List.of("B 가 [TITLE, START, MINUTES] 통계 과제 2장 15:00 90 > 통계 과제 3장 16:00 120"),
                 covered(at, task("통계 과제 2장", d(18)).at("15:00").minutes(90), task("통계 과제 3장", d(18)).at("16:00").minutes(120)));
         assertEquals(List.of("통계 과제 3장 기타 18 16:00 120 "), plans());
