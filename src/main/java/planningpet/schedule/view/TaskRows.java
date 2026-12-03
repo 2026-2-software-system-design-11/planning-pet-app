@@ -252,6 +252,11 @@ public final class TaskRows extends JPanel implements Scrollable {
         this.view = view;
         next = again;
         drawn = lay(groups);
+        if (holding() && rows().findAny().isEmpty()) { // 보이는 줄이 없으면 붙잡지 않는다.
+            pinned.clear();
+            hidden.clear();
+            drawn = lay(groups);
+        }
         return drawn;
     }
 

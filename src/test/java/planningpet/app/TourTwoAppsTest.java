@@ -19,8 +19,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -32,7 +34,9 @@ import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JRootPane;
+import javax.swing.JSpinner;
 import javax.swing.JTextField;
+import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import org.junit.jupiter.api.AfterEach;
@@ -72,6 +76,7 @@ import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.view.AutoPlaceDialog;
 import planningpet.schedule.view.ScheduleScreen;
+import planningpet.schedule.view.TaskDialog;
 import planningpet.schedule.view.TaskRows;
 import planningpet.settings.view.SettingsScreen;
 import planningpet.shop.controller.ShopController;
@@ -155,6 +160,13 @@ class TourTwoAppsTest {
                 }
                 case "hide" -> call("숨기기");
                 case "alert" -> call("알리는 창");
+                case "task" -> {
+                    JComponent edit = ((TaskDialog) args[0]).content();
+                    parts(edit, JSpinner.class).stream().filter(x -> x.getValue() instanceof Date).findFirst().orElseThrow()
+                            .setValue(Date.from(d(17).atStartOfDay(ZoneId.systemDefault()).toInstant()));
+                    parts(edit, JButton.class).stream().filter(b -> "저장".equals(b.getText())).findFirst().orElseThrow().doClick();
+                    yield null;
+                }
                 case "autoPlace" -> {
                     plan = (AutoPlaceDialog) args[0];
                     yield call("결과 창");
@@ -454,7 +466,11 @@ class TourTwoAppsTest {
 
     /** 예시를 지운 앱 A와 B. 오늘 할 일 titles가 있고 100P다. 둘러보지 않는다. */
     private Other two(String... titles) throws Exception {
-        AppData first = Apps.data("2026-11-16T10:00", Arrays.stream(titles).map(t -> task(t, d(16)).task()).toArray(Task[]::new));
+        return with(Arrays.stream(titles).map(t -> task(t, d(16)).task()).toArray(Task[]::new));
+    }
+
+    private Other with(Task... tasks) throws Exception {
+        AppData first = Apps.data("2026-11-16T10:00", tasks);
         first.setPoints(100);
         first.setLastOpenDay(d(16));
         new SqliteDataStore(folder, clock).save(first);
@@ -682,6 +698,34 @@ class TourTwoAppsTest {
         rows().mouse = () -> null;
         tick();
         assertEquals(1, titles().size());
+    }
+
+    /** T-LIVE-120: 감춘 줄이 있는 채 이 앱이 마지막 줄을 끝내거나 다른 날로 옮기면 감춘 줄이 바로 보인다. 빈 글은 보이지 않는다. */
+    @Test
+    void T_LIVE_120_hiddenRowOfEmptyList() throws Exception {
+        List<String> shown = new ArrayList<>();
+        for (String filter : List.of("미완료", "마감 임박", "전체")) {
+            Files.deleteIfExists(folder.resolve(SqliteDataStore.FILE));
+            boolean due = filter.equals("마감 임박");
+            Other a = with(due ? task("가", d(16)).period(d(16), d(17)).task() : task("가", d(16)).at("15:00").task());
+            SwingUtilities.invokeAndWait(() -> parts(root, JToggleButton.class).stream().filter(b -> b.getText().startsWith(filter))
+                    .findFirst().orElseThrow().doClick());
+            rows().mouse = () -> new Point(5, 5);
+            new TaskController(a.data, a.app).add(due ? task("나", d(16)).period(d(16), d(18)).draft()
+                    : task("나", d(16)).at("16:00").draft(), o -> true);
+            tick();
+            assertEquals(List.of("끝냄: 가"), list());
+            if (filter.equals("전체")) {
+                SwingUtilities.invokeAndWait(() -> parts(rows(), AbstractButton.class).stream()
+                        .filter(b -> "수정".equals(b.getToolTipText())).findFirst().orElseThrow().doClick());
+                assertEquals(d(17), file().getBook().getTasks().get(0).getDate());
+            } else {
+                check(0);
+                SwingUtilities.invokeAndWait(rows()::settle);
+            }
+            shown.add(filter + " " + list());
+        }
+        assertEquals(List.of("미완료 [끝냄: 나]", "마감 임박 [끝냄: 나]", "전체 [끝냄: 나]"), shown);
     }
 
     private void check(int i) throws Exception {
