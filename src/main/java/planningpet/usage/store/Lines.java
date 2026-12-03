@@ -59,6 +59,16 @@ final class Lines {
         return json(m, refs) + "\n";
     }
 
+    /** 끝 줄. lost는 적지 못하고 버린 이벤트, writeFailures는 쓰다 실패한 횟수다. */
+    static String end(long last, long lost, long writeFailures) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("k", "end");
+        m.put("last", last);
+        m.put("lost", lost);
+        m.put("write_failures", writeFailures);
+        return json(m, ref -> "") + "\n";
+    }
+
     private static String json(Object value, Function<Ref, String> refs) {
         return switch (value) {
             case Map<?, ?> m -> {
