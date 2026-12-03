@@ -41,6 +41,7 @@ import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
 import planningpet.schedule.controller.TaskController;
+import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Placement.Gone;
 import planningpet.schedule.model.Task;
@@ -133,6 +134,35 @@ class AutoPlaceDialogTest {
         w.apply.doClick();
         assertEquals(List.of(List.of(), List.of(), List.of(line("빨래", "날짜 11/18(수)", "그날 빈 시간이 모자라요")), false, Set.of(), 2),
                 List.of(calls, rows(w), missed(w), w.apply.isEnabled(), w.gone(), w.missed.getParent().getComponentCount()));
+    }
+
+    /** 06 T-AUTO-23: 놓지 못한 일이 없어진 새 표에는 "놓지 못한 일" 칸이 남지 않는다. */
+    @Test
+    void tAuto23UnplacedGone() {
+        Task big = task("큰일2", d(19)).seq(3).minutes(720).task();
+        String[] at = {"2026-11-18T10:07"};
+        AutoPlaceDialog w = moving(at, task("A", d(18)).task(), task("큰일", d(19)).seq(2).minutes(720).task(), big);
+        JComponent middle = (JComponent) SwingUtilities.getAncestorOfClass(JScrollPane.class, w.table).getParent();
+        assertEquals(List.of(2, 2), List.of(w.table.getRowCount(), middle.getComponentCount()));
+        data.getBook().delete(big, DeleteScope.ONLY_THIS);
+        at[0] = "2026-11-18T13:37";
+        w.apply.doClick();
+        assertNull(w.missed);
+        assertEquals(List.of(2, 1), List.of(w.table.getRowCount(), middle.getComponentCount()));
+    }
+
+    /** 06 T-AUTO-24: 새 표의 줄이 늘면 표와 창 내용이 그만큼 높다. */
+    @Test
+    void tAuto24MoreRows() {
+        String[] at = {"2026-11-18T10:07"};
+        AutoPlaceDialog w = moving(at, chores(1));
+        int height = w.content().getPreferredSize().height;
+        data.getBook().add(task("늦은 일", d(18)).draft());
+        at[0] = "2026-11-18T13:37";
+        w.apply.doClick();
+        JComponent scroll = (JComponent) SwingUtilities.getAncestorOfClass(JScrollPane.class, w.table);
+        assertEquals(List.of(2, new Dimension(560, 32 + 36 * 2), height + 36),
+                List.of(w.table.getRowCount(), scroll.getPreferredSize(), w.content().getPreferredSize().height));
     }
 
     /** now에 일정 have가 있는 앱에서 weekStart 주의 결과 창을 만든다. */
