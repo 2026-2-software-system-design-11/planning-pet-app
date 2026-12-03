@@ -483,15 +483,20 @@ public final class Main {
         Tray tray = new Tray(app, watcher, clock, window, home, shell::front);
         tray.onTick = schedule::tickNow;
         home.type(typed);
-        // 처음부터 시작했다(D-153). 지금 사건이 끝난 뒤 앱 창을 버리고 첫 화면으로 간다. 값은 듣는 곳이 없는 사본이다.
-        app.setEnded(latest -> SwingUtilities.invokeLater(() -> {
-            tray.stop();
+        // 처음부터 시작했다(D-153). 앱 창을 버리고 첫 화면으로 간다. 값은 듣는 곳이 없는 사본이다. 입력 창을 닫기 전에 다른 실행이 또 시작했으면
+        // 그 펫의 새 앱 창이다.
+        TourWatch watch = new TourWatch(data, app, store, shell, latest -> {
             boolean shown = shell.visible();
+            tray.stop();
             shell.closeMain();
             AppController next = new AppController(latest, store, shell::saveFailed);
             next.keepSent(app);
-            back(latest, next, shown, home.typed(), store, folder, clock, shell);
-        }));
+            if (latest.getPets().isEmpty()) {
+                back(latest, next, shown, home.typed(), store, folder, clock, shell);
+            } else {
+                open(latest, next, store, folder, clock, shell, !shown, Motion.swing(latest.isReduceMotion()), home.typed());
+            }
+        });
         app.setQuit(() -> shell.exit(0)); // 끝내기는 오류가 아니다(docs/porting/tray.md).
         shell.quitKey(app::quit);
         boolean trayOn = shell.tray(tray);
@@ -505,7 +510,7 @@ public final class Main {
         }
         shell.signal(app::onWindowShown); // 고르기 창일 때의 신호는 15번을 부르지 않는다(E-ONE-5).
         shell.timer(tray);
-        shell.watch(() -> { });
+        shell.watch(watch::tick);
     }
 
     /** 데이터 폴더. --data-dir 뒤에 경로가 없으면 IllegalArgumentException. 모르는 인자는 무시한다. */
