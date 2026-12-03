@@ -75,6 +75,17 @@ class ShopEventsTest {
         assertEquals(List.of(Map.of("len", 2L, "result_count", 1L, "mode", "shop")), log.all("shop_searched"));
     }
 
+    /** 스위치와 닫기 단추는 누름마다 하나이고, 고르기가 켠 것은 없다. */
+    @Test
+    void previewToggled() {
+        shop.previewToggle.doClick(0);
+        shop.previewToggle.doClick(0);
+        shop.close.doClick(0);
+        press(ItemId.BONE);
+        assertEquals(List.of(Map.of("on", false), Map.of("on", true), Map.of("on", false)), log.all("preview_toggled"));
+        assertTrue(shop.previewToggle.isSelected());
+    }
+
     /** 멈추기 전에 고르면 검색이 먼저 남고 뒤에 또 남지 않는다. */
     @Test
     void searchedThenSelected() {
