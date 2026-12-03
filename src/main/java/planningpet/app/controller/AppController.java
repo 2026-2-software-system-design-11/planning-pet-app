@@ -20,6 +20,7 @@ import planningpet.app.model.AppData;
 import planningpet.app.model.DataStore;
 import planningpet.app.model.RunEvents;
 import planningpet.app.model.SaveEvents;
+import planningpet.app.model.StateEvents;
 import planningpet.app.model.Visits;
 import planningpet.app.model.WindowEvents.Opening;
 import planningpet.app.model.WindowEvents.Trigger;
@@ -254,6 +255,9 @@ public final class AppController {
         if (saved) {
             held.forEach(data.usage()::record);
         }
+        if (saved && missed.contains(data.today())) {
+            snapshot(StateEvents.Trigger.MISSED_SAVE);
+        }
         if (saved && !missed.isEmpty()) {
             told = missed.last();
             missed.clear();
@@ -404,7 +408,10 @@ public final class AppController {
             new Visits(data).recordOpen(today);
             latest.run();
             bubble.setBriefedDay(today);
-        }, () -> recordShown(cause, was, new Opening(first[0], days, situation, true)),
+        }, () -> {
+            recordShown(cause, was, new Opening(first[0], days, situation, true));
+            snapshot(cause == Trigger.DAY_ROLL ? StateEvents.Trigger.DAY_ROLL : StateEvents.Trigger.FIRST_OPEN);
+        },
                 () -> recordShown(cause, was, new Opening(first[0], days, situation, false)));
         if (saved) {
             told = today;
@@ -418,6 +425,12 @@ public final class AppController {
     private void recordShown(Trigger trigger, boolean was, Opening opening) {
         if (!over()) {
             data.usage().record(() -> WindowEvents.shown(trigger, was, opening, data.getStreak(), seen(), view.get()));
+        }
+    }
+
+    private void snapshot(StateEvents.Trigger trigger) {
+        if (!over()) {
+            data.usage().record(() -> StateEvents.snapshot(data, trigger, view.get()));
         }
     }
 
