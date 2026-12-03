@@ -1255,6 +1255,15 @@ class MainStartTest {
                 .filter(Objects::nonNull).toList();
     }
 
+    /** 06 T-LIVE-47: 결과 창이 떠 있는 동안만 다른 앱의 저장을 본다(D-157). */
+    @Test
+    void tLive47WatchesWhileOpen() {
+        List<Boolean> seen = new ArrayList<>();
+        afterPlan(false, (data, moving) -> seen.add(autoPlace.watching()), task("통계 과제", d(18)).task());
+        seen.add(autoPlace.watching());
+        assertEquals(List.of(true, false), seen);
+    }
+
     private void apply() {
         button(autoPlace.content(), "적용").doClick();
     }
