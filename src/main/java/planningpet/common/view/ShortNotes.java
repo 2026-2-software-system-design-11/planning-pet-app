@@ -5,6 +5,7 @@ import java.awt.Dimension;
 import java.awt.Frame;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
+import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.Window;
 import java.awt.event.ComponentAdapter;
@@ -17,6 +18,7 @@ import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JLayeredPane;
 import javax.swing.JPanel;
@@ -95,13 +97,8 @@ public final class ShortNotes {
     /** 위와 같고 글이 여러 줄이다. 줄마다 라벨 하나다. */
     public Runnable show(List<String> lines, String button, Runnable act) {
         Note note = new Note(lines, BUTTON);
-        note.button.putClientProperty("html.disable", Boolean.TRUE);
-        note.button.setText(button);
+        note.undo = button;
         note.button.putClientProperty(RoundButtonUI.NAV, Boolean.TRUE);
-        if (lines.size() == 1) {
-            // 위아래 여백을 상자와 단추로 나눠 단추 없는 한 줄과 같은 높이다(S492).
-            note.setBorder(BorderFactory.createEmptyBorder(2, 10, 2, 6));
-        }
         note.button.setBorder(BorderFactory.createEmptyBorder(4, 12, 4, 12));
         note.button.setFont(Theme.bold(12));
         note.button.setForeground(Theme.TASK_TEXT);
@@ -177,8 +174,11 @@ public final class ShortNotes {
         boolean left = false;
         int bottom = pane.getHeight() - GAP;
         for (Note n : notes) {
-            left |= home != null && n.lines.size() > 1;
+            left |= home != null && (n.fold(pane.getWidth() / 2) || n.lines.size() > 1);
+            int limit = left ? home.width : pane.getWidth() / 2;
+            boolean folded = n.fold(limit);
             Dimension size = n.getPreferredSize();
+            size.width = folded ? limit : size.width; // 접은 글 상자의 폭은 limit이다(S461).
             bottom -= size.height;
             n.setBounds(left ? home.x : (pane.getWidth() - size.width) / 2, bottom, size.width, size.height);
             n.revalidate();
@@ -194,6 +194,8 @@ public final class ShortNotes {
         final JLabel text;
         final JButton button = new JButton();
         private final JPanel rows = new JPanel(new GridBagLayout());
+        /** 단추의 글. */
+        private String undo = "";
         private final long full;
         private long left;
         private boolean hover;
@@ -203,15 +205,17 @@ public final class ShortNotes {
             this.full = full;
             left = full;
             this.lines = List.copyOf(lines);
-            labels = lines.stream().map(Note::label).toList();
+            labels = lines.stream().map(l -> new JLabel()).toList();
             text = labels.get(0);
             rows.setOpaque(false);
             GridBagConstraints c = new GridBagConstraints();
             c.gridx = 0;
             c.weightx = 1;
             c.anchor = GridBagConstraints.WEST;
-            labels.forEach(l -> rows.add(l, c));
-            setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 6));
+            for (JLabel l : labels) {
+                l.setFont(Theme.font(12));
+                rows.add(l, c);
+            }
             add(rows, BorderLayout.CENTER);
             MouseAdapter mouse = new MouseAdapter() {
                 @Override
@@ -232,13 +236,33 @@ public final class ShortNotes {
             button.addMouseListener(mouse);
         }
 
-        private static JLabel label(String line) {
-            JLabel l = new JLabel();
-            // 제목이 <html>로 시작해도 적힌 글자를 그린다. 글보다 먼저 넣어야 듣는다.
-            l.putClientProperty("html.disable", Boolean.TRUE);
-            l.setText(line);
-            l.setFont(Theme.font(12));
-            return l;
+        /** limit보다 넓으면 글과 단추를 빈칸에서 접어 다 적고 true를 돌려준다(S432, S461). 단추의 폭은 limit의 절반까지다. */
+        private boolean fold(int limit) {
+            write(Integer.MAX_VALUE, Integer.MAX_VALUE);
+            boolean folded = limit > 0 && getPreferredSize().width > limit; // 창의 크기를 잡기 전에는 접지 않는다.
+            // 단추 있는 한 줄은 위아래 여백을 상자와 단추로 나눠 단추 없는 한 줄과 같은 높이다(S492).
+            int gap = folded || lines.size() > 1 || button.getParent() == null ? 6 : 2;
+            setBorder(BorderFactory.createEmptyBorder(gap, 10, gap, 6));
+            if (folded) {
+                Insets in = button.getInsets();
+                write(Integer.MAX_VALUE, limit / 2 - in.left - in.right);
+                write(limit - getPreferredSize().width + rows.getPreferredSize().width, limit / 2 - in.left - in.right);
+            }
+            return folded;
+        }
+
+        private void write(int room, int buttonRoom) {
+            for (int i = 0; i < labels.size(); i++) {
+                labels.get(i).setText(shown(labels.get(i), lines.get(i), room));
+            }
+            button.setText(shown(button, undo, buttonRoom));
+        }
+
+        /** 접은 글만 꾸밈으로 읽는다(글자는 Ui.wrap이 막았다). 접지 않은 글은 제목이 &lt;html&gt;로 시작해도 적힌 글자를 그린다. */
+        private static String shown(JComponent c, String text, int room) {
+            String shown = Ui.wrap(text, c, room);
+            c.putClientProperty("html.disable", shown.equals(text));
+            return shown;
         }
 
         private void leave() {

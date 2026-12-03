@@ -443,7 +443,7 @@ class ShortNotesTest {
         int bottom = root.getHeight() - 12;
         List<Object> lefts = new ArrayList<>();
         for (ShortNotes.Note n : notes.notes) {
-            assertEquals(n.getPreferredSize(), n.getSize());
+            assertEquals(n.getPreferredSize().height, n.getHeight());
             assertEquals(bottom, n.getY() + n.getHeight());
             bottom = n.getY();
             lefts.add(n.getX() == (root.getWidth() - n.getWidth()) / 2 ? "가운데" : n.getX());
@@ -498,5 +498,40 @@ class ShortNotesTest {
         notes.place();
         notes.show(DELETED);
         assertEquals(List.of("가운데", "가운데"), lefts());
+    }
+
+    private static final String LONG = "통계 과제 2장 연습문제 1번부터 10번까지 풀고 검산하기";
+    private static final List<String> LONG_THREE = List.of(
+            "제목: " + LONG + "를 " + LONG.replace("2장", "3장") + "로", THREE.get(1), THREE.get(2));
+
+    /** 그려지는 글. 접은 글은 줄 바꿈 자리가 빈칸이다. */
+    private static String drawn(String text) {
+        return !text.startsWith("<html><font") ? text
+                : text.replace("<br>", " ").replaceAll("<[^>]*>", "").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&");
+    }
+
+    private void drawnWhole(ShortNotes.Note n, String button) {
+        assertEquals(n.lines, n.labels.stream().map(l -> drawn(l.getText())).toList());
+        assertEquals(button, drawn(n.button.getText()));
+        for (JLabel l : n.labels) {
+            assertTrue(l.getWidth() >= l.getPreferredSize().width && l.getHeight() >= l.getPreferredSize().height, l.getText());
+        }
+        assertTrue(n.button.getWidth() >= n.button.getPreferredSize().width && n.button.getHeight() >= n.button.getPreferredSize().height);
+    }
+
+    /** 긴 제목은 다 적고 접는다. 홈에서는 달력 카드의 폭, 다른 화면에서는 창 폭의 절반이다. */
+    @Test
+    void T_SN_22_foldLongTitle() {
+        notes.beside(() -> card);
+        ShortNotes.Note note = lines(LONG_THREE);
+        int line = note.labels.get(1).getPreferredSize().height;
+        Snap.layOut(root, 1000, 680);
+        assertEquals(new Rectangle(187, 668 - 5 * line - 12, 297, 5 * line + 12), note.getBounds());
+        drawnWhole(note, "되돌리기");
+        card = null;
+        notes.place();
+        Snap.layOut(root, 1000, 680);
+        assertEquals(new Rectangle(250, 668 - 4 * line - 12, 500, 4 * line + 12), note.getBounds());
+        drawnWhole(note, "되돌리기");
     }
 }
