@@ -440,7 +440,7 @@ class TaskFormTest {
         f.repeat.setSelectedIndex(1);
         f.repeat.setSelectedIndex(2);
         assertEquals("", picked(f));
-        assertTrue(f.draft().validate().contains(new FieldError("반복", "요일을 하나 이상 골라 주세요")));
+        assertTrue(f.draft().validate().contains(new FieldError(FieldError.Id.REPEAT_NO_DAY, "요일을 하나 이상 골라 주세요")));
         TaskForm g = form(d(18));
         g.repeat.setSelectedIndex(2);
         g.days[2].doClick();

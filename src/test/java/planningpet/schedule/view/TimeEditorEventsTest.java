@@ -91,6 +91,11 @@ class TimeEditorEventsTest {
             w.start.setValue("11:00");
             w.save.doClick(0);
         }));
+        Map<String, Object> error = new TreeMap<>(log.only("form_error_shown"));
+        assertEquals(log.only("time_editor_opened").get("dialog_ref"), error.remove("dialog_ref"));
+        assertEquals(Map.of("place", "time_editor", "field", "start", "message_id", "start_end", "press_no", 1L, "after_merge", false), error);
+        assertEquals(Map.of("place", "time_editor", "field", "minutes", "result", "rejected", "reason", "unreadable", "moved_day", false),
+                log.only("typed_value_read"));
         store.failing = true;
         assertEquals(closed("cancel", 1, false, false), during(task("과제", d(18)).task(), PILL, w -> {
             w.save.doClick(0);

@@ -28,11 +28,15 @@ import planningpet.common.view.ThemeOn;
 import planningpet.common.view.Ui;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
+import planningpet.schedule.model.DialogEvents.By;
+import planningpet.schedule.model.DialogEvents.From;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Kind;
+import planningpet.schedule.model.ListPlace;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
 import planningpet.schedule.model.Tasks;
+import planningpet.usage.MemoryUsageLog;
 
 /** 한 파일을 읽은 두 앱. B의 창이 열린 사이 A가 다른 칸을 바꿔, 합친 값을 저장할 수 없다(06 4번, D-146). */
 @ExtendWith(ThemeOn.class)
@@ -107,6 +111,31 @@ class BlockedSaveTest {
         assertEquals("", w.form.error("시작 시각"));
         w.save.doClick();
         assertEquals(List.of("보고서 18 22:00 60", List.of("닫음")), List.of(saved(), closed));
+    }
+
+    /** 합친 뒤에 뜬 빨간 글의 사용 기록(docs/data/events-c.md). */
+    @Test
+    void mergedErrors() throws Exception {
+        start(night("과제"));
+        MemoryUsageLog log = MemoryUsageLog.on(b.data, Apps.clock(NOW));
+        TaskDialog w = dialog();
+        new Run().save(night("보고서").minutes(480));
+        w.form.start.setValue("22:00");
+        w.save.doClick();
+        w.save.doClick();
+        start(night("과제"));
+        MemoryUsageLog second = MemoryUsageLog.on(b.data, Apps.clock(NOW));
+        TimeEditor e = TimeEditor.of(b.task, d(18), LocalDateTime.parse(NOW), b.tasks).from(b.data, new By(From.HOME_PILL, ListPlace.HOME));
+        new Run().save(night("보고서").minutes(480));
+        e.start.setValue("22:00");
+        e.save.doClick();
+        assertEquals(List.of("task_dialog start start_end 1 true", "task_dialog start start_end 2 false"), errors(log));
+        assertEquals(List.of("time_editor start start_end 1 true"), errors(second));
+    }
+
+    private static List<String> errors(MemoryUsageLog log) {
+        return log.all("form_error_shown").stream().map(e -> e.get("place") + " " + e.get("field") + " " + e.get("message_id") + " "
+                + e.get("press_no") + " " + e.get("after_merge")).toList();
     }
 
     @Test
