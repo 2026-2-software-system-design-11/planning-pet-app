@@ -522,7 +522,7 @@ public final class Main {
         TaskRows.TimeOpener openTime = (t, day, at, by) -> {
             if (TimeEditor.opens(t, day, data.today())) {
                 covered.open(() -> {
-                    TimeEditor time = TimeEditor.of(t, day, LocalDateTime.now(clock), tasks);
+                    TimeEditor time = TimeEditor.of(t, day, LocalDateTime.now(clock), tasks).from(data, by);
                     time.during(shell::busy, () -> shell.time(time, at));
                 });
             }
