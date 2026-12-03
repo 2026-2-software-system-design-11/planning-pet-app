@@ -1,0 +1,97 @@
+package planningpet.usage.store;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** 다른 프로세스의 실행 파일 줄이기(06 37번 T-USE-10). 새 JVM을 켜고 강제로 끈다. 창을 열지 않는다. */
+class RunPackerProcessTest {
+    private static final String TEXT = RunPackerTest.HEAD + "{\"seq\":1,\"e\":\"x\"}\n".repeat(20_000) + RunPackerTest.END;
+    @TempDir
+    Path folder;
+    private final List<Process> started = new ArrayList<>();
+
+    @AfterEach
+    void stop() throws InterruptedException {
+        for (Process p : started) {
+            p.destroyForcibly().waitFor();
+        }
+    }
+
+    private Process start(String what) throws IOException {
+        String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        Process p = new ProcessBuilder(java, "-Djava.awt.headless=true", "-cp", System.getProperty("java.class.path"), Child.class.getName(),
+                folder.toString(), what).redirectError(ProcessBuilder.Redirect.DISCARD).start();
+        started.add(p);
+        return p;
+    }
+
+    private static BufferedReader out(Process p) { return new BufferedReader(new InputStreamReader(p.getInputStream())); }
+
+    private static void kill(Process p) throws InterruptedException {
+        p.toHandle().destroyForcibly();
+        p.waitFor();
+    }
+
+    private Path run(int i) throws IOException {
+        return Files.writeString(folder.resolve("run-20261204T" + (10 + i) + "0000Z-r.jsonl"), TEXT);
+    }
+
+    private int pack() {
+        RunPacker packer = new RunPacker(folder, folder.resolve("own"), "me", new RunFile.Disk());
+        int n = 0;
+        while (packer.next(() -> false)) {
+            n++;
+        }
+        return n;
+    }
+
+    private List<String> names() throws IOException {
+        try (Stream<Path> all = Files.list(folder)) {
+            return all.map(p -> p.getFileName().toString()).sorted().toList();
+        }
+    }
+
+    /** 켜져 있는 실행의 파일은 그대로이고, 강제로 꺼지면 줄인다. */
+    @Test
+    void liveRunStays() throws Exception {
+        Process live = start("run");
+        assertEquals("at", out(live).readLine());
+        List<String> before = names();
+        assertEquals(0, pack());
+        assertEquals(before, names());
+        kill(live);
+        assertEquals(1, pack());
+        assertEquals(1, names().stream().filter(n -> n.endsWith(".jsonl.gz")).count());
+    }
+
+    /** 새 JVM. run은 실행 파일을 열고 기다린다. 나머지는 줄이며, 그 단계에서 "at"을 찍고 한 글자를 기다린 뒤 줄인 수를 찍는다. */
+    static final class Child {
+        public static void main(String[] args) throws IOException {
+            Path folder = Path.of(args[0]);
+            if (args[1].equals("run")) {
+                RunFile run = new RunFile(folder, "live", ZonedDateTime.now(), new RunInfo("1.0.4", "macos", "jar", false), new RunFile.Disk());
+                run.write(List.of());
+                at();
+                return;
+            }
+        }
+
+        private static void at() throws IOException {
+            System.out.println("at");
+            System.out.flush();
+            System.in.read();
+        }
+    }
+}
