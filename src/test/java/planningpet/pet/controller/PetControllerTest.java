@@ -361,7 +361,7 @@ class PetControllerTest {
 
     /** 저장된 것에서 입혀 보고 적용한다. */
     private void wear(PetKind kind, Map<Slot, WearId> chosen) {
-        pets.applyWear(kind, data.pet(kind).getWear(), chosen);
+        pets.applyWear(kind, data.pet(kind).getWear(), chosen, PetEvents.WearVia.APPLY_BUTTON);
     }
 
     @Test
@@ -439,7 +439,7 @@ class PetControllerTest {
         oneCat(1600);
         pets.rename(PetKind.DOG, "보리");
         pets.pose(PetKind.DOG, Pose.SLEEP);
-        pets.applyWear(PetKind.DOG, Map.of(), Map.of(Slot.HAT, WearId.CROWN));
+        pets.applyWear(PetKind.DOG, Map.of(), Map.of(Slot.HAT, WearId.CROWN), PetEvents.WearVia.APPLY_BUTTON);
         assertEquals(1, data.getPets().size());
         assertEquals("나비", data.activePet().getName());
         assertEquals("", app.getBubble().getLine());

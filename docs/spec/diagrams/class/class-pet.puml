@@ -21,7 +21,7 @@ package planningpet.pet.controller {
     + rename(kind : PetKind, name : String) : Change<String>
     + pose(kind : PetKind, pose : Pose) : Change<Pose>
     + latest() : void
-    + applyWear(kind : PetKind, worn : Map<Slot, WearId>, chosen : Map<Slot, WearId>) : Change<Map<Slot, WearId>>
+    + applyWear(kind : PetKind, worn : Map<Slot, WearId>, chosen : Map<Slot, WearId>, via : PetEvents.WearVia) : Change<Map<Slot, WearId>>
   }
 }
 package planningpet.pet.model {

@@ -34,14 +34,13 @@
 
 ## screen_viewed
 
-메뉴나 단축키로 다섯 화면 가운데 하나를 고른 때. 같은 화면을 다시 고르면 `screen`과 `prev_screen`이 같다. 켤 때의 첫 화면과 일정 알림을 눌러 열린 홈은 아직 남기지 않는다.
+메뉴나 단축키로 다섯 화면 가운데 하나를 고른 때, 앱 창이 처음 뜬 때, 일정 알림을 누른 것으로 보아 홈을 연 때. 같은 화면을 다시 고르면 `screen`과 `prev_screen`이 같다. 숨겼던 창을 다시 열면 남기지 않는다. 처음부터 시작한 뒤의 새 앱 창은 다시 처음이다.
 
 | 속성 | 종류 | 값이나 부호 | 빈 값 | 들어간 앱 버전 |
 |---|---|---|---|---|
-| `screen`, `prev_screen` | 목록 | `home`, `schedule`, `room`, `stats`, `settings`, `other`. 고른 화면과 그 앞의 화면 | 없음 | 1.0.3 다음 |
-| `via` | 목록 | `menu`, `shortcut`(숫자 키와 K) | 없음 | 1.0.3 다음 |
-
-이슈에 있던 `quick_text_left`(빠른 추가 칸에 글이 남았는가)는 아직 적지 않는다. 홈의 값을 앱 창에 잇는 일은 `window_hidden`과 함께 한다.
+| `screen`, `prev_screen` | 목록 | `home`, `schedule`, `room`, `stats`, `settings`, `other`. 고른 화면과 그 앞의 화면 | `via`가 `initial`이면 `prev_screen` | 1.0.3 다음 |
+| `via` | 목록 | `menu`, `shortcut`(숫자 키와 K), `initial`(앱 창이 처음 뜸. 사람이 고른 것이 아니다), `notification_guess`(일정 알림을 띄운 뒤 첫 트레이 사건. Java가 알림과 트레이 아이콘을 가르지 못해 아이콘을 누른 것도 든다) | 없음 | 1.0.3 다음 |
+| `quick_text_left` | 참거짓 | 그때 홈의 빠른 추가 칸에 빈칸이 아닌 글이 남았는가. 글은 남기지 않는다 | 없음 | 1.0.3 다음 |
 
 ## shortcut_used
 
@@ -75,3 +74,13 @@ Cmd나 Ctrl과 K, N, 1에서 5를 누른 때. 글 칸에 있어도 남긴다. �
 | `seconds` | 수 | 창이 뜬 뒤 닫힐 때까지의 초. 버림 | 없음 | 1.0.3 다음 |
 | `item` | 목록 | 사려던 아이템 | `buy`가 아니면 | 1.0.3 다음 |
 | `dialog_ref` | 가명 | 일정 입력 창이나 시각 고치기 창에서 물었으면 그 창의 `task_dialog_opened`나 `time_editor_opened`의 값 | 다른 자리의 물음 | 1.0.3 다음 |
+
+## setting_changed
+
+설정 화면에서 값을 바꿔 저장된 때, 컴퓨터 켤 때 실행을 눌러 운영체제에 등록하거나 거절된 때. 저장하는 설정은 파일의 최신 값이 이미 그 값이거나 저장하지 못했으면 남기지 않는다.
+
+| 속성 | 종류 | 값이나 부호 | 빈 값 | 들어간 앱 버전 |
+|---|---|---|---|---|
+| `key` | 목록 | `calendar_fixed`(달력에 고정 일정 보이기), `list_click`(목록 누르기), `reduce_motion`(움직임 줄이기), `week_start`(한 주 시작), `autostart`(컴퓨터 켤 때 실행) | 없음 | 1.0.3 다음 |
+| `from`, `to` | 참거짓. `week_start`면 목록 | 앞 값과 고른 값. `week_start`는 `monday`, `sunday`. 앞 값은 파일의 값이고 `autostart`는 누르기 앞의 칸 모습이다 | 없음 | 1.0.3 다음 |
+| `ok` | 참거짓 | `autostart`가 거절되면 거짓이다. 나머지는 늘 참이다 | 없음 | 1.0.3 다음 |

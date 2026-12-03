@@ -56,6 +56,38 @@ class AppControllerCloseTest {
         assertEquals(0, store.saves);
     }
 
+    /** 숨긴 것마다 하나를 기록한다(#791). 트레이가 없어 끝낸 것은 아니다. */
+    @Test
+    void eventsOfHidden() {
+        MemoryUsageLog log = MemoryUsageLog.on(data, Clock.systemDefaultZone());
+        boolean[] typed = new boolean[1];
+        app.setQuickTyped(() -> typed[0]);
+        app.onWindowShown();
+        app.onClose(false);
+        assertEquals(List.of(), log.all("window_hidden"));
+        store.failing = true;
+        app.onClose(true);
+        store.failing = false;
+        typed[0] = true;
+        app.onWindowShown();
+        app.onClose(true);
+        app.onWindowShown();
+        app.onClose(true);
+        assertEquals(List.of(hidden(true, false), hidden(true, true), hidden(false, true)), log.without("seconds_shown", "window_hidden"));
+    }
+
+    /** 앱 창이 없는 첫 화면(D-153)에는 빠른 추가 칸이 없고 앱 창을 연 적도 없다. */
+    @Test
+    void eventsOfFirstScreenHidden() {
+        MemoryUsageLog log = MemoryUsageLog.on(data, Clock.systemDefaultZone());
+        app.onClose(true);
+        assertEquals(Map.of("first_notice", true), log.only("window_hidden"));
+    }
+
+    private static Map<String, Object> hidden(boolean notice, boolean typed) {
+        return Map.of("first_notice", notice, "quick_text_left", typed);
+    }
+
     @Test
     void E_CLOSE_1_noticeSaveFails() {
         store.failing = true;

@@ -1052,8 +1052,8 @@ class TwoRunsTest {
         first.pet(PetKind.CAT).setExp(1600);
         start(first);
         Map<Slot, WearId> worn = Map.of(Slot.NECK, WearId.BASIC_NECKLACE);
-        a.pets.applyWear(PetKind.CAT, worn, Map.of(Slot.NECK, WearId.BASIC_NECKLACE, Slot.HAT, WearId.CROWN));
-        b.pets.applyWear(PetKind.CAT, worn, Map.of(Slot.NECK, WearId.BASIC_NECKLACE, Slot.ACCESSORY, WearId.GLASSES));
+        a.pets.applyWear(PetKind.CAT, worn, Map.of(Slot.NECK, WearId.BASIC_NECKLACE, Slot.HAT, WearId.CROWN), PetEvents.WearVia.APPLY_BUTTON);
+        b.pets.applyWear(PetKind.CAT, worn, Map.of(Slot.NECK, WearId.BASIC_NECKLACE, Slot.ACCESSORY, WearId.GLASSES), PetEvents.WearVia.APPLY_BUTTON);
         assertEquals(Map.of(Slot.NECK, WearId.BASIC_NECKLACE, Slot.ACCESSORY, WearId.GLASSES, Slot.HAT, WearId.CROWN),
                 new Run().data.pet(PetKind.CAT).getWear());
     }
@@ -1068,7 +1068,7 @@ class TwoRunsTest {
         b = new Run();
         a.reward.uncomplete(a.task("가"));
         Map<Slot, WearId> worn = Map.of(Slot.NECK, WearId.BASIC_NECKLACE);
-        b.pets.applyWear(PetKind.CAT, worn, Map.of(Slot.NECK, WearId.RIBBON_NECKLACE));
+        b.pets.applyWear(PetKind.CAT, worn, Map.of(Slot.NECK, WearId.RIBBON_NECKLACE), PetEvents.WearVia.APPLY_BUTTON);
         assertEquals(worn, new Run().data.pet(PetKind.CAT).getWear());
     }
 
@@ -1484,7 +1484,7 @@ class TwoRunsTest {
     void T_TOUR_7_nothingForNoPet() throws IOException {
         List<Runnable> presses = List.of(() -> b.pets.select(PetKind.DOG, PetEvents.Via.CHIP), () -> b.pets.rename(PetKind.CAT, "콩"),
                 () -> b.pets.pose(PetKind.CAT, Pose.SING), () -> b.reward.attend(), () -> b.shop.buy(ItemId.CUSHION),
-                () -> b.pets.applyWear(PetKind.CAT, Map.of(), Map.of(Slot.HAT, WearId.CROWN)));
+                () -> b.pets.applyWear(PetKind.CAT, Map.of(), Map.of(Slot.HAT, WearId.CROWN), PetEvents.WearVia.APPLY_BUTTON));
         for (Runnable press : presses) {
             int[] heard = startedOver();
             List<Object> over = Filled.values(new Run().data);

@@ -53,7 +53,7 @@ class CharacterLiveTest {
         final PetController pets = new PetController(data, app);
 
         void wear(Map<Slot, WearId> wear) {
-            pets.applyWear(PetKind.CAT, data.activePet().getWear(), wear);
+            pets.applyWear(PetKind.CAT, data.activePet().getWear(), wear, PetEvents.WearVia.APPLY_BUTTON);
         }
     }
 
