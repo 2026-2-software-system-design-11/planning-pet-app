@@ -320,6 +320,27 @@ class TwoRunsTest {
                 List.of(heard[0], b.data.getBook().getTasks().size(), b.app.getBubble().getLine()));
     }
 
+    /** 삭제 창이 보는 최신 값(D-145). 다른 앱이 저장 도중 멈춰 파일이 잠기면 기다리지 않고 다음에 읽는다. 저장하기 전의 읽기는 기다린다. */
+    @Test
+    void E_TWO_19_latestDoesNotWait() throws Exception {
+        start(0, todo("가"));
+        Task shown = b.task("가");
+        a.reward.complete(a.task("가"));
+        try (Connection held = DriverManager.getConnection("jdbc:sqlite:" + folder.resolve(SqliteDataStore.FILE))) {
+            held.createStatement().execute("BEGIN EXCLUSIVE");
+            long from = System.nanoTime();
+            assertFalse(b.tasks.latest(shown).isDone());
+            assertTrue(System.nanoTime() - from < 1_500_000_000L);
+            b.store.waitMillis = 2000;
+            from = System.nanoTime();
+            b.app.refresh();
+            assertTrue(System.nanoTime() - from > 1_500_000_000L);
+        }
+        assertEquals(List.of(true, 10), List.of(b.tasks.latest(shown).isDone(), shown.getRewardPoints()));
+        a.tasks.delete(a.task("가"), DeleteScope.ONLY_THIS);
+        assertNull(b.tasks.latest(shown));
+    }
+
     /** 시각 없는 60분 "가"(11-18)의 시각 고치기 창을 B가 연 사이 A가 날짜를 11-19로 바꾼다. "스터디"는 day 16:00, 60분이다. */
     private void moved(int day) throws IOException {
         start(0, plan().minutes(60).task(), task("스터디", d(day)).kind(Kind.FIXED).at("16:00").minutes(60).task());
