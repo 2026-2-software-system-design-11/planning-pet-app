@@ -194,7 +194,7 @@ public final class TaskBook {
             live.setStart(null, false); // 수정 창에서 뺀 시각은 다른 앱이 놓은 기간 할 일에서도 빠진다.
         }
         update(draft.timeOnly() && (live == null || live.isDone()) ? now.copy() : live, merged, scope);
-        return scope == EditScope.ONLY_THIS && merged != draft ? Covered.of(now.getId(), opened, draft, latest, TaskDraft.of(now, today.get())) : null;
+        return merged != draft ? Covered.of(now.getId(), opened, draft, latest, TaskDraft.of(now, today.get())) : null;
     }
 
     /**

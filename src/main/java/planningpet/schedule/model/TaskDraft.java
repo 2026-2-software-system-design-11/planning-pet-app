@@ -11,10 +11,11 @@ import planningpet.common.model.Words;
  * 일정 입력 창에 쓴 값(06 2번 입력). 기간 안에 하기를 켜지 않았으면 dueDate는 null이다. placed는 수정하는 기간 할 일에 시각을
  * 정해 둔 날, today는 앱의 오늘이고 없으면 null이다(D-99). 반복하지 않으면 repeat와 repeatEnd는 null이다. editing은 수정
  * 창의 값인지다(D-42). timeOnly는 시각 고치기 창의 값인지이고, 그 창의 값의 날짜는 옮겨 갈 날이다(06 4번, D-32, D-98).
+ * seen은 창을 열 때 기간 할 일이 놓여 있던 시작(앱 하루의 분)이고 덮은 칸을 잴 때만 본다(D-148). 놓여 있지 않았으면 null이다.
  */
 public record TaskDraft(Kind kind, String title, Category category, LocalDate date, LocalDate dueDate,
         LocalTime startTime, int durationMinutes, String memo, Repeat repeat, LocalDate repeatEnd, boolean nextDay,
-        LocalDate placed, LocalDate today, boolean editing, boolean timeOnly) {
+        LocalDate placed, LocalDate today, boolean editing, boolean timeOnly, Integer seen) {
     /** 끝이 다음 날 04:00을 넘을 때의 문장(D-77). 자정을 넘는 것은 막지 않는다. */
     public static final String END_PROBLEM = "다음 날 04:00까지 끝나야 해요";
 
@@ -24,6 +25,14 @@ public record TaskDraft(Kind kind, String title, Category category, LocalDate da
             LocalDate placed, LocalDate today, boolean editing) {
         this(kind, title, category, date, dueDate, startTime, durationMinutes, memo, repeat, repeatEnd, nextDay, placed,
                 today, editing, false);
+    }
+
+    /** seen이 없는 값. */
+    public TaskDraft(Kind kind, String title, Category category, LocalDate date, LocalDate dueDate,
+            LocalTime startTime, int durationMinutes, String memo, Repeat repeat, LocalDate repeatEnd, boolean nextDay,
+            LocalDate placed, LocalDate today, boolean editing, boolean timeOnly) {
+        this(kind, title, category, date, dueDate, startTime, durationMinutes, memo, repeat, repeatEnd, nextDay, placed,
+                today, editing, timeOnly, null);
     }
 
     /**
@@ -98,13 +107,19 @@ public record TaskDraft(Kind kind, String title, Category category, LocalDate da
     /** 날짜만 day인 값. */
     public TaskDraft on(LocalDate day) {
         return new TaskDraft(kind, title, category, day, dueDate, startTime, durationMinutes, memo, repeat, repeatEnd, nextDay,
-                placed, today, editing, timeOnly);
+                placed, today, editing, timeOnly, seen);
     }
 
     /** 시작 시각만 at인 값. */
     public TaskDraft at(LocalTime at) {
         return new TaskDraft(kind, title, category, date, dueDate, at, durationMinutes, memo, repeat, repeatEnd, nextDay, placed,
-                today, editing, timeOnly);
+                today, editing, timeOnly, seen);
+    }
+
+    /** 놓여 있던 시작만 at인 값. */
+    public TaskDraft seen(Integer at) {
+        return new TaskDraft(kind, title, category, date, dueDate, startTime, durationMinutes, memo, repeat, repeatEnd, nextDay,
+                placed, today, editing, timeOnly, at);
     }
 
     /** 앱 하루의 시작 분(D-77). 시각이 없으면 null. */

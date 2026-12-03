@@ -89,7 +89,7 @@ public final class TaskDialog {
         this.tasks = tasks;
         this.editing = editing;
         form = form(data, clock, editing, date);
-        opened = form.draft();
+        opened = editing == null ? form.draft() : form.draft().seen(TaskDraft.of(editing, data.today()).startMinute());
         ask = o -> askOverlap(parent, o);
         scope = () -> chooseScope(parent, this.editing);
         confirm = pane -> chooseDelete(parent, pane);
@@ -194,7 +194,7 @@ public final class TaskDialog {
         Task live = merged == null ? null : tasks.stored(editing);
         if (live != null) { // 다른 앱이 바꾼 칸과 합치면 저장할 수 없다(D-146). 다음 저장은 지금의 최신 값과 견준다.
             editing = live;
-            opened = form(data, clock, editing, null).draft();
+            opened = form(data, clock, editing, null).draft().seen(opened.dueDate() == null ? null : opened.seen());
             form.show(merged, editing);
         }
         return saved;
