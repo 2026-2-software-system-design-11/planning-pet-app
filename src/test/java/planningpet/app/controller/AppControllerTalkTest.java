@@ -209,6 +209,17 @@ class AppControllerTalkTest {
     }
 
     @Test
+    void E_TALK_46_periodOnlyBriefing() {
+        at(23, "과제", 23, "F사 서류", "F");
+        brief(Situation.BRIEFING);
+        delete("과제");
+        String said = line();
+        delete("F사 서류");
+        assertEquals("오늘 하기로 한 일은 없어. 'F사 서류' 마감이 모레(25일)야, D-2.|오늘은 할 일이 없어. 'F사 서류' 마감이 모레(25일)야, D-2.",
+                said + "|" + line());
+    }
+
+    @Test
     void T_TALK_30_8_tomorrowKept() {
         at(18, "통계 퀴즈", 19);
         brief(Situation.BRIEFING);
