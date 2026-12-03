@@ -620,8 +620,8 @@ final class CharacterScreen extends JPanel {
             if (q == null) {
                 continue;
             }
-            // D-81: 지은 이름과 레벨, 종류는 이름 옆에 작게.
-            Pill tab = new Pill(q.getName(), null, 16).small(kind.label())
+            // D-81: 지은 이름과 레벨. 종류는 레벨 옆에 작게(D-155).
+            Pill tab = new Pill(q.getName(), null, 16).small(kind.label()).smallBelow()
                     .picture(PetRigArt.face(kind, Level.of(q.getExp()).getStage(), q.getWear().values()))
                     .second("Lv. " + Level.of(q.getExp()).getLevel());
             tab.setPreferredSize(new Dimension(Math.max(200, tab.getPreferredSize().width), 58));

@@ -225,4 +225,49 @@ class PillTest {
         p.setSize(148, 58);
         assertEquals("가…", p.shown());
     }
+
+    /** D-155: 양옆 여백을 줄이면 알맞은 폭이 그만큼 줄고, 그 폭에서 글을 줄이지 않는다. */
+    @Test
+    void ePill9LessPadding() {
+        Pill p = new Pill("장난감", null, 12);
+        int full = p.getPreferredSize().width;
+        assertEquals(30, p.fullPad());
+        p.pad(18);
+        assertEquals(full - 12, p.getPreferredSize().width);
+        p.setSize(p.getPreferredSize());
+        assertEquals("장난감", p.shown());
+        p.setSize(full - 13, 30);
+        assertEquals("장…", p.shown());
+    }
+
+    /** D-155: 작은 글을 둘째 줄 글 옆에 두면 첫 줄은 글자만이고, 알맞은 폭은 두 줄 가운데 넓은 쪽이다. */
+    @Test
+    void ePill10SmallBelow() {
+        BufferedImage face = new BufferedImage(10, 10, BufferedImage.TYPE_INT_ARGB);
+        Pill p = new Pill("바둑이", null, 16).small("강아지").second("Lv. 10").picture(face).smallBelow();
+        int second = width(15, "Lv. 10") + 5 + p.getFontMetrics(Theme.font(13)).stringWidth("강아지");
+        assertEquals(new Dimension(84 + Math.max(width(16, "바둑이"), second), 58), p.getPreferredSize());
+        p.setSize(148, 58);
+        assertTrue(8 + 38 + 8 + second + 8 <= 148, second + "");
+        assertEquals("바둑이", p.shown());
+        Pill wide = new Pill("가나다라마바사아자차", null, 16).small("강아지").second("Lv. 3").picture(face).smallBelow();
+        assertEquals(84 + width(16, wide.getText()), wide.getPreferredSize().width);
+        wide.setSize(148, 58);
+        assertTrue(wide.shown().endsWith("…") && width(16, wide.shown()) <= 148 - 84, wide.shown());
+        // 작은 글만 다르면 둘째 줄의 픽셀만 다르다.
+        BufferedImage a = Snap.paint(p, 200, 58);
+        Pill same = new Pill("바둑이", null, 16).small("고양이").second("Lv. 10").picture(face).smallBelow();
+        BufferedImage b = Snap.paint(same, 200, 58);
+        int above = 0;
+        int below = 0;
+        for (int x = 0; x < 200; x++) {
+            for (int y = 0; y < 58; y++) {
+                int diff = a.getRGB(x, y) == b.getRGB(x, y) ? 0 : 1;
+                above += y < 28 ? diff : 0;
+                below += y >= 28 ? diff : 0;
+            }
+        }
+        assertEquals(0, above);
+        assertTrue(below > 0);
+    }
 }
