@@ -24,6 +24,10 @@ public final class TaskBook {
     private PlaceUndo undo = new PlaceUndo(List.of());
     /** 지금 변경이 하는 놓기의 되돌리기. 없으면 null. */
     private PlaceUndo placing;
+    /** 덮은 칸의 되돌리기(D-148). 저장한 뒤 covering이 들어온다. */
+    private List<CoveredUndo> covers = List.of();
+    /** 지금 변경이 덮은 칸의 되돌리기. 없으면 null. */
+    private CoveredUndo covering;
 
     /** nextSeq는 앱 데이터의 다음 넣은 순 번호를 하나 꺼내고 늘린다. today는 앱의 오늘이다(못 끝낸 계획, D-67). */
     public TaskBook(List<Task> tasks, LongSupplier nextSeq, Supplier<LocalDate> today) {
@@ -194,7 +198,9 @@ public final class TaskBook {
             live.setStart(null, false); // 수정 창에서 뺀 시각은 다른 앱이 놓은 기간 할 일에서도 빠진다.
         }
         update(draft.timeOnly() && (live == null || live.isDone()) ? now.copy() : live, merged, scope);
-        return merged != draft ? Covered.of(now.getId(), opened, draft, latest, TaskDraft.of(now, today.get())) : null;
+        Covered c = merged != draft ? Covered.of(now.getId(), opened, draft, latest, TaskDraft.of(now, today.get())) : null;
+        covering = c == null ? null : new CoveredUndo(c, now);
+        return c;
     }
 
     /**
@@ -359,19 +365,26 @@ public final class TaskBook {
         placing = new PlaceUndo(kept);
     }
 
-    /** edit를 하고, 저장한 뒤에 부를 것을 돌려준다(07). 놓기였으면 그 되돌리기로 바꾸고, 돌릴 날이 edit 때문에 없어졌으면 버린다(D-138). */
+    /** edit를 하고, 저장한 뒤에 부를 것을 돌려준다(07). 놓기였으면 그 되돌리기로 바꾸고, 돌릴 날이 edit 때문에 없어졌으면 버린다(D-138). 덮은 칸의 되돌리기도 저장한 뒤에 들인다(D-148). */
     public Runnable watchUndo(Runnable edit) {
         boolean had = undo.any(this);
         PlaceUndo old = undo;
         Map<String, PlaceUndo.Spot> before = old.now(this);
         placing = null;
+        List<CoveredUndo> kept = new ArrayList<>(covers);
+        covering = null;
         edit.run();
+        if (covering != null) {
+            kept.add(covering);
+        }
+        covering = null;
         Map<String, PlaceUndo.Spot> after = old.now(this);
         PlaceUndo next = placing != null ? placing : had && !undo.any(this) ? new PlaceUndo(List.of()) : undo;
         placing = null;
         return () -> {
             undo = next;
             old.own(before, after);
+            covers = kept;
         };
     }
 
@@ -385,6 +398,20 @@ public final class TaskBook {
         String text = undo.undo(this);
         placing = new PlaceUndo(List.of());
         return text;
+    }
+
+    /** 덮은 칸을 되돌릴 수 있는가. 다른 앱의 변경으로는 없어지지 않는다(D-148). */
+    public boolean canUndoCovered(Covered c) {
+        return covers.stream().anyMatch(u -> u.covered == c);
+    }
+
+    /** 06 4번 덮은 칸의 되돌리기(D-148). 되돌리지 않은 것을 알리는 글, 없으면 null을 돌려준다. */
+    public String undoCovered(Covered c) {
+        CoveredUndo.Plan p = covers.stream().filter(u -> u.covered == c).findFirst().map(u -> u.plan(this)).orElse(null);
+        if (p != null && p.next() != null) {
+            find(c.id()).setFrom(p.next());
+        }
+        return p == null ? null : p.text();
     }
 
     /**
