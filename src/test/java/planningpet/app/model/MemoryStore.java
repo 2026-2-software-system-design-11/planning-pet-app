@@ -11,6 +11,8 @@ public final class MemoryStore implements DataStore {
     public boolean failing;
     /** 마지막으로 저장하라고 받은 데이터(실패한 것도). */
     public AppData last;
+    /** 잠금을 기다리지 않고 읽을 때 다른 실행이 바꾸어 둔 것(D-145). */
+    public Runnable other = () -> { };
 
     /** 첫 실행(파일 없음)을 읽는 저장소. */
     public MemoryStore() {
@@ -24,6 +26,12 @@ public final class MemoryStore implements DataStore {
     @Override
     public LoadResult load() {
         return result;
+    }
+
+    @Override
+    public boolean refreshNow(AppData data) {
+        other.run();
+        return false;
     }
 
     @Override

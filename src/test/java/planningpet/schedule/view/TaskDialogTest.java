@@ -33,6 +33,7 @@ import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
 import planningpet.common.view.Input;
+import planningpet.common.view.PaneText;
 import planningpet.common.view.Snap;
 import planningpet.common.view.ThemeOn;
 import planningpet.common.view.Ui;
@@ -56,9 +57,10 @@ class TaskDialogTest {
     private int closed;
     private boolean insert;
     private EditScope scope;
-    private DeleteScope deleteScope;
+    /** 삭제 확인에서 고른 단추의 번호. -1은 창 닫기다. */
+    private int answer = -1;
 
-    /** 일정 have가 있는 앱에서 editing의 창(null이면 11-16 추가 창)을 연다. 물음은 asked에 적고 insert, scope, deleteScope로 답한다. */
+    /** 일정 have가 있는 앱에서 editing의 창(null이면 11-16 추가 창)을 연다. 물음은 asked에 적고 insert, scope, answer로 답한다. */
     private TaskDialog open(Task editing, Task... have) {
         data = Apps.data(NOW, have);
         return dialog(editing);
@@ -70,7 +72,7 @@ class TaskDialogTest {
         dialog.close = () -> closed++;
         dialog.ask = o -> asked.add(o.question()) && insert;
         dialog.scope = () -> asked.add("범위") ? scope : null;
-        dialog.confirm = t -> asked.add("삭제") ? deleteScope : null;
+        dialog.confirm = pane -> asked.add("삭제") ? answer : -1;
         return dialog;
     }
 
@@ -457,13 +459,27 @@ class TaskDialogTest {
         TaskDialog edit = open(t, t);
         edit.delete.doClick();
         assertEquals(List.of(0, List.of("삭제"), 1), List.of(closed, asked, data.getBook().getTasks().size()));
-        deleteScope = DeleteScope.ONLY_THIS;
+        answer = 0;
         edit.delete.doClick();
         assertEquals(List.of(1, 0), List.of(closed, data.getBook().getTasks().size()));
         Task copy = weekly(12, 7);
-        deleteScope = DeleteScope.THIS_AND_AFTER;
+        answer = 1;
         dialog(copy).delete.doClick();
         assertEquals(List.of(2, 3), List.of(closed, data.getBook().getTasks().size()));
+    }
+
+    /** 수정 창의 확인도 다른 앱이 끝낸 것을 본다(D-145). */
+    @Test
+    void eTdlg6DeleteSeesLatest() {
+        Task t = task("과제", d(16)).task();
+        TaskDialog edit = open(t, t);
+        store.other = () -> t.finish(d(16), 0, 0, null);
+        edit.confirm = pane -> {
+            asked.add(PaneText.changed(pane));
+            return -1;
+        };
+        edit.delete.doClick();
+        assertEquals(List.of("'과제'는 다른 창에서 끝낸 할 일이에요. 삭제할까요?"), asked);
     }
 
     @Test
@@ -471,7 +487,7 @@ class TaskDialogTest {
         Task t = task("과제", d(16)).task();
         TaskDialog edit = open(t, t);
         store.failing = true;
-        deleteScope = DeleteScope.ONLY_THIS;
+        answer = 0;
         edit.delete.doClick();
         assertEquals(List.of(0, List.of("과제")), List.of(closed, titles()));
         assertEquals(List.of("일정 삭제 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);

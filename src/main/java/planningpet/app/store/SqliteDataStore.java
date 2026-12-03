@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -55,7 +54,7 @@ public final class SqliteDataStore implements DataStore {
         if (!Files.exists(file)) {
             return LoadResult.firstRun();
         }
-        try (Connection db = openToRead(file)) {
+        try (Connection db = openToRead(file, waitMillis)) {
             db.setAutoCommit(false); // 읽는 동안 다른 실행이 저장해도 한 때의 값이다(06 21번).
             int version = version(db);
             if (version == 0) {
@@ -121,11 +120,21 @@ public final class SqliteDataStore implements DataStore {
 
     @Override
     public boolean refresh(AppData data) {
+        return refresh(data, waitMillis);
+    }
+
+    @Override
+    public boolean refreshNow(AppData data) {
+        return refresh(data, 0);
+    }
+
+    /** 잠금을 wait밀리초까지 기다린다. */
+    private boolean refresh(AppData data, int wait) {
         Path file = folder.resolve(FILE);
         if (!Files.exists(file)) {
             return false;
         }
-        try (Connection db = openToRead(file)) {
+        try (Connection db = openToRead(file, wait)) {
             db.setAutoCommit(false); // 읽는 동안 다른 실행이 저장해도 한 때의 값이다(06 21번).
             AppData latest = current(db);
             if (latest == null || Rows.of(latest).equals(Rows.of(data))) {
@@ -199,10 +208,6 @@ public final class SqliteDataStore implements DataStore {
         return written;
     }
 
-    private static Connection open(Path file) throws SQLException {
-        return DriverManager.getConnection("jdbc:sqlite:" + file);
-    }
-
     /** 쓰기 잠금을 잡은 트랜잭션으로 연다(IMMEDIATE). 먼저 읽고 잠금을 올리면 두 실행이 서로 막아 바로 실패한다. */
     private Connection openToWrite() throws SQLException {
         SQLiteConfig config = new SQLiteConfig();
@@ -219,8 +224,9 @@ public final class SqliteDataStore implements DataStore {
     }
 
     /** 읽기 전용으로 연다. 저장 도중 꺼져 저널이 남았으면 sqlite가 되돌리도록 읽고 쓰기로 다시 연다(06 21번). */
-    private static Connection openToRead(Path file) throws SQLException {
+    private static Connection openToRead(Path file, int wait) throws SQLException {
         SQLiteConfig config = new SQLiteConfig();
+        config.setBusyTimeout(wait);
         config.setReadOnly(true);
         Connection db = config.createConnection("jdbc:sqlite:" + file);
         try {
@@ -231,7 +237,8 @@ public final class SqliteDataStore implements DataStore {
             if (e.getResultCode() != SQLiteErrorCode.SQLITE_READONLY_ROLLBACK) {
                 throw e;
             }
-            return open(file);
+            config.setReadOnly(false);
+            return config.createConnection("jdbc:sqlite:" + file);
         }
     }
 

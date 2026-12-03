@@ -15,6 +15,11 @@ public interface DataStore {
         return false;
     }
 
+    /** 잠금을 기다리지 않는 refresh. 잠겨 있으면 그대로 두고 거짓이다(06 21번, D-145). */
+    default boolean refreshNow(AppData data) {
+        return refresh(data);
+    }
+
     /**
      * 앱의 저장(06 22번, D-130). 다른 실행이 먼저 저장한 값을 data에 넣고 edit를 적용해 쓴다. 쓰지 못하면 IOException이고, 그때와 edit가
      * 예외를 던질 때 data는 edit 전 값이다. 기본은 다른 실행이 없는 저장소의 것이다.

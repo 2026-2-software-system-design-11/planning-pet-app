@@ -60,6 +60,12 @@ public final class TaskController {
         this.talk = new PetTalk(data);
     }
 
+    /** 떠 있는 삭제 창이 보는 그 일의 최신 값(06 5번, D-145). 지워졌으면 null이다. */
+    public Task latest(Task task) {
+        app.peek();
+        return data.getBook().find(task.getId());
+    }
+
     public void setFromHome(BooleanSupplier fromHome) { this.fromHome = fromHome; }
     public void setOnCovered(Consumer<Covered> onCovered) { this.onCovered = onCovered; }
 

@@ -63,6 +63,7 @@ class ShortNotesTest {
 
     @Test
     void T_SN_2_time() {
+        assertTrue(notes.timer.getDelay() <= 100, "0.1초 안에 없어진다");
         notes.show(DELETED);
         after(4.999);
         assertEquals(List.of(DELETED), texts());
