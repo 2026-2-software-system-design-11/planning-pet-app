@@ -25,14 +25,17 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import planningpet.app.controller.AppController;
+import planningpet.app.controller.TourController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.DataStore;
 import planningpet.app.model.Examples;
+import planningpet.app.model.Filled;
 import planningpet.app.model.LoadResult;
 import planningpet.pet.controller.PetController;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
+import planningpet.pet.model.Pose;
 import planningpet.pet.model.Slot;
 import planningpet.pet.model.WearId;
 import planningpet.reward.controller.RewardController;
@@ -1215,5 +1218,67 @@ class TwoRunsTest {
         a.reward.complete(a.task("가"));
         save(b, b.task("가"), copy(18), copy(18).at("20:00"), true, EditScope.THIS_AND_AFTER);
         assertEquals(List.of("가 기타 18 19:00 30  끝", "가 기타 19 20:00 30 ", "가 기타 20 20:00 30 "), plans());
+    }
+
+    /** 고양이 "나비"로 둘러보는 중. 새 할 일 "가"와 끝낸 "나", 강아지도 있다. A가 처음부터 시작하고 B는 아직 앞의 값이다. */
+    private int[] startedOver() throws IOException {
+        AppData first = Apps.data(NOW, todo("가"), todo("나"));
+        first.addPet(new PetState(PetKind.DOG, "보리"));
+        first.setPoints(200);
+        first.setTourDay(d(16));
+        start(first);
+        a.reward.complete(a.task("나"));
+        b = new Run();
+        int[] heard = new int[2];
+        b.data.onChange(() -> heard[0]++);
+        b.app.setEnded(() -> heard[1]++);
+        assertTrue(new TourController(a.data, a.app).startOver());
+        return heard;
+    }
+
+    /** 펫이 없는 파일에 무엇을 눌러도 예외가 없고 새 펫, 포인트, 출석이 생기지 않는다. 화면에는 알리지 않고 ended를 한 번 부른다(D-153). */
+    @Test
+    void T_TOUR_7_nothingForNoPet() throws IOException {
+        List<Runnable> presses = List.of(() -> b.pets.select(PetKind.DOG), () -> b.pets.rename(PetKind.CAT, "콩"),
+                () -> b.pets.pose(PetKind.CAT, Pose.SING), () -> b.reward.attend(), () -> b.shop.buy(ItemId.CUSHION),
+                () -> b.pets.applyWear(PetKind.CAT, Map.of(), Map.of(Slot.HAT, WearId.CROWN)));
+        for (Runnable press : presses) {
+            int[] heard = startedOver();
+            List<Object> over = Filled.values(new Run().data);
+            press.run();
+            b.reward.attend();
+            assertEquals(over, Filled.values(new Run().data));
+            assertEquals(List.of(0, 1), List.of(heard[0], heard[1]));
+        }
+    }
+
+    /** 데려오기는 첫 펫을 만들지 않는다. 첫 펫은 고르기 창이 만든다. */
+    @Test
+    void T_TOUR_7_adoptForNoPet() throws IOException {
+        AppData first = Apps.data(NOW);
+        first.setTourDay(d(16));
+        start(first);
+        assertTrue(new TourController(a.data, a.app).startOver());
+        assertFalse(b.pets.adopt(PetKind.DOG, "보리"));
+        assertEquals(List.of(), new Run().data.getPets());
+    }
+
+    /** 내 일정의 체크와 풀기는 남고 포인트는 0P다(S533, S535). */
+    @Test
+    void T_TOUR_7_checksStay() throws IOException {
+        startedOver();
+        b.reward.complete(b.task("가"));
+        assertEquals(List.of("가", "나"), done());
+        startedOver();
+        b.reward.uncomplete(b.task("나"));
+        assertEquals(List.of(), done());
+    }
+
+    /** 새로 읽은 끝낸 일. 포인트와 보상 기록은 없다. */
+    private List<String> done() {
+        AppData saved = new Run().data;
+        assertEquals(List.of(0, 0, List.of()),
+                List.of(saved.getPoints(), saved.getRewardCount(), saved.getBook().rewardHistory()));
+        return saved.getBook().getTasks().stream().filter(Task::isDone).map(Task::getId).toList();
     }
 }
