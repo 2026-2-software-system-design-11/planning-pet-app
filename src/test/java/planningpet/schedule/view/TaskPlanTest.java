@@ -9,6 +9,7 @@ import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Insets;
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -18,6 +19,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.AbstractButton;
@@ -38,6 +40,7 @@ import planningpet.app.model.AppData;
 import planningpet.app.model.DataStore;
 import planningpet.app.model.LoadResult;
 import planningpet.common.view.RoundButtonUI;
+import planningpet.common.view.Press;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
@@ -45,8 +48,12 @@ import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.model.Category;
+import planningpet.schedule.model.DeleteScope;
+import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Task;
+import planningpet.schedule.model.TaskBook;
+import planningpet.schedule.model.Tasks;
 
 /** 홈 그날 목록 showPlan. 번호는 docs/porting/task-rows.md S3w 2절. */
 class TaskPlanTest {
@@ -95,6 +102,7 @@ class TaskPlanTest {
             public void save(AppData d) { }
         }, e -> { });
         TaskRows rows = new TaskRows(data, new RewardController(data, app), t -> { }, t -> { }, (t, d, at) -> { });
+        app.setRead(rows::read);
         data.onChange(() -> rows.resort.run());
         rows.putClientProperty(AppData.class, data);
         pick(rows, list);
@@ -348,6 +356,139 @@ class TaskPlanTest {
         timer.start();
         rows.settle();
         assertFalse(timer.isRunning());
+    }
+
+    /** T-LIVE-16: 다른 앱에서 끝낸 줄도 1.5초 타이머로 내려간다. 보이지 않는 목록은 머물지 않는다. */
+    @Test
+    void tLive16Timer() {
+        TaskRows rows = abc(false);
+        Task b = ((AppData) rows.getClientProperty(AppData.class)).getBook().getTasks().get(1);
+        b.finish(day(16), 10, 10, PetKind.CAT);
+        rows.read();
+        assertEquals("false false", rows.settling() + " " + rows.settleTimer.isRunning());
+        Press.use(null, c -> true);
+        try {
+            rows.read();
+        } finally {
+            Press.use(null);
+        }
+        assertEquals("true true", rows.settling() + " " + rows.settleTimer.isRunning());
+        rows.settleTimer.stop();
+        rows.resort.run();
+        assertEquals(ABC + " true", kids(rows) + " " + box(rows, "B").isSelected());
+    }
+
+    /** 앱의 TaskRows에 다른 앱이 edit를 저장한 것을 읽게 한다. */
+    private static void otherSaves(TaskRows rows, Runnable edit) {
+        edit.run();
+        rows.read();
+        rows.resort.run();
+    }
+
+    /** T-LIVE-17: 다른 날을 고르면 붙잡지 않는다. 돌아오면 바뀐 줄이다. */
+    @Test
+    void tLive17OtherDay() {
+        TaskRows rows = abc(false);
+        TaskBook book = ((AppData) rows.getClientProperty(AppData.class)).getBook();
+        rows.mouse = () -> new Point(5, 5);
+        otherSaves(rows, () -> book.delete(book.getTasks().get(1), DeleteScope.ONLY_THIS));
+        assertEquals(ABC, kids(rows));
+        pick(rows, day(17));
+        pick(rows, day(16));
+        assertEquals("A 09:00~09:30 0,0 480x39, [시각 없는 할 일] 0,39 75x33, C 시각 정하기 0,72 480x39", kids(rows));
+    }
+
+    /** T-LIVE-17: "마감 임박"에서도 옮겨지고 지워진 줄이 제자리이고, 끝낸 줄은 마우스가 밖이면 1.5초 머문다. */
+    @Test
+    void tLive17Due() {
+        TaskRows rows = plan(day(16).atTime(8, 0), day(16), task(1, Kind.TASK, "A", day(16), null, 30, day(17), false),
+                task(2, Kind.TASK, "B", day(16), null, 30, day(18), false), task(3, Kind.TASK, "C", day(16), null, 30, day(18), false));
+        TaskBook book = ((AppData) rows.getClientProperty(AppData.class)).getBook();
+        rows.resort = () -> rows.showDue(book.dayPlan(day(16)), book.dueSoon(), "없음");
+        rows.resort.run();
+        rows.mouse = () -> new Point(5, 5);
+        otherSaves(rows, () -> book.delete(book.getTasks().get(1), DeleteScope.ONLY_THIS));
+        assertEquals(List.of("A", "B", "C"), titles(rows));
+        rows.mouse = () -> null;
+        rows.follow();
+        assertEquals(List.of("A", "C"), titles(rows));
+        Press.use(null, c -> true);
+        otherSaves(rows, () -> book.getTasks().get(0).finish(day(16), 10, 10, PetKind.CAT));
+        Press.use(null);
+        assertEquals(List.of("A", "C"), titles(rows));
+        rows.settle();
+        assertEquals(List.of("C"), titles(rows));
+    }
+
+    /** T-LIVE-17: 줄이 없는 목록은 붙잡지 않는다. */
+    @Test
+    void tLive17Empty() {
+        TaskRows rows = plan(day(16).atTime(8, 0), day(16));
+        rows.mouse = () -> new Point(5, 5);
+        otherSaves(rows, () -> ((AppData) rows.getClientProperty(AppData.class)).getBook().add(Tasks.task("A", day(16)).at("09:00").draft()));
+        assertEquals(List.of("A"), titles(rows));
+    }
+
+    /** T-LIVE-18: 붙잡은 동안 이 앱에서 누른 줄은 앞처럼 움직이고 다른 앱이 바꾼 줄은 그대로다. */
+    @Test
+    void tLive18OwnRowsMove() {
+        TaskRows rows = abc(false);
+        TaskBook book = ((AppData) rows.getClientProperty(AppData.class)).getBook();
+        rows.mouse = () -> new Point(5, 5);
+        otherSaves(rows, () -> {
+            book.add(Tasks.task("D", day(16)).draft());
+            book.update(book.getTasks().get(1), Tasks.task("B", day(16)).at("08:00").minutes(30).draft(), EditScope.ONLY_THIS);
+        });
+        assertEquals(ABC.replace("B 시각 정하기", "B 08:00~08:30"), kids(rows));
+        box(rows, "B").doClick();
+        assertEquals(List.of("A", "시각 없는 할 일", "B", "C"), titles(rows));
+        rows.settle();
+        assertEquals(List.of("A", "시각 없는 할 일", "C", "끝낸 일 1개", "B"), titles(rows));
+        book.add(Tasks.task("E", day(16)).draft());
+        rows.resort.run();
+        assertEquals(List.of("A", "시각 없는 할 일", "C", "E", "끝낸 일 1개", "B"), titles(rows));
+        rows.mouse = () -> null;
+        rows.follow();
+        assertEquals(List.of("A", "시각 없는 할 일", "D", "E", "C", "끝낸 일 1개", "B"), titles(rows));
+    }
+
+    /** 붙잡은 줄의 수정 창을 열었다 취소해도 그 줄은 제자리이고 마우스가 나가면 놓는다. */
+    @Test
+    void tLive18Cancelled() {
+        TaskRows rows = plan(day(16).atTime(8, 0), day(16), task(1, Kind.TASK, "A", day(16), null, 30, null, false));
+        TaskBook book = ((AppData) rows.getClientProperty(AppData.class)).getBook();
+        rows.mouse = () -> new Point(5, 5);
+        otherSaves(rows, () -> book.update(book.getTasks().get(0), Tasks.task("A", day(17)).draft(), EditScope.ONLY_THIS));
+        Arrays.stream(((JPanel) ((JPanel) rows.getComponent(1)).getComponent(2)).getComponents())
+                .filter(c -> c instanceof AbstractButton b && "수정".equals(b.getToolTipText())).forEach(c -> ((AbstractButton) c).doClick());
+        rows.resort.run();
+        assertEquals(List.of("시각 없는 할 일", "A"), titles(rows));
+        rows.mouse = () -> null;
+        rows.follow();
+        assertEquals(1, rows.getComponentCount());
+        assertTrue(rows.getComponent(0) instanceof JLabel);
+    }
+
+    /** T-LIVE-19: 다른 앱에서 끝낸 줄이 머무는 사이 마우스가 목록 위로 오면 1.5초가 지나도 나갈 때까지 제자리다. */
+    @Test
+    void tLive19EntersWhileLingering() {
+        TaskRows rows = abc(false);
+        TaskBook book = ((AppData) rows.getClientProperty(AppData.class)).getBook();
+        Press.use(null, c -> true);
+        otherSaves(rows, () -> book.getTasks().get(1).finish(day(16), 10, 10, PetKind.CAT));
+        Press.use(null);
+        rows.mouse = () -> new Point(5, 5);
+        rows.settle();
+        assertEquals(List.of("A", "시각 없는 할 일", "B", "C"), titles(rows));
+        rows.mouse = () -> null;
+        rows.follow();
+        assertEquals(List.of("A", "시각 없는 할 일", "C", "끝낸 일 1개", "B"), titles(rows));
+    }
+
+    /** 목록의 글을 위에서부터. 줄은 제목이다. */
+    private static List<String> titles(TaskRows rows) {
+        return Arrays.stream(kids(rows).split(", ")).map(s -> s.replaceAll("[\\[\\]<>]", "")
+                .replaceAll(" (시각 정하기|[0-9]+:|[0-9]+,).*", "")).toList();
     }
 
     @Test
