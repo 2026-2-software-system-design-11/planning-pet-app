@@ -7,6 +7,7 @@ import static planningpet.schedule.model.Tasks.task;
 import java.awt.event.KeyEvent;
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -20,6 +21,7 @@ import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
 import planningpet.common.view.ThemeOn;
+import planningpet.common.view.Ui;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DialogEvents.By;
 import planningpet.schedule.model.DialogEvents.From;
@@ -58,6 +60,11 @@ class TaskDialogEventsTest {
         return during(t, new By(From.PENCIL, ListPlace.HOME), act);
     }
 
+    /** 닫힘의 그 속성들의 값. */
+    private static List<Object> values(Map<String, Object> closed, String... keys) {
+        return Arrays.stream(keys).map(closed::get).toList();
+    }
+
     @Test
     void opened() {
         add(w -> { });
@@ -85,5 +92,46 @@ class TaskDialogEventsTest {
         }).get("outcome"));
         got.add(edit(t, w -> { }).get("outcome"));
         assertEquals(List.of("saved", "cancel", "deleted", "esc", "app_close"), got);
+    }
+
+    /** 사람이 고친 칸과 앱이 맞춘 칸을 가른다. */
+    @Test
+    void changedFields() {
+        assertEquals(List.of(List.of(), List.of()), values(add(w -> { }), "changed_fields", "auto_fields"));
+        assertEquals(List.of(List.of("title", "period"), List.of("due"), true, "none"), values(add(w -> {
+            w.form.title.setText("보고서");
+            w.form.period.doClick(0);
+        }), "changed_fields", "auto_fields", "is_period", "repeat"));
+        assertEquals(List.of(List.of("period", "due"), List.of()), values(add(w -> {
+            w.form.period.doClick(0);
+            Ui.setDate(w.form.due, d(25));
+        }), "changed_fields", "auto_fields"));
+        assertEquals(List.of(List.of("kind", "repeat"), List.of("start", "repeat_end"), "fixed", "weekly"), values(add(w -> {
+            w.form.fixed.doClick(0);
+            w.form.repeat.setSelectedIndex(2);
+        }), "changed_fields", "auto_fields", "kind", "repeat"));
+        assertEquals(List.of(List.of("date", "start", "minutes", "memo"), List.of()), values(edit(task("운동", d(18)).at("11:00").task(), w -> {
+            Ui.setDate(w.form.date, d(19));
+            w.form.start.setValue("12:00");
+            w.form.minutes.setValue(45);
+            w.form.memo.setText("물");
+        }), "changed_fields", "auto_fields"));
+        assertEquals(List.of(List.of("period"), List.of("due", "start")), values(edit(task("운동", d(18)).at("11:00").task(),
+                w -> w.form.period.doClick(0)), "changed_fields", "auto_fields"));
+    }
+
+    /** 저장을 누른 수와 빨간 글이 뜬 칸. */
+    @Test
+    void errors() {
+        Map<String, Object> closed = add(w -> {
+            w.form.memo.setText("가".repeat(1000));
+            w.save.doClick(0);
+            w.form.title.setText("과제");
+            w.form.title.setText("");
+            w.save.doClick(0);
+            w.form.title.setText("과제");
+            w.save.doClick(0);
+        });
+        assertEquals(List.of("saved", 3L, List.of("title"), false), values(closed, "outcome", "save_presses", "error_fields", "blocked_typed"));
     }
 }
