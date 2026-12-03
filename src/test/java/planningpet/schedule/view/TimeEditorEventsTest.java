@@ -1,15 +1,18 @@
 package planningpet.schedule.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
 import java.awt.event.KeyEvent;
+import java.text.ParseException;
 import java.time.Clock;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.Consumer;
 import javax.swing.JRootPane;
+import javax.swing.JSpinner;
 import javax.swing.KeyStroke;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -74,5 +77,30 @@ class TimeEditorEventsTest {
             root.getActionForKeyStroke(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0)).actionPerformed(null);
         }));
         assertEquals(closed("app_close", 0, false, false), during(task("과제", d(18)).task(), PILL, w -> { }));
+    }
+
+    /** 검사에 걸리거나 저장에 실패하면 창이 남고, 다음 저장에서 닫힌다. */
+    @Test
+    void pressedAgain() {
+        assertEquals(closed("saved", 2, true, true), during(task("과제", d(18)).task(), PILL, w -> {
+            w.start.setValue(Times.value(27 * 60));
+            w.minutes.setValue(120);
+            w.save.doClick(0);
+            type(w.minutes, "30abc");
+            w.minutes.setValue(30);
+            w.start.setValue("11:00");
+            w.save.doClick(0);
+        }));
+        store.failing = true;
+        assertEquals(closed("cancel", 1, false, false), during(task("과제", d(18)).task(), PILL, w -> {
+            w.save.doClick(0);
+            w.cancel.doClick(0);
+        }));
+    }
+
+    private static void type(JSpinner s, String text) {
+        var field = ((JSpinner.DefaultEditor) s.getEditor()).getTextField();
+        field.setText(text);
+        assertThrows(ParseException.class, field::commitEdit);
     }
 }
