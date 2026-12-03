@@ -47,7 +47,7 @@ public final class CoveredNotes {
             boolean[] yes = new boolean[1];
             notes.hold(() -> yes[0] = ask.test(o));
             return yes[0];
-        });
+        }).text();
         if (text != null) {
             notes.brief(text);
         }
