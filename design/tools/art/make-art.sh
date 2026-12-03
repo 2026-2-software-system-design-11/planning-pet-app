@@ -1,6 +1,6 @@
 #!/bin/sh
-# 예시에서 잘라 내거나 손으로 그린 그림을 다시 만든다(어떻게 만들었는지는 assets/PROMPTS.md).
-# 사용: tools/art/make-art.sh <나의 방 예시 png> <저장 폴더>
+# 예시에서 잘라 내거나 손으로 그린 그림을 다시 만든다(어떻게 만들었는지는 design/room-prompts.md).
+# 사용: design/tools/art/make-art.sh <나의 방 예시 png> <저장 폴더>
 # 생성 모델로 만든 그림(room.png, items의 cushion, plant, bookshelf, lamp, frame, hanging-plant, rug, yarn, bone,
 # bed, cat-tower)은 이 스크립트가 만들지 않는다.
 set -e

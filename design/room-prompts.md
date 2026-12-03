@@ -1,10 +1,12 @@
-# 그림을 만든 방법
+# 나의 방 그림을 만든 방법
 
-이 폴더의 그림은 2026-11-23 "나의 방" 예시(팀이 준 시각 예시 다섯 장 가운데 하나, 1672x941)의 카툰 셀 채색에 맞춘 한 벌이다(#115). 만든 길은 세 가지다. 예전 수채 그림(`cats.png`, `furniture-cutout.png`, `landscape.png`)은 `planning-pet`에서 가져온 것이었고 지금은 쓰지 않아 지웠다(git 기록에 남아 있다).
+프로토타입 때 만든 기록이다. 지금 그림은 `src/main/resources/planningpet/images/`에 있다. `room.png`, `meadow-corner.png`, `cloud.png`, `shop-bag.png`는 그 아래 `ui/`에, 나머지는 같은 이름의 폴더에 있다. 아래 표에서 `pets/`의 여섯 그림과 `wear/*.png`(아래 "생성하지 않은 그림"의 256x256 아이콘)는 지금 앱이 쓰지 않는다. 지금 펫과 장신구 그림의 기록은 [prompts.md](prompts.md)에 있고 글꼴은 `src/main/resources/planningpet/fonts/`에 있다. 쓰지 않는 그림은 태그 `prototype-final`의 `prototype/assets/`에서 본다.
+
+이 그림들은 2026-11-23 "나의 방" 예시(팀이 준 시각 예시 다섯 장 가운데 하나, 1672x941)의 카툰 셀 채색에 맞춘 한 벌이다(#115). 만든 길은 세 가지다. 예전 수채 그림(`cats.png`, `furniture-cutout.png`, `landscape.png`)은 `planning-pet`에서 가져온 것이었고 지금은 쓰지 않아 지웠다(git 기록에 남아 있다).
 
 1. 생성: agy(Antigravity CLI)의 image-generator로 만들었다. 아래에 보낸 문장과 기준 그림이 있다.
-2. 예시에서 잘라 냄: `prototype/tools/art/make-art.sh <예시 png> <폴더>`가 다시 만든다. 자른 상자는 그 스크립트에 있다.
-3. 손으로 그림: 예시에 없는 아이템은 `prototype/tools/art/draw_items.py`가 예시 가구와 같은 색과 선 규칙으로 그린다. 펫 2, 3단계 소품은 `pet_stages.py`가 1단계 그림 위에 덧그린다.
+2. 예시에서 잘라 냄: `design/tools/art/make-art.sh <예시 png> <폴더>`가 다시 만든다. 자른 상자는 그 스크립트에 있다. 예시 png는 저장소에 없어 옮긴 뒤에 돌려 보지 못했다.
+3. 손으로 그림: 예시에 없는 아이템은 `design/tools/art/draw_items.py <폴더>`가 예시 가구와 같은 색과 선 규칙으로 그린다. 2026-12-03에 Pillow 11.3.0으로 돌려 지금 책상과 소파 그림과 픽셀이 모두 같은 것을 보았다. 펫 2, 3단계 소품은 `pet_stages.py`가 1단계 그림 위에 덧그린다.
 
 | 파일 | 크기 | 만든 길 | 비고 |
 |---|---|---|---|
