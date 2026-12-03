@@ -3,6 +3,7 @@ package planningpet.shop.controller;
 import planningpet.app.controller.AppController;
 import planningpet.app.controller.Change;
 import planningpet.app.model.AppData;
+import planningpet.pet.model.PetEvents;
 import planningpet.pet.model.PetTalk;
 import planningpet.pet.model.Room;
 import planningpet.pet.model.Situation;
@@ -51,6 +52,7 @@ public final class ShopController {
             BuyResult result = shop.buy(item);
             if (result.outcome() == BuyResult.Outcome.BOUGHT) {
                 app.sayInRoom(talk.say(Situation.BOUGHT, item));
+                app.spoke(PetEvents.Spoken.BOUGHT, PetEvents.Balloon.ROOM);
             }
             return result;
         }, result -> {

@@ -44,6 +44,7 @@ import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.pet.model.Bubble;
 import planningpet.pet.model.PetState;
+import planningpet.pet.model.PetEvents;
 import planningpet.pet.model.PetTalk;
 import planningpet.pet.model.Situation;
 import planningpet.pet.view.PetFlash;
@@ -414,7 +415,11 @@ public final class ScheduleScreen extends JPanel {
         boolean newTalk = talk.getNewLines() != lastTalk;
         lastTalk = talk.getNewLines();
         if (visible) {
-            String text = !wasShown || showHint || !newTalk ? words.say(Situation.SCHEDULE_HINT, targets) : talk.getLine();
+            boolean newHint = !wasShown || showHint;
+            String text = newHint || !newTalk ? words.say(Situation.SCHEDULE_HINT, targets) : talk.getLine();
+            if (newHint) {
+                data.usage().record(() -> PetEvents.spoke(PetEvents.Spoken.SCHEDULE_HINT, PetEvents.Balloon.SCHEDULE, PetEvents.Trigger.SCREEN));
+            }
             bubble.setText("<html><div style='width:150px'>" + Ui.esc(text) + "</div></html>");
             showHint = false;
         }

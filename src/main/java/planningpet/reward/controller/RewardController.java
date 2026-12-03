@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import planningpet.app.controller.AppController;
 import planningpet.app.controller.Change;
 import planningpet.app.model.AppData;
+import planningpet.pet.model.PetEvents;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.PetTalk;
 import planningpet.pet.model.Situation;
@@ -36,6 +37,7 @@ public final class RewardController {
                 return null;
             }
             app.say(talk.say(Situation.ATTENDED), null);
+            app.spoke(PetEvents.Spoken.ATTENDED, PetEvents.Balloon.HOME);
             return data.getPoints() - before;
         });
     }
@@ -56,6 +58,7 @@ public final class RewardController {
             }
             RewardResult result = rewards.complete(task, data.today());
             app.say(talk.say(Situation.COMPLETED, result, task), null);
+            app.spoke(talk.completed(result, task), PetEvents.Balloon.HOME);
             return new Completed(result);
         });
     }
@@ -82,6 +85,7 @@ public final class RewardController {
             rewards.uncomplete(task, data.today());
             Level after = Level.of(pet.getExp());
             app.say(talk.say(Situation.UNCOMPLETED, points, before, after), null);
+            app.spoke(PetEvents.Spoken.UNCOMPLETED, PetEvents.Balloon.HOME);
             return new Uncompleted(points, exp, done, before.getLevel(), after.getLevel());
         });
     }
