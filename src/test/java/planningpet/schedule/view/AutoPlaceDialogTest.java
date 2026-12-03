@@ -38,6 +38,7 @@ import javax.swing.table.TableModel;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import planningpet.app.controller.AppController;
+import planningpet.app.controller.Change;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
@@ -53,6 +54,7 @@ import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Placement.Gone;
 import planningpet.schedule.model.Task;
+import planningpet.schedule.model.TaskDiff;
 
 /** 자동 배치 결과 창. 번호는 docs/porting/auto-place-dialog.md 2절이다. 주는 11-16(월)부터이고 창은 띄우지 않는다. */
 @ExtendWith(ThemeOn.class)
@@ -344,7 +346,8 @@ class AutoPlaceDialogTest {
 
     /** now에 일정 have가 있는 앱에서 weekStart 주의 결과 창을 만든다. */
     private static AutoPlaceDialog open(String now, LocalDate weekStart, Task... have) {
-        return new AutoPlaceDialog(Apps.data(now, have), weekStart, LocalDateTime.parse(now), p -> new TaskController.Applied(true, null, Set.of()));
+        return new AutoPlaceDialog(Apps.data(now, have), weekStart, LocalDateTime.parse(now),
+                p -> new TaskController.Applied(new Change<>(false, TaskDiff.NONE), null, Set.of()));
     }
 
     private static List<List<Object>> rows(AutoPlaceDialog a) {

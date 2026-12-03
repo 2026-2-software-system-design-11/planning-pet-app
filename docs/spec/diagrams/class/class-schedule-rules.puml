@@ -21,19 +21,20 @@ package planningpet.schedule.controller {
     + leavesTime(task : Task, opened : TaskDraft, draft : TaskDraft) : boolean
     + timeLeft() : void
     + clearTime(task : Task, scope : EditScope) : Change<TaskDiff>
-    + placeAt(task : Task, day : LocalDate, minute : int, ask : Predicate<Overlap>, chooseScope : Supplier<EditScope>) : String
-    + undoPlace() : String
+    + placeAt(task : Task, day : LocalDate, minute : int, ask : Predicate<Overlap>, chooseScope : Supplier<EditScope>) : TaskSave
+    + undoPlace() : TaskSave
     + canUndoCovered(c : Covered) : boolean
-    + undoCovered(c : Covered, ask : Predicate<Overlap>) : String
+    + undoCovered(c : Covered, ask : Predicate<Overlap>) : TaskSave
     + delete(task : Task, scope : DeleteScope) : Change<TaskDiff>
     + latest(task : Task) : Task
     + applyPlacement(p : Placement) : Applied
     + latest(p : Placement, at : LocalDateTime) : Placement
-    + clearSamples(confirm : Predicate<String>) : int
+    + clearSamples(confirm : Predicate<String>) : Change<Cleared>
   }
   class TaskSave <<record>> {
     + how : How
     + diff : TaskDiff
+    + text : String
     + done() : boolean
   }
 }
