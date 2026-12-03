@@ -102,7 +102,7 @@ class CharacterLiveTest {
         assertTrue(screen.apply.isEnabled());
     }
 
-    /** 누르고 있거나 물음 창, 이름 변경 창이 떠 있는 동안은 읽지 않고 그 뒤에 읽는다. */
+    /** 누르고 있거나 물음 창이 떠 있는 동안은 읽지 않고 그 뒤에 읽는다. 이름 변경 창이 떠 있는 동안은 읽는다(S249). */
     @Test
     void T_LIVE_82_waits() {
         List<Object> seen = new ArrayList<>();
@@ -116,10 +116,9 @@ class CharacterLiveTest {
             seen.add(title + " " + (screen.draft.get(Slot.HAT) == null));
             return -1;
         };
-        screen.rename.doClick(0);
         assertFalse(screen.confirmLeave());
-        assertEquals(List.of(true, "이름 변경 true", "꾸미기 true"), seen);
-        tick();
+        screen.rename.doClick(0);
+        assertEquals(List.of(true, "꾸미기 true", "이름 변경 false"), seen);
         assertEquals(BOTH, screen.draft);
     }
 
@@ -179,6 +178,24 @@ class CharacterLiveTest {
         a.pets.select(PetKind.CAT);
         rename(f -> f.setText("나나"));
         assertEquals("이제 내 이름은 나나야.", b.app.getBubble().getLine());
+    }
+
+    /** 떠 있는 이름 변경 창의 건드리지 않은 칸은 다른 앱의 이름을 따라가고 커서는 그 자리다. 저장하면 다른 앱의 이름이 남는다(S249). */
+    @Test
+    void T_LIVE_151_untouchedNameFollows() {
+        rename(f -> {
+            f.setCaretPosition(1);
+            a.pets.rename(PetKind.CAT, "하양이");
+            tick();
+            assertEquals(List.of("하양이", 1), List.of(f.getText(), f.getCaretPosition()));
+        });
+        assertEquals(List.of("하양이", "하양이", "이제 내 이름은 하양이야."), named());
+        rename(f -> {
+            a.pets.rename(PetKind.CAT, "하양");
+            tick();
+            f.setText("나나");
+        });
+        assertEquals(List.of("나나", "나나", "이제 내 이름은 나나야."), named());
     }
 
     /** 고친 칸은 따라가지 않고 고친 이름이 저장된다. 앱이 하나일 때 고치지 않고 저장해도 전처럼 말한다. */
