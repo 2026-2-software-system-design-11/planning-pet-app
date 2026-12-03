@@ -20,6 +20,11 @@ public interface DataStore {
         return refresh(data);
     }
 
+    /** 파일에 저장된 TourState. 잠금을 기다리지 않는다. 파일이 없거나 읽지 못하면 null이다(06 21번, D-153). 기본은 다른 실행이 없는 저장소의 것이다. */
+    default TourState tour() {
+        return null;
+    }
+
     /**
      * 앱의 저장(06 22번, D-130). 다른 실행이 먼저 저장한 값을 data에 넣고 edit를 적용해 쓴다. 쓰지 못하면 IOException이고, 그때와 edit가
      * 예외를 던질 때 data는 edit 전 값이다. 기본은 다른 실행이 없는 저장소의 것이다.

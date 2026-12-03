@@ -44,8 +44,10 @@ public final class AppController {
     private final NavigableSet<LocalDate> missed = new TreeSet<>();
     /** quit가 부르는 끝내기. Main이 넣는다(docs/porting/tray.md). */
     private Runnable quit = () -> { };
-    /** 앱 창이 있는데 최신 값에 펫이 없을 때 할 일(처음부터 시작함, D-153). Main이 넣는다. null이면 앱 창이 없다. */
-    private Runnable ended;
+    /** 앱 창이 있는데 최신 값에 펫이 없을 때 할 일(처음부터 시작함, D-153). 최신 값을 받는다. Main이 넣는다. null이면 앱 창이 없다. */
+    private Consumer<AppData> ended;
+    /** 처음부터 시작한 것을 보았다. 그 뒤 다른 실행이 또 시작해도 이 앱 창은 앞사람의 것이다(D-153). */
+    private boolean gone;
     /** 이번 실행에서 보낸 일정 시작 알림. 저장하지 않는다(06 17번). */
     private final Set<ReminderKey> sent = new HashSet<>();
 
@@ -61,24 +63,46 @@ public final class AppController {
     public boolean isWindowVisible() { return windowVisible; }
     public void setHomeDay(Supplier<LocalDate> homeDay) { this.homeDay = homeDay; }
     public void setQuit(Runnable quit) { this.quit = quit; }
-    public void setEnded(Runnable ended) { this.ended = ended; }
+    public void setEnded(Consumer<AppData> ended) { this.ended = ended; }
 
     /** 첫 화면으로 돌아가며 만든 controller가 보낸 알림을 이어받는다. 보낸 알림은 실행에 하나다(06 17번). */
     public void keepSent(AppController before) { sent.addAll(before.sent); }
 
-    /** 앱 창의 화면은 펫이 있어야 그려진다. 펫이 없어졌으면 알리지 않고 ended를 한 번 부른다(D-153). 부른 뒤 앱 창은 곧 없어진다. */
-    private void tell() {
+    /** 다른 실행이 처음부터 시작한 것을 파일에서 보았다(app.TourWatch, D-153). 데이터는 읽지 않고 ended를 한 번 부른다. */
+    public void startedOver() {
+        if (!gone) {
+            end(data.copy());
+        }
+    }
+
+    /**
+     * 앱 창의 화면은 펫이 있어야 그려진다. 펫이 없어졌으면 알리지 않고 앞의 값 before로 돌려 두고 ended를 한 번 부른다(D-153). 입력 창이 떠
+     * 있으면 앱 창은 그것이 닫힐 때까지 앞의 모습이다.
+     */
+    private void tell(AppData before) {
         if (!over()) {
             data.changed();
             return;
         }
-        Runnable run = ended;
-        ended = () -> { };
-        run.run();
+        AppData latest = data.copy();
+        data.restore(before);
+        if (!gone) {
+            end(latest);
+        }
     }
 
-    private boolean over() {
-        return ended != null && data.getPets().isEmpty();
+    private void end(AppData latest) {
+        gone = true;
+        ended.accept(latest);
+    }
+
+    /** 처음부터 시작했는가. change의 edit 안에서는 다른 실행이 방금 저장한 값까지 본다. */
+    public boolean over() {
+        return ended != null && (gone || data.getPets().isEmpty());
+    }
+
+    private AppData shown() {
+        return ended == null ? null : data.copy();
     }
 
     /** 저장하기 전의 물음을 최신 값으로 한다(06 3번, D-131). 달라졌으면 말풍선의 수를 다시 세고 데이터 변경 알림을 보낸다. */
@@ -95,11 +119,12 @@ public final class AppController {
         LocalDate day = bubble.getRecountDay() != null ? bubble.getRecountDay() : homeDay.get();
         String list = talk.listKey(day);
         saidAtHome = false;
+        AppData before = shown();
         if (read.test(data)) {
             if (!over()) {
                 recount(bubble.getNewLines(), day, list);
             }
-            tell();
+            tell(before);
         }
     }
 
@@ -115,6 +140,7 @@ public final class AppController {
         bubble.setRoomLine(null);
         saidAtHome = false;
         boolean saved = true;
+        AppData before = shown();
         Runnable[] kept = new Runnable[1];
         try {
             store.change(data, () -> {
@@ -140,7 +166,7 @@ public final class AppController {
         if (saved && !over()) {
             recount(said.getNewLines(), day, list);
         }
-        tell();
+        tell(before);
         if (!saved) { // 창이 떠 있는 동안 뒤 화면이 바꾸기 전 모습이게 알린 뒤에 띄운다(D-135).
             errors.accept(what + " 저장에 실패해서 바꾸기 전으로 돌렸어요.");
         }
@@ -202,6 +228,9 @@ public final class AppController {
 
     /** 06 15번. 그날 처음이면 연속 접속을 세고(12번) 말한다. BRIEFING과 WELCOME_BACK은 오늘 목록을 따라 다시 센다(D-106). */
     public void onWindowShown() {
+        if (over()) { // 곧 첫 화면이 된다(D-153).
+            return;
+        }
         windowVisible = true;
         LocalDate today = data.today();
         LocalDate before = data.getLastOpenDay();

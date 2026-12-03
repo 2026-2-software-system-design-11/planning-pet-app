@@ -61,6 +61,7 @@ public final class PickDialog {
     public final JPanel panel = new Backdrop();
     /** 창을 닫는다. 창을 만들면 그 창의 dispose가 된다. 테스트가 바꿔 끼운다. */
     Runnable close = () -> { };
+    private boolean done;
 
     public PickDialog() {
         Ui.limit(name, 10);
@@ -120,9 +121,15 @@ public final class PickDialog {
 
     private void pick(PetController pets, AppData data, Runnable picked, boolean withExamples) {
         pets.choose(dog.isSelected() ? PetKind.DOG : PetKind.CAT, name.getText(), withExamples);
-        if (data.activePet() != null) {
+        closeIfPicked(data, picked);
+    }
+
+    /** 펫이 생겼으면 창을 닫고 then을 부른다. 다른 실행이 먼저 시작한 때도 부르고(D-153), 한 번만 한다. */
+    public void closeIfPicked(AppData data, Runnable then) {
+        if (data.activePet() != null && !done) {
+            done = true;
             close.run();
-            picked.run();
+            then.run();
         }
     }
 

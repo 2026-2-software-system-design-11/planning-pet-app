@@ -105,6 +105,7 @@ public final class TaskController {
      * 그 다음 반복 사본일 때만 chooseScope에 범위를 묻는다(seq-uc05, D-42). 넣기가 아니거나 범위가 null(취소)이면 바꾸지 않는다.
      * 반복 사본이 아니면 ONLY_THIS다. 고쳤으면 참이고, 저장에 실패해 되돌렸으면 거짓이다(06 22번 출력). 펫은 말하지 않는다(프로토타입 save).
      * 겹침은 최신 값에서 저장될 자리로 잰다(S304). opened는 창을 열 때의 값이다(D-131). 다른 실행이 지운 일이면 수정 창의 저장은 되살린다(06 22번).
+     * 다른 실행이 처음부터 시작했으면 예시는 되살리지 않고 참이다(D-153).
      * 다른 실행이 바꾼 칸과 합친 값을 저장할 수 없으면 묻지 않고 거짓이다(blocked, D-146).
      */
     public boolean update(Task task, TaskDraft opened, TaskDraft draft, Predicate<Overlap> ask,
@@ -112,6 +113,7 @@ public final class TaskController {
         if (!draft.validate().isEmpty()) {
             return false;
         }
+        boolean sample = data.getSampleIds().contains(task.getId());
         app.refresh();
         if (blocked(task, opened, draft) != null) {
             return false;
@@ -129,8 +131,9 @@ public final class TaskController {
         boolean[] written = new boolean[1];
         boolean saved = change(UPDATE, overlap, ask, () -> blocked(task, opened, draft) != null ? null : book.overlap(task, opened, draft),
                 () -> {
-                    written[0] = blocked(task, opened, draft) == null; // 묻는 사이 합친 값을 저장할 수 없게 되었으면 쓰지 않는다.
-                    if (written[0]) {
+                    boolean gone = sample && app.over(); // 다른 실행이 처음부터 시작해 없어진 예시는 쓰지 않고 참이다.
+                    written[0] = gone || blocked(task, opened, draft) == null; // 묻는 사이 합친 값을 저장할 수 없게 되었으면 쓰지 않는다.
+                    if (written[0] && !gone) {
                         covered[0] = book.save(task, opened, draft, scope);
                     }
                 });
