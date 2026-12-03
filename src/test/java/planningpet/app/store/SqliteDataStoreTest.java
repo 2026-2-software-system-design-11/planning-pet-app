@@ -349,7 +349,6 @@ class SqliteDataStoreTest {
         assertEquals(8, reload().getPoints());
     }
 
-    /** 켠 동안 파일이 없어지면 가진 값을 모두 쓰고, 파일의 형식 번호가 달라지면 쓰지 않는다. */
     /** 다른 실행이 쓰다 꺼져 저널이 남은 파일은 되돌린 값으로 읽는다(06 21번). 쓰는 도중의 파일과 저널을 떠 두었다가 덮는다. */
     @Test
     void E_STORE_26_journalLeft() throws Exception {
@@ -381,6 +380,7 @@ class SqliteDataStoreTest {
         }
     }
 
+    /** 켠 동안 파일이 없어지면 가진 값을 모두 쓰고, 파일의 형식 번호가 달라지면 쓰지 않는다. */
     @Test
     void E_STORE_17_fileGoneOrNewer() throws Exception {
         SqliteDataStore b = store();

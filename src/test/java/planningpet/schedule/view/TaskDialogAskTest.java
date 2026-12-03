@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
 import javax.swing.JOptionPane;
 import javax.swing.Timer;
@@ -138,13 +139,15 @@ class TaskDialogAskTest {
     @Test
     void eAsk7RealTimer() {
         Task open = todo("통계 과제").task();
-        Task done = todo("통계 과제").done(DAY).task();
+        AtomicReference<Task> now = new AtomicReference<>(todo("통계 과제").done(DAY).task());
         List<String> shown = new ArrayList<>();
-        assertEquals(DeleteScope.ONLY_THIS, TaskDialog.confirmDelete(open, () -> done, pane -> {
+        assertEquals(DeleteScope.ONLY_THIS, TaskDialog.confirmDelete(open, now::get, pane -> {
+            shown.add(PaneText.changed(pane));
+            now.set(open);
             shown.add(PaneText.changed(pane));
             return 0;
         }));
-        assertEquals(List.of("'통계 과제'는 다른 창에서 끝낸 할 일이에요. 삭제할까요?"), shown);
+        assertEquals(List.of("'통계 과제'는 다른 창에서 끝낸 할 일이에요. 삭제할까요?", "'통계 과제'를 삭제할까요?"), shown);
     }
 
     @Test
