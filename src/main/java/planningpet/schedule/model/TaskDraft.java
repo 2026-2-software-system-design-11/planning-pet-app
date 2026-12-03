@@ -136,7 +136,7 @@ public record TaskDraft(Kind kind, String title, Category category, LocalDate da
     }
 
     /** 창을 열 때의 값 opened에서 자리(날짜, 시각, 기간)를 바꿨거나 걸리는 시간을 늘렸는가(D-141). 시각 고치기 창에는 기간 칸이 없다. */
-    boolean moves(TaskDraft opened) {
+    public boolean moves(TaskDraft opened) {
         return !date.equals(opened.date) || !Objects.equals(startMinute(), opened.startMinute())
                 || durationMinutes > opened.durationMinutes || !timeOnly && !Objects.equals(dueDate, opened.dueDate);
     }

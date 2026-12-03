@@ -83,6 +83,8 @@ public final class TaskDialog {
     /** 창을 닫는다. dialog가 넣는다. */
     Runnable close = () -> { };
     /** 막힌 창이 다시 보일 때 이 창의 시각이 새 기간 밖이라 빠졌는가. 빠졌으면 shown이 그때 보인 시작이다(S572). */
+    /** 다른 앱이 바꾼 자리나 걸리는 시간이 이 창에 보이는가. 이 창이 바꾸지 않았으면 겹침을 묻지 않는다(S355, S382). */
+    private boolean followed;
     private boolean lost;
     private LocalTime shown;
 
@@ -185,7 +187,7 @@ public final class TaskDialog {
         TaskDraft base = form.emptied() ? opened.at(LocalTime.MIN) : opened; // 비운 시각은 다른 앱이 놓은 시각도 뺀다(S562).
         boolean saved = tasks.update(editing, base, draft, o -> {
             LocalDate day = tasks.savedDay(editing, base, draft);
-            boolean insert = ask.test(o);
+            boolean insert = followed && !draft.moves(base) || ask.test(o);
             canceled[0] = insert ? null : day;
             return insert;
         }, scope);
@@ -213,7 +215,9 @@ public final class TaskDialog {
     void follow() {
         Task live = tasks.latest(editing);
         if (live != null) {
-            opened = form.follow(opened, TaskDraft.of(live, data.today()));
+            TaskDraft was = opened;
+            opened = form.follow(was, TaskDraft.of(live, data.today()));
+            followed |= opened.moves(was) || was.durationMinutes() > opened.durationMinutes();
         }
     }
 

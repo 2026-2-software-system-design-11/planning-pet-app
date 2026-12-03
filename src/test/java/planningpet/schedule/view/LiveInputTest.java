@@ -134,4 +134,30 @@ class LiveInputTest {
     private static JFormattedTextField field(JSpinner s) {
         return ((JSpinner.DefaultEditor) s.getEditor()).getTextField();
     }
+
+    private static Tasks.Spec study() {
+        return task("스터디", d(18)).seq(2).at("16:00").minutes(60);
+    }
+
+    /** 다른 앱이 바꾼 자리가 창에 보여도 이 창이 자리를 바꾸지 않았으면 겹침을 묻지 않는다(S355, S382). 바꿨거나 늘렸으면 묻는다(D-141). */
+    @Test
+    void T_LIVE_66_notAsked() throws Exception {
+        List<String> asked = new ArrayList<>();
+        for (int how = 0; how < 5; how++) {
+            TaskDialog w = open(at(how < 3 ? "14:00" : "16:30").minutes(60), study());
+            w.ask = o -> asked.add(o.question());
+            other(how < 3 ? at("16:30").minutes(60) : at("16:30").minutes(60).memo("초안"));
+            w.follow();
+            switch (how) {
+                case 0 -> w.form.title.setText("보고서");
+                case 1 -> w.form.minutes.setValue(45);
+                case 2 -> w.form.minutes.setValue(90);
+                case 3 -> w.form.start.setValue("16:40");
+                default -> w.form.title.setText("보고서"); // 열 때부터 겹친 자리다. 앱 하나와 같이 묻는다.
+            }
+            w.save.doClick();
+            assertEquals(List.of("닫음"), closed);
+            assertEquals(how < 2 ? 0 : how - 1, asked.size());
+        }
+    }
 }
