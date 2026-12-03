@@ -62,7 +62,7 @@ class QuickAddTest {
         tasks = new TaskController(data, app);
         m.onQuickAdd = d -> {
             sent.add(d);
-            return tasks.add(d, o -> ++asked > 0);
+            return tasks.add(d, o -> ++asked > 0).done();
         };
         data.onChange(m::refresh);
         data.onChange(() -> heard++);
