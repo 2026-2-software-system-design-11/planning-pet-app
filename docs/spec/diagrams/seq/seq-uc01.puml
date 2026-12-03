@@ -33,7 +33,7 @@ opt 1c 이미 실행 중인지 확인하지 못했다(failure()가 있다)
   note right of SingleInstance : 0.1초마다 열 번까지 다시 한 뒤다(06 24번)
   note right of Main : LockDialog 창(05)에 까닭과 파일 자리.\n띄우는 일을 Swing 사건 차례의 뒤에 넣고\n기다리지 않는다(D-129).\n뜨는 때는 아래의 "1c 창"이다
 end
-opt 2a FIRST_RUN
+opt 2a FIRST_RUN, 2c 펫이 없는 LOADED
   note right of Main : 1c 창. 고르기 창이 열린 동안 뜬다
   ref over Main, AppWindow : UC-17 반려동물 고르기
 end

@@ -3,6 +3,7 @@ package planningpet.app;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -54,6 +55,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import planningpet.app.controller.AppController;
+import planningpet.app.controller.TourController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.DataStore;
@@ -85,6 +87,7 @@ import planningpet.pet.view.PetMood;
 import planningpet.pet.view.PetScreen;
 import planningpet.pet.view.PickDialog;
 import planningpet.reward.controller.RewardController;
+import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.Category;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Repeat;
@@ -174,6 +177,8 @@ class MainStartTest {
             closing = c;
             calls.add("메인 창");
         }
+
+        public void closeMain() { calls.add("메인 창 버림"); }
 
         public void hide() { calls.add("숨기기"); }
 
@@ -1166,5 +1171,61 @@ class MainStartTest {
             parts(c, JComponent.class).stream().map(p -> p.getClientProperty(Motion.class)).filter(m -> m != null).forEach(clocks::add);
         }
         assertEquals(List.of(5, 1), List.of(clocks.size(), new HashSet<>(clocks).size()));
+    }
+
+    /** 폴더의 파일을 다른 실행이 처음부터 시작한다. 오늘 할 일 "빵 사기"가 남는다. */
+    private void startOver() throws IOException {
+        SqliteDataStore other = new SqliteDataStore(folder, CLOCK);
+        AppData d = other.load().data();
+        new TaskController(d, new AppController(d, other, e -> { })).add(task("빵 사기", d(16)).draft(), o -> true);
+        assertTrue(new TourController(d, new AppController(d, other, e -> { })).startOver());
+    }
+
+    /** 앱 창이 있는데 최신 값에 펫이 없으면 화면에 알리지 않고 앱 창을 버리고 첫 화면으로 간다. 다시 시작하면 남은 일정만 있다(D-153). */
+    @Test
+    void eMain42BackToFirstScreen() throws Exception {
+        trayOn = true;
+        run();
+        pick.examples.doClick();
+        startOver();
+        calls.clear();
+        JRootPane pane = new JRootPane();
+        notes.on(pane);
+        notes.show("다른 창에서 지운 할 일이에요");
+        PickDialog first = pick;
+        parts(root, JButton.class).stream().filter(b -> b.getText().startsWith("출석")).findFirst().orElseThrow().doClick();
+        assertEquals(List.of(), calls);
+        SwingUtilities.invokeAndWait(() -> { });
+        assertEquals(List.of("메인 창 버림", "Cmd+Q", "트레이", "타이머", "고르기 창"), calls);
+        assertNotSame(first, pick);
+        assertEquals(1, pane.getLayeredPane().getComponentCount()); // 버린 앱 창의 짧은 글은 없어진다(T-SN-12).
+        calls.clear();
+        signalled.run();
+        tray.menu().get("열기").run();
+        assertEquals(List.of("앞으로"), calls);
+        calls.clear();
+        pick.start.doClick();
+        assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "앞으로", "타이머"), calls);
+        AppData read = new SqliteDataStore(folder, CLOCK).load().data();
+        assertEquals(List.of(0, 1, List.of("빵 사기"), List.of("나비")), List.of(read.getPoints(), read.getStreak(),
+                read.getBook().getTasks().stream().map(Task::getTitle).toList(),
+                read.getPets().stream().map(PetState::getName).toList()));
+    }
+
+    /** 첫 화면을 닫으면 앱이 끝나고 다음에 켜면 --autostart여도 첫 화면이다. 트레이가 있다(D-153). */
+    @Test
+    void eMain43NoPetFileOpensFirstScreen() throws IOException {
+        trayOn = true;
+        run();
+        pick.examples.doClick();
+        startOver();
+        for (boolean autostart : new boolean[] {false, true}) {
+            calls.clear();
+            Main.start(new SqliteDataStore(folder, CLOCK), folder, CLOCK, shell, autostart);
+            assertEquals(List.of("Cmd+Q", "트레이", "타이머", "고르기 창"), calls);
+            closed.run();
+            assertEquals("끝내기 0", calls.get(calls.size() - 1));
+        }
+        assertEquals(List.of(), new SqliteDataStore(folder, CLOCK).load().data().getPets());
     }
 }

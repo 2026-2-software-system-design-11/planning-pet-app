@@ -40,6 +40,8 @@ import planningpet.common.view.NavRail;
 import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
+import planningpet.pet.model.PetKind;
+import planningpet.pet.model.PetState;
 import planningpet.pet.view.PetArt;
 
 /**
@@ -134,6 +136,7 @@ class AppWindowTest {
 
     @Test
     void eWin7PressAttend() {
+        data.addPet(new PetState(PetKind.CAT, "나비"));
         AppWindow w = window();
         int[] heard = {0};
         data.onChange(() -> heard[0]++);
@@ -145,6 +148,7 @@ class AppWindowTest {
 
     @Test
     void eWin10AttendNotSaved() {
+        data.addPet(new PetState(PetKind.CAT, "나비"));
         AppWindow w = window();
         data.setPoints(30);
         data.changed();
