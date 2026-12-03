@@ -10,6 +10,7 @@ import java.awt.RenderingHints;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -38,6 +39,7 @@ import planningpet.home.model.HomeEvents;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.model.DayPlan;
 import planningpet.schedule.model.DefaultDates;
+import planningpet.schedule.model.DialogEvents.From;
 import planningpet.schedule.model.FieldError;
 import planningpet.schedule.model.Parsed;
 import planningpet.schedule.model.Screen;
@@ -87,7 +89,7 @@ public final class MainScreen extends JPanel {
     private boolean quickWrong;
 
     public BooleanSupplier samples = () -> false;
-    public Consumer<LocalDate> openAdd = day -> { };
+    public BiConsumer<LocalDate, From> openAdd = (day, from) -> { };
     public Runnable clearSamples = () -> { };
     public Runnable openCharacter = () -> { };
     public Predicate<TaskDraft> onQuickAdd = d -> false;
@@ -116,7 +118,7 @@ public final class MainScreen extends JPanel {
         addButton.setIconTextGap(6);
         addButton.setFont(Theme.bold(13));
         addButton.setBorder(BorderFactory.createEmptyBorder(7, 13, 7, 14));
-        addButton.addActionListener(e -> openAdd.accept(calendar.selected()));
+        addButton.addActionListener(e -> openAdd.accept(calendar.selected(), From.HOME_BUTTON));
 
         JPanel head = new JPanel(new BorderLayout());
         head.add(listTitle, BorderLayout.CENTER);

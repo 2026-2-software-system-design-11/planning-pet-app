@@ -18,6 +18,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -51,6 +52,7 @@ import planningpet.reward.controller.RewardController;
 import planningpet.reward.model.Level;
 import planningpet.schedule.model.AutoPlacer;
 import planningpet.schedule.model.DefaultDates;
+import planningpet.schedule.model.DialogEvents.From;
 import planningpet.schedule.model.Screen;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TimetableLayout;
@@ -107,7 +109,7 @@ public final class ScheduleScreen extends JPanel {
     public TaskRows.Placer onPlace = (t, day, minute) -> null;
     public Supplier<String> onUndo = () -> null;
     /** "일정 추가"를 누르면 06 14번의 날을 받는다. 일정 입력 창은 S5g(#692)가 넣는다. */
-    public Consumer<LocalDate> openAdd = day -> { };
+    public BiConsumer<LocalDate, From> openAdd = (day, from) -> { };
     /** "자동 배치"를 누르면 보이는 주의 첫날을 받는다. 결과 창은 S6이 넣는다. */
     public Consumer<LocalDate> openAutoPlace = start -> { };
     /** 주를 옮긴 뒤 다시 그린다. Main이 앱 창의 redraw를 넣는다(Theme.clear까지 돈다). */
@@ -158,7 +160,7 @@ public final class ScheduleScreen extends JPanel {
         add.putClientProperty(RoundButtonUI.PRIMARY, Boolean.TRUE);
         add.setIcon(Icons.icon(Icons.Kind.PLUS, 14, Theme.ON_PRIMARY));
         add.setIconTextGap(6);
-        add.addActionListener(e -> openAdd.accept(DefaultDates.forAdd(Screen.SCHEDULE, null, start, data.today())));
+        add.addActionListener(e -> openAdd.accept(DefaultDates.forAdd(Screen.SCHEDULE, null, start, data.today()), From.SCHEDULE_BUTTON));
         JPanel bar = new JPanel(new BorderLayout());
         bar.add(Ui.flow(prev, range, next, today), BorderLayout.WEST);
         bar.add(Ui.flow(autoPlace, add), BorderLayout.EAST);

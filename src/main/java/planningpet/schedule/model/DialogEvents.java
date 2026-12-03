@@ -1,0 +1,10 @@
+package planningpet.schedule.model;
+
+/** 일정 입력 창과 시각 고치기 창의 사용 기록(docs/data/events-c.md, events-d.md). */
+public final class DialogEvents {
+    private DialogEvents() {
+    }
+
+    /** 창을 연 길. 단축키와 추가 단추, 줄의 연필, 두 번 누르기, 메뉴, 시각 알약과 시계 단추, 줄 누름(설정 "목록 누르기")이다. */
+    public enum From { HOME_BUTTON, SCHEDULE_BUTTON, SHORTCUT, PENCIL, DOUBLE_CLICK, MENU, HOME_PILL, SCHEDULE_CLOCK, ROW_CLICK }
+}

@@ -62,6 +62,7 @@ import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DefaultDates;
 import planningpet.schedule.model.DeleteScope;
+import planningpet.schedule.model.DialogEvents.From;
 import planningpet.schedule.model.Screen;
 import planningpet.schedule.model.AutoPlacer;
 import planningpet.schedule.view.AutoPlaceDialog;
@@ -497,7 +498,7 @@ public final class Main {
         // 일정의 날짜로 연다(프로토타입 TaskController.add, edit).
         TaskController tasks = new TaskController(data, app);
         tasks.setFromHome(() -> window.current().equals("홈")); // 일정관리에서 넣은 말은 홈 말풍선에만(D-94, 프로토타입 fromHome)
-        home.openAdd = day -> notes.hold(() -> shell.task(
+        home.openAdd = (day, from) -> notes.hold(() -> shell.task(
                 new TaskDialog(data, clock, tasks, null, DefaultDates.forAdd(Screen.MAIN, day, null, data.today()))));
         // 빠른 추가는 같은 add로 넣는다. 겹침 물음은 입력 창과 같지만 시각이 없어 불리지 않는다(docs/porting/quick-add.md C4a).
         home.onQuickAdd = d -> tasks.add(d, o -> TaskDialog.askOverlap(home, o)).done();
@@ -534,7 +535,7 @@ public final class Main {
         schedule.onEdit = home.onEdit;
         schedule.onDelete = home.onDelete;
         schedule.onTime = openTime;
-        schedule.openAdd = day -> notes.hold(() -> shell.task(new TaskDialog(data, clock, tasks, null, day)));
+        schedule.openAdd = (day, from) -> notes.hold(() -> shell.task(new TaskDialog(data, clock, tasks, null, day)));
         // 결과 창의 안은 누른 때 계산하고 띄우기만 펫의 고민 뒤로 늦춘다(D-122, docs/porting/auto-place-dialog.md #718).
         schedule.openAutoPlace = start -> {
             AutoPlaceDialog plan = AutoPlaceDialog.of(data, start, LocalDateTime.now(clock), tasks, schedule::showPlaced);
@@ -594,9 +595,9 @@ public final class Main {
         window.onQuickFocus = home::focusQuickAdd;
         window.onNewTask = () -> {
             if (window.current().equals("일정관리")) {
-                schedule.openAdd.accept(DefaultDates.forAdd(Screen.SCHEDULE, null, schedule.weekStart(), data.today()));
+                schedule.openAdd.accept(DefaultDates.forAdd(Screen.SCHEDULE, null, schedule.weekStart(), data.today()), From.SHORTCUT);
             } else {
-                home.openAdd.accept(home.selectedDay());
+                home.openAdd.accept(home.selectedDay(), From.SHORTCUT);
             }
         };
         window.watch(() -> Theme.clear(window.root()));
