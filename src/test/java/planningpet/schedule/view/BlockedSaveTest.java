@@ -660,6 +660,21 @@ class BlockedSaveTest {
         assertEquals(List.of("과제 18 22:00 360 18~27", List.of("닫음")), List.of(saved(), closed));
     }
 
+    /** 끈 사이 날을 바꾸고 켠 뒤 시작일을 처음 보인 첫날로 바꿔도 기간을 끄면 그날이 남는다(S576). */
+    @Test
+    void tTwo88OffKeepsFirstDay() throws Exception {
+        TaskDialog w = periodOn(18, task("과제", d(17)).period(d(17), d(22)));
+        w.form.period.doClick(0);
+        change(w, 20);
+        w.form.period.doClick(0);
+        change(w, 17);
+        w.form.period.doClick(0);
+        assertEquals(d(17), Ui.dateOf(w.form.date));
+        w.form.minutes.setValue(360);
+        w.save.doClick();
+        assertEquals(List.of("과제 17 22:00 360", List.of("닫음")), List.of(saved(), closed));
+    }
+
     private void blockedBy(TaskDialog w, String problem, String kept) {
         w.form.minutes.setValue(360);
         w.save.doClick();
