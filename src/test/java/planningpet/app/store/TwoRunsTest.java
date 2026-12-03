@@ -19,8 +19,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -47,6 +49,7 @@ import planningpet.schedule.model.Covered;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Kind;
+import planningpet.schedule.model.Overlap;
 import planningpet.schedule.model.Placement;
 import planningpet.schedule.model.Placement.Gone;
 import planningpet.schedule.model.Repeat;
@@ -1348,5 +1351,65 @@ class TwoRunsTest {
             assertEquals(List.of("고침", "나"), new Run().data.getBook().getTasks().stream().map(Task::getTitle).toList());
             assertEquals(List.of("콩", 23), List.of(b.data.activePet().getName(), b.data.getBook().getTasks().size()));
         }
+    }
+
+    /** 입력 창의 저장은 없어진 예시와의 겹침을 묻지 않고 남은 일정과는 묻는다(S567). 0.5초 전이든 뒤든 같다. */
+    @Test
+    void E_TOUR_28_overlapWithGoneSample() throws IOException {
+        for (boolean seen : new boolean[] {false, true}) {
+            startedOver();
+            a = new Run();
+            a.pets.choose(PetKind.CAT, "콩", true);
+            b = new Run();
+            b.app.setEnded(latest -> { });
+            a = new Run();
+            assertTrue(new TourController(a.data, a.app).startOver());
+            a.tasks.add(task("남음", d(18)).at("14:00").minutes(30).draft(), o -> true);
+            if (seen) {
+                b.app.startedOver();
+            }
+            List<String> asked = new ArrayList<>();
+            Predicate<Overlap> ask = o -> asked.add(o.other().getTitle());
+            assertTrue(b.tasks.add(task("스터디", d(16)).at("14:00").minutes(60).draft(), ask));
+            assertTrue(b.tasks.update(b.task("가"), edited("가"), task("가", d(16)).at("15:00").minutes(60).draft(), ask, () -> null));
+            assertEquals(List.of(), asked);
+            assertTrue(b.tasks.add(task("회의", d(18)).at("14:00").minutes(30).draft(), ask));
+            assertEquals(List.of("남음"), asked);
+        }
+    }
+
+    /** 수정 창에서 연 삭제 물음에서 삭제를 누르면 내 일정이 지워진다(S571). */
+    @Test
+    void E_TOUR_30_deleteAfterStartOver() throws IOException {
+        startedOver();
+        b.app.startedOver();
+        b.tasks.delete(b.task("가"), DeleteScope.ONLY_THIS);
+        AppData file = new Run().data;
+        assertEquals(List.of(List.of(), List.of("나")),
+                List.of(file.getPets(), file.getBook().getTasks().stream().map(Task::getTitle).toList()));
+        assertEquals(List.of(), errors);
+    }
+
+    /** 저장하지 못한 연속 접속도 펫이 없는 파일에는 남기지 않는다(N-3). */
+    @Test
+    void E_TOUR_32_missedOverNoPet() throws Exception {
+        AppData first = Apps.data(NOW, todo("가"));
+        first.setTourDay(d(16));
+        start(first);
+        b.app.setEnded(latest -> { });
+        b.store.waitMillis = 50;
+        try (Connection held = DriverManager.getConnection("jdbc:sqlite:" + folder.resolve(SqliteDataStore.FILE))) {
+            held.createStatement().execute("BEGIN");
+            held.createStatement().executeQuery("SELECT points FROM app").next();
+            b.app.onWindowShown();
+        }
+        assertEquals(List.of("연속 접속 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
+        errors.clear();
+        a = new Run();
+        assertTrue(new TourController(a.data, a.app).startOver());
+        assertTrue(b.tasks.add(task("나", d(16)).draft(), o -> true));
+        AppData file = new Run().data;
+        assertEquals(List.of(Optional.empty(), 0, 2),
+                List.of(Optional.ofNullable(file.getLastOpenDay()), file.getStreak(), file.getBook().getTasks().size()));
     }
 }

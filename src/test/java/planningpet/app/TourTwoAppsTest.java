@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.event.MouseEvent;
 import java.io.IOException;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
@@ -15,6 +16,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -30,6 +32,7 @@ import planningpet.app.controller.TourController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.DataStore;
+import planningpet.app.model.Examples;
 import planningpet.app.model.LoadResult;
 import planningpet.app.model.TourState;
 import planningpet.app.store.ErrorLog;
@@ -38,14 +41,17 @@ import planningpet.app.view.Tray;
 import planningpet.common.view.Press;
 import planningpet.common.view.RoundField;
 import planningpet.common.view.ShortNotes;
+import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.home.view.MainScreen;
+import planningpet.home.view.PetCard;
 import planningpet.pet.controller.PetController;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.view.PetMood;
 import planningpet.pet.view.PickDialog;
 import planningpet.schedule.controller.TaskController;
+import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.Task;
 
 /** 앱 A와 B가 한 파일을 쓸 때의 둘러보기 끝내기(D-153, docs/porting/examples.md의 E-TOUR-10~22). B는 Main.start로 연 앱이고 창은 띄우지 않는다. */
@@ -61,6 +67,7 @@ class TourTwoAppsTest {
     private PickDialog pick;
     private Runnable watch;
     private Tray tray;
+    private Runnable signalled;
     private boolean input;
     private boolean asking;
     private boolean visible = true;
@@ -85,6 +92,10 @@ class TourTwoAppsTest {
                 }
                 case "watch" -> {
                     watch = (Runnable) args[0];
+                    yield null;
+                }
+                case "signal" -> {
+                    signalled = (Runnable) args[0];
                     yield null;
                 }
                 case "timer" -> {
@@ -333,6 +344,10 @@ class TourTwoAppsTest {
         tick();
         assertEquals(List.of(), calls);
         asking = false;
+        input = true; // 저장 실패 창은 확인을 누를 때까지 남는다(S570).
+        tick();
+        assertEquals(List.of(), calls);
+        input = false;
         tick();
         assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "앞으로", "타이머"), calls);
         Other a = new Other();
@@ -435,5 +450,112 @@ class TourTwoAppsTest {
         input = false;
         tick();
         assertEquals(List.of("다른 창에서 강아지로 시작했어요"), notes());
+    }
+
+    /** 처음부터 시작하기를 누른 앱의 빠른 추가 칸의 글도 남는다(S566). */
+    @Test
+    void E_TOUR_25_keepsTypedOfPresser() throws Exception {
+        touring();
+        quick().setText("우유 사기");
+        answer = 0;
+        tourEnd().doClick();
+        tick();
+        assertEquals(FIRST, calls);
+        pick.dog.doClick();
+        pick.start.doClick();
+        assertEquals(List.of("우유 사기", List.of()), List.of(quick().getText(), titles()));
+    }
+
+    /** 남은 예시를 휴지통으로 지운 뒤에도 그날은 따라간다(S568). 켤 때부터 둘러보지 않은 앱은 읽지 않는다. */
+    @Test
+    void E_TOUR_26_followsAfterTrash() throws Exception {
+        touring();
+        Other asked = new Other();
+        trashSamples();
+        quick().setText("빵 사기");
+        quick().postActionEvent();
+        assertEquals(false, tourEnd().getParent().isVisible());
+        assertEquals(true, asked.tour.startOver());
+        tick();
+        assertEquals(List.of(FIRST, List.of("빵 사기")), List.of(calls, titles()));
+    }
+
+    /** 남은 예시를 지운 앱의 읽기는 04:00에 멈춘다. 그 파일을 켠 앱은 읽지 않는다. */
+    @Test
+    void E_TOUR_27_readsAfterTrash() throws Exception {
+        touring();
+        trashSamples();
+        quick().setText("빵 사기");
+        quick().postActionEvent();
+        tick();
+        assertEquals(1, reads);
+        clock.now = LocalDateTime.parse("2026-11-17T04:00");
+        tick();
+        tick();
+        assertEquals(2, reads);
+        clock.now = LocalDateTime.parse("2026-11-16T10:00");
+        Main.start(counting(), folder, clock, shell, false);
+        tick();
+        assertEquals(2, reads);
+    }
+
+    /** 수정 창에서 연 물음은 수정 창과 함께 그대로 있다(S571). */
+    @Test
+    void E_TOUR_29_askOverInput() throws Exception {
+        touring();
+        input = true;
+        asking = true;
+        new Other().tour.startOver();
+        tick();
+        tick();
+        assertEquals(List.of(List.of(), true), List.of(calls, asking));
+        asking = false; // 취소를 눌러 수정 창으로 돌아갔다.
+        tick();
+        assertEquals(List.of(), calls);
+        input = false;
+        tick();
+        assertEquals(FIRST, calls);
+    }
+
+    /** 다른 앱이 처음부터 시작한 뒤의 열기는 연속 접속을 남기지 않는다. 첫말은 처음 켠 때와 같다(N-3, S505). */
+    @Test
+    void E_TOUR_31_windowShownOverNoPet() throws Exception {
+        touring();
+        new Other().tour.startOver();
+        clock.now = LocalDateTime.parse("2026-11-17T10:00");
+        tray.menu().get("열기").run();
+        assertEquals(List.of(Optional.empty(), 0), List.of(Optional.ofNullable(file().getLastOpenDay()), file().getStreak()));
+        tick();
+        assertEquals(List.of("앞으로", FIRST), List.of(calls.remove(0), calls));
+        pick.start.doClick();
+        assertEquals(true, parts(root, PetCard.class).get(0).getAccessibleContext().getAccessibleDescription()
+                .endsWith(", 처음 만났네! 나는 나비야. 수업부터 넣어 볼까?"));
+    }
+
+    /** 저장된 뒤 앱 창을 버리는 다음 사건 앞의 그리기, 열기, 신호, 마우스 움직임(N-4). */
+    @Test
+    void E_TOUR_33_eventsBeforeLeave() throws Exception {
+        touring();
+        answer = 0;
+        Snap.layOut(root, 1200, 800); // 배치해야 펫 카드가 그려진다.
+        SwingUtilities.invokeAndWait(() -> {
+            tourEnd().doClick();
+            Snap.paint(root);
+            tray.menu().get("열기").run();
+            signalled.run();
+            PetCard card = parts(root, PetCard.class).get(0);
+            assertTrue(card.getWidth() > 0);
+            for (int x = 0; x < card.getWidth(); x += 10) {
+                card.dispatchEvent(new MouseEvent(card, MouseEvent.MOUSE_MOVED, 0, 0, x, 60, 0, false));
+            }
+        });
+        SwingUtilities.invokeAndWait(() -> { });
+        assertEquals(List.of("앞으로", FIRST), List.of(calls.remove(0), calls));
+    }
+
+    /** 앱 A가 남은 예시를 모두 휴지통으로 지웠다. */
+    private void trashSamples() {
+        Other a = new Other();
+        Examples.samples(a.data).forEach(t -> a.app.change("삭제", () -> a.data.getBook().delete(t, DeleteScope.ONLY_THIS)));
     }
 }
