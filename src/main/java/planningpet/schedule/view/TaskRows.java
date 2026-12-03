@@ -197,12 +197,16 @@ public final class TaskRows extends JPanel implements Scrollable {
     /** 이 앱에서 t를 고친다. 그 줄은 바로 옮겨 간다(S246). */
     private void own(Task t, Runnable act) {
         mine = t;
-        pinned.remove(t);
+        boolean was = pinned.remove(t);
+        Object before = drawn;
         theirs.remove(t);
         try {
             act.run();
         } finally {
             mine = null;
+            if (was && before == drawn) {
+                pinned.add(t); // 창을 열었다 취소했다.
+            }
         }
     }
 
