@@ -12,6 +12,7 @@ import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Arrays;
 import java.util.Iterator;
+import java.util.Objects;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 import java.util.zip.GZIPInputStream;
@@ -60,6 +61,51 @@ class RunPacker {
         return sum;
     }
 
+    private boolean pack(Path file, Object key, FileChannel ch) throws IOException {
+        Path gz = file.resolveSibling(file.getFileName() + ".gz");
+        long size = ch.size();
+        clean(gz);
+        if (Files.exists(gz, LinkOption.NOFOLLOW_LINKS)) { // 앞서 원본을 지우기 앞에 멈췄다.
+            if (!same(ch, gz)) {
+                return false;
+            }
+        } else if (!make(ch, gz)) {
+            return false;
+        }
+        if (ch.size() != size || !Objects.equals(key, key(file))) { // 그사이 글이 늘었거나 같은 이름의 다른 파일이다.
+            return false;
+        }
+        sync();
+        delete(file);
+        return true;
+    }
+
+    /** 같은 파일을 줄이는 앱은 하나라 남아 있는 임시 파일은 멈춘 앱의 것이다. */
+    private void clean(Path gz) throws IOException {
+        try (Stream<Path> all = Files.list(folder)) {
+            for (Path p : all.filter(p -> name(p).startsWith(name(gz) + ".") && name(p).endsWith(".tmp")).toList()) {
+                Files.delete(p);
+            }
+        }
+    }
+
+    private boolean make(FileChannel ch, Path gz) throws IOException {
+        if (disk.usable(folder) - ch.size() < RunFile.ROOM) {
+            return false;
+        }
+        Path tmp = gz.resolveSibling(name(gz) + "." + runId + ".tmp");
+        try {
+            zip(ch, tmp);
+            if (!same(ch, tmp)) {
+                return false;
+            }
+            link(gz, tmp);
+            return true;
+        } finally {
+            Files.deleteIfExists(tmp);
+        }
+    }
+
     /** 디스크까지 보낸다. */
     void zip(FileChannel from, Path to) throws IOException {
         try (FileChannel out = FileChannel.open(to, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
@@ -93,6 +139,28 @@ class RunPacker {
             throw new InterruptedIOException();
         }
         return in.readNBytes(1 << 16);
+    }
+
+    /** 있으면 덮지 않고 실패한다. */
+    void link(Path gz, Path tmp) throws IOException {
+        Files.createLink(gz, tmp);
+    }
+
+    void delete(Path file) throws IOException {
+        Files.deleteIfExists(file);
+    }
+
+    /** 줄인 파일의 이름이 원본을 지우기 앞에 디스크에 있게 한다. 폴더를 열 수 없는 곳(Windows)은 넘어간다. */
+    private void sync() {
+        try (FileChannel dir = FileChannel.open(folder, StandardOpenOption.READ)) {
+            dir.force(true);
+        } catch (IOException e) {
+            return;
+        }
+    }
+
+    private static Object key(Path file) throws IOException {
+        return Files.readAttributes(file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS).fileKey();
     }
 
     private static String name(Path p) { return p.getFileName().toString(); }
