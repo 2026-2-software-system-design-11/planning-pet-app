@@ -1243,7 +1243,7 @@
 
 ## 33. `Parsed ScheduleParser.parse(String text, LocalDateTime now, DayOfWeek weekStart)`
 
-글에서 일정 값(D-16의 제목, 날짜, 시작 시각, 걸리는 시간, 기간 할 일의 마감, 반복)을 읽는 scheduleParser다(D-118). LLM이나 바깥 서비스 없이 규칙 파서 ko-chrono-java(D-117)로 날짜와 시각 말을 찾는다. 같은 글과 같은 `now`면 늘 같은 값이다. 무엇을 읽고 무엇을 두는지는 D-119다. 같은 값 묶음의 `TaskDraft draft(LocalDate selected, int chipMinutes, LocalDate today)`와 `String preview(LocalDate selected, int chipMinutes, LocalDateTime now, DayOfWeek weekStart)`도 여기서 정한다.
+글에서 일정 값(D-16의 제목, 날짜, 시작 시각, 걸리는 시간, 기간 할 일의 마감, 반복)을 읽는 scheduleParser다(D-118). LLM이나 바깥 서비스 없이 규칙 파서 ko-chrono-java(D-117)로 날짜와 시각 말을 찾는다. 같은 글과 같은 `now`면 늘 같은 값이다. 무엇을 읽고 무엇을 두는지는 D-119다. `Reading ScheduleParser.read(text, now, weekStart)`는 같은 값에 읽지 않은 까닭(`Unread`)을 더해 준다(사용 기록만 쓴다, D-161). 같은 값 묶음의 `TaskDraft draft(LocalDate selected, int chipMinutes, LocalDate today)`와 `String preview(LocalDate selected, int chipMinutes, LocalDateTime now, DayOfWeek weekStart)`도 여기서 정한다.
 
 - **쓰는 곳**: 홈 빠른 추가(UC-04). 칸 글이 바뀔 때마다 `preview`, Enter와 "추가"에서 `draft`
 - **입력**: 칸의 글, 지금 달력 시각, 설정의 한 주 시작(D-91)
