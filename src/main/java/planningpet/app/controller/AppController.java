@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.NavigableSet;
@@ -21,6 +22,7 @@ import planningpet.app.model.SaveEvents;
 import planningpet.app.model.Visits;
 import planningpet.app.model.WindowEvents;
 import planningpet.pet.model.Bubble;
+import planningpet.pet.model.PetEvents;
 import planningpet.pet.model.PetTalk;
 import planningpet.pet.model.Situation;
 import planningpet.schedule.model.Reminder;
@@ -28,6 +30,7 @@ import planningpet.schedule.model.ReminderKey;
 import planningpet.schedule.model.Reminders;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskBook;
+import planningpet.usage.model.Event;
 
 /** 앱 하나의 controller. 도메인 controller의 변경을 저장과 함께 감싼다(06 22번, 07). */
 public final class AppController {
@@ -68,6 +71,8 @@ public final class AppController {
     private LocalDate openedBefore;
     /** 이번 실행에서 보낸 일정 시작 알림. 저장하지 않는다(06 17번). */
     private final Set<ReminderKey> sent = new HashSet<>();
+    /** 저장하며 한 말의 기록. 저장된 뒤에 남기고 다음 change가 비운다. */
+    private final List<Supplier<Event>> held = new ArrayList<>();
 
     public AppController(AppData data, DataStore store, Consumer<String> errors) {
         this.data = data;
@@ -199,6 +204,7 @@ public final class AppController {
         String list = talk.listKey(day);
         bubble.setRoomLine(null);
         saidAtHome = false;
+        held.clear();
         IOException failure = null;
         AppData before = shown();
         LocalDate opened = data.getLastOpenDay();
@@ -228,6 +234,9 @@ public final class AppController {
             data.usage().record(() -> SaveEvents.failed(what, cause));
         }
         data.usage().safely(saved ? onSaved : onFailed);
+        if (saved) {
+            held.forEach(data.usage()::record);
+        }
         if (saved && !missed.isEmpty()) {
             told = missed.last();
             missed.clear();
@@ -319,8 +328,31 @@ public final class AppController {
         bubble.setRoomLine(line);
     }
 
+    /** 펫이 한 새 말의 종류를 남긴다. 말한 자리에서 함께 부른다. change 안이면 저장된 뒤에 남긴다(docs/data/events-d.md). */
+    public void spoke(PetEvents.Spoken kind, PetEvents.Balloon place) {
+        spoke(kind, place, PetEvents.Trigger.USER);
+    }
+
+    private void spoke(PetEvents.Spoken kind, PetEvents.Balloon place, PetEvents.Trigger trigger) {
+        Supplier<Event> event = () -> PetEvents.spoke(kind, place, trigger);
+        if (changing) {
+            held.add(event);
+        } else {
+            data.usage().record(event);
+        }
+    }
+
+    /** 켜 둔 채 날이 바뀌었다(06 23번). 창이 보이는 때만 부른다. */
+    void onDayRolled() {
+        shown(PetEvents.Trigger.DAY_ROLL);
+    }
+
     /** 06 15번. 그날 처음이면 연속 접속을 세고(12번) 말한다. BRIEFING과 WELCOME_BACK은 오늘 목록을 따라 다시 센다(D-106). */
     public void onWindowShown() {
+        shown(PetEvents.Trigger.WINDOW);
+    }
+
+    private void shown(PetEvents.Trigger trigger) {
         if (over()) { // 곧 첫 화면이 된다(D-153).
             return;
         }
@@ -332,18 +364,19 @@ public final class AppController {
         LocalDate last = data.getLastOpenDay();
         if (today.equals(last) && today.equals(told)) {
             say(talk.say(Situation.USUAL), today);
+            spoke(PetEvents.Spoken.USUAL, PetEvents.Balloon.HOME, trigger);
             return;
         }
         LocalDate before = today.equals(last) ? openedBefore : last;
         Situation situation = before == null ? joined ? Situation.USUAL : Situation.FIRST_RUN
                 : ChronoUnit.DAYS.between(before, today) >= 8 ? Situation.WELCOME_BACK : Situation.BRIEFING;
-        Runnable shown = brief(situation, today);
+        Runnable shown = brief(situation, today, trigger);
         missed.remove(today); // 지금 다시 세고 브리핑한다.
         boolean saved = change("연속 접속", () -> {
             if (over()) {
                 return;
             }
-            Runnable latest = brief(situation, today); // 목록과 같은 최신 값의 말이다(D-130).
+            Runnable latest = brief(situation, today, trigger); // 목록과 같은 최신 값의 말이다(D-130).
             new Visits(data).recordOpen(today);
             latest.run();
             bubble.setBriefedDay(today);
@@ -358,7 +391,7 @@ public final class AppController {
     }
 
     /** 지금 값으로 브리핑의 말을 만든다. 돌려준 것을 부르면 그 말을 한다. */
-    private Runnable brief(Situation situation, LocalDate today) {
+    private Runnable brief(Situation situation, LocalDate today, PetEvents.Trigger trigger) {
         Supplier<String> how = situation == Situation.FIRST_RUN ? null
                 : situation == Situation.USUAL ? talk.dayLine(today) : talk.recount(situation);
         String line = how != null ? how.get() : talk.say(situation);
@@ -367,6 +400,7 @@ public final class AppController {
             if (how != null) {
                 bubble.follow(today, how);
             }
+            spoke(PetEvents.Spoken.valueOf(situation.name()), PetEvents.Balloon.HOME, trigger);
         };
     }
 

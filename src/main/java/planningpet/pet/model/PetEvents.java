@@ -26,6 +26,22 @@ public final class PetEvents {
     /** 장신구를 적용한 길. */
     public enum WearVia { APPLY_BUTTON, LEAVE_PROMPT }
 
+    /** 펫이 한 말의 종류. 글은 남기지 않는다. 이름이 Situation과 같은 것은 그 상황이다. */
+    public enum Spoken {
+        FIRST_RUN, BRIEFING, WELCOME_BACK, USUAL, OTHER_DATE, ADDED, WEEKLY_ADDED, COMPLETED, LEVEL_UP, STAGE_UP, CAPPED, ALL_DONE,
+        UNCOMPLETED, ATTENDED, SELECTED, RENAMED, ADOPTED, BOUGHT, SCHEDULE_HINT, SAMPLES_CLEARED
+    }
+
+    /** 말한 말풍선. */
+    public enum Balloon { HOME, SCHEDULE, ROOM }
+
+    /** 말하게 한 것. SCREEN은 일정관리를 열거나 주를 옮긴 것이다. */
+    public enum Trigger { USER, WINDOW, DAY_ROLL, SCREEN }
+
+    public static Event spoke(Spoken kind, Balloon place, Trigger trigger) {
+        return Event.of("pet_spoke").with("situation", kind).with("place", place).with("trigger", trigger);
+    }
+
     public static Event opened(From from, Tab tab) {
         return Event.of("character_opened").with("from", from).with("tab", tab);
     }
