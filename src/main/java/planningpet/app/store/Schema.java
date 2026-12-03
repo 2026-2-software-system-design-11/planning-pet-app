@@ -14,12 +14,12 @@ public final class Schema {
         void apply(Connection db) throws SQLException;
     }
 
-    /** 옮기는 단계들. STEPS.get(n - 1)이 형식 n 파일을 n + 1로 옮긴다. 1에서 2는 app 표에 reduce_motion(처음 값 0, D-122)을 더한다. */
-    static final List<Step> STEPS = List.of(db -> {
-        try (Statement s = db.createStatement()) {
-            s.execute("ALTER TABLE app ADD COLUMN reduce_motion DEFAULT 0");
-        }
-    });
+    /**
+     * 옮기는 단계들. STEPS.get(n - 1)이 형식 n 파일을 n + 1로 옮긴다. 1에서 2는 app 표에 reduce_motion(처음 값 0, D-122)을, 2에서 3은 tour_day(처음 값
+     * NULL, D-153)를 더한다.
+     */
+    static final List<Step> STEPS = List.of(sql("ALTER TABLE app ADD COLUMN reduce_motion DEFAULT 0"),
+            sql("ALTER TABLE app ADD COLUMN tour_day"));
 
     /** 파일의 PRAGMA user_version에 적는 형식 번호. 1부터 세고 옮기는 단계마다 하나 늘어난다. */
     public static final int VERSION = 1 + STEPS.size();
@@ -55,7 +55,7 @@ public final class Schema {
     static final List<Table> TABLES = List.of(
             new Table("app", 0, List.of("points", "reward_count_day", "reward_count", "attendance_day",
                     "last_open_day", "streak", "active_kind", "tray_notice_shown", "calendar_fixed", "list_click_time",
-                    "week_start", "next_seq", "reduce_motion")),
+                    "week_start", "next_seq", "reduce_motion", "tour_day")),
             new Table("task", 1, List.of("id", "seq", "kind", "title", "date", "start_time", "duration_minutes", "memo",
                     "next_day", "category", "series_id", "repeat", "due_date", "start_day", "done", "done_day",
                     "reward_points", "reward_exp", "reward_day", "reward_pet", "deleted")),
@@ -66,6 +66,15 @@ public final class Schema {
             new Table("sample", 1, List.of("task_id", "title", "start_time", "next_day", "memo", "date")));
 
     private Schema() {
+    }
+
+    /** sql 한 줄을 하는 단계. */
+    private static Step sql(String sql) {
+        return db -> {
+            try (Statement s = db.createStatement()) {
+                s.execute(sql);
+            }
+        };
     }
 
     /** 빈 파일에 표 일곱 개를 만들고 형식 번호를 적는다. 부르는 쪽의 트랜잭션 안에서 한다. */
