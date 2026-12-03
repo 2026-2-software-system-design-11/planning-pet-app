@@ -690,27 +690,82 @@ class TwoRunsTest {
         assertEquals(List.of("가 기타 18 null 45 "), plans());
     }
 
-    /** 다른 앱이 끝냈거나 지운 일은 그대로다. */
+    /** 다른 앱이 끝냈거나 지웠거나 날짜만 옮긴 일은 그대로 두고 그것을 알린다(S369, S370, S371). */
     @Test
-    void E_TWO_9_undoLeavesDoneAndDeleted() throws IOException {
-        undoAfter(() -> b.reward.complete(b.task("가")));
+    void T_TWO_94_undoTellsDoneDeletedMoved() throws IOException {
+        assertEquals("그 사이 다른 창에서 끝내서 되돌리지 않았어요", undoAfter(() -> b.reward.complete(b.task("가"))));
         assertEquals(List.of("가 기타 18 15:00 30  끝"), plans());
-        undoAfter(() -> b.tasks.delete(b.task("가"), DeleteScope.ONLY_THIS));
+        assertEquals("그 사이 다른 창에서 지워서 되돌리지 않았어요", undoAfter(() -> b.tasks.delete(b.task("가"), DeleteScope.ONLY_THIS)));
         assertEquals(List.of(), plans());
+        assertEquals("그 사이 다른 창에서 11월 19일로 바꿔서 되돌리지 않았어요",
+                undoAfter(() -> window(b, plan().at("15:00"), task("가", d(19)).at("15:00"))));
+        assertEquals(List.of("가 기타 19 15:00 30 "), plans());
     }
 
-    /** 다른 앱이 날짜만 옮긴 일은 옮긴 날에 두고 글이 없다(S258, 글은 정하지 않음). 반복의 모든 날을 다른 앱이 바꾸면 돌린 날이 없어 "되돌렸어요"가 없다. */
+    /** 다음 날 시각으로 바꾼 것도 시각을 바꾼 것이다. */
     @Test
-    void E_TWO_18_undoLeavesMovedDayAndAll() throws IOException {
-        assertNull(undoAfter(() -> window(b, plan().at("15:00"), task("가", d(19)).at("15:00"))));
-        assertEquals(List.of("가 기타 19 15:00 30 "), plans());
+    void E_TWO_18_undoLeavesNextDayTime() throws IOException {
+        assertEquals("그 사이 다른 창에서 00:30(다음 날)로 바꿔서 되돌리지 않았어요",
+                undoAfter(() -> window(b, plan().at("15:00"), plan().at("00:30").nextDay())));
+        start(0, plan().task());
+        a.tasks.placeAt(a.task("가"), d(18), 1470, o -> true, () -> null);
+        assertTrue(window(b, plan().at("00:30").nextDay(), plan().at("00:30")));
+        assertEquals("그 사이 다른 창에서 00:30으로 바꿔서 되돌리지 않았어요", a.tasks.undoPlace());
+    }
+
+    /** 다른 앱이 날짜와 시각을 함께 바꿨으면 시각을 알린다. 시각을 뺐으면 글이 없다(S372). */
+    @Test
+    void E_TWO_18_undoLeavesMovedTime() throws IOException {
+        assertEquals("그 사이 다른 창에서 16:00으로 바꿔서 되돌리지 않았어요",
+                undoAfter(() -> window(b, plan().at("15:00"), task("가", d(19)).at("16:00"))));
+        assertNull(undoAfter(() -> window(b, plan().at("15:00"), task("가", d(19)))));
+        assertEquals(List.of("가 기타 19 null 30 "), plans());
+    }
+
+    /** 다른 앱이 날을 옮긴 뒤 이 앱이 끝내거나 지우거나 옮겼으면 다른 창이 했다고 하지 않는다. */
+    @Test
+    void E_TWO_23_undoOwnAfterOther() throws IOException {
+        Runnable move = () -> window(b, plan().at("15:00"), task("가", d(19)).at("15:00"));
+        assertNull(undoAfter(() -> { move.run(); a.reward.complete(a.task("가")); }));
+        assertNull(undoAfter(() -> { move.run(); a.tasks.delete(a.task("가"), DeleteScope.ONLY_THIS); }));
+        assertNull(undoAfter(() -> { move.run(); window(a, task("가", d(19)).at("15:00"), task("가", d(20)).at("15:00")); }));
+    }
+
+    /** 반복 둘을 A가 20:00에 놓고 B가 하나씩 한 뒤 A가 되돌린 글. */
+    private String undoBoth(String first, Consumer<Task> second) throws IOException {
         start(0, untimed(18).id("가18").task(), untimed(19).id("가19").task());
         a.tasks.placeAt(a.task("가18"), d(18), 1200, o -> true, () -> EditScope.THIS_AND_AFTER);
-        for (int day : new int[] {18, 19}) {
-            assertTrue(save(b, b.task("가" + day), task("가", d(day)).at("20:00"), task("가", d(day)).at("21:00"), true, EditScope.ONLY_THIS));
+        if (first != null) {
+            assertTrue(move(b, 18, first));
         }
-        assertNull(a.tasks.undoPlace());
+        second.accept(b.task("가19"));
+        return a.tasks.undoPlace();
+    }
+
+    private static boolean move(Run r, int day, String at) {
+        return save(r, r.task("가" + day), task("가", d(day)).at("20:00"), task("가", d(day)).at(at), true, EditScope.ONLY_THIS);
+    }
+
+    /** 반복의 놓은 날을 다른 앱이 모두 한 시각으로 바꾸면 그 시각을 알린다(S373). */
+    @Test
+    void T_TWO_95_undoTellsAll() throws IOException {
+        assertEquals("그 사이 다른 창에서 21:00으로 바꿔서 되돌리지 않았어요", undoBoth("21:00", t -> move(b, 19, "21:00")));
         assertEquals(List.of("가 기타 18 21:00 30 ", "가 기타 19 21:00 30 "), plans());
+    }
+
+    /** 다른 앱이 저마다 다르게 했거나 이 앱이 바꾼 날이 섞이면 글이 없고(정하지 않음) 남은 것이 지운 날뿐이어도 없다(S374). */
+    @Test
+    void E_TWO_18_undoLeavesMixed() throws IOException {
+        assertNull(undoBoth("21:00", t -> move(b, 19, "22:00")));
+        assertNull(undoBoth("21:00", t -> move(a, 19, "21:00")));
+        assertNull(undoBoth(null, t -> List.of(18, 19).forEach(i -> save(b, b.task("가" + i), task("가", d(i)).at("20:00"),
+                task("가", d(21)).at("20:00"), false, EditScope.ONLY_THIS))));
+        assertEquals(List.of("가 기타 21 20:00 30 ", "가 기타 21 20:00 30 "), plans());
+        assertNull(undoBoth("21:00", b.reward::complete));
+        assertNull(undoBoth("21:00", t -> b.tasks.delete(t, DeleteScope.ONLY_THIS)));
+        assertNull(undoBoth(null, t -> b.tasks.delete(t, DeleteScope.ONLY_THIS)));
+        assertNull(undoBoth(null, t -> b.tasks.delete(b.task("가18"), DeleteScope.THIS_AND_AFTER)));
+        assertNull(undoBoth(null, t -> List.of("가18", "가19").forEach(i -> b.reward.complete(b.task(i)))));
     }
 
     /** 이 앱이 옮긴 날을 다른 앱이 놓은 자리로 돌리고 늘려 04:00을 넘으면 다른 창이 바꾼 날이 아니라 바꾼 날이라고 알린다. */
