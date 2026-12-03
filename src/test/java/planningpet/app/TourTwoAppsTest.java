@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static planningpet.schedule.model.Tasks.d;
+import static planningpet.schedule.model.Tasks.task;
 
 import java.awt.Component;
 import java.awt.Container;
@@ -53,6 +55,7 @@ import planningpet.pet.view.PickDialog;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.Task;
+import planningpet.schedule.view.AutoPlaceDialog;
 import planningpet.schedule.view.ScheduleScreen;
 import planningpet.settings.view.SettingsScreen;
 
@@ -69,6 +72,7 @@ class TourTwoAppsTest {
     private PickDialog pick;
     private Runnable watch;
     private Tray tray;
+    private AutoPlaceDialog plan;
     private Runnable signalled;
     private boolean input;
     private boolean asking;
@@ -128,7 +132,10 @@ class TourTwoAppsTest {
                 }
                 case "hide" -> call("숨기기");
                 case "alert" -> call("알리는 창");
-                case "autoPlace" -> call("결과 창");
+                case "autoPlace" -> {
+                    plan = (AutoPlaceDialog) args[0];
+                    yield call("결과 창");
+                }
                 case "endTour" -> {
                     whileAsked.run();
                     yield answer;
@@ -674,5 +681,23 @@ class TourTwoAppsTest {
             assertTrue(card.endsWith(examples ? ", 오늘 할 일 3개 남았어." : ", 오늘은 할 일이 없어."), card);
             Files.delete(folder.resolve(SqliteDataStore.FILE));
         }
+    }
+
+    /** 자동 배치 결과 창이 떠 있는 동안 다른 앱이 처음부터 시작했어도 적용은 예외 없이 저장하고 첫 화면이다(T-TOUR-7). */
+    @Test
+    void E_TOUR_48_applyAfterStartOver() throws Exception {
+        touring();
+        Other a = new Other();
+        assertTrue(new TaskController(a.data, a.app).add(task("빵 사기", d(24)).draft(), o -> true));
+        quick().setText("통계 과제"); // B가 "빵 사기"를 읽는다.
+        quick().postActionEvent();
+        parts(root, ScheduleScreen.class).get(0).openAutoPlace.accept(d(23));
+        a.app.refresh();
+        assertTrue(a.tour.startOver());
+        parts(plan.content(), JButton.class).stream().filter(b -> b.getText().equals("적용")).findFirst().orElseThrow().doClick();
+        tick();
+        assertEquals("결과 창", calls.remove(0));
+        assertEquals(FIRST, calls);
+        assertTrue(file().getBook().getTasks().stream().filter(t -> t.getTitle().equals("빵 사기")).findFirst().orElseThrow().timed());
     }
 }
