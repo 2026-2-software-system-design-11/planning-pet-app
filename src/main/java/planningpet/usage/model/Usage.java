@@ -22,13 +22,14 @@ public final class Usage {
     /** 이 스레드가 저장의 변경 안에 있는가. */
     private final ThreadLocal<Boolean> editing = ThreadLocal.withInitial(() -> false);
 
-    private enum Source { USAGE }
+    /** 오류가 난 곳. 기록하는 코드, 데이터 변경 알림을 받는 화면, 그 밖의 잡히지 않은 것. */
+    public enum Source { USAGE, LISTENER, UNCAUGHT }
 
     /** 앱의 것. 기록하다 난 오류는 같은 자리마다 한 번 app_error로 적는다. */
     public Usage(Clock clock, UsageLog log) {
         this.clock = clock;
         this.log = log;
-        this.broken = this::tell;
+        this.broken = e -> error(Source.USAGE, e);
     }
 
     /** 검사의 것. 기록하다 난 오류를 broken에 넘긴다. broken이 던지면 그대로 나간다. */
@@ -71,11 +72,15 @@ public final class Usage {
         }
     }
 
-    private void tell(Throwable e) {
+    /** 오류의 종류와 자리를 적는다. 같은 종류와 자리는 한 번이다. 예외의 글은 적지 않고 아무것도 던지지 않는다. */
+    public void error(Source source, Throwable e) {
+        if (log == UsageLog.NONE) {
+            return;
+        }
         try {
             String frame = frame(e);
-            if (told.add(frame)) {
-                log.add(ZonedDateTime.now(clock), Event.of("app_error").with("source", Source.USAGE)
+            if (told.add(source + " " + frame)) {
+                log.add(ZonedDateTime.now(clock), Event.of("app_error").with("source", source)
                         .code("error_class", e.getClass().getName()).code("frame", frame));
             }
         } catch (Throwable ignored) {

@@ -144,7 +144,7 @@ public final class FileUsageLog implements UsageLog, AutoCloseable {
             if (file.full()) {
                 stop();
             }
-        } catch (IOException | RuntimeException e) {
+        } catch (IOException | RuntimeException | Error e) {
             failures++;
             return false;
         }
@@ -184,7 +184,7 @@ public final class FileUsageLog implements UsageLog, AutoCloseable {
     private void force() {
         try {
             file.force();
-        } catch (IOException | RuntimeException e) {
+        } catch (IOException | RuntimeException | Error e) {
             failures++;
         }
     }
@@ -198,7 +198,7 @@ public final class FileUsageLog implements UsageLog, AutoCloseable {
         }
         try {
             file.end(last, dropped, failures);
-        } catch (IOException | RuntimeException e) {
+        } catch (IOException | RuntimeException | Error e) {
             failures++;
         }
     }
