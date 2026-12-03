@@ -3,7 +3,8 @@ package planningpet.common.view;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.Frame;
-import java.awt.GridLayout;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
 import java.awt.Rectangle;
 import java.awt.Window;
 import java.awt.event.ComponentAdapter;
@@ -192,6 +193,7 @@ public final class ShortNotes {
         /** 첫 줄. */
         final JLabel text;
         final JButton button = new JButton();
+        private final JPanel rows = new JPanel(new GridBagLayout());
         private final long full;
         private long left;
         private boolean hover;
@@ -203,9 +205,12 @@ public final class ShortNotes {
             this.lines = List.copyOf(lines);
             labels = lines.stream().map(Note::label).toList();
             text = labels.get(0);
-            JPanel rows = new JPanel(new GridLayout(0, 1));
             rows.setOpaque(false);
-            labels.forEach(rows::add);
+            GridBagConstraints c = new GridBagConstraints();
+            c.gridx = 0;
+            c.weightx = 1;
+            c.anchor = GridBagConstraints.WEST;
+            labels.forEach(l -> rows.add(l, c));
             setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 6));
             add(rows, BorderLayout.CENTER);
             MouseAdapter mouse = new MouseAdapter() {
