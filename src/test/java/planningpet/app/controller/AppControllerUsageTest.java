@@ -13,7 +13,10 @@ import org.junit.jupiter.api.Test;
 import planningpet.app.model.AppData;
 import planningpet.app.model.DataStore;
 import planningpet.app.model.LoadResult;
+import planningpet.usage.BrokenUsageLog;
 import planningpet.usage.MemoryUsageLog;
+import planningpet.usage.model.Event;
+import planningpet.usage.model.Usage;
 
 /** 저장과 기록의 차례(D-161, 06 37번). */
 class AppControllerUsageTest {
@@ -62,5 +65,51 @@ class AppControllerUsageTest {
             throw new IllegalStateException();
         }));
         assertEquals(List.of("알림 0"), order);
+    }
+
+    /** 저장은 되었으나 바뀐 것이 없으면 changed도 failed도 부르지 않는다. */
+    @Test
+    void changedOnlyWhenSomethingChanged() {
+        app.make("출석", () -> null, v -> order.add("기록"), () -> order.add("실패 기록"));
+        assertEquals(List.of("저장", "알림 0"), order);
+        order.clear();
+        assertEquals(10, app.make("출석", () -> 10, v -> order.add("기록 " + v)).value());
+        assertEquals(List.of("저장", "기록 10", "알림 0"), order);
+        order.clear();
+        failing = true;
+        assertTrue(app.make("출석", () -> 10, v -> order.add("기록 " + v), () -> order.add("실패 기록")).failed());
+        assertEquals(List.of("저장", "실패 기록", "알림 0", "창"), order);
+    }
+
+    /** T-USE-2: 기록이 던져도 저장과 값과 알림이 그대로다. */
+    @Test
+    void brokenRecordsDoNotStopTheSave() {
+        BrokenUsageLog broken = new BrokenUsageLog();
+        data.useUsage(new Usage(Clock.systemDefaultZone(), broken));
+        Runnable record = () -> {
+            data.usage().record(() -> Event.of("attended"));
+            throw new IllegalStateException("기록의 오류");
+        };
+        assertTrue(app.change("출석", () -> data.setPoints(50), record, record));
+        assertEquals(List.of("저장", "알림 50"), order);
+        failing = true;
+        order.clear();
+        assertFalse(app.change("출석", () -> data.setPoints(60), record, record));
+        assertEquals(List.of("저장", "알림 50", "창"), order);
+        assertTrue(broken.tried >= 2);
+    }
+
+    /** 저장의 잠금을 쥔 변경 안에서 부른 기록은 버리고 오류로 알린다. 저장은 그대로다. */
+    @Test
+    void recordsInsideTheEditAreDropped() {
+        MemoryUsageLog log = new MemoryUsageLog();
+        data.useUsage(new Usage(Clock.systemDefaultZone(), log));
+        assertTrue(change(() -> {
+            data.usage().record(() -> Event.of("attended"));
+            data.setPoints(50);
+        }));
+        data.usage().record(() -> Event.of("attended"));
+        assertEquals(List.of("app_error", "attended"), log.names());
+        assertEquals(List.of("저장", "기록 50", "알림 50"), order);
     }
 }

@@ -232,16 +232,30 @@ public final class AppController {
 
     /** change와 같고, edit가 최신 값에서 바꾼 것을 결과로 돌려준다. 바꾸지 않았으면 edit가 null을 돌려준다. */
     public <T> Change<T> make(String what, Supplier<T> edit) {
+        return make(what, edit, made -> { });
+    }
+
+    /** changed는 바뀐 것이 저장된 때만 그 값으로 부른다(Change.changed()와 같은 조건). */
+    public <T> Change<T> make(String what, Supplier<T> edit, Consumer<T> changed) {
+        return make(what, edit, changed, () -> { });
+    }
+
+    /** changed와 onFailed는 change의 onSaved, onFailed와 같은 때에 부르고 기록만 한다. */
+    public <T> Change<T> make(String what, Supplier<T> edit, Consumer<T> changed, Runnable onFailed) {
         AtomicReference<T> made = new AtomicReference<>();
-        boolean saved = change(what, () -> made.set(edit.get()));
+        boolean saved = change(what, () -> made.set(edit.get()), () -> {
+            if (made.get() != null) {
+                changed.accept(made.get());
+            }
+        }, onFailed);
         return new Change<>(!saved, saved ? made.get() : null);
     }
 
-    /** edit를 하는 동안 say가 알림을 보내지 않게 한다. */
+    /** edit를 하는 동안 say가 알림을 보내지 않게 하고, 그 안에서 부른 기록은 버린다(D-161). */
     private void apply(Runnable edit) {
         changing = true;
         try {
-            edit.run();
+            data.usage().inEdit(edit);
         } finally {
             changing = false;
         }
