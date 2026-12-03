@@ -37,6 +37,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.Icon;
@@ -148,6 +149,15 @@ public final class TaskRows extends JPanel implements Scrollable {
         }
     }
 
+    /** before의 i째 줄을 그 앞 줄 뒤에 넣는다. */
+    private static void place(List<Task> before, int i, List<Task> into) {
+        int at = 0;
+        for (int k = i - 1; k >= 0 && at == 0; k--) {
+            at = into.indexOf(before.get(k)) + 1;
+        }
+        into.add(at, before.get(i));
+    }
+
     /** 체크한 뒤 아직 제자리에 머무는 일이 있는가(D-88). */
     public boolean settling() {
         return !lingering.isEmpty();
@@ -196,17 +206,16 @@ public final class TaskRows extends JPanel implements Scrollable {
      */
     public void showPlan(DayPlan plan, Predicate<String> keep, String none) {
         clear();
-        Map<String, List<Task>> groups = groups(plan);
-        groups.get("due").forEach(t -> add(row(t, "", null, plan.date())));
-        groups.get("timed").forEach(t -> add(row(t, data.getBook().timeText(t), null, plan.date())));
-        group("시각 없는 할 일", groups.get("untimed"), plan.date());
-        group("기간 안에 할 일", groups.get("period"), plan.date());
-        List<Task> done = new ArrayList<>();
-        if (keep.test("done")) {
-            plan.timed().stream().filter(this::down).forEach(done::add);
-            plan.untimed().stream().filter(this::down).forEach(done::add);
-        }
-        if (done.isEmpty() && groups.values().stream().allMatch(List::isEmpty)) {
+        LocalDate day = plan.date();
+        boolean all = keep.test("done");
+        Map<String, List<Task>> groups = planned(plan, all);
+        remember(plan);
+        groups.get("due").forEach(t -> add(row(t, "", null, day)));
+        groups.get("timed").forEach(t -> add(row(t, data.getBook().timeText(t), null, day)));
+        group("시각 없는 할 일", groups.get("untimed"), day);
+        group("기간 안에 할 일", groups.get("period"), day);
+        List<Task> done = groups.get("done");
+        if (groups.values().stream().allMatch(List::isEmpty)) {
             add(empty(plan.isEmpty() ? NO_PLAN : none));
         }
         if (!done.isEmpty()) {
@@ -216,7 +225,7 @@ public final class TaskRows extends JPanel implements Scrollable {
             doneHead.getAccessibleContext().setAccessibleName("끝낸 일 " + done.size() + "개 " + (doneFolded ? "펼치기" : "접기"));
             add(doneHead);
             if (!doneFolded) {
-                done.forEach(t -> add(row(t, t.onTimetable(data.today()) ? data.getBook().timeText(t) : "", null, plan.date())));
+                done.forEach(t -> add(row(t, t.onTimetable(data.today()) ? data.getBook().timeText(t) : "", null, day)));
             }
         }
         revalidate();
@@ -229,9 +238,9 @@ public final class TaskRows extends JPanel implements Scrollable {
      */
     public void showDue(DayPlan plan, List<Task> tasks, String none) {
         clear();
-        groups(plan);
+        remember(plan);
         LocalDate today = data.today();
-        tasks.stream().filter(t -> !down(t)).forEach(t -> {
+        soon(tasks).get("soon").forEach(t -> {
             String text = data.getBook().dayText(t, plan.date());
             String time = !t.timedOnListDay(today) ? "" : text != null ? text : data.getBook().timeText(t);
             add(row(t, time, null, t.listDay(today), text == null || t.timed() ? data.getBook().dueText(t) : text));
@@ -262,6 +271,23 @@ public final class TaskRows extends JPanel implements Scrollable {
         groups.put("period", new ArrayList<>(plan.period()));
         stay(groups, plan.date());
         return groups;
+    }
+
+    /** 머무는 줄의 자리를 알게 적어 둔다. */
+    private void remember(DayPlan plan) {
+        shown = groups(plan);
+        shownDay = plan.date();
+    }
+
+    /** showPlan이 그릴 묶음. all이면 "끝낸 일"까지다. */
+    private Map<String, List<Task>> planned(DayPlan plan, boolean all) {
+        Map<String, List<Task>> groups = groups(plan);
+        groups.put("done", all ? Stream.of(plan.timed(), plan.untimed()).flatMap(List::stream).filter(this::down).toList() : List.of());
+        return groups;
+    }
+
+    private Map<String, List<Task>> soon(List<Task> tasks) {
+        return Map.of("soon", tasks.stream().filter(t -> !down(t)).toList());
     }
 
     /** 줄이 없을 때의 흐린 글. */
@@ -299,17 +325,10 @@ public final class TaskRows extends JPanel implements Scrollable {
                         continue;
                     }
                     groups.values().forEach(l -> l.remove(t));
-                    List<Task> into = groups.get(name);
-                    int at = 0;
-                    for (int k = i - 1; k >= 0 && at == 0; k--) {
-                        at = into.indexOf(before.get(k)) + 1;
-                    }
-                    into.add(at, t);
+                    place(before, i, groups.get(name));
                 }
             });
         }
-        shown = new HashMap<>(groups);
-        shownDay = day;
     }
 
     /** 묶음 제목 앞의 작은 삼각형. 펼쳤으면 아래, 접었으면 오른쪽을 가리킨다. */
