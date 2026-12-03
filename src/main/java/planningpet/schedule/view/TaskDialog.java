@@ -57,6 +57,7 @@ public final class TaskDialog {
     static final boolean DELETE_FAIL_STAYS = true;
 
     private final AppData data;
+    private final Clock clock;
     private final TaskController tasks;
     /** 고치는 일정. 추가 창이면 null이다. 삭제의 저장에 실패하면 되돌린 일정으로 바뀐다. */
     private Task editing;
@@ -79,6 +80,7 @@ public final class TaskDialog {
     /** editing이 null이면 date로 여는 추가 창, 아니면 그 일정의 수정 창이다. clock은 앱 시계다. */
     public TaskDialog(AppData data, Clock clock, TaskController tasks, Task editing, LocalDate date) {
         this.data = data;
+        this.clock = clock;
         this.tasks = tasks;
         this.editing = editing;
         form = form(data, clock, editing, date);
@@ -181,6 +183,13 @@ public final class TaskDialog {
         if (day != null && !day.equals(draft.date()) && draft.on(day).validate().isEmpty()) {
             opened = opened.on(day);
             form.follow(day);
+        }
+        TaskDraft merged = saved ? null : tasks.blocked(editing, opened, draft);
+        if (merged != null) { // 다른 앱이 바꾼 칸과 합치면 저장할 수 없다(D-146). 다음 저장은 지금의 최신 값과 견준다.
+            editing = data.getBook().find(editing.getId());
+            opened = form(data, clock, editing, null).draft();
+            form.show(merged, opened);
+            form.showErrors(form.draft().validate());
         }
         return saved;
     }
