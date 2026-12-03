@@ -50,6 +50,7 @@ import planningpet.app.view.AppWindow;
 import planningpet.app.view.Busy;
 import planningpet.app.view.LockDialog;
 import planningpet.app.view.TourDialog;
+import planningpet.app.view.ResourceLog;
 import planningpet.app.view.Tray;
 import planningpet.app.view.UnreadableDialog;
 import planningpet.common.view.AppIcon;
@@ -675,7 +676,11 @@ public final class Main {
         window.watch(() -> Theme.clear(window.root()));
         Theme.clear(window.root());
         Tray tray = new Tray(app, watcher, clock, window, home, shell::front);
-        tray.onTick = schedule::tickNow;
+        ResourceLog resource = new ResourceLog(data, shell::visible, window::current);
+        tray.onTick = now -> {
+            schedule.tickNow(now);
+            resource.tick();
+        };
         home.type(typed);
         // 처음부터 시작했다(D-153). 앱 창을 버리고 첫 화면으로 간다. 값은 듣는 곳이 없는 사본이다. 입력 창을 닫기 전에 다른 실행이 또 시작했으면
         // 그 펫의 새 앱 창이다.
