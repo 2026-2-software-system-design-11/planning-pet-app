@@ -84,6 +84,8 @@ final class CharacterScreen extends JPanel {
     /** 입혀 보기 전의 장신구. draft와 다른 칸만 적용한다(D-131). */
     private final Map<Slot, WearId> worn = new EnumMap<>(Slot.class);
     private PetKind draftKind;
+    /** 창의 펫. 열 때의 고른 펫이고 이 창에서 고르면 바뀐다. 다른 앱이 고른 펫을 바꿔도 그대로다(S267). 열기 전이면 null이다. */
+    private PetKind own;
     /** 큰 펫 양옆 화살표. 고른 펫을 바꾼다(D-80). 펫이 하나면 흐리다. */
     final CircleButton prevPet = new CircleButton(Icons.Kind.LEFT, 40, "앞 펫", false);
     final CircleButton nextPet = new CircleButton(Icons.Kind.RIGHT, 40, "다음 펫", false);
@@ -185,6 +187,20 @@ final class CharacterScreen extends JPanel {
             refresh();
             Theme.clear(this);
         });
+        Theme.clear(this);
+    }
+
+    /** 창의 펫. 열기 전이면 고른 펫이다. */
+    private PetState pet() {
+        return own == null || data.pet(own) == null ? data.activePet() : data.pet(own);
+    }
+
+    /** 이 창에서 펫을 골랐다. */
+    private void chosen() {
+        if (own != null) {
+            own = data.getActiveKind();
+        }
+        refresh();
         Theme.clear(this);
     }
 
@@ -306,6 +322,7 @@ final class CharacterScreen extends JPanel {
      * "{이름} 꾸미기")면 꾸미기 탭으로 연다(D-93).
      */
     void opened(boolean dress) {
+        own = data.getActiveKind();
         draftKind = null;
         Pill tab = tabs[dress ? 1 : 0];
         if (!tab.isSelected()) {
@@ -330,7 +347,7 @@ final class CharacterScreen extends JPanel {
      * 되면 true다. 취소, 물음 창 닫기, 적용의 저장 실패면 false이고 입혀 본 것을 그대로 둔다.
      */
     boolean confirmLeave() {
-        PetState p = data.activePet();
+        PetState p = pet();
         if (draft.equals(p.getWear())) {
             return true;
         }
@@ -349,7 +366,7 @@ final class CharacterScreen extends JPanel {
 
     /** 입혀 본 것을 적용한다. 저장했으면 저장된 것에서 다시 시작하고(레벨이 모자라게 된 칸은 저장된 값이다, S306) 참이다. */
     private boolean applyDraft() {
-        if (!pets.applyWear(data.activePet().getKind(), worn, new EnumMap<>(draft))) {
+        if (!pets.applyWear(pet().getKind(), worn, new EnumMap<>(draft))) {
             return false;
         }
         draftKind = null;
@@ -389,7 +406,7 @@ final class CharacterScreen extends JPanel {
 
     /** 저장(1)이면 칸의 글로 rename을 부른다(06 30번). 취소와 창 닫기(-1)는 바꾸지 않는다. 저장 실패는 rename이 되돌리고 알린다. */
     private void askRename() {
-        PetState p = data.activePet();
+        PetState p = pet();
         JOptionPane pane = renamePane(p);
         if (answer(RENAME, pane) == 1) {
             pets.rename(p.getKind(), nameField(pane).getText());
@@ -413,7 +430,7 @@ final class CharacterScreen extends JPanel {
                 Graphics2D g = (Graphics2D) graphics.create();
                 g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-                PetState p = data.activePet();
+                PetState p = pet();
                 int now = Level.of(p.getExp()).getStage();
                 int cell = getWidth() / 3;
                 int size = Math.min(cell - 30, getHeight() - 8);
@@ -534,7 +551,7 @@ final class CharacterScreen extends JPanel {
                 if (Images.ROOM != null) {
                     Images.cover(g, Images.ROOM, 0, 0, w, getHeight(), ROOM_TOP);
                 }
-                PetState p = data.activePet();
+                PetState p = pet();
                 int ground = ground(getHeight());
                 int size = petSize(w, getHeight());
                 BufferedImage rug = Images.item(ItemId.RUG);
@@ -567,7 +584,10 @@ final class CharacterScreen extends JPanel {
     /** D-80: 앞이나 다음 펫을 고른다. 입혀 본 장신구가 있으면 먼저 묻는다(D-61). */
     private void stepPet(int delta) {
         if (data.getPets().size() > 1 && confirmLeave()) {
-            pets.step(delta);
+            if (pet().getKind() == data.getActiveKind()) { // 아니면 펫이 둘이라 다른 펫이 벌써 고른 펫이다.
+                pets.step(delta);
+            }
+            chosen();
         }
     }
 
@@ -610,7 +630,7 @@ final class CharacterScreen extends JPanel {
 
     /** 입혀 보는 장신구를 고른 펫이 바뀌면 그 펫의 저장된 것으로 되돌리고, 펫 탭과 자세 칸을 다시 만들고 오른쪽 글을 채운다. */
     void refresh() {
-        PetState p = data.activePet();
+        PetState p = pet();
         if (p.getKind() != draftKind) {
             draftKind = p.getKind();
             draft.clear();
@@ -640,8 +660,9 @@ final class CharacterScreen extends JPanel {
             tab.setSelected(q == p);
             tab.addActionListener(e -> {
                 // D-61: 입혀 본 것이 있으면 묻고, 취소면 고른 펫과 탭을 그대로 둔다.
-                if (kind != data.getActiveKind() && confirmLeave()) {
+                if (kind != pet().getKind() && confirmLeave()) {
                     pets.select(kind);
+                    chosen();
                 } else {
                     refresh();
                 }

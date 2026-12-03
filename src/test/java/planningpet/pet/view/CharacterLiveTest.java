@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import javax.swing.AbstractButton;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,6 +22,7 @@ import planningpet.app.store.SqliteDataStore;
 import planningpet.common.view.ThemeOn;
 import planningpet.pet.controller.PetController;
 import planningpet.pet.model.PetKind;
+import planningpet.pet.model.PetState;
 import planningpet.pet.model.Slot;
 import planningpet.pet.model.WearId;
 
@@ -115,5 +117,39 @@ class CharacterLiveTest {
         assertEquals(List.of(true, "이름 변경 true", "꾸미기 true"), seen);
         tick();
         assertEquals(BOTH, screen.draft);
+    }
+
+    /** 다른 앱이 고른 펫을 바꿔도 창은 연 펫이고 입혀 보던 것도 그 펫에 적용한다(S267). 이 창에서 고르면 그 펫이 된다. */
+    @Test
+    void T_LIVE_85_keepsPet() {
+        a.app.change("데려오기", () -> a.data.addPet(new PetState(PetKind.DOG, "바둑이")));
+        a.pets.select(PetKind.DOG);
+        tick();
+        assertEquals(List.of("나비", PIN, true, false), shown());
+        screen.apply.doClick(0);
+        assertEquals(PIN, new Run().data.pet(PetKind.CAT).getWear());
+        assertEquals(List.of("나비", PetKind.DOG), List.of(screen.name.getText(), new Run().data.getActiveKind()));
+        ((AbstractButton) screen.petTabs.getComponent(0)).doClick(0);
+        assertEquals(List.of("나비", PIN, true, false), shown());
+        ((AbstractButton) screen.petTabs.getComponent(1)).doClick(0);
+        assertEquals(List.of("바둑이", NECK, false, true), shown());
+        screen.prevPet.doClick(0);
+        assertEquals(List.of("나비", PIN, true, false), shown());
+        assertEquals(PetKind.CAT, new Run().data.getActiveKind());
+        a.app.peek();
+        a.pets.select(PetKind.DOG);
+        tick();
+        screen.nextPet.doClick(0);
+        assertEquals(List.of("바둑이", NECK, false, true), shown());
+        a.pets.select(PetKind.CAT);
+        tick();
+        screen.opened(false);
+        assertEquals("나비", screen.name.getText());
+    }
+
+    /** 창의 이름, 입혀 보는 것, 고양이와 강아지 탭이 골라졌는가. */
+    private List<Object> shown() {
+        return List.of(screen.name.getText(), Map.copyOf(screen.draft), ((AbstractButton) screen.petTabs.getComponent(0)).isSelected(),
+                ((AbstractButton) screen.petTabs.getComponent(1)).isSelected());
     }
 }
