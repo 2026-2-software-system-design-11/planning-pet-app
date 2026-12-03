@@ -44,6 +44,8 @@ public final class AppController {
     private final NavigableSet<LocalDate> missed = new TreeSet<>();
     /** quit가 부르는 끝내기. Main이 넣는다(docs/porting/tray.md). */
     private Runnable quit = () -> { };
+    /** 앱 창이 있는데 최신 값에 펫이 없을 때 할 일(처음부터 시작함, D-153). Main이 넣는다. null이면 앱 창이 없다. */
+    private Runnable ended;
     /** 이번 실행에서 보낸 일정 시작 알림. 저장하지 않는다(06 17번). */
     private final Set<ReminderKey> sent = new HashSet<>();
 
@@ -59,6 +61,25 @@ public final class AppController {
     public boolean isWindowVisible() { return windowVisible; }
     public void setHomeDay(Supplier<LocalDate> homeDay) { this.homeDay = homeDay; }
     public void setQuit(Runnable quit) { this.quit = quit; }
+    public void setEnded(Runnable ended) { this.ended = ended; }
+
+    /** 첫 화면으로 돌아가며 만든 controller가 보낸 알림을 이어받는다. 보낸 알림은 실행에 하나다(06 17번). */
+    public void keepSent(AppController before) { sent.addAll(before.sent); }
+
+    /** 앱 창의 화면은 펫이 있어야 그려진다. 펫이 없어졌으면 알리지 않고 ended를 한 번 부른다(D-153). 부른 뒤 앱 창은 곧 없어진다. */
+    private void tell() {
+        if (!over()) {
+            data.changed();
+            return;
+        }
+        Runnable run = ended;
+        ended = () -> { };
+        run.run();
+    }
+
+    private boolean over() {
+        return ended != null && data.getPets().isEmpty();
+    }
 
     /** 저장하기 전의 물음을 최신 값으로 한다(06 3번, D-131). 달라졌으면 말풍선의 수를 다시 세고 데이터 변경 알림을 보낸다. */
     public void refresh() {
@@ -75,8 +96,10 @@ public final class AppController {
         String list = talk.listKey(day);
         saidAtHome = false;
         if (read.test(data)) {
-            recount(bubble.getNewLines(), day, list);
-            data.changed();
+            if (!over()) {
+                recount(bubble.getNewLines(), day, list);
+            }
+            tell();
         }
     }
 
@@ -113,9 +136,11 @@ public final class AppController {
         }
         if (saved) {
             kept[0].run();
+        }
+        if (saved && !over()) {
             recount(said.getNewLines(), day, list);
         }
-        data.changed();
+        tell();
         if (!saved) { // 창이 떠 있는 동안 뒤 화면이 바꾸기 전 모습이게 알린 뒤에 띄운다(D-135).
             errors.accept(what + " 저장에 실패해서 바꾸기 전으로 돌렸어요.");
         }

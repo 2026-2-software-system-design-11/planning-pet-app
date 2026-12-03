@@ -24,10 +24,10 @@ public final class RewardController {
         this.talk = new PetTalk(data);
     }
 
-    /** 06 11번. 오늘 처음이면 20P를 주고 펫이 ATTENDED를 말한다. 이미 했으면 아무것도 바꾸지 않는다. */
+    /** 06 11번. 오늘 처음이면 20P를 주고 펫이 ATTENDED를 말한다. 이미 했거나 다른 실행이 처음부터 시작해 펫이 없으면 아무것도 바꾸지 않는다. */
     public void attend() {
         app.change("출석", () -> {
-            if (rewards.attend(data.today())) {
+            if (!data.getPets().isEmpty() && rewards.attend(data.today())) {
                 app.say(talk.say(Situation.ATTENDED), null);
             }
         });
@@ -43,6 +43,10 @@ public final class RewardController {
             if (task == null || task.isDone()) {
                 return;
             }
+            if (data.getPets().isEmpty()) { // 다른 실행이 처음부터 시작했다. 끝내기만 하고 보상은 없다(S533)
+                task.finish(data.today(), 0, 0, null);
+                return;
+            }
             RewardResult result = rewards.complete(task, data.today());
             app.say(talk.say(Situation.COMPLETED, result, task), null);
         });
@@ -56,6 +60,10 @@ public final class RewardController {
         app.change("할 일 완료 취소", () -> {
             Task task = data.getBook().find(shown.getId());
             if (task == null || !task.isDone()) {
+                return;
+            }
+            if (data.getPets().isEmpty()) { // 다른 실행이 처음부터 시작했다(S535)
+                rewards.uncomplete(task, data.today());
                 return;
             }
             int points = task.getRewardPoints();

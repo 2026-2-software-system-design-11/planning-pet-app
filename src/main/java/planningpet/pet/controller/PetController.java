@@ -41,7 +41,7 @@ public final class PetController {
 
     /**
      * UC-17. 첫 펫을 넣고 고른다. 최신 값에 펫이 이미 있으면 아무것도 하지 않는다(06 22번, D-130). examples면 예시로 둘러보기이고 같은 change 안에서 오늘과 이번 주에
-     * 맞춘 예시 일정을 넣어 저장에 실패하면 함께 되돌아간다(D-74, 06 31번). 말하지 않는다(첫 말은 15번 FIRST_RUN).
+     * 맞춘 예시 일정과 시작한 날(D-153)을 넣어 저장에 실패하면 함께 되돌아간다(D-74, 06 31번). 말하지 않는다(첫 말은 15번 FIRST_RUN).
      */
     public void choose(PetKind kind, String name, boolean examples) {
         app.change("반려동물 고르기", () -> {
@@ -52,6 +52,7 @@ public final class PetController {
             data.setActiveKind(kind);
             if (examples) {
                 Examples.fill(data);
+                data.setTourDay(data.today());
             }
         });
     }
@@ -66,7 +67,7 @@ public final class PetController {
             return false;
         }
         app.change("펫 데려오기", () -> {
-            if (data.pet(kind) != null) {
+            if (data.pet(kind) != null || data.getPets().isEmpty()) { // 다른 실행이 처음부터 시작했으면 첫 펫은 고르기 창이 만든다(D-153)
                 return;
             }
             PetState pet = new PetState(kind, nameOf(kind, name));
@@ -88,6 +89,9 @@ public final class PetController {
             return;
         }
         app.change("고른 펫 바꾸기", () -> {
+            if (data.pet(kind) == null) { // 다른 실행이 처음부터 시작했다(D-153)
+                return;
+            }
             data.setActiveKind(kind);
             app.say(talk.say(Situation.SELECTED), data.today());
         });
@@ -134,6 +138,9 @@ public final class PetController {
         }
         return app.change("펫 꾸미기", () -> {
             PetState pet = data.pet(kind);
+            if (pet == null) { // 다른 실행이 처음부터 시작했다(D-153)
+                return;
+            }
             int level = Level.of(pet.getExp()).getLevel();
             Map<Slot, WearId> saved = pet.getWear();
             Map<Slot, WearId> wear = new EnumMap<>(Slot.class);

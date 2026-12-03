@@ -50,6 +50,8 @@ class RewardControllerTest {
     private final RewardController reward = new RewardController(data, app);
 
     RewardControllerTest() {
+        data.addPet(new PetState(PetKind.CAT, "나비"));
+        data.setActiveKind(PetKind.CAT);
         data.onChange(() -> heard++);
     }
 
@@ -99,10 +101,8 @@ class RewardControllerTest {
         assertEquals(List.of("출석 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
     }
 
-    /** 고른 고양이 나비와 그날 할 일들(끝내지 않음, 30분, 시각 없음). 첫 할 일을 돌려준다. */
+    /** 그날 할 일들(끝내지 않음, 30분, 시각 없음). 첫 할 일을 돌려준다. */
     private Task tasks(LocalDate day, String... titles) {
-        data.addPet(new PetState(PetKind.CAT, "나비"));
-        data.setActiveKind(PetKind.CAT);
         for (String title : titles) {
             data.getBook().add(new TaskDraft(Kind.TASK, title, Category.OTHER, day, null, null, 30, "", null, null, false,
                     null, null, false));

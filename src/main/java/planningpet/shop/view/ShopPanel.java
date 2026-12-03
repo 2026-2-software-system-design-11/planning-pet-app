@@ -11,6 +11,7 @@ import java.awt.GridLayout;
 import java.awt.RenderingHints;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.ToIntBiFunction;
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
@@ -129,6 +130,8 @@ public final class ShopPanel extends Card {
         dialog.dispose();
         return Arrays.asList(pane.getOptions()).indexOf(pane.getValue());
     };
+    /** 구매 확인 창을 띄우는 일을 감싼다(짧은 글의 시간 멈춤, D-147). Main이 넣는다. */
+    public Consumer<Runnable> hold = Runnable::run;
     /** 카드 줄 맨 앞 아이템의 차례. */
     private int first;
 
@@ -396,8 +399,12 @@ public final class ShopPanel extends Card {
         }
         if (data.getOwnedItems().contains(selected)) {
             controller.toggle(selected);
-        } else if (ask.applyAsInt(BUY, buyPane(item(selected), data.getPoints())) == 1) {
-            controller.buy(selected);
+        } else {
+            int[] answer = new int[1];
+            hold.accept(() -> answer[0] = ask.applyAsInt(BUY, buyPane(item(selected), data.getPoints())));
+            if (answer[0] == 1) {
+                controller.buy(selected);
+            }
         }
     }
 
