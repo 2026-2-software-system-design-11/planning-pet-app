@@ -419,11 +419,11 @@ public final class Main {
         Theme.clear(window.root());
         Tray tray = new Tray(app, watcher, clock, window, home, shell::front);
         tray.onTick = schedule::tickNow;
-        // 처음부터 시작했다(D-153). 지금 사건이 끝난 뒤 앱 창을 버리고 첫 화면으로 간다. 값은 듣는 곳이 없는 사본으로 넘긴다.
-        app.setEnded(() -> SwingUtilities.invokeLater(() -> {
+        // 처음부터 시작했다(D-153). 지금 사건이 끝난 뒤 앱 창을 버리고 첫 화면으로 간다. 값은 듣는 곳이 없는 사본이다.
+        app.setEnded(latest -> SwingUtilities.invokeLater(() -> {
             tray.stop();
             shell.closeMain();
-            back(data.copy(), app, store, folder, clock, shell);
+            back(latest, app, store, folder, clock, shell);
         }));
         app.setQuit(() -> shell.exit(0)); // 끝내기는 오류가 아니다(docs/porting/tray.md).
         shell.quitKey(app::quit);

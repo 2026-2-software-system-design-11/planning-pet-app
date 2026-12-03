@@ -1231,7 +1231,7 @@ class TwoRunsTest {
         b = new Run();
         int[] heard = new int[2];
         b.data.onChange(() -> heard[0]++);
-        b.app.setEnded(() -> heard[1]++);
+        b.app.setEnded(latest -> heard[1]++);
         assertTrue(new TourController(a.data, a.app).startOver());
         return heard;
     }
@@ -1280,5 +1280,31 @@ class TwoRunsTest {
         assertEquals(List.of(0, 0, List.of()),
                 List.of(saved.getPoints(), saved.getRewardCount(), saved.getBook().rewardHistory()));
         return saved.getBook().getTasks().stream().filter(Task::isDone).map(Task::getId).toList();
+    }
+
+    /** 예시의 수정 창은 저장해도 남지 않고 내 일정의 수정 창은 남는다(S537, S499). 앱 창의 데이터는 앞의 모습 그대로다. */
+    @Test
+    void E_TOUR_9_editAfterStartOver() throws IOException {
+        for (boolean again : new boolean[] {false, true}) {
+            startedOver();
+            a = new Run();
+            a.pets.choose(PetKind.CAT, "콩", true);
+            b = new Run();
+            b.app.setEnded(latest -> { });
+            Task sample = b.data.getBook().getTasks().stream().filter(t -> t.getTitle().equals("자소서 초안")).findFirst().orElseThrow();
+            TaskDraft opened = TaskDraft.of(sample, d(16));
+            a = new Run();
+            assertTrue(new TourController(a.data, a.app).startOver());
+            if (again) {
+                b.app.startedOver();
+                a.pets.choose(PetKind.DOG, "보리", false);
+            }
+            for (int press = 0; press < 2; press++) {
+                assertTrue(b.tasks.update(sample, opened, task("내 자소서", d(16)).at("14:00").minutes(90).draft(), o -> true, () -> null));
+            }
+            assertTrue(b.tasks.update(b.task("가"), edited("가"), edited("고침"), o -> true, () -> null));
+            assertEquals(List.of("고침", "나"), new Run().data.getBook().getTasks().stream().map(Task::getTitle).toList());
+            assertEquals(List.of("콩", 23), List.of(b.data.activePet().getName(), b.data.getBook().getTasks().size()));
+        }
     }
 }
