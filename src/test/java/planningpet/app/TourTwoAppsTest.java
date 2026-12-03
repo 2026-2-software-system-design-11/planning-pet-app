@@ -1,0 +1,736 @@
+package planningpet.app;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static planningpet.schedule.model.Tasks.d;
+import static planningpet.schedule.model.Tasks.task;
+
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.event.MouseEvent;
+import java.io.IOException;
+import java.lang.reflect.Proxy;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JRootPane;
+import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import planningpet.app.controller.AppController;
+import planningpet.app.controller.TourController;
+import planningpet.app.model.AppData;
+import planningpet.app.model.Apps;
+import planningpet.app.model.DataStore;
+import planningpet.app.model.Examples;
+import planningpet.app.model.LoadResult;
+import planningpet.app.model.TourState;
+import planningpet.app.store.ErrorLog;
+import planningpet.app.store.SqliteDataStore;
+import planningpet.app.view.Tray;
+import planningpet.common.view.Press;
+import planningpet.common.view.RoundField;
+import planningpet.common.view.ShortNotes;
+import planningpet.common.view.Snap;
+import planningpet.common.view.Theme;
+import planningpet.home.view.MainScreen;
+import planningpet.home.view.PetCard;
+import planningpet.pet.controller.PetController;
+import planningpet.pet.model.PetKind;
+import planningpet.pet.model.PetState;
+import planningpet.pet.view.PetMood;
+import planningpet.pet.view.PickDialog;
+import planningpet.schedule.controller.TaskController;
+import planningpet.schedule.model.DeleteScope;
+import planningpet.schedule.model.Task;
+import planningpet.schedule.view.AutoPlaceDialog;
+import planningpet.schedule.view.ScheduleScreen;
+import planningpet.settings.view.SettingsScreen;
+
+/** 앱 A와 B가 한 파일을 쓸 때의 둘러보기 끝내기(D-153, docs/porting/examples.md의 E-TOUR-10~22). B는 Main.start로 연 앱이고 창은 띄우지 않는다. */
+class TourTwoAppsTest {
+    private static final List<String> FIRST = List.of("메인 창 버림", "Cmd+Q", "트레이", "타이머", "고르기 창");
+    @TempDir
+    Path folder;
+    private final Apps.Moving clock = new Apps.Moving("2026-11-16T10:00");
+    private final List<String> calls = new ArrayList<>();
+    private JComponent root;
+    /** 짧은 글(D-147)이 놓이는 판. */
+    private JRootPane pane;
+    private PickDialog pick;
+    private Runnable watch;
+    private Tray tray;
+    private AutoPlaceDialog plan;
+    private Runnable signalled;
+    private boolean input;
+    private boolean asking;
+    private boolean visible = true;
+    private boolean trayOn = true;
+    /** 최소화된 빈 창이 남아 있는가와 그것을 닫을 때의 일. */
+    private boolean minimized;
+    private Runnable minimizedClose;
+    /** 세 단추 창이 떠 있는 동안 하는 일과 고르는 단추. */
+    private Runnable whileAsked = () -> { };
+    private int answer = -1;
+    /** B가 TourState를 읽은 수. */
+    private int reads;
+
+    private final Main.Shell shell = (Main.Shell) Proxy.newProxyInstance(Main.Shell.class.getClassLoader(),
+            new Class<?>[] {Main.Shell.class}, (proxy, method, args) -> switch (method.getName()) {
+                case "main" -> {
+                    root = (JComponent) args[0];
+                    pane = new JRootPane();
+                    ((ShortNotes) args[1]).on(pane);
+                    yield call("메인 창");
+                }
+                case "pick" -> {
+                    pick = (PickDialog) args[0];
+                    visible = (boolean) args[1];
+                    yield call("고르기 창" + (visible ? "" : " 숨음"));
+                }
+                case "watch" -> {
+                    watch = (Runnable) args[0];
+                    yield null;
+                }
+                case "signal" -> {
+                    signalled = (Runnable) args[0];
+                    yield null;
+                }
+                case "timer" -> {
+                    tray = (Tray) args[0];
+                    yield call("타이머");
+                }
+                case "tray" -> call("트레이") == null && trayOn;
+                case "closeMain" -> call("메인 창 버림");
+                case "quitKey" -> call("Cmd+Q");
+                case "front" -> call("앞으로");
+                case "exit" -> call("끝내기");
+                case "saveFailed" -> call((String) args[0]);
+                case "input" -> input;
+                case "asking" -> asking;
+                case "closeAsks" -> {
+                    asking = false;
+                    yield call("물음 창 닫기");
+                }
+                case "visible" -> visible;
+                case "minimized" -> minimized;
+                case "onMinimizedClose" -> {
+                    minimizedClose = (Runnable) args[0];
+                    yield null;
+                }
+                case "hide" -> call("숨기기");
+                case "alert" -> call("알리는 창");
+                case "autoPlace" -> {
+                    plan = (AutoPlaceDialog) args[0];
+                    yield call("결과 창");
+                }
+                case "endTour" -> {
+                    whileAsked.run();
+                    yield answer;
+                }
+                default -> null;
+            });
+
+    private Object call(String what) {
+        calls.add(what);
+        return null;
+    }
+
+    @BeforeEach
+    void install() {
+        Theme.install();
+    }
+
+    @AfterEach
+    void undoInstall() {
+        for (Object key : List.copyOf(UIManager.getLookAndFeelDefaults().keySet())) {
+            UIManager.put(key, null);
+        }
+        UIManager.put("swing.boldMetal", null);
+        Press.use(null);
+        PetMood.use(null);
+        assertFalse(Files.exists(folder.resolve(ErrorLog.FILE)));
+    }
+
+    /** 파일을 읽는 수를 세는 B의 저장소. */
+    private DataStore counting() {
+        SqliteDataStore to = new SqliteDataStore(folder, clock);
+        return new DataStore() {
+            public LoadResult load() { return to.load(); }
+            public boolean refresh(AppData d) { return to.refresh(d); }
+            public boolean refreshNow(AppData d) { return to.refreshNow(d); }
+            public void change(AppData d, Runnable edit) throws IOException { to.change(d, edit); }
+            public void save(AppData d) throws IOException { to.save(d); }
+            public TourState tour() {
+                reads++;
+                return to.tour();
+            }
+        };
+    }
+
+    /** 앱 A. 파일에서 방금 읽었다. */
+    private final class Other {
+        final SqliteDataStore store = new SqliteDataStore(folder, clock);
+        final AppData data = store.load().data();
+        final AppController app = new AppController(data, store, text -> calls.add(text));
+        final TourController tour = new TourController(data, app);
+    }
+
+    /** B가 이름을 비운 채 예시로 둘러보기를 시작했다. */
+    private void touring() {
+        Main.start(counting(), folder, clock, shell, false);
+        pick.examples.doClick();
+        calls.clear();
+        reads = 0;
+    }
+
+    /** 0.5초가 한 번 지남. 뒤로 넘긴 일까지 한다. */
+    private void tick() throws Exception {
+        SwingUtilities.invokeAndWait(watch);
+        SwingUtilities.invokeAndWait(() -> { });
+        SwingUtilities.invokeAndWait(() -> { });
+    }
+
+    private AppData file() {
+        return new SqliteDataStore(folder, clock).load().data();
+    }
+
+    private List<String> titles() {
+        return file().getBook().getTasks().stream().map(Task::getTitle).toList();
+    }
+
+    private static <T> List<T> parts(Component c, Class<T> type) {
+        List<T> out = new ArrayList<>(type.isInstance(c) ? List.of(type.cast(c)) : List.of());
+        if (c instanceof Container k) {
+            for (Component child : k.getComponents()) {
+                out.addAll(parts(child, type));
+            }
+        }
+        return out;
+    }
+
+    private JButton tourEnd() {
+        return parts(root, JButton.class).stream().filter(b -> b.getText().equals("둘러보기 끝내기")).findFirst().orElseThrow();
+    }
+
+    /** 홈의 빠른 추가 칸. */
+    private RoundField quick() {
+        return parts(parts(root, MainScreen.class).get(0), RoundField.class).get(0);
+    }
+
+    @Test
+    void E_TOUR_10_followsStartOver() throws Exception {
+        touring();
+        tick();
+        assertEquals(List.of(), calls);
+        new Other().tour.startOver();
+        tick();
+        assertEquals(FIRST, calls);
+        tick();
+        assertEquals(FIRST, calls);
+    }
+
+    @Test
+    void E_TOUR_11_followsClearSamples() throws Exception {
+        touring();
+        Other a = new Other();
+        new TaskController(a.data, a.app).clearSamples(q -> true);
+        tick();
+        assertEquals(List.of(List.of(), false), List.of(calls, tourEnd().getParent().isVisible()));
+    }
+
+    /** 입력 창이 떠 있으면 저장이나 닫기 뒤다. 저장한 일정은 남는다(S499, S526). */
+    @Test
+    void E_TOUR_12_waitsForInput() throws Exception {
+        touring();
+        input = true;
+        new Other().tour.startOver();
+        tick();
+        quick().setText("통계 과제");
+        quick().postActionEvent();
+        tick();
+        assertEquals(List.of(List.of(), List.of("통계 과제"), 1), List.of(calls, titles(), parts(root, MainScreen.class).size()));
+        input = false;
+        tick();
+        assertEquals(FIRST, calls);
+        assertEquals(List.of(List.of(), List.of("통계 과제")), List.of(file().getPets(), titles()));
+    }
+
+    /** 물음 창, 결과 창, 캐릭터 창은 닫고 바로 첫 화면이다(S525, S527~S530). */
+    @Test
+    void E_TOUR_13_closesAsks() throws Exception {
+        touring();
+        asking = true;
+        new Other().tour.startOver();
+        tick();
+        assertEquals("물음 창 닫기", calls.remove(0));
+        assertEquals(FIRST, calls);
+    }
+
+    /** 숨은 앱은 아무것도 보이지 않다가 열기에 첫 화면이다(S531). */
+    @Test
+    void E_TOUR_14_hidden() throws Exception {
+        touring();
+        visible = false;
+        new Other().tour.startOver();
+        tick();
+        assertEquals(List.of("메인 창 버림", "Cmd+Q", "트레이", "타이머", "고르기 창 숨음"), calls);
+        calls.clear();
+        tray.menu().get("열기").run();
+        assertEquals(List.of("앞으로"), calls);
+    }
+
+    @Test
+    void E_TOUR_15_keepsTyped() throws Exception {
+        touring();
+        quick().setText("통계 과제");
+        JComponent before = root;
+        new Other().tour.startOver();
+        tick();
+        assertSame(before, root);
+        pick.start.doClick();
+        assertEquals(List.of("통계 과제", List.of()), List.of(quick().getText(), titles()));
+    }
+
+    /** 다른 앱이 예시만 지운 뒤 세 단추 창의 처음부터 시작하기는 아무것도 바꾸지 않는다(S536). */
+    @Test
+    void E_TOUR_16_startOverAfterClear() throws Exception {
+        touring();
+        whileAsked = () -> {
+            Other a = new Other();
+            new TaskController(a.data, a.app).clearSamples(q -> true);
+            asking = true;
+            watch.run();
+            asking = false;
+        };
+        answer = 0;
+        tourEnd().doClick();
+        tick();
+        assertEquals(List.of(List.of(), List.of("나비"), false),
+                List.of(calls, file().getPets().stream().map(PetState::getName).toList(), tourEnd().getParent().isVisible()));
+    }
+
+    /** 예시만 지운 것은 떠 있는 창이 닫힌 뒤에 따라간다. */
+    @Test
+    void E_TOUR_17_clearWaitsForWindows() throws Exception {
+        touring();
+        Other a = new Other();
+        new TaskController(a.data, a.app).clearSamples(q -> true);
+        asking = true;
+        tick();
+        assertEquals(true, tourEnd().getParent().isVisible());
+        asking = false;
+        tick();
+        assertEquals(List.of(List.of(), false), List.of(calls, tourEnd().getParent().isVisible()));
+    }
+
+    /** 입력 창을 연 사이 A가 강아지로 다시 시작했으면 새 펫의 앱 창이다. */
+    @Test
+    void E_TOUR_18_restartedWhileInput() throws Exception {
+        touring();
+        input = true;
+        Other a = new Other();
+        a.tour.startOver();
+        tick();
+        new PetController(a.data, a.app).choose(PetKind.DOG, "보리", true);
+        input = false;
+        tick();
+        assertEquals(List.of("메인 창 버림", "Cmd+Q", "트레이", "메인 창", "앞으로", "타이머"), calls);
+        assertEquals(true, tourEnd().getParent().isVisible());
+    }
+
+    /** 첫 화면 둘에서 A가 시작하면 B도 홈이다. 숨은 첫 화면이면 홈도 숨은 채다(S270). */
+    @Test
+    void E_TOUR_19_firstScreens() throws Exception {
+        Main.start(counting(), folder, clock, shell, false);
+        tick();
+        assertEquals(List.of("고르기 창"), calls);
+        AppData first = new AppData(clock);
+        new PetController(first, new AppController(first, new SqliteDataStore(folder, clock), calls::add))
+                .choose(PetKind.CAT, "", true);
+        calls.clear();
+        asking = true;
+        tick();
+        assertEquals(List.of(), calls);
+        asking = false;
+        input = true; // 저장 실패 창은 확인을 누를 때까지 남는다(S570).
+        tick();
+        assertEquals(List.of(), calls);
+        input = false;
+        tick();
+        assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "앞으로", "타이머"), calls);
+        Other a = new Other();
+        a.tour.startOver();
+        visible = false;
+        tick();
+        new PetController(a.data, a.app).choose(PetKind.DOG, "", false);
+        PickDialog closed = pick;
+        calls.clear();
+        tick();
+        assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "타이머"), calls);
+        closed.start.doClick();
+        assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "타이머"), calls);
+    }
+
+    /** 둘러보던 앱과 첫 화면에서만 읽는다. 04:00이 지나도 시작한 날이 파일에서 없어질 때까지 읽는다(S577). */
+    @Test
+    void E_TOUR_20_reads() throws Exception {
+        touring();
+        tick();
+        clock.now = LocalDateTime.parse("2026-11-17T04:00");
+        tick();
+        tick();
+        assertEquals(3, reads);
+        Other a = new Other();
+        new TaskController(a.data, a.app).clearSamples(q -> true);
+        tick();
+        tick();
+        assertEquals(4, reads);
+        Main.start(counting(), folder, clock, shell, false);
+        tick();
+        assertEquals(4, reads);
+    }
+
+    /** 03:59에 끝낸 것을 04:00 뒤에도 따라간다. */
+    @Test
+    void E_TOUR_21_lastLook() throws Exception {
+        touring();
+        clock.now = LocalDateTime.parse("2026-11-17T03:59");
+        tick();
+        new Other().tour.startOver();
+        clock.now = LocalDateTime.parse("2026-11-17T04:00");
+        tick();
+        assertEquals(FIRST, calls);
+    }
+
+    /** 첫 화면이 뜬 채 04:00이 지난 뒤 시작하면 누른 때의 앱 하루다. */
+    @Test
+    void E_TOUR_22_startAfterFour() throws Exception {
+        touring();
+        new Other().tour.startOver();
+        tick();
+        clock.now = LocalDateTime.parse("2026-11-17T04:00");
+        pick.examples.doClick();
+        LocalDate day = LocalDate.of(2026, 11, 17);
+        AppData file = file();
+        assertEquals(List.of(day, day, day, true), List.of(file.getTourDay(), file.getLastOpenDay(), file.getBook().getTasks().stream()
+                .filter(t -> t.getTitle().equals("자소서 초안")).findFirst().orElseThrow().getDate(), tourEnd().getParent().isVisible()));
+    }
+
+    /** 보이는 짧은 글. */
+    private List<String> notes() {
+        return parts(pane.getLayeredPane(), JLabel.class).stream().map(JLabel::getText).toList();
+    }
+
+    /** 앱 A가 빈 폴더에서 바로 시작했다. */
+    private void otherStarts(PetKind kind) {
+        AppData data = new AppData(clock);
+        assertTrue(new PetController(data, new AppController(data, new SqliteDataStore(folder, clock), calls::add)).choose(kind, "", false));
+    }
+
+    /** 다른 앱이 먼저 시작했으면 홈에 짧은 글이 있다. 1초 안에 B가 눌렀어도 같다(S270). */
+    @Test
+    void E_TOUR_23_joinedNote() throws Exception {
+        Main.start(counting(), folder, clock, shell, false);
+        pick.dog.doClick();
+        otherStarts(PetKind.CAT);
+        tick();
+        assertEquals(List.of("다른 창에서 고양이로 시작했어요"), notes());
+        Other a = new Other();
+        a.store.change(a.data, () -> {
+            a.data.clearPets();
+            a.data.setActiveKind(null);
+        });
+        Main.start(counting(), folder, clock, shell, false);
+        Other c = new Other();
+        new PetController(c.data, c.app).choose(PetKind.DOG, "", false);
+        pick.start.doClick();
+        assertEquals(List.of("다른 창에서 강아지로 시작했어요"), notes());
+        assertEquals(List.of("바둑이"), file().getPets().stream().map(PetState::getName).toList());
+    }
+
+    /** 스스로 시작했으면 글이 없고, 입력 창을 연 사이 다른 앱이 또 시작했으면 있다. */
+    @Test
+    void E_TOUR_24_noteOnlyWhenJoined() throws Exception {
+        touring();
+        assertEquals(List.of(), notes());
+        input = true;
+        Other a = new Other();
+        a.tour.startOver();
+        tick();
+        new PetController(a.data, a.app).choose(PetKind.DOG, "", true);
+        input = false;
+        tick();
+        assertEquals(List.of("다른 창에서 강아지로 시작했어요"), notes());
+    }
+
+    /** 처음부터 시작하기를 누른 앱의 빠른 추가 칸의 글도 남는다(S566). */
+    @Test
+    void E_TOUR_25_keepsTypedOfPresser() throws Exception {
+        touring();
+        quick().setText("우유 사기");
+        answer = 0;
+        tourEnd().doClick();
+        tick();
+        assertEquals(FIRST, calls);
+        pick.dog.doClick();
+        pick.start.doClick();
+        assertEquals(List.of("우유 사기", List.of()), List.of(quick().getText(), titles()));
+    }
+
+    /** 남은 예시를 휴지통으로 지운 뒤에도 그날은 따라간다(S568). 켤 때부터 둘러보지 않은 앱은 읽지 않는다. */
+    @Test
+    void E_TOUR_26_followsAfterTrash() throws Exception {
+        touring();
+        Other asked = new Other();
+        trashSamples();
+        quick().setText("빵 사기");
+        quick().postActionEvent();
+        assertEquals(false, tourEnd().getParent().isVisible());
+        assertEquals(true, asked.tour.startOver());
+        tick();
+        assertEquals(List.of(FIRST, List.of("빵 사기")), List.of(calls, titles()));
+    }
+
+    /** 남은 예시를 지운 앱도 04:00 뒤까지 읽는다(S577). 그 파일을 켠 앱은 읽지 않는다. */
+    @Test
+    void E_TOUR_27_readsAfterTrash() throws Exception {
+        touring();
+        trashSamples();
+        quick().setText("빵 사기");
+        quick().postActionEvent();
+        tick();
+        assertEquals(1, reads);
+        clock.now = LocalDateTime.parse("2026-11-17T04:00");
+        tick();
+        tick();
+        assertEquals(3, reads);
+        clock.now = LocalDateTime.parse("2026-11-16T10:00");
+        Main.start(counting(), folder, clock, shell, false);
+        tick();
+        assertEquals(3, reads);
+    }
+
+    /** 수정 창에서 연 물음은 수정 창과 함께 그대로 있다(S571). */
+    @Test
+    void E_TOUR_29_askOverInput() throws Exception {
+        touring();
+        input = true;
+        asking = true;
+        new Other().tour.startOver();
+        tick();
+        tick();
+        assertEquals(List.of(List.of(), true), List.of(calls, asking));
+        asking = false; // 취소를 눌러 수정 창으로 돌아갔다.
+        tick();
+        assertEquals(List.of(), calls);
+        input = false;
+        tick();
+        assertEquals(FIRST, calls);
+    }
+
+    /** 다른 앱이 처음부터 시작한 뒤의 열기는 연속 접속을 남기지 않는다. 첫말은 처음 켠 때와 같다(N-3, S505). */
+    @Test
+    void E_TOUR_31_windowShownOverNoPet() throws Exception {
+        touring();
+        new Other().tour.startOver();
+        clock.now = LocalDateTime.parse("2026-11-17T10:00");
+        tray.menu().get("열기").run();
+        assertEquals(List.of(Optional.empty(), 0), List.of(Optional.ofNullable(file().getLastOpenDay()), file().getStreak()));
+        tick();
+        assertEquals(List.of("앞으로", FIRST), List.of(calls.remove(0), calls));
+        pick.start.doClick();
+        assertEquals(true, parts(root, PetCard.class).get(0).getAccessibleContext().getAccessibleDescription()
+                .endsWith(", 처음 만났네! 나는 나비야. 수업부터 넣어 볼까?"));
+    }
+
+    /** 저장된 뒤 앱 창을 버리는 다음 사건 앞의 그리기, 열기, 신호, 마우스 움직임(N-4). */
+    @Test
+    void E_TOUR_33_eventsBeforeLeave() throws Exception {
+        touring();
+        answer = 0;
+        Snap.layOut(root, 1200, 800); // 배치해야 펫 카드가 그려진다.
+        SwingUtilities.invokeAndWait(() -> {
+            tourEnd().doClick();
+            Snap.paint(root);
+            tray.menu().get("열기").run();
+            signalled.run();
+            PetCard card = parts(root, PetCard.class).get(0);
+            assertTrue(card.getWidth() > 0);
+            for (int x = 0; x < card.getWidth(); x += 10) {
+                card.dispatchEvent(new MouseEvent(card, MouseEvent.MOUSE_MOVED, 0, 0, x, 60, 0, false));
+            }
+        });
+        SwingUtilities.invokeAndWait(() -> { });
+        assertEquals(List.of("앞으로", FIRST), List.of(calls.remove(0), calls));
+    }
+
+    /** 앱 A가 남은 예시를 모두 휴지통으로 지웠다. */
+    private void trashSamples() {
+        Other a = new Other();
+        Examples.samples(a.data).forEach(t -> a.app.change("삭제", () -> a.data.getBook().delete(t, DeleteScope.ONLY_THIS)));
+    }
+
+    /** 04:00을 넘긴 세 단추 창에서 처음부터 시작해도 1초 안에 따라간다(S577). */
+    @Test
+    void E_TOUR_34_startOverAfterFour() throws Exception {
+        touring();
+        clock.now = LocalDateTime.parse("2026-11-17T03:50");
+        Other asked = new Other();
+        tick();
+        clock.now = LocalDateTime.parse("2026-11-17T04:05");
+        tick();
+        tick();
+        assertTrue(asked.tour.startOver());
+        tick();
+        assertEquals(FIRST, calls);
+    }
+
+    /** 설정의 오류 창은 저장 실패 창과 같은 길로 띄운다(S579). */
+    @Test
+    void E_TOUR_36_settingsAlert() {
+        touring();
+        parts(root, SettingsScreen.class).get(0).alerting.accept(() -> { });
+        assertEquals(List.of("알리는 창"), calls);
+    }
+
+    /** 최소화된 채 남은 창을 닫으면 앱 창의 닫기처럼 트레이에 숨는다(S580). 트레이가 없으면 끝난다. */
+    @Test
+    void E_TOUR_37_closeMinimized() throws Exception {
+        for (boolean on : new boolean[] {true, false}) {
+            trayOn = on;
+            visible = true;
+            touring();
+            visible = false;
+            new Other().tour.startOver();
+            tick();
+            calls.clear();
+            minimizedClose.run();
+            minimizedClose.run();
+            assertEquals(on ? List.of("숨기기", "숨기기") : List.of("끝내기", "끝내기"), calls);
+            assertEquals(on, file().isTrayNoticeShown());
+            calls.clear();
+            tray.menu().get("열기").run();
+            assertEquals(List.of("앞으로"), calls);
+            Files.delete(folder.resolve(SqliteDataStore.FILE));
+        }
+    }
+
+    /** 트레이가 없어도 최소화된 앱은 다른 앱이 시작할 때 앞으로 나오지 않는다(S581). */
+    @Test
+    void E_TOUR_38_minimizedWithoutTray() throws Exception {
+        trayOn = false;
+        touring();
+        visible = false;
+        minimized = true;
+        Other a = new Other();
+        a.tour.startOver();
+        tick();
+        assertEquals("고르기 창 숨음", calls.get(calls.size() - 1));
+        new PetController(a.data, a.app).choose(PetKind.DOG, "", false);
+        calls.clear();
+        tick();
+        assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "타이머"), calls);
+    }
+
+    /** 다른 앱이 처음부터 시작했으면 "둘러보기 끝내기"를 눌러도 묻지 않고 첫 화면이다(06 31번). */
+    @Test
+    void E_TOUR_39_endAfterStartOver() throws Exception {
+        touring();
+        whileAsked = () -> call("물음");
+        new Other().tour.startOver();
+        tourEnd().doClick();
+        tick();
+        assertEquals(FIRST, calls);
+    }
+
+    /** 펫의 고민(D-122)이 끝나기 전에 첫 화면이 되었으면 자동 배치 결과 창을 띄우지 않는다. */
+    @Test
+    void E_TOUR_41_noResultOverFirstScreen() throws Exception {
+        touring();
+        ScheduleScreen schedule = parts(root, ScheduleScreen.class).get(0);
+        new Other().tour.startOver();
+        tick();
+        schedule.openAutoPlace.accept(schedule.weekStart());
+        assertEquals(FIRST, calls);
+    }
+
+    /** 첫 화면 둘에서 다른 앱이 시작했으면 이 앱의 펫은 처음 만난 말이 아니라 평소의 말을 한다(S594). */
+    @Test
+    void E_TOUR_42_usualLineWhenJoined() throws Exception {
+        for (boolean examples : new boolean[] {false, true}) {
+            Main.start(counting(), folder, clock, shell, false);
+            AppData first = new AppData(clock);
+            AppController a = new AppController(first, new SqliteDataStore(folder, clock), calls::add);
+            new PetController(first, a).choose(PetKind.CAT, "", examples);
+            a.onWindowShown();
+            tick();
+            String card = parts(root, PetCard.class).get(0).getAccessibleContext().getAccessibleDescription();
+            assertTrue(card.endsWith(examples ? ", 오늘 할 일 3개 남았어." : ", 오늘은 할 일이 없어."), card);
+            Files.delete(folder.resolve(SqliteDataStore.FILE));
+        }
+    }
+
+    /** 자동 배치 결과 창이 떠 있는 동안 다른 앱이 처음부터 시작했어도 적용은 예외 없이 저장하고 첫 화면이다(T-TOUR-7). */
+    @Test
+    void E_TOUR_48_applyAfterStartOver() throws Exception {
+        touring();
+        Other a = new Other();
+        assertTrue(new TaskController(a.data, a.app).add(task("빵 사기", d(24)).draft(), o -> true));
+        quick().setText("통계 과제"); // B가 "빵 사기"를 읽는다.
+        quick().postActionEvent();
+        parts(root, ScheduleScreen.class).get(0).openAutoPlace.accept(d(23));
+        a.app.refresh();
+        assertTrue(a.tour.startOver());
+        parts(plan.content(), JButton.class).stream().filter(b -> b.getText().equals("적용")).findFirst().orElseThrow().doClick();
+        tick();
+        assertEquals("결과 창", calls.remove(0));
+        assertEquals(FIRST, calls);
+        assertTrue(file().getBook().getTasks().stream().filter(t -> t.getTitle().equals("빵 사기")).findFirst().orElseThrow().timed());
+    }
+
+    /** 먼저 시작한 앱의 첫 말이 아직 저장되지 않았어도 B는 평소의 말을 한다(S594). A의 첫 말은 그대로다. */
+    @Test
+    void E_TOUR_49_usualLineBeforeFirstLine() throws Exception {
+        for (String way : List.of("읽음", "누름", "열기", "또 시작")) {
+            Main.start(counting(), folder, clock, shell, false);
+            visible = !way.equals("열기");
+            if (way.equals("또 시작")) {
+                pick.examples.doClick();
+                input = true;
+                new Other().tour.startOver();
+                tick();
+            }
+            AppData first = way.equals("또 시작") ? new Other().data : new AppData(clock);
+            AppController a = new AppController(first, new SqliteDataStore(folder, clock), calls::add);
+            new PetController(first, a).choose(PetKind.CAT, "", false);
+            input = false;
+            if (way.equals("누름")) {
+                pick.start.doClick();
+            } else {
+                tick();
+            }
+            if (way.equals("열기")) {
+                tray.menu().get("열기").run();
+            }
+            String card = parts(root, PetCard.class).get(0).getAccessibleContext().getAccessibleDescription();
+            assertTrue(card.endsWith(", 오늘은 할 일이 없어."), way + " " + card);
+            a.onWindowShown();
+            assertEquals("처음 만났네! 나는 나비야. 수업부터 넣어 볼까?", a.getBubble().getLine());
+            assertEquals(List.of(clock.now.toLocalDate(), 1), List.of(file().getLastOpenDay(), file().getStreak()));
+            Files.delete(folder.resolve(SqliteDataStore.FILE));
+        }
+    }
+}

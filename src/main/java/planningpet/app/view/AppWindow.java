@@ -444,6 +444,11 @@ public final class AppWindow {
 
     /** 06 25번 창 닫기(seq-uc19). 창의 닫기 버튼이 부른다. 트레이가 없으면 끝내고, 있으면 숨기고 처음이면 안내한다. */
     public void close(boolean traySupported, Runnable hide, Runnable notice) {
+        close(app, traySupported, hide, notice);
+    }
+
+    /** 최소화된 채 남은 창의 닫기도 앱 창의 닫기다(S580). */
+    public static void close(AppController app, boolean traySupported, Runnable hide, Runnable notice) {
         CloseAction action = app.onClose(traySupported);
         if (action == CloseAction.QUIT) {
             app.quit();

@@ -6,6 +6,9 @@ package planningpet.app {
     {static} + main(args : String[]) : void
     {static} + dataFolder(args : String[]) : Path
   }
+  class TourWatch {
+    ~ tick() : void
+  }
   class SingleInstance {
     - folder : Path
     - onSignal : Runnable
@@ -39,6 +42,9 @@ package planningpet.app.controller {
     + peek() : void
     + change(what : String, edit : Runnable) : boolean
     + onWindowShown() : void
+    + startedOver() : void
+    + over() : boolean
+    + saveBook() : TaskBook
     + say(line : String, day : LocalDate) : void
     + sayInRoom(line : String) : void
     + sayAtHome(line : String, day : LocalDate) : void
@@ -114,8 +120,13 @@ package planningpet.app.model {
     + load() : LoadResult
     + refresh(data : AppData) : boolean
     + refreshNow(data : AppData) : boolean
+    + tour() : TourState
     + change(data : AppData, edit : Runnable) : void
     + save(data : AppData) : void
+  }
+  class TourState <<record>> {
+    + pets : boolean
+    + tourDay : LocalDate
   }
   class Visits {
     + recordOpen(today : LocalDate) : int
@@ -147,6 +158,10 @@ Tray ..> planningpet.home.view.MainScreen
 DayWatcher ..> AppData
 DayWatcher --> "1" AppController
 TourController --> "1" AppController
+Main ..> TourWatch
+TourWatch --> "1" AppController
+TourWatch ..> DataStore
+DataStore ..> TourState
 TourController ..> Tour
 SqliteDataStore ..|> DataStore
 SqliteDataStore ..> AppData
