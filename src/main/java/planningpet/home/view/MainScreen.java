@@ -92,6 +92,8 @@ public final class MainScreen extends JPanel {
     public Predicate<TaskDraft> onQuickAdd = d -> false;
     public Consumer<Task> onEdit = t -> { };
     public Consumer<Task> onDelete = t -> { };
+    /** 다른 앱이 지운 줄을 체크했다(S259). */
+    public Runnable onGone = () -> { };
     public TaskRows.TimeOpener onTime = (t, day, at) -> { };
 
     public MainScreen(AppData data, AppController app, HomeController home, RewardController reward) {
@@ -100,6 +102,8 @@ public final class MainScreen extends JPanel {
         calendar = new CalendarPanel(data, home, app);
         rows = new TaskRows(data, reward, t -> onEdit.accept(t), t -> onDelete.accept(t), (t, day, at) -> onTime.open(t, day, at));
         rows.resort = this::refresh;
+        rows.gone = () -> onGone.run();
+        rows.mouse = () -> rows.isShowing() ? rows.getMousePosition(true) : null;
         pet = new PetCard(data, app.getBubble(), () -> openCharacter.run());
 
         Card list = new Card(new BorderLayout(0, 8));
@@ -159,6 +163,16 @@ public final class MainScreen extends JPanel {
     /** 펫 카드가 앱의 Motion 시계로 숨쉰다(design-system.md 11절). */
     public void motion(Motion m) {
         pet.motion(m);
+    }
+
+    /** 다른 실행의 값을 읽었다(D-157). */
+    public void read() {
+        rows.read();
+    }
+
+    /** 마우스가 목록 밖으로 나갔으면 줄을 놓는다. */
+    public void follow() {
+        rows.follow();
     }
 
     /** 빠른 추가 칸의 글. 다른 실행이 처음부터 시작해 앱 창을 새로 만들 때 이어 준다(D-153). */
