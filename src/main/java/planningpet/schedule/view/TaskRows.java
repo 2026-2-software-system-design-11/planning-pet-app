@@ -100,6 +100,8 @@ public final class TaskRows extends JPanel implements Scrollable {
     /** 다른 앱의 저장으로 바뀌었지만 마우스가 나갈 때까지 제자리에 두는 줄과 감추는 줄(S246). */
     private final Set<Task> pinned = new HashSet<>();
     private final Set<Task> hidden = new HashSet<>();
+    /** 머무는 일 가운데 다른 앱에서 끝낸 일. */
+    private final Set<Task> theirs = new HashSet<>();
     /** 이 앱에서 지금 고치는 일. 붙잡지 않는다. */
     private Task mine;
     /** D-94: 지난번에 그린 묶음(due, timed, untimed, period)과 그 날. 머무는 줄을 체크하기 전 자리에 두는 데 쓴다. */
@@ -147,6 +149,10 @@ public final class TaskRows extends JPanel implements Scrollable {
     /** D-88: 머물던 끝낸 줄을 "끝낸 일" 묶음으로 내려보낸다(1.5초가 지난 것과 같다). */
     public void settle() {
         settleTimer.stop();
+        if (held()) {
+            rows().filter(theirs::contains).forEach(pinned::add);
+        }
+        theirs.clear();
         lingering.clear();
         resort.run();
     }
@@ -157,10 +163,11 @@ public final class TaskRows extends JPanel implements Scrollable {
         boolean moved = !others(drawn).equals(others(lay(next.get())));
         if (!done.isEmpty() && Press.shown(this)) {
             lingering.addAll(done);
+            theirs.addAll(done);
             settleTimer.restart();
         }
         if (moved && held()) {
-            rows().filter(t -> t != mine && (!lingering.contains(t) || done.contains(t))).forEach(pinned::add);
+            rows().filter(t -> t != mine && (!lingering.contains(t) || theirs.contains(t))).forEach(pinned::add);
             hidden.clear();
             hidden.addAll(data.getBook().getTasks());
             rows().forEach(hidden::remove);
@@ -191,6 +198,7 @@ public final class TaskRows extends JPanel implements Scrollable {
     private void own(Task t, Runnable act) {
         mine = t;
         pinned.remove(t);
+        theirs.remove(t);
         try {
             act.run();
         } finally {

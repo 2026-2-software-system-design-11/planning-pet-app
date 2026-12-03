@@ -421,6 +421,22 @@ class TaskPlanTest {
         assertEquals(List.of("A", "시각 없는 할 일", "D", "E", "C", "끝낸 일 1개", "B"), titles(rows));
     }
 
+    /** T-LIVE-19: 다른 앱에서 끝낸 줄이 머무는 사이 마우스가 목록 위로 오면 1.5초가 지나도 나갈 때까지 제자리다. */
+    @Test
+    void tLive19EntersWhileLingering() {
+        TaskRows rows = abc(false);
+        TaskBook book = ((AppData) rows.getClientProperty(AppData.class)).getBook();
+        Press.use(null, c -> true);
+        otherSaves(rows, () -> book.getTasks().get(1).finish(day(16), 10, 10, PetKind.CAT));
+        Press.use(null);
+        rows.mouse = () -> new Point(5, 5);
+        rows.settle();
+        assertEquals(List.of("A", "시각 없는 할 일", "B", "C"), titles(rows));
+        rows.mouse = () -> null;
+        rows.follow();
+        assertEquals(List.of("A", "시각 없는 할 일", "C", "끝낸 일 1개", "B"), titles(rows));
+    }
+
     /** 목록의 글을 위에서부터. 줄은 제목이다. */
     private static List<String> titles(TaskRows rows) {
         return Arrays.stream(kids(rows).split(", ")).map(s -> s.replaceAll("[\\[\\]<>]", "")
