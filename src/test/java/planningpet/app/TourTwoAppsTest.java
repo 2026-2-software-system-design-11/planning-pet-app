@@ -728,6 +728,19 @@ class TourTwoAppsTest {
         assertEquals(List.of("미완료 [끝냄: 나]", "마감 임박 [끝냄: 나]", "전체 [끝냄: 나]"), shown);
     }
 
+    /** T-LIVE-121: 다른 날의 목록을 붙잡은 동안에도 이 앱이 끝낸 기간 할 일은 바로 빠진다(D-66). */
+    @Test
+    void T_LIVE_121_periodLeavesOtherDay() throws Exception {
+        Other a = with(task("가", d(16)).period(d(16), d(20)).task(), task("나", d(18)).task());
+        SwingUtilities.invokeAndWait(() -> parts(root, MainScreen.class).get(0).showDay(d(18)));
+        rows().mouse = () -> new Point(5, 5);
+        new TaskController(a.data, a.app).add(task("새", d(18)).draft(), o -> true);
+        tick();
+        assertEquals(List.of("시각 없는 할 일", "끝냄: 나", "기간 안에 할 일", "끝냄: 가"), list());
+        check(3);
+        assertEquals(List.of("시각 없는 할 일", "끝냄: 나"), list());
+    }
+
     private void check(int i) throws Exception {
         SwingUtilities.invokeAndWait(() -> parts(rows().getComponent(i), JCheckBox.class).get(0).doClick());
     }

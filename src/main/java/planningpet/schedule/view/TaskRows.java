@@ -260,11 +260,11 @@ public final class TaskRows extends JPanel implements Scrollable {
         return drawn;
     }
 
-    /** 붙잡은 줄과, 붙잡는 동안 이 앱에서 체크해 머무는 줄(D-88)은 지난번에 그린 자리다. */
+    /** 붙잡은 줄과, 붙잡는 동안 이 앱에서 체크해 머무는 줄(D-88)은 지난번에 그린 자리다. 새 목록에서 빠진 줄(D-66)은 바로 빠진다. */
     private Map<String, List<Task>> lay(Map<String, List<Task>> fresh) {
         Set<Task> stay = new HashSet<>(pinned);
         if (holding()) {
-            rows().filter(lingering::contains).forEach(stay::add);
+            rows().filter(t -> lingering.contains(t) && fresh.values().stream().anyMatch(l -> l.contains(t))).forEach(stay::add);
         }
         Map<String, List<Task>> out = new LinkedHashMap<>();
         fresh.forEach((name, l) -> out.put(name, new ArrayList<>(l.stream().filter(t -> !stay.contains(t) && !hidden.contains(t)).toList())));
