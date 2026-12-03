@@ -10,6 +10,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import static planningpet.schedule.model.Tasks.d;
+import static planningpet.schedule.model.Tasks.task;
 
 import com.sun.management.UnixOperatingSystemMXBean;
 import java.io.IOException;
@@ -24,16 +26,19 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import planningpet.app.model.AppData;
+import planningpet.app.model.Apps;
 import planningpet.app.model.Filled;
 import planningpet.app.model.LoadResult;
 import planningpet.pet.model.PetKind;
@@ -345,6 +350,37 @@ class SqliteDataStoreTest {
     }
 
     /** 켠 동안 파일이 없어지면 가진 값을 모두 쓰고, 파일의 형식 번호가 달라지면 쓰지 않는다. */
+    /** 다른 실행이 쓰다 꺼져 저널이 남은 파일은 되돌린 값으로 읽는다(06 21번). 쓰는 도중의 파일과 저널을 떠 두었다가 덮는다. */
+    @Test
+    void E_STORE_26_journalLeft() throws Exception {
+        for (boolean now : new boolean[] {true, false}) {
+            AppData data = Apps.data("2026-11-18T10:00", IntStream.range(0, 300).mapToObj(i -> task("일" + i, d(18)).id("t" + i).task())
+                    .toArray(Task[]::new));
+            store().save(data);
+            Path file = folder.resolve(SqliteDataStore.FILE);
+            Path journal = folder.resolve(SqliteDataStore.FILE + "-journal");
+            byte[] half;
+            byte[] left;
+            try (Connection other = DriverManager.getConnection("jdbc:sqlite:" + file)) {
+                other.createStatement().execute("PRAGMA cache_size=1");
+                other.createStatement().execute("BEGIN");
+                other.createStatement().execute("UPDATE task SET title = title || '" + "쓰는 중".repeat(20) + "'");
+                half = Files.readAllBytes(file);
+                left = Files.readAllBytes(journal);
+                other.createStatement().execute("ROLLBACK");
+            }
+            assertNotEquals(-1, Arrays.mismatch(half, Files.readAllBytes(file)));
+            Files.write(file, half);
+            Files.write(journal, left);
+            AppData read = now ? new AppData(CLOCK) : reload();
+            if (now) {
+                assertTrue(store().refreshNow(read));
+            }
+            assertEquals("일17", read.getBook().find("t17").getTitle());
+            assertFalse(Files.exists(journal));
+        }
+    }
+
     @Test
     void E_STORE_17_fileGoneOrNewer() throws Exception {
         SqliteDataStore b = store();

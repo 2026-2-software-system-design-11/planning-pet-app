@@ -5,12 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
-import java.awt.Component;
-import java.awt.Container;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
-import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -19,6 +16,7 @@ import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.store.SqliteDataStore;
+import planningpet.common.view.PaneText;
 import planningpet.common.view.ThemeOn;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
@@ -56,15 +54,7 @@ class DeleteWatchTest {
     /** 0.5초 뒤의 글. */
     private String ticked() {
         tick.run();
-        return text(pane);
-    }
-
-    private static String text(Container in) {
-        String out = "";
-        for (Component c : in.getComponents()) {
-            out += c instanceof JLabel l && l.getText() != null ? l.getText() : c instanceof Container k ? text(k) : "";
-        }
-        return out;
+        return PaneText.text(pane);
     }
 
     @Test

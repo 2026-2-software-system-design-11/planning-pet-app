@@ -1,11 +1,11 @@
 package planningpet.schedule.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.awt.Component;
-import java.awt.Container;
 import java.awt.HeadlessException;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -13,12 +13,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
-import java.util.stream.Collectors;
 import java.util.stream.IntStream;
-import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.Timer;
 import org.junit.jupiter.api.Test;
+import planningpet.common.view.PaneText;
 import planningpet.pet.model.PetKind;
 import planningpet.schedule.model.Category;
 import planningpet.schedule.model.DeleteScope;
@@ -88,12 +87,6 @@ class TaskDialogAskTest {
         assertEquals(asked("'과제'는 반복 일정이에요.", scopes, "취소"), shown(TaskDialog.deletePane(task("과제", true))));
     }
 
-    /** 창이 보이는 글. */
-    private static String text(Container in) {
-        return Arrays.stream(in.getComponents()).map(c -> c instanceof JLabel l && l.getText() != null ? l.getText()
-                : c instanceof Container k ? text(k) : "").collect(Collectors.joining());
-    }
-
     /** opened의 삭제 창이 떠 있을 때 최신 값이 차례로 now이면 그때마다의 글. 단추는 같은 부품이다. */
     private static List<String> texts(Task opened, Task... now) {
         JOptionPane pane = TaskDialog.deletePane(opened);
@@ -103,7 +96,7 @@ class TaskDialogAskTest {
         List<String> out = new ArrayList<>();
         for (Task t : now) {
             tick.run();
-            out.add(text(pane));
+            out.add(PaneText.text(pane));
             assertSame(buttons, pane.getComponent(pane.getComponentCount() - 1));
         }
         assertEquals("취소", pane.getInitialValue());
@@ -130,6 +123,30 @@ class TaskDialogAskTest {
         assertEquals(List.of(500, 500, true), List.of(watch.getInitialDelay(), watch.getDelay(), watch.isRepeats()));
     }
 
+    /** 창이 떠 있는 동안만 타이머가 돈다. 창을 띄우지 못해도 멎는다. */
+    @Test
+    void eAsk7WatchWhileOpen() {
+        Timer watch = TaskDialog.watch(() -> { });
+        assertEquals(1, TaskDialog.watched(watch, () -> watch.isRunning() ? 1 : 0));
+        assertFalse(watch.isRunning());
+        assertThrows(HeadlessException.class, () -> TaskDialog.watched(watch, () -> {
+            throw new HeadlessException();
+        }));
+        assertFalse(watch.isRunning());
+    }
+
+    @Test
+    void eAsk7RealTimer() {
+        Task open = todo("통계 과제").task();
+        Task done = todo("통계 과제").done(DAY).task();
+        List<String> shown = new ArrayList<>();
+        assertEquals(DeleteScope.ONLY_THIS, TaskDialog.confirmDelete(open, () -> done, pane -> {
+            shown.add(PaneText.changed(pane));
+            return 0;
+        }));
+        assertEquals(List.of("'통계 과제'는 다른 창에서 끝낸 할 일이에요. 삭제할까요?"), shown);
+    }
+
     @Test
     void tDel6SeriesDoneElsewhere() {
         Task done = todo("운동").done(DAY).task();
@@ -137,6 +154,18 @@ class TaskDialogAskTest {
         String text = "'운동'은 다른 창에서 끝낸 할 일이에요. 반복 일정이에요.";
         assertEquals(List.of("'운동'은 반복 일정이에요.", text, text + " 받은 10P는 남아요"),
                 texts(task("운동", true), task("운동", true), done, paid));
+    }
+
+    /** 붙여 넣은 제목의 줄바꿈과 빈 줄은 처음 글처럼 나뉜 채다(QA F1). 나뉜 줄은 이어서 본다. */
+    @Test
+    void eAsk6LineBreakTitle() {
+        for (String title : List.of("통계 과제\n3장 연습", "통계 과제\n\n3장 연습")) {
+            Task open = todo(title).task();
+            Task paid = todo(title).done(DAY).reward(7, 7, DAY, PetKind.CAT).task();
+            String name = "'" + title.replace("\n", "") + "'";
+            assertEquals(List.of(name + "을 삭제할까요?", name + "은 다른 창에서 끝낸 할 일이에요. 삭제할까요? 받은 7P는 남아요",
+                    name + "을 삭제할까요?"), texts(open, open, paid, open));
+        }
     }
 
     @Test
@@ -164,7 +193,7 @@ class TaskDialogAskTest {
         assertEquals(Arrays.asList(DeleteScope.ONLY_THIS, DeleteScope.THIS_AND_AFTER, null, null),
                 IntStream.of(0, 1, 2, -1).mapToObj(a -> TaskDialog.deleteScope(copy, a)).toList());
         assertThrows(HeadlessException.class, () -> TaskDialog.chooseScope(null, copy));
-        assertThrows(HeadlessException.class, () -> TaskDialog.confirmDelete(null, one, () -> one));
+        assertThrows(HeadlessException.class, () -> TaskDialog.confirmDelete(one, () -> one, pane -> TaskDialog.chooseDelete(null, pane)));
     }
 
     @Test

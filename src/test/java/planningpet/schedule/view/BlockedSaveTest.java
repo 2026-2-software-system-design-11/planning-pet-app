@@ -84,7 +84,7 @@ class BlockedSaveTest {
     }
 
     @Test
-    void tTwo49Window() throws Exception {
+    void tTwo51Window() throws Exception {
         start(task("과제", d(16)).period(d(16), d(22)));
         TaskDialog w = dialog();
         new Run().save(task("과제", d(20)).period(d(20), d(22)));
@@ -113,7 +113,7 @@ class BlockedSaveTest {
     }
 
     @Test
-    void tTwo51Shorter() throws Exception {
+    void tTwo53Shorter() throws Exception {
         TaskDialog w = periodOn();
         w.form.minutes.setValue(365);
         assertEquals("다음 날 04:00까지 끝나야 해요", w.form.error("시작 시각"));
@@ -124,7 +124,7 @@ class BlockedSaveTest {
     }
 
     @Test
-    void tTwo51PeriodOff() throws Exception {
+    void tTwo53PeriodOff() throws Exception {
         TaskDialog w = periodOn();
         w.form.period.doClick(0);
         assertEquals(List.of("22:00", true), List.of(w.form.start.getValue(), w.form.start.isEnabled()));
@@ -134,7 +134,7 @@ class BlockedSaveTest {
     }
 
     @Test
-    void tTwo51Cancel() throws Exception {
+    void tTwo53Cancel() throws Exception {
         periodOn().cancel.doClick();
         assertEquals(List.of("과제 18 null 480 18~22", List.of("닫음")), List.of(saved(), closed));
     }

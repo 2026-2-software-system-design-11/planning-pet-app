@@ -179,19 +179,22 @@ public final class TaskBook {
     /**
      * 06 4번 칸마다 고르기(D-131). 두 창의 저장이다. opened는 창을 열 때의 값이고 최신 값에 건드린 칸만 넣는다. 다른 실행이 지운 일이면
      * 수정 창은 창의 값으로 다시 만든다(06 22번). 시각 고치기 창은 지웠거나 끝낸 일은 그대로 두고 뒤 사본에만 넣는다(S288, S290, S299, S300).
+     * 덮은 칸, 없으면 null을 돌려준다(D-148).
      */
-    public void save(Task task, TaskDraft opened, TaskDraft draft, EditScope scope) {
+    public Covered save(Task task, TaskDraft opened, TaskDraft draft, EditScope scope) {
         Task live = find(task.getId());
         if (live == null && !draft.timeOnly()) {
             update(revive(task), draft, scope);
-            return;
+            return null;
         }
         Task now = live == null ? task : live;
-        TaskDraft merged = draft.onto(opened, TaskDraft.of(now, today.get()));
+        TaskDraft latest = TaskDraft.of(now, today.get());
+        TaskDraft merged = draft.onto(opened, latest);
         if (!draft.timeOnly() && merged != draft && merged.startTime() == null) {
             live.setStart(null, false); // 수정 창에서 뺀 시각은 다른 앱이 놓은 기간 할 일에서도 빠진다.
         }
         update(draft.timeOnly() && (live == null || live.isDone()) ? now.copy() : live, merged, scope);
+        return scope == EditScope.ONLY_THIS && merged != draft ? Covered.of(now.getId(), opened, draft, latest, TaskDraft.of(now, today.get())) : null;
     }
 
     /**

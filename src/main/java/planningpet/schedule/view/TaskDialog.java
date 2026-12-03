@@ -10,10 +10,14 @@ import java.awt.event.KeyEvent;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Iterator;
 import java.util.List;
-import java.util.function.Function;
+import java.util.function.IntSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.function.ToIntFunction;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
@@ -73,7 +77,7 @@ public final class TaskDialog {
     private Component parent;
     Predicate<Overlap> ask;
     Supplier<EditScope> scope;
-    Function<Task, DeleteScope> confirm;
+    ToIntFunction<JOptionPane> confirm;
     /** 창을 닫는다. dialog가 넣는다. */
     Runnable close = () -> { };
 
@@ -87,7 +91,7 @@ public final class TaskDialog {
         opened = form.draft();
         ask = o -> askOverlap(parent, o);
         scope = () -> chooseScope(parent, this.editing);
-        confirm = t -> confirmDelete(parent, t, () -> tasks.latest(t));
+        confirm = pane -> chooseDelete(parent, pane);
         form.saveWith(save);
         // D-43: 오른쪽 아래에 취소, 저장 차례이고 삭제는 수정 창의 왼쪽 아래다.
         panel.add(form.panel, BorderLayout.CENTER);
@@ -196,7 +200,7 @@ public final class TaskDialog {
 
     /** 삭제 단추. S4a의 확인과 범위를 묻고 취소면 남는다. 지웠으면 닫고, 저장에 실패해 일정이 남았으면 창도 남는다(DELETE_FAIL_STAYS). */
     private void delete() {
-        DeleteScope s = confirm.apply(editing);
+        DeleteScope s = confirmDelete(editing, () -> tasks.latest(editing), confirm);
         if (s == null) {
             return;
         }
@@ -224,12 +228,21 @@ public final class TaskDialog {
      * 삭제 확인(D-41). 반복 사본이면 범위도 묻는다. 취소나 창 닫기는 null이고 TaskController.delete를 부르지 않는다. 떠 있는 동안 latest로
      * 그 일의 최신 값을 보고 닫히면 멈춘다(D-145).
      */
-    public static DeleteScope confirmDelete(Component parent, Task task, Supplier<Task> latest) {
+    public static DeleteScope confirmDelete(Task task, Supplier<Task> latest, ToIntFunction<JOptionPane> ask) {
         JOptionPane pane = deletePane(task);
-        Timer watch = watch(follow(pane, task, latest));
+        return deleteScope(task, watched(watch(follow(pane, task, latest)), () -> ask.applyAsInt(pane)));
+    }
+
+    /** confirmDelete의 ask. 확인 창을 띄우고 고른 단추의 번호를 돌려준다. */
+    public static int chooseDelete(Component parent, JOptionPane pane) {
+        return choose(parent, DELETE, pane);
+    }
+
+    /** ask가 답할 때까지만 watch를 켠다. */
+    static int watched(Timer watch, IntSupplier ask) {
         watch.start();
         try {
-            return deleteScope(task, choose(parent, DELETE, pane));
+            return ask.getAsInt();
         } finally {
             watch.stop();
         }
@@ -248,27 +261,32 @@ public final class TaskDialog {
         String first = (String) pane.getMessage();
         String finished = quoted(task, "은", "는") + " 다른 창에서 끝낸 할 일이에요. "
                 + (task.getSeriesId() == null ? "삭제할까요?" : "반복 일정이에요.");
-        JLabel label = label(pane, first);
+        List<JLabel> lines = new ArrayList<>();
+        lines(pane, lines);
+        String[] shown = {first};
         return () -> {
             Task now = latest.get();
-            String text = now == null ? label.getText() : !now.isDone() ? first
+            String text = now == null ? shown[0] : !now.isDone() ? first
                     : finished + (now.getRewardPoints() > 0 ? " 받은 " + now.getRewardPoints() + "P는 남아요" : "");
-            if (!text.equals(label.getText())) {
-                label.setText(text);
+            if (!text.equals(shown[0])) {
+                shown[0] = text;
+                // 줄바꿈은 제목에만 있어 글이 바뀌어도 줄 수가 같다.
+                Iterator<String> next = Arrays.stream(text.split("\n")).filter(l -> !l.isBlank()).iterator();
+                lines.forEach(l -> l.setText(next.next()));
                 fit(SwingUtilities.getWindowAncestor(pane));
             }
         };
     }
 
-    /** pane이 보이는 글. setMessage는 단추까지 새로 만들어 골라 둔 것을 잃으므로 이 글만 바꾼다. */
-    private static JLabel label(Container in, String text) {
+    /** pane이 보이는 글의 줄(빈 줄은 빼고). setMessage는 단추까지 새로 만들어 골라 둔 것을 잃으므로 이 글만 바꾼다. */
+    private static void lines(Container in, List<JLabel> out) {
         for (Component c : in.getComponents()) {
-            JLabel found = c instanceof JLabel l && text.equals(l.getText()) ? l : c instanceof Container k ? label(k, text) : null;
-            if (found != null) {
-                return found;
+            if (c instanceof JLabel l && l.getText() != null && !l.getText().isBlank()) {
+                out.add(l);
+            } else if (c instanceof Container k) {
+                lines(k, out);
             }
         }
-        return null;
     }
 
     /** 바뀐 글에 맞춘다. 가운데를 두어 단추가 제자리다. */

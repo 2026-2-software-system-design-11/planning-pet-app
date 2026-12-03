@@ -59,6 +59,12 @@ package planningpet.schedule.model {
     - sameDay : boolean
     + question() : String
   }
+  class Covered <<record>> {
+    - id : String
+    - columns : Set<Column>
+    - other : TaskDraft
+    - mine : TaskDraft
+  }
   class PlaceUndo {
     - days : List<Day>
   }
@@ -73,7 +79,7 @@ package planningpet.schedule.model {
     + overlap(task : Task, opened : TaskDraft, draft : TaskDraft) : Overlap
     + blocked(task : Task, opened : TaskDraft, draft : TaskDraft) : TaskDraft
     + savedDay(task : Task, opened : TaskDraft, draft : TaskDraft) : LocalDate
-    + save(task : Task, opened : TaskDraft, draft : TaskDraft, scope : EditScope) : void
+    + save(task : Task, opened : TaskDraft, draft : TaskDraft, scope : EditScope) : Covered
     + update(task : Task, draft : TaskDraft, scope : EditScope) : void
     + clearTime(task : Task, scope : EditScope) : void
     + placeAt(task : Task, day : LocalDate, start : int, scope : EditScope) : Task
@@ -98,5 +104,6 @@ TaskBook *-- "0..*" Task : tasks
 TaskBook *-- "1" PlaceUndo : undo
 TaskBook ..> TaskDraft
 TaskBook ..> Overlap
+TaskBook ..> Covered
 Overlap --> "1" Task : other
 @enduml
