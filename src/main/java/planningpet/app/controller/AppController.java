@@ -82,6 +82,8 @@ public final class AppController {
     public boolean isWindowVisible() { return windowVisible; }
     public void setHomeDay(Supplier<LocalDate> homeDay) { this.homeDay = homeDay; }
     public void setQuickTyped(BooleanSupplier quickTyped) { this.quickTyped = quickTyped; }
+    /** 홈의 빠른 추가 칸에 글이 남았는가. 앱 창이 없으면 null이다. */
+    public Boolean quickTyped() { return quickTyped == null ? null : quickTyped.getAsBoolean(); }
     public void setQuit(Runnable quit) { this.quit = quit; }
     public void setRead(Runnable read) { this.read = read; }
     public void setEnded(Consumer<AppData> ended) { this.ended = ended; }
@@ -387,7 +389,7 @@ public final class AppController {
     }
 
     private void hidden(boolean notice) {
-        data.usage().record(() -> WindowEvents.hidden(notice, quickTyped == null ? null : quickTyped.getAsBoolean(),
+        data.usage().record(() -> WindowEvents.hidden(notice, quickTyped(),
                 shownAt == null ? null : (System.nanoTime() - shownAt) / 1_000_000_000L));
     }
 
