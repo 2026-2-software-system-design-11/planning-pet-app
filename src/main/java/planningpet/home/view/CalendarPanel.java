@@ -6,6 +6,7 @@ import java.awt.GridLayout;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
 import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -18,6 +19,8 @@ import planningpet.common.view.CircleButton;
 import planningpet.common.view.Icons;
 import planningpet.common.view.Theme;
 import planningpet.home.controller.HomeController;
+import planningpet.home.model.HomeEvents;
+import planningpet.home.model.HomeEvents.Via;
 import planningpet.schedule.model.CalendarCell;
 
 /**
@@ -62,11 +65,14 @@ public final class CalendarPanel extends JPanel {
         this.selected = data.today();
         this.noticed = selected;
         this.month = YearMonth.from(selected);
-        prev.addActionListener(e -> move(-1));
-        next.addActionListener(e -> move(1));
+        prev.addActionListener(e -> press(-1));
+        next.addActionListener(e -> press(1));
         today.setFont(Theme.bold(12));
         today.setBorder(BorderFactory.createEmptyBorder(5, 10, 6, 10));
-        today.addActionListener(e -> pick(data.today()));
+        today.addActionListener(e -> {
+            pick(data.today());
+            picked(Via.TODAY);
+        });
         title.setIcon(Icons.icon(Icons.Kind.CALENDAR, 18, Theme.ICON));
         title.setIconTextGap(7);
         title.setFont(Theme.heavy(17));
@@ -120,6 +126,16 @@ public final class CalendarPanel extends JPanel {
     private void choose(LocalDate date) {
         selected = date;
         onPick.accept(date);
+        picked(Via.CELL);
+    }
+
+    private void picked(Via via) {
+        data.usage().record(() -> HomeEvents.datePicked(via, ChronoUnit.DAYS.between(data.today(), selected)));
+    }
+
+    private void press(int months) {
+        move(months);
+        data.usage().record(() -> HomeEvents.monthMoved(months));
     }
 
     /** 요일 줄을 한 주 시작부터 놓는다(D-91). */
