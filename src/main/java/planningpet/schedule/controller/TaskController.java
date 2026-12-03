@@ -17,6 +17,7 @@ import planningpet.app.model.AppData;
 import planningpet.app.model.Examples;
 import planningpet.pet.model.PetTalk;
 import planningpet.pet.model.Situation;
+import planningpet.schedule.controller.TaskSave.How;
 import planningpet.schedule.model.AutoPlacer;
 import planningpet.schedule.model.Covered;
 import planningpet.schedule.model.DeleteScope;
@@ -87,22 +88,22 @@ public final class TaskController {
     /**
      * UC-03, 06 3번. 검사(2번)를 통과하지 않으면 묻지도 바꾸지도 않는다. 겹치면 ask에 묻고(D-87) 넣기가 아니면 바꾸지 않는다. 넣으면
      * 펫이 요일 반복이면 WEEKLY_ADDED, 아니면 첫 사본의 ADDED를 말한다(06 16번). 홈이 아닌 화면에서 넣은 ADDED는 홈 말풍선에만
-     * 다시 쓴 말로 남긴다(D-94). 넣었으면 참이고, 저장에 실패해 되돌렸으면 거짓이다
-     * (06 22번 출력). 창은 거짓이면 닫지 않는다(T-SAVE-3).
+     * 다시 쓴 말로 남긴다(D-94). 저장하지 않았으면 창을 닫지 않는다(T-SAVE-3). 바뀐 것은 날짜 순의 사본이다.
      */
-    public boolean add(TaskDraft draft, Predicate<Overlap> ask) {
+    public TaskSave add(TaskDraft draft, Predicate<Overlap> ask) {
         if (!draft.validate().isEmpty()) {
-            return false;
+            return TaskSave.of(How.INVALID);
         }
         if (data.getTourDay() != null) { // 다른 실행이 방금 처음부터 시작했을 수 있다(S567).
             app.refresh();
         }
         Overlap overlap = app.saveBook().overlap(draft, null);
         if (overlap != null && !ask.test(overlap)) {
-            return false;
+            return TaskSave.of(How.CANCELED);
         }
-        return app.change(ADD, () -> {
-            Task first = data.getBook().add(draft).get(0);
+        Change<TaskDiff> made = app.make(ADD, () -> {
+            TaskDiff diff = TaskDiff.of(data.getBook(), () -> data.getBook().add(draft));
+            Task first = data.getBook().find(diff.added().get(0).getId());
             boolean weekly = draft.repeat() != null && !draft.repeat().daily();
             // 06 16번 다시 세기 1: 오늘 넣은 ADDED만 오늘 목록을 따라 센다. 기간 할 일, 다른 날, 요일 반복의 말은 수가 없다.
             LocalDate day = !weekly && !first.period() && first.getDate().equals(data.today()) ? first.getDate() : null;
@@ -115,7 +116,9 @@ public final class TaskController {
             if (day == null) { // 오늘 넣은 말은 오늘 목록을 따라 바뀐다(다시 세기 1).
                 app.getBubble().tellsAdded(first);
             }
+            return diff;
         });
+        return made.failed() ? TaskSave.of(How.NOT_SAVED) : new TaskSave(How.SAVED, made.value());
     }
 
     /**

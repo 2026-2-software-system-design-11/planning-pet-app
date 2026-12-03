@@ -77,7 +77,7 @@ class CoveredUndoTest {
         }
 
         void add(Tasks.Spec spec) {
-            assertTrue(tasks.add(spec.draft(), o -> true));
+            assertTrue(tasks.add(spec.draft(), o -> true).done());
         }
     }
 
