@@ -16,6 +16,7 @@ import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -83,6 +84,12 @@ public final class TaskDialog {
     /** 창을 닫는다. dialog가 넣는다. */
     Runnable close = () -> { };
     /** 막힌 창이 다시 보일 때 이 창의 시각이 새 기간 밖이라 빠졌는가. 빠졌으면 shown이 그때 보인 시작이다(S572). */
+    /** 떠 있는 동안 따라가는 타이머. 추가 창이거나 띄우기 전이면 null이다. */
+    Timer live;
+    /** 저장이나 삭제가 묻거나 쓰는 동안이다. 그 사이 칸과 열 때의 값을 바꾸지 않는다. */
+    private boolean working;
+    /** 다른 앱이 바꾼 자리나 걸리는 시간이 이 창에 보이는가. 이 창이 바꾸지 않았으면 겹침을 묻지 않는다(S355, S382). */
+    private boolean followed;
     private boolean lost;
     private LocalTime shown;
 
@@ -108,12 +115,15 @@ public final class TaskDialog {
         delete = editing == null ? null : new JButton("삭제");
         if (delete != null) {
             buttons.add(Ui.flow(delete), BorderLayout.WEST);
-            delete.addActionListener(e -> delete());
+            delete.addActionListener(e -> work(() -> {
+                delete();
+                return false;
+            }));
         }
         panel.add(buttons, BorderLayout.SOUTH);
         cancel.addActionListener(e -> close.run());
         save.addActionListener(e -> {
-            if (trySave()) {
+            if (work(this::trySave)) {
                 close.run();
             } else {
                 form.relayout.run();
@@ -185,7 +195,7 @@ public final class TaskDialog {
         TaskDraft base = form.emptied() ? opened.at(LocalTime.MIN) : opened; // 비운 시각은 다른 앱이 놓은 시각도 뺀다(S562).
         boolean saved = tasks.update(editing, base, draft, o -> {
             LocalDate day = tasks.savedDay(editing, base, draft);
-            boolean insert = ask.test(o);
+            boolean insert = followed && !draft.moves(base) || ask.test(o);
             canceled[0] = insert ? null : day;
             return insert;
         }, scope);
@@ -207,6 +217,43 @@ public final class TaskDialog {
             form.show(merged, editing);
         }
         return saved;
+    }
+
+    /** show가 창을 띄우고 닫힐 때까지 다른 앱의 저장을 따라간다(S249). busy면 다음에 읽는다. 추가 창은 읽지 않는다. */
+    public void during(BooleanSupplier busy, Runnable show) {
+        if (editing == null) {
+            show.run();
+            return;
+        }
+        live = watch(() -> {
+            if (!working && !busy.getAsBoolean()) {
+                follow();
+            }
+        });
+        watched(live, () -> {
+            show.run();
+            return 0;
+        });
+    }
+
+    /** 다른 앱이 저장한 값을 건드리지 않은 칸에 보인다(S249). 지운 일이면 그대로다. */
+    void follow() {
+        Task live = tasks.latest(editing);
+        if (live != null) {
+            TaskDraft was = opened;
+            opened = form.follow(was, TaskDraft.of(live, data.today()));
+            followed |= opened.moves(was) || was.durationMinutes() > opened.durationMinutes();
+        }
+    }
+
+    /** 저장이나 삭제를 하는 동안 다른 앱을 따라가지 않는다. */
+    private boolean work(BooleanSupplier act) {
+        working = true;
+        try {
+            return act.getAsBoolean();
+        } finally {
+            working = false;
+        }
     }
 
     /** 삭제 단추. S4a의 확인과 범위를 묻고 취소면 남는다. 지웠으면 닫고, 저장에 실패해 일정이 남았으면 창도 남는다(DELETE_FAIL_STAYS). */

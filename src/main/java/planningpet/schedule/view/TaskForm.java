@@ -4,6 +4,7 @@ import java.awt.Color;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.text.ParseException;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -13,12 +14,14 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Supplier;
 import javax.swing.AbstractButton;
 import javax.swing.ButtonGroup;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
+import javax.swing.JFormattedTextField;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
@@ -31,6 +34,7 @@ import javax.swing.SpinnerDateModel;
 import javax.swing.SpinnerListModel;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.text.JTextComponent;
 import planningpet.common.model.AppDay;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
@@ -546,6 +550,68 @@ final class TaskForm {
             heldFirst = day;
         }
         Ui.setDate(date, day);
+    }
+
+    /** 떠 있는 동안 다른 앱이 바꾼 칸을 따라간 열 때의 값이고 바뀐 칸을 보인다(S249). 쳐 넣는 중인 칸과 시각을 쥔 창의 자리는 둔다. */
+    TaskDraft follow(TaskDraft opened, TaskDraft latest) {
+        TaskDraft now = draft().follow(opened, latest, held != null || typing(date) || typing(due) || typing(start), held != null || typing(minutes));
+        if (now.equals(opened)) {
+            return opened;
+        }
+        syncing = true;
+        if (!now.title().equals(opened.title())) {
+            fillKeeping(title, now.title());
+        }
+        if (now.category() != opened.category()) {
+            category.setSelectedItem(now.category().label());
+        }
+        if (!now.date().equals(opened.date())) {
+            Ui.setDate(date, now.date());
+        }
+        if (now.dueDate() != null && !now.dueDate().equals(opened.dueDate())) {
+            dueTouched = true;
+            Ui.setDate(due, now.dueDate());
+        }
+        boolean toggled = (now.dueDate() == null) != (opened.dueDate() == null);
+        if (toggled) {
+            period.setSelected(now.dueDate() != null);
+            timedBeforePeriod = null;
+        }
+        if (toggled || !Objects.equals(now.seen(), opened.seen())) {
+            timed.setSelected(now.startTime() != null);
+            startTouched = now.seen() != null;
+            if (startTouched) {
+                ((SpinnerListModel) start.getModel()).setList(Times.values(now.seen()));
+                start.setValue(Times.value(now.seen()));
+            }
+        }
+        placed = now.placed();
+        if (now.durationMinutes() != opened.durationMinutes()) {
+            minutes.setValue(now.durationMinutes());
+        }
+        if (!now.memo().equals(opened.memo())) {
+            fillKeeping(memo, now.memo());
+        }
+        syncing = false;
+        sync();
+        return now;
+    }
+
+    /** 친 글자가 아직 칸의 값이 되지 않았는가. */
+    private static boolean typing(JSpinner s) {
+        JFormattedTextField f = ((JSpinner.DefaultEditor) s.getEditor()).getTextField();
+        try {
+            return !f.getText().equals(f.getFormatter().valueToString(s.getValue()));
+        } catch (ParseException e) {
+            return true;
+        }
+    }
+
+    /** 커서 자리를 두고 글을 바꾼다. */
+    private static void fillKeeping(JTextComponent c, String text) {
+        int at = c.getCaretPosition();
+        c.setText(text);
+        c.setCaretPosition(Math.min(at, text.length()));
     }
 
     /** 다른 앱이 바꾼 칸과 합친 값을 보인다(D-146). 저장해 둔 값처럼 시작 시각과 마감은 날짜를 따라가지 않는다. */
