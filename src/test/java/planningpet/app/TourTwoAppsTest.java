@@ -1,5 +1,6 @@
 package planningpet.app;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -26,6 +27,7 @@ import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JRootPane;
+import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import org.junit.jupiter.api.AfterEach;
@@ -61,9 +63,11 @@ import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.view.AutoPlaceDialog;
 import planningpet.schedule.view.ScheduleScreen;
+import planningpet.schedule.view.TaskRows;
 import planningpet.settings.view.SettingsScreen;
 import planningpet.shop.controller.ShopController;
 import planningpet.shop.model.ItemId;
+import planningpet.shop.view.ShopPanel;
 
 /** 앱 A와 B가 한 파일을 쓸 때의 둘러보기 끝내기(D-153, docs/porting/examples.md의 E-TOUR-10~22)와 다른 앱의 저장을 따라가기(D-157). B는 Main.start로 연 앱이고 창은 띄우지 않는다. */
 class TourTwoAppsTest {
@@ -486,6 +490,54 @@ class TourTwoAppsTest {
             tick();
             assertEquals("남은 할 일 " + (2 - i) + "건", screens().get(0));
         }
+    }
+
+    /** 앱이 하나이거나 다른 앱이 저장하지 않으면 다시 그리지 않고 파일도 그대로다. 스스로 저장한 것도 다시 읽어 그리지 않는다. */
+    @Test
+    void T_LIVE_11_nothingAlone() throws Exception {
+        two("가");
+        quick().setText("우유");
+        quick().postActionEvent();
+        List<Component> rows = List.of(parts(root, TaskRows.class).get(0).getComponents());
+        byte[] file = Files.readAllBytes(folder.resolve(SqliteDataStore.FILE));
+        for (int i = 0; i < 5; i++) {
+            tick();
+        }
+        assertEquals(rows, List.of(parts(root, TaskRows.class).get(0).getComponents()));
+        assertArrayEquals(file, Files.readAllBytes(folder.resolve(SqliteDataStore.FILE)));
+    }
+
+    /** 쓰던 글, 고른 날은 그대로다. */
+    @Test
+    void T_LIVE_12_keepsTyped() throws Exception {
+        Other a = two("가");
+        MainScreen home = parts(root, MainScreen.class).get(0);
+        home.showDay(d(18));
+        quick().setText("우유 사");
+        JTextField search = parts(parts(root, ShopPanel.class).get(0), JTextField.class).get(0);
+        search.setText("쿠");
+        new TaskController(a.data, a.app).add(task("나", d(18)).draft(), o -> true);
+        tick();
+        assertEquals(List.of("남은 할 일 1건", "우유 사", "쿠", d(18)), List.of(screens().get(0), quick().getText(), search.getText(), home.selectedDay()));
+    }
+
+    /** 두 앱이 번갈아 넣고 끝내도 잃는 것이 없다. */
+    @Test
+    void T_LIVE_13_losesNothing() throws Exception {
+        Other a = two();
+        for (int i = 0; i < 10; i++) {
+            quick().setText("B" + i);
+            quick().postActionEvent();
+            new TaskController(a.data, a.app).add(task("A" + i, d(16)).draft(), o -> true);
+            if (i % 2 == 0) {
+                tick();
+            }
+            new RewardController(a.data, a.app).complete(a.data.getBook().getTasks().get(2 * i));
+        }
+        tick();
+        assertEquals(List.of(20L, 10L, 200), List.of(titles().stream().distinct().count(),
+                file().getBook().getTasks().stream().filter(Task::isDone).count(), file().getPoints()));
+        assertEquals(List.of("남은 할 일 10건", "<html>보유 포인트 <b>200P</b></html>"), List.of(screens().get(0), screens().get(2)));
     }
 
     /** 보이는 짧은 글. */

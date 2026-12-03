@@ -186,6 +186,35 @@ class AppControllerShownTest {
         shown("오랜만이야! 다시 와서 반가워.", d(16), 1);
     }
 
+    /** 다른 앱이 시작한 펫의 앱 창은 그 앱이 오늘 처음 말했으면 평소의 말이고, 다음 날에 열면 브리핑이다. */
+    @Test
+    void T_LIVE_3_joined() {
+        at(16, 10, null, 0);
+        app.join();
+        otherOpened(16);
+        shown("오늘은 할 일이 없어.", d(16), 1);
+        at(16, 10, null, 0);
+        app.join();
+        otherOpened(15);
+        shown("오늘은 할 일이 없어. 아래 칸에 하나 적어 볼까?", d(16), 2);
+        at(16, 10, null, 0);
+        otherOpened(16);
+        app.join();
+        shown("오늘은 할 일이 없어.", d(16), 1);
+    }
+
+    /** 저장에 실패한 날은 다시 열면 다시 브리핑하고, 다음 저장이 함께 세면 평소의 말이다(D-134). */
+    @Test
+    void T_LIVE_4_briefAgainAfterFail() {
+        at(16, 10, d(15), 5);
+        failing = true;
+        shown("오늘은 할 일이 없어. 아래 칸에 하나 적어 볼까?", d(15), 5);
+        shown("오늘은 할 일이 없어. 아래 칸에 하나 적어 볼까?", d(15), 5);
+        failing = false;
+        app.change("일정 추가", () -> { });
+        shown("오늘은 할 일이 없어.", d(16), 6);
+    }
+
     @Test
     void E_BRF_5_saveFailsKeepsBrief() {
         at(16, 10, d(15), 5);
