@@ -572,7 +572,7 @@ class TwoRunsTest {
 
     /** B가 held를 day 일 hour시에 끌어 놓는다. 물음은 asked에 적고 answer를 하고 나서 그 결과로 답한다. */
     private String drop(Task held, int day, int hour, List<String> asked, BooleanSupplier answer, Supplier<EditScope> scope) {
-        return b.tasks.placeAt(held, d(day), hour * 60, o -> asked.add(o.question()) && answer.getAsBoolean(), scope);
+        return b.tasks.placeAt(held, d(day), hour * 60, o -> asked.add(o.question()) && answer.getAsBoolean(), scope).text();
     }
 
     private String drop(int hour, List<String> asked, BooleanSupplier answer) {
@@ -1522,7 +1522,7 @@ class TwoRunsTest {
     }
 
     private String drop(String id) {
-        return b.tasks.placeAt(b.task(id), d(19), 600, o -> true, () -> EditScope.ONLY_THIS);
+        return b.tasks.placeAt(b.task(id), d(19), 600, o -> true, () -> EditScope.ONLY_THIS).text();
     }
 
     private void pressOver(Runnable before, Runnable press) throws IOException {

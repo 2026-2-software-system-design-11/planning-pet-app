@@ -377,7 +377,7 @@ class CoveredUndoTest {
     @Test
     void T_TWO_119_place() throws IOException {
         cover(at("14:00"), at("15:00"), at("16:00"));
-        assertNotNull(b.tasks.placeAt(b.task("가"), d(18), 18 * 60, o -> true, () -> null));
+        assertNotNull(b.tasks.placeAt(b.task("가"), d(18), 18 * 60, o -> true, () -> null).text());
         assertFalse(b.tasks.canUndoCovered(c));
         b.tasks.undoPlace();
         assertFalse(b.tasks.canUndoCovered(c));

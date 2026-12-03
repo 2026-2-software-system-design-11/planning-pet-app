@@ -253,36 +253,46 @@ public final class TaskController {
      * UC-05, 06 4번 끌어 놓기(D-99, seq-uc05-drag). minute은 손을 놓은 자리의 앱 하루의 분이고 dropStart로 놓을 시작을 구한다.
      * 마감이 지난 기간 할 일은 글 없이 null, 놓을 수 없는 날이면 바꾸지 않고 까닭 글이다. 끝낸 일이면 null이고, 겹치면 ask, 반복
      * 사본이면 chooseScope에 이 차례로 묻고 취소면 null이다. 놓으면 놓은 자리 옆 글(당겼으면 당긴 까닭)이고, 저장에 실패해
-     * 되돌렸으면 null이라 글 상자 없이 저장 실패 창만 보인다(S4 O1). 펫은 말하지 않는다(프로토타입 drop).
+     * 되돌렸으면 글이 null이라 글 상자 없이 저장 실패 창만 보인다(S4 O1). 펫은 말하지 않는다(프로토타입 drop).
      * 묻기 전과 변경 안에서 최신 값으로 본다(D-137). 다른 실행이 지운 일이면 null이다.
      */
-    public String placeAt(Task held, LocalDate day, int minute, Predicate<Overlap> ask, Supplier<EditScope> chooseScope) {
+    public TaskSave placeAt(Task held, LocalDate day, int minute, Predicate<Overlap> ask, Supplier<EditScope> chooseScope) {
         app.refresh();
         TaskBook book = data.getBook();
         if (book.find(held.getId()) == null) {
-            return null;
+            return TaskSave.of(How.INVALID);
         }
         Drop[] at = {drop(held, day, minute)};
         Overlap overlap = at[0].overlap();
-        if (!at[0].can() || at[0].task().isDone() || overlap != null && !ask.test(overlap)) {
-            return at[0].why();
+        if (!at[0].can() || at[0].task().isDone()) {
+            return TaskSave.of(How.INVALID).with(at[0].why());
+        }
+        if (overlap != null && !ask.test(overlap)) {
+            return TaskSave.of(How.CANCELED);
         }
         EditScope scope = at[0].task().getSeriesId() == null ? EditScope.ONLY_THIS : chooseScope.get();
+        if (scope == null) {
+            return TaskSave.of(How.CANCELED);
+        }
         String[] said = new String[1];
-        if (scope == null || How.SAVED != change(PLACE, overlap, ask, () -> (at[0] = drop(held, day, minute)).overlap(), () -> {
+        TaskDiff[] diff = {TaskDiff.NONE};
+        How how = change(PLACE, overlap, ask, () -> (at[0] = drop(held, day, minute)).overlap(), () -> {
             if (at[0].can()) {
-                book.keep(at[0].task(), scope);
-                Task placed = book.placeAt(at[0].task(), day, at[0].start(), scope);
-                // 변경 뒤의 데이터는 앞의 값일 수 있다(D-153).
-                said[0] = placed == null ? null : md(placed.getDate()) + " " + book.timeText(placed) + "에 놓았어요";
+                diff[0] = TaskDiff.of(book, () -> {
+                    book.keep(at[0].task(), scope);
+                    Task placed = book.placeAt(at[0].task(), day, at[0].start(), scope);
+                    // 변경 뒤의 데이터는 앞의 값일 수 있다(D-153).
+                    said[0] = placed == null ? null : md(placed.getDate()) + " " + book.timeText(placed) + "에 놓았어요";
+                });
             }
-        })) {
-            return null;
+        });
+        if (how != How.SAVED) {
+            return TaskSave.of(how);
         }
         int start = at[0].start();
-        return said[0] == null ? at[0].why() : Math.max(0, minute) / 30 * 30 > start
+        return new TaskSave(how, diff[0], said[0] == null ? at[0].why() : Math.max(0, minute) / 30 * 30 > start
                 ? "다음 날 04:00까지 끝나야 해서 " + Task.hhmm(start) + (start >= Task.DAY ? "(다음 날)" : "") + "에 놓았어요"
-                : said[0];
+                : said[0]);
     }
 
     /** 최신 값의 일(지워졌으면 잡아 둔 일), 놓을 수 있는가와 없는 까닭 글(없으면 null), 놓을 시작, 겹침. */

@@ -217,7 +217,7 @@ class TaskRowDragTest {
     private AppController wire() {
         AppController app = new AppController(data, new MemoryStore(), e -> { });
         TaskController tasks = new TaskController(data, app);
-        screen.onPlace = (t, day, minute) -> tasks.placeAt(t, day, minute, o -> true, () -> EditScope.THIS_AND_AFTER);
+        screen.onPlace = (t, day, minute) -> tasks.placeAt(t, day, minute, o -> true, () -> EditScope.THIS_AND_AFTER).text();
         screen.onUndo = tasks::undoPlace;
         data.onChange(screen::refresh);
         return app;

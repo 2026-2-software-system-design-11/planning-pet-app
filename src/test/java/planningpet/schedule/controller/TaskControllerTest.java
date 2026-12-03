@@ -535,7 +535,7 @@ class TaskControllerTest {
     void tEdit17PlaceAt() {
         Task hw = task("과제", d(17)).task();
         open("2026-11-17T10:00", hw);
-        assertEquals("11/19 14:00~14:30에 놓았어요", tasks.placeAt(hw, d(19), 14 * 60 + 7, answer(true), scope(null)));
+        assertEquals("11/19 14:00~14:30에 놓았어요", tasks.placeAt(hw, d(19), 14 * 60 + 7, answer(true), scope(null)).text());
         assertEquals(List.of(d(19), "14:00", 30, 1, 1), List.of(hw.getDate(), hw.getStartTime().toString(), hw.getDurationMinutes(), store.saves, heard));
         tasks.undoPlace();
         assertEquals(List.of(d(17), false, 2, 2), List.of(hw.getDate(), hw.timed(), store.saves, heard));
@@ -546,9 +546,9 @@ class TaskControllerTest {
     void tEdit18PulledText() {
         Task review = task("복습", d(17)).minutes(60).task();
         open("2026-11-17T10:00", review);
-        assertEquals("다음 날 04:00까지 끝나야 해서 03:00(다음 날)에 놓았어요", tasks.placeAt(review, d(17), 27 * 60 + 40, answer(true), scope(null)));
+        assertEquals("다음 날 04:00까지 끝나야 해서 03:00(다음 날)에 놓았어요", tasks.placeAt(review, d(17), 27 * 60 + 40, answer(true), scope(null)).text());
         assertEquals(List.of("03:00", true, 28 * 60), List.of(review.getStartTime().toString(), review.isNextDay(), review.endMinute()));
-        assertEquals("11/17 03:00~04:00(다음 날)에 놓았어요", tasks.placeAt(review, d(17), 27 * 60, answer(true), scope(null)));
+        assertEquals("11/17 03:00~04:00(다음 날)에 놓았어요", tasks.placeAt(review, d(17), 27 * 60, answer(true), scope(null)).text());
     }
 
     /** 겹침 물음에서 취소하면 null이고 바뀌지 않으며 저장하지 않는다(drag.md C2b E-PLACE-1). */
@@ -556,7 +556,7 @@ class TaskControllerTest {
     void ePlace1OverlapCancel() {
         Task hw = task("과제", d(17)).task();
         open("2026-11-17T10:00", hw, task("알바", d(18)).kind(Kind.FIXED).at("22:00").minutes(120).task());
-        assertNull(tasks.placeAt(hw, d(18), 22 * 60 + 10, answer(false), scope(EditScope.ONLY_THIS)));
+        assertNull(tasks.placeAt(hw, d(18), 22 * 60 + 10, answer(false), scope(EditScope.ONLY_THIS)).text());
         assertEquals(List.of("22:00~24:00 '알바'와 30분 겹쳐요. 그래도 넣을까요?"), asked);
         assertEquals(List.of(d(17), false, 0, 0), List.of(hw.getDate(), hw.timed(), store.saves, heard));
     }
@@ -567,7 +567,7 @@ class TaskControllerTest {
         Task r17 = task("운동", d(17)).id("r17").series("S", Repeat.DAILY).task();
         Task r18 = task("운동", d(18)).id("r18").series("S", Repeat.DAILY).task();
         open("2026-11-17T10:00", r17, r18, task("알바", d(18)).kind(Kind.FIXED).at("07:00").task());
-        assertNull(tasks.placeAt(r17, d(18), 7 * 60, answer(true), scope(null)));
+        assertNull(tasks.placeAt(r17, d(18), 7 * 60, answer(true), scope(null)).text());
         assertEquals(List.of("07:00~07:30 '알바'와 30분 겹쳐요. 그래도 넣을까요?", "범위"), asked);
         assertEquals(List.of(d(17), false, false, 0), List.of(r17.getDate(), r17.timed(), r18.timed(), store.saves));
     }
@@ -578,11 +578,11 @@ class TaskControllerTest {
         Task wash = task("빨래", d(17)).task();
         Task p = task("P", d(16)).period(d(16), d(20)).task();
         open("2026-11-17T10:00", wash, p);
-        assertEquals("지난 날에는 놓을 수 없어요", tasks.placeAt(wash, d(16), 600, answer(true), scope(null)));
-        assertEquals("지난 날에는 놓을 수 없어요", tasks.placeAt(p, d(16), 600, answer(true), scope(null)));
-        assertEquals("11/17부터 11/20까지 놓을 수 있어요", tasks.placeAt(p, d(21), 600, answer(true), scope(null)));
+        assertEquals("지난 날에는 놓을 수 없어요", tasks.placeAt(wash, d(16), 600, answer(true), scope(null)).text());
+        assertEquals("지난 날에는 놓을 수 없어요", tasks.placeAt(p, d(16), 600, answer(true), scope(null)).text());
+        assertEquals("11/17부터 11/20까지 놓을 수 있어요", tasks.placeAt(p, d(21), 600, answer(true), scope(null)).text());
         assertEquals(List.of(d(17), false, d(16), false, 0), List.of(wash.getDate(), wash.timed(), p.getDate(), p.timed(), store.saves));
-        assertEquals("11/18 10:00~10:30에 놓았어요", tasks.placeAt(p, d(18), 600, answer(true), scope(null)));
+        assertEquals("11/18 10:00~10:30에 놓았어요", tasks.placeAt(p, d(18), 600, answer(true), scope(null)).text());
         assertEquals(List.of(d(18), d(16), d(20)), List.of(p.getDate(), p.getStartDay(), p.getDueDate()));
     }
 
@@ -591,8 +591,8 @@ class TaskControllerTest {
     void tEdit21PastDueNoText() {
         Task q = task("Q", d(10)).period(d(10), d(16)).task();
         open("2026-11-18T10:00", q);
-        assertNull(tasks.placeAt(q, d(18), 600, answer(true), scope(null)));
-        assertNull(tasks.placeAt(q, d(19), 600, answer(true), scope(null)));
+        assertNull(tasks.placeAt(q, d(18), 600, answer(true), scope(null)).text());
+        assertNull(tasks.placeAt(q, d(19), 600, answer(true), scope(null)).text());
         assertEquals(List.of(d(10), false, d(16), List.of(), 0), List.of(q.getDate(), q.timed(), q.getDueDate(), asked, store.saves));
     }
 
@@ -601,8 +601,8 @@ class TaskControllerTest {
     void ePlace5DoneChangesNothing() {
         Task hw = task("과제", d(17)).done(d(17)).task();
         open("2026-11-17T10:00", hw, task("알바", d(18)).kind(Kind.FIXED).at("22:00").task());
-        assertNull(tasks.placeAt(hw, d(18), 22 * 60, answer(true), scope(EditScope.ONLY_THIS)));
-        assertEquals("지난 날에는 놓을 수 없어요", tasks.placeAt(hw, d(16), 600, answer(true), scope(EditScope.ONLY_THIS)));
+        assertNull(tasks.placeAt(hw, d(18), 22 * 60, answer(true), scope(EditScope.ONLY_THIS)).text());
+        assertEquals("지난 날에는 놓을 수 없어요", tasks.placeAt(hw, d(16), 600, answer(true), scope(EditScope.ONLY_THIS)).text());
         assertEquals(List.of(d(17), false, List.of(), 0), List.of(hw.getDate(), hw.timed(), asked, store.saves));
     }
 
@@ -621,7 +621,7 @@ class TaskControllerTest {
     @Test
     void tEdit20SeriesAndUndo() {
         Task[] week = runWeek(false);
-        assertEquals("11/18 07:00~07:30에 놓았어요", tasks.placeAt(week[2], d(18), 7 * 60, answer(true), scope(EditScope.THIS_AND_AFTER)));
+        assertEquals("11/18 07:00~07:30에 놓았어요", tasks.placeAt(week[2], d(18), 7 * 60, answer(true), scope(EditScope.THIS_AND_AFTER)).text());
         assertEquals(List.of("범위"), asked);
         assertEquals(List.of(false, false, true, true, true, true, true), List.of(week).stream().map(Task::timed).toList());
         tasks.undoPlace();
@@ -804,7 +804,7 @@ class TaskControllerTest {
         Task hw = task("과제", d(17)).task();
         open("2026-11-17T10:00", hw);
         store.failing = true;
-        assertNull(tasks.placeAt(hw, d(19), 14 * 60, answer(true), scope(null)));
+        assertNull(tasks.placeAt(hw, d(19), 14 * 60, answer(true), scope(null)).text());
         assertEquals(List.of(d(17), false), List.of(hw.getDate(), hw.timed()));
         store.failing = false;
         tasks.placeAt(hw, d(19), 14 * 60, answer(true), scope(null));

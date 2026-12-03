@@ -100,7 +100,7 @@ class TaskResultTest {
     }
 
     private static String text(TaskSave s) {
-        return s.how() + " " + text(s.diff());
+        return s.how() + " " + text(s.diff()) + (s.text() == null ? "" : " " + s.text());
     }
 
     @Test
