@@ -981,11 +981,13 @@ class MainStartTest {
         assertEquals(all, stopped, "예시 지우기 물음은 멈추지 않는다");
         assertFalse(notes.held());
         assertEquals(1, pane.getLayeredPane().getComponentCount());
+        parts(root, ShopPanel.class).get(0).onNote.accept("다른 창에서 러그를 사서 지금 20P예요");
+        assertEquals(2, pane.getLayeredPane().getComponentCount());
         notes.show("다른 창에서 지운 할 일이에요");
         menu().get(2).doClick();
         closing.run();
         assertFalse(notes.held());
-        assertEquals(2, pane.getLayeredPane().getComponentCount());
+        assertEquals(3, pane.getLayeredPane().getComponentCount());
     }
 
     /** 삭제 물음이 떠 있는 동안 0.5초 타이머가 글을 바꾸고(D-145) 짧은 글의 시간은 멈춰 있다. 닫으면 다시 간다(06 36번 T-SN-9). */
