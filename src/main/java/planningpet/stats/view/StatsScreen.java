@@ -33,6 +33,8 @@ import planningpet.common.view.Theme;
 import planningpet.stats.model.Period;
 import planningpet.stats.model.Rate;
 import planningpet.stats.model.Stats;
+import planningpet.stats.model.StatsEvents;
+import planningpet.stats.model.StatsEvents.Action;
 
 /**
  * 통계(05 통계, UC-24, D-55). 배치는 2026-11-23 통계 예시를 따른다(디자인 시스템 10절). 위 줄은 계획 달성률과 날짜별 일정 완료 추이,
@@ -80,6 +82,7 @@ public final class StatsScreen extends JPanel {
         this.stats = new Stats(data);
         this.period = Period.week(data.today(), data.getWeekStart());
         setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 12));
+        trend.onHover = () -> data.usage().record(StatsEvents::chartHovered);
         place(rateCard, 0, 0, 0.44, 0.55);
         place(trendCard, 1, 0, 0.56, 0.55);
         place(kindCard, 0, 1, 0.44, 0.45);
@@ -123,6 +126,14 @@ public final class StatsScreen extends JPanel {
     public void step(int delta) {
         period = period.step(delta);
         refresh();
+    }
+
+    private void press(Action action, Runnable change) {
+        Period was = period;
+        change.run();
+        if (!period.equals(was)) {
+            data.usage().record(() -> StatsEvents.periodChanged(action, period, data.today(), data.getWeekStart()));
+        }
     }
 
     /** 고른 기간의 값을 카드 넷에 넣는다. 요약 둘은 고른 기간과 관계없이 이번 주와 이번 달이다(06 29번). */
@@ -217,8 +228,8 @@ public final class StatsScreen extends JPanel {
         }
         weekButton.setToolTipText("한 주씩 봐요. 한 주는 설정의 한 주 시작 요일부터예요");
         monthButton.setToolTipText("한 달씩 봐요");
-        weekButton.addActionListener(e -> setMonthly(false));
-        monthButton.addActionListener(e -> setMonthly(true));
+        weekButton.addActionListener(e -> press(Action.WEEK, () -> setMonthly(false)));
+        monthButton.addActionListener(e -> press(Action.MONTH, () -> setMonthly(true)));
         return p;
     }
 
@@ -227,8 +238,8 @@ public final class StatsScreen extends JPanel {
         JPanel p = new Plate(new BorderLayout(2, 0));
         arrow(prevButton, StatsArt.Kind.LEFT, "이전 기간");
         arrow(nextButton, StatsArt.Kind.RIGHT, "다음 기간");
-        prevButton.addActionListener(e -> step(-1));
-        nextButton.addActionListener(e -> step(1));
+        prevButton.addActionListener(e -> press(Action.PREV, () -> step(-1)));
+        nextButton.addActionListener(e -> press(Action.NEXT, () -> step(1)));
         periodLabel.setFont(Theme.heavy(17));
         periodLabel.setForeground(Theme.INK);
         FontMetrics fm = periodLabel.getFontMetrics(periodLabel.getFont());
