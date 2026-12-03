@@ -115,6 +115,7 @@ import planningpet.settings.view.SettingsScreen;
 import planningpet.shop.view.ShopPanel;
 import planningpet.stats.model.Rate;
 import planningpet.stats.view.StatsScreen;
+import planningpet.usage.MemoryUsageLog;
 
 /** Main.start의 갈래. 번호는 docs/porting/main.md 2절. 지금은 11-16(월) 10:00이고, 창은 띄우지 않고 부른 차례만 적는다. */
 class MainStartTest {
@@ -261,9 +262,9 @@ class MainStartTest {
             return answer;
         }
 
-        public boolean confirmSamples(String question) {
+        public int confirmSamples(String question) {
             window("예시 확인 " + question);
-            return clearSamples;
+            return clearSamples ? 0 : 1;
         }
 
         public int endTour(String question, String keep) {
@@ -729,6 +730,7 @@ class MainStartTest {
     void eWire3TrashAsks() {
         AppData data = saved(task("보고서", d(16)).task());
         MainScreen home = home(data);
+        MemoryUsageLog log = MemoryUsageLog.on(data, CLOCK);
         other = () -> data.getBook().getTasks().get(0).finish(d(16), 0, 0, null);
         whileAsked = pane -> calls.add(PaneText.changed(pane));
         button(home, "삭제").doClick();
@@ -738,6 +740,8 @@ class MainStartTest {
         String first = "삭제 확인 '보고서'를 삭제할까요?";
         assertEquals(List.of(first, "'보고서'는 다른 창에서 끝낸 할 일이에요. 삭제할까요?", first, "저장"), calls.subList(6, calls.size()));
         assertEquals(List.of(), titles(home));
+        assertEquals(List.of(Map.of("prompt", "delete", "answer", "closed"), Map.of("prompt", "delete", "answer", "yes")),
+                log.without("seconds", "prompt_answered"));
     }
 
     /** 오늘 끝내 10P를 받은 할 일을 휴지통으로 지우면 목록에서 빠지고 포인트, 경험치, 횟수는 그대로다(06 5번 T-DEL-1의 화면 몫). */
@@ -1414,6 +1418,7 @@ class MainStartTest {
         AppData data = saved();
         Examples.fill(data);
         Main.start(store(LoadResult.loaded(data), false), folder, CLOCK, shell, false);
+        MemoryUsageLog log = MemoryUsageLog.on(data, CLOCK);
         sampleButton(parts(root, MainScreen.class).get(0)).doClick();
         String kept = samplesShown();
         clearSamples = true;
@@ -1422,6 +1427,8 @@ class MainStartTest {
         assertEquals(List.of(asked, asked), calls.stream().filter(c -> c.startsWith("예시 확인")).toList());
         assertEquals(List.of("true true [예시 일정 21개가 남아 있어요]", "false false [예시 일정이 없어요]", 0),
                 List.of(kept, samplesShown(), data.getBook().getTasks().size()));
+        assertEquals(List.of(Map.of("prompt", "samples", "answer", "cancel"), Map.of("prompt", "samples", "answer", "yes")),
+                log.without("seconds", "prompt_answered"));
     }
 
     /** 앱 창의 홈 빠른 추가가 controller로 넣는다(docs/porting/quick-add.md C4a E-MAIN-36). 값과 경계는 QuickAddTest가 본다. */
