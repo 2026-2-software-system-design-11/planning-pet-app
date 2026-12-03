@@ -36,6 +36,7 @@ import planningpet.schedule.model.Tasks;
 class CoveredUndoTest {
     private static final String NOW = "2026-11-16T10:00";
     private static final String KEPT = " 되돌리지 않았어요";
+    private static final String PERIOD = "기간이 바뀌어" + KEPT;
     private static final String LATE = "끝이 다음 날 04:00을 넘어" + KEPT;
     private static final String OTHER = "다른 일 기타 18 09:00 30";
     @TempDir
@@ -95,6 +96,10 @@ class CoveredUndoTest {
 
     private static Tasks.Spec period(int first, int due) {
         return task("가", d(first)).period(d(first), d(due));
+    }
+
+    private static Tasks.Spec named(String title, int first, int due) {
+        return task(title, d(first)).period(d(first), d(due));
     }
 
     private void start(Tasks.Spec... specs) throws IOException {
@@ -215,7 +220,7 @@ class CoveredUndoTest {
             a.tasks.placeAt(a.task("가"), d(19), 660, o -> true, () -> null);
             assertTrue(b.save(ten, period(16, 22)));
             assertTrue(a.save(period(16, 22), period(first, 22)));
-            assertNull(undo());
+            assertEquals(first == 17 ? null : PERIOD, undo());
             assertEquals(List.of(first == 17 ? "가 기타 19 11:00 30 17~22" : "가 기타 20 null 30 20~22"), plans());
         }
     }
@@ -401,17 +406,32 @@ class CoveredUndoTest {
         assertEquals(1, errors.size());
     }
 
-    /** 기간이 어긋나 저장할 수 없으면 글 없이 그대로이고, 놓인 날이 새 기간 밖이면 시각만 돌아온다(정하지 않음). */
+    /** 되돌리면 기간이 어긋나는 칸은 그대로이고 나머지만 되돌린다. 글은 하나다. 다른 날로 옮기지 않는다(S298). */
     @Test
     void E_TWO_26_period() throws IOException {
         cover(period(16, 22), period(16, 24), period(16, 26));
         assertTrue(a.save(period(16, 26), period(25, 26)));
-        undone(null, "가 기타 25 null 30 25~26");
+        undone(PERIOD, "가 기타 25 null 30 25~26");
+        cover(period(16, 22), period(16, 24), period(16, 26)); // 되돌릴 마감보다 후에 놓였다.
+        a.tasks.placeAt(a.task("가"), d(25), 600, o -> true, () -> null);
+        undone(PERIOD, "가 기타 25 10:00 30 16~26");
+        for (String again : List.of("3장", "4장")) {
+            cover(period(16, 22), named("2장", 16, 24), named("3장", 16, 26));
+            assertTrue(a.save(named("3장", 16, 26), named(again, 25, 26)));
+            undone(PERIOD, (again.equals("3장") ? "2장" : again) + " 기타 25 null 30 25~26");
+        }
         start(period(16, 22));
         a.tasks.placeAt(a.task("가"), d(17), 600, o -> true, () -> null);
         assertTrue(b.save(period(16, 22), task("가", d(19)).at("22:00"), true, EditScope.ONLY_THIS));
         assertTrue(a.save(period(16, 22), period(18, 22)));
-        assertNull(undo());
-        assertEquals(List.of("가 기타 19 10:00 30 18~22"), plans());
+        assertEquals(PERIOD, undo());
+        assertEquals(List.of("가 기타 19 22:00 30 18~22"), plans());
+        start(period(16, 22)); // 걸리는 시간은 돌아온다.
+        a.tasks.placeAt(a.task("가"), d(17), 600, o -> true, () -> null);
+        assertTrue(a.save(period(16, 22), period(16, 22).minutes(90)));
+        assertTrue(b.save(period(16, 22), task("가", d(19)).at("22:00").minutes(120), true, EditScope.ONLY_THIS));
+        assertTrue(a.save(period(16, 22), period(18, 22)));
+        assertEquals(PERIOD, undo());
+        assertEquals(List.of("가 기타 19 22:00 90 18~22"), plans());
     }
 }

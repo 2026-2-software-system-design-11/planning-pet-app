@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import planningpet.common.model.Words;
 import planningpet.schedule.model.Covered.Column;
@@ -68,12 +69,17 @@ final class CoveredUndo {
         if (back.isEmpty()) {
             return new Plan(null, kept(changedTo(TaskDraft.of(t, book.today()))));
         }
-        Task next = t.copy();
-        back(next, back, book);
-        List<FieldError> problems = TaskDraft.of(next, book.today()).validate();
-        if (!problems.isEmpty()) { // 기간이 어긋나는 때는 정해진 글이 없다.
-            return new Plan(null, problems.stream().anyMatch(e -> e.message().equals(TaskDraft.END_PROBLEM))
-                    ? "끝이 다음 날 04:00을 넘어 되돌리지 않았어요" : null);
+        Set<Column> fit = EnumSet.copyOf(back);
+        Task next = back(t, fit, book);
+        if (wrong(next, book, e -> e.field().equals("마감"))) {
+            fit = EnumSet.copyOf(back);
+            fit.removeAll(EnumSet.of(Column.DATE, Column.DUE));
+            next = back(t, fit, book);
+        }
+        if (wrong(next, book, e -> e.message().equals(TaskDraft.END_PROBLEM))) {
+            return new Plan(null, "끝이 다음 날 04:00을 넘어 되돌리지 않았어요");
+        } else if (!fit.equals(back)) {
+            return new Plan(fit.isEmpty() ? null : next, "기간이 바뀌어 되돌리지 않았어요");
         }
         String names = changed.stream().map(covered::name).collect(Collectors.joining(", "));
         return new Plan(next, changed.isEmpty() ? null
@@ -88,6 +94,10 @@ final class CoveredUndo {
                 o -> !place(o).equals(places.get(o.getId())) && !meets(t, o));
     }
 
+    private static boolean wrong(Task next, TaskBook book, Predicate<FieldError> e) {
+        return TaskDraft.of(next, book.today()).validate().stream().anyMatch(e);
+    }
+
     private static String kept(String why) {
         return "그 사이 다른 창에서 " + why + " 되돌리지 않았어요";
     }
@@ -100,21 +110,28 @@ final class CoveredUndo {
         return said ? now + Words.ro(now) + " 바꿔서" : "바꿔서";
     }
 
-    private void back(Task t, Set<Column> columns, TaskBook book) {
+    /** columns를 되돌린 값. 되돌릴 시각의 날이 기간 밖이면 columns에서 시작 시각을 뺀다(S298). */
+    private Task back(Task now, Set<Column> columns, TaskBook book) {
+        Task t = now.copy();
         TaskDraft to = covered.other();
-        for (Column c : columns) {
+        for (Column c : EnumSet.copyOf(columns)) {
             switch (c) {
                 case TITLE -> t.setTitle(to.title());
                 case CATEGORY -> t.setCategory(to.category());
                 case DATE -> date(t, to.date());
                 case DUE -> t.setDueDate(to.dueDate());
-                case START -> start(t, to, book);
+                case START -> {
+                    if (!start(t, to, book)) {
+                        columns.remove(c);
+                    }
+                }
                 case MINUTES -> t.setDurationMinutes(to.durationMinutes());
             }
         }
         if (t.period() && !t.timed() && (columns.contains(Column.DATE) || columns.contains(Column.DUE))) {
             t.setDate(t.getStartDay()); // 수정 창의 저장과 같다.
         }
+        return t;
     }
 
     private static void date(Task t, LocalDate day) {
@@ -125,19 +142,19 @@ final class CoveredUndo {
         }
     }
 
-    /** 기간 할 일의 놓인 날은 시각과 함께 다닌다. 그날이 지금 기간 밖이면 놓인 날은 두고, 놓여 있지 않으면 넣지 않는다. */
-    private void start(Task t, TaskDraft to, TaskBook book) {
+    /** 기간 할 일의 놓인 날은 시각과 함께 다닌다. 그날이 기간 밖이면 거짓이고 그대로다. */
+    private boolean start(Task t, TaskDraft to, TaskBook book) {
         LocalDate day = to.placed() != null ? to.placed() : to.date();
-        boolean out = t.period() && (day.isBefore(t.getStartDay()) || day.isAfter(t.getDueDate()));
-        if (to.startTime() != null && out && !t.timed()) {
-            return;
+        if (to.startTime() != null && t.period() && (day.isBefore(t.getStartDay()) || day.isAfter(t.getDueDate()))) {
+            return false;
         }
         t.setStart(to.startTime(), to.nextDay());
         if (t.period() && !t.timed()) {
             t.setDate(book.untimedDay(t));
-        } else if (t.period() ? !out : withDay) {
+        } else if (t.period() || withDay) {
             t.setDate(day);
         }
+        return true;
     }
 
     private Map<Column, Object> values(Task t) {
