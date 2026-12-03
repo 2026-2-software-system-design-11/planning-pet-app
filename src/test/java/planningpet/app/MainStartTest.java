@@ -115,6 +115,10 @@ import planningpet.settings.view.SettingsScreen;
 import planningpet.shop.view.ShopPanel;
 import planningpet.stats.model.Rate;
 import planningpet.stats.view.StatsScreen;
+import planningpet.usage.MemoryUsageLog;
+import planningpet.usage.model.Usage;
+import planningpet.usage.store.FileUsageLog;
+import planningpet.usage.store.RunInfo;
 
 /** Main.start의 갈래. 번호는 docs/porting/main.md 2절. 지금은 11-16(월) 10:00이고, 창은 띄우지 않고 부른 차례만 적는다. */
 class MainStartTest {
@@ -385,6 +389,48 @@ class MainStartTest {
         panels.get(1).setOpaque(true);
         data.changed();
         assertFalse(panels.get(1).isOpaque(), "알림마다 Theme.clear를 다시 건다");
+    }
+
+    /** 켜는 길마다 같은 기록을 잇는다(D-161). 기록을 넘기지 않으면 기록하지 않는다. */
+    @Test
+    void usageIsSharedByEveryWayIn() {
+        Usage usage = new Usage(CLOCK, new MemoryUsageLog());
+        AppData loaded = saved();
+        Main.start(null, store(LoadResult.loaded(loaded), false), folder, CLOCK, shell, false, usage);
+        assertSame(usage, loaded.usage());
+        AppData over = new AppData(CLOCK); // 처음부터 시작한 뒤 첫 화면을 닫은 파일(D-153)
+        Main.start(null, store(LoadResult.loaded(over), false), folder, CLOCK, shell, false, usage);
+        assertSame(usage, over.usage());
+        AppData[] first = new AppData[1];
+        Main.start(null, new DataStore() {
+            public LoadResult load() { return LoadResult.firstRun(); }
+            public void save(AppData d) { first[0] = d; }
+        }, folder, CLOCK, shell, false, usage);
+        pick.start.doClick();
+        assertSame(usage, first[0].usage());
+        AppData none = saved();
+        Main.start(store(LoadResult.loaded(none), false), folder, CLOCK, shell, false);
+        assertSame(Usage.NONE, none.usage());
+    }
+
+    /** T-USE-6: 기록을 쓸 수 없어도 켜지고 꺼진다. */
+    @Test
+    void usageThatCannotBeWrittenDoesNotStopTheApp() throws IOException {
+        Files.writeString(folder.resolve("usage"), "남의 글");
+        try (FileUsageLog log = FileUsageLog.open(folder, CLOCK, Main.runInfo(new String[0], "Mac OS X", null))) {
+            Main.start(null, store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, false, new Usage(CLOCK, log));
+            closing.run();
+        }
+        assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "앞으로", "저장", "타이머", "끝내기 0"), calls);
+        assertEquals("남의 글", Files.readString(folder.resolve("usage")));
+    }
+
+    @Test
+    void usageHeadSaysHowTheAppRuns() {
+        String v = SettingsScreen.VERSION;
+        assertEquals(new RunInfo(v, "macos", "jar", false), Main.runInfo(new String[] {"--autostart"}, "Mac OS X", null));
+        assertEquals(new RunInfo(v, "windows", "installer", true), Main.runInfo(new String[] {"--data-dir", "D:/a"}, "Windows 11", "C:/a.exe"));
+        assertEquals(List.of("linux", "other"), List.of(Main.runInfo(new String[0], "Linux", null).osFamily(), Main.runInfo(new String[0], "SunOS", null).osFamily()));
     }
 
     @Test
