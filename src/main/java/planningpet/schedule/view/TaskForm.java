@@ -11,6 +11,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -41,6 +42,7 @@ import planningpet.common.view.Ui;
 import planningpet.schedule.model.Category;
 import planningpet.schedule.model.DefaultDates;
 import planningpet.schedule.model.FieldError;
+import planningpet.schedule.model.FormField;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
@@ -477,6 +479,34 @@ final class TaskForm {
     void saveWith(AbstractButton save) {
         startTyped.saveWith(save);
         minutesTyped.saveWith(save);
+    }
+
+    /** opened와 값이 다른 칸과, 그 값을 고치거나 치지 않았는데 앱이 맞춘 것인가. 사용 기록이 쓴다. */
+    Map<FormField, Boolean> changed(TaskDraft opened) {
+        TaskDraft d = draft();
+        boolean on = d.dueDate() != null;
+        boolean was = opened.dueDate() != null;
+        boolean off = d.startTime() == null;
+        Map<FormField, Boolean> out = new EnumMap<>(FormField.class);
+        put(out, FormField.KIND, d.kind() != opened.kind(), false);
+        put(out, FormField.TITLE, !d.title().equals(opened.title()), false);
+        put(out, FormField.CATEGORY, d.category() != opened.category(), false);
+        put(out, FormField.DATE, !d.date().equals(opened.date()), night() != null);
+        put(out, FormField.PERIOD, on != was, !on && (timedBefore != null || dueBeforeRepeat != null));
+        put(out, FormField.DUE, on && !d.dueDate().equals(opened.dueDate()), !dueTouched);
+        put(out, FormField.START, !Objects.equals(d.startMinute(), opened.startMinute()), off ? Boolean.TRUE.equals(timedBeforePeriod)
+                : !startTouched && (opened.startTime() != null || Boolean.FALSE.equals(timedBefore)));
+        put(out, FormField.MINUTES, d.durationMinutes() != opened.durationMinutes(), false);
+        put(out, FormField.MEMO, !d.memo().equals(opened.memo()), false);
+        put(out, FormField.REPEAT, !Objects.equals(d.repeat(), opened.repeat()), false);
+        put(out, FormField.REPEAT_END, !Objects.equals(d.repeatEnd(), opened.repeatEnd()) && d.repeat() != null, !endTouched);
+        return out;
+    }
+
+    private static void put(Map<FormField, Boolean> out, FormField field, boolean differs, boolean byApp) {
+        if (differs) {
+            out.put(field, byApp);
+        }
     }
 
     private void pick(DayOfWeek d) {

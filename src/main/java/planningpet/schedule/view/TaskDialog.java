@@ -13,9 +13,11 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import java.util.function.Predicate;
@@ -37,11 +39,16 @@ import planningpet.common.view.AppIcon;
 import planningpet.common.view.Ui;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DeleteScope;
+import planningpet.schedule.model.DialogEvents.By;
+import planningpet.schedule.model.DialogEvents.Outcome;
+import planningpet.schedule.model.DialogEvents;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.FieldError;
+import planningpet.schedule.model.FormField;
 import planningpet.schedule.model.Overlap;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
+import planningpet.usage.model.Event;
 
 /**
  * 일정 입력 창(05 일정 입력 창, UC-03, UC-05, UC-06). 추가와 수정에 같은 창을 쓴다. 창 내용은 창 없이 만들어 검사하고, 물음 창 넷(05 그 밖의
@@ -86,6 +93,10 @@ public final class TaskDialog extends LiveWindow {
     /** 막힌 창이 다시 보일 때 이 창의 시각이 새 기간 밖이라 빠졌는가. 빠졌으면 shown이 그때 보인 시작이다(S572). */
     private boolean lost;
     private LocalTime shown;
+    /** 사용 기록: 창을 연 길(from이 넣는다), 빨간 글이 뜬 칸, 받지 않은 글이 저장을 막은 적이 있는가. */
+    private By by;
+    private final Set<FormField> errorFields = EnumSet.noneOf(FormField.class);
+    private boolean blockedTyped;
 
     /** editing이 null이면 date로 여는 추가 창, 아니면 그 일정의 수정 창이다. clock은 앱 시계다. */
     public TaskDialog(AppData data, Clock clock, TaskController tasks, Task editing, LocalDate date) {
@@ -115,10 +126,11 @@ public final class TaskDialog extends LiveWindow {
             }));
         }
         panel.add(buttons, BorderLayout.SOUTH);
-        cancel.addActionListener(e -> close.run());
+        cancel.addActionListener(e -> close(Outcome.CANCEL));
         save.addActionListener(e -> {
+            presses++;
             if (work(this::trySave)) {
-                close.run();
+                close(Outcome.SAVED);
             } else {
                 form.relayout.run();
             }
@@ -145,7 +157,7 @@ public final class TaskDialog extends LiveWindow {
     void into(JRootPane root) {
         root.setContentPane(panel);
         root.setDefaultButton(save);
-        root.registerKeyboardAction(e -> close.run(), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
+        root.registerKeyboardAction(e -> close(Outcome.ESC), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
     }
 
     /** 창 내용. 홈에서 여는 검사가 칸과 단추를 찾는다(docs/porting/task-dialog.md S4m). */
@@ -163,6 +175,7 @@ public final class TaskDialog extends LiveWindow {
         parent = root;
         form.relayout = d::pack;
         close = d::dispose;
+        listen(d);
         d.pack();
         d.setLocationRelativeTo(root);
         return d;
@@ -174,11 +187,13 @@ public final class TaskDialog extends LiveWindow {
      */
     private boolean trySave() {
         if (form.blocked()) {
+            blockedTyped = true;
             return false;
         }
         TaskDraft draft = form.draft();
         List<FieldError> problems = draft.validate();
         form.showErrors(problems);
+        seen(problems);
         if (!problems.isEmpty()) {
             return false;
         }
@@ -209,18 +224,36 @@ public final class TaskDialog extends LiveWindow {
             editing = live;
             opened = form(data, clock, editing, null).draft().seen(opened.dueDate() == null ? null : opened.seen());
             form.show(merged, editing);
+            seen(form.draft().validate());
         }
         return saved;
+    }
+
+    private void seen(List<FieldError> problems) {
+        problems.forEach(e -> errorFields.add(e.id().field));
+    }
+
+    /** 떠 있던 동안을 사용 기록에 남긴다. by는 창을 연 길이다. */
+    public TaskDialog from(By by) {
+        this.by = by;
+        return this;
     }
 
     /** 추가 창은 읽지 않는다. */
     @Override
     public void during(BooleanSupplier busy, Runnable show) {
-        if (editing == null) {
-            show.run();
+        Runnable run = editing == null ? show : () -> super.during(busy, show);
+        if (by == null) {
+            run.run();
         } else {
-            super.during(busy, show);
+            recorded(data, run, () -> DialogEvents.taskOpened(ref, by, editing, form.draft(),
+                    editing != null && data.getSampleIds().contains(editing.getId())), this::closed);
         }
+    }
+
+    private Event closed(long seconds) {
+        form.relayout = () -> { }; // 닫힌 창의 크기를 다시 맞추지 않는다.
+        return DialogEvents.taskClosed(ref, outcome, presses, errorFields, blockedTyped, form.changed(opened), form.draft(), seconds);
     }
 
     @Override
@@ -244,7 +277,7 @@ public final class TaskDialog extends LiveWindow {
         // 앱의 데이터는 지웠어도 앞의 값이라 파일의 값을 본다(S571).
         Task back = tasks.stored(editing);
         if (!DELETE_FAIL_STAYS || back == null) {
-            close.run();
+            close(Outcome.DELETED);
         } else {
             editing = back;
         }
