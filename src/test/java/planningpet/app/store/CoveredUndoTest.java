@@ -18,9 +18,11 @@ import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.DataStore;
 import planningpet.app.model.LoadResult;
+import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.Category;
 import planningpet.schedule.model.Covered;
+import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
@@ -29,6 +31,7 @@ import planningpet.schedule.model.Tasks;
 /** 덮은 칸의 되돌리기(06 4번, D-148). 한 파일을 읽은 두 실행 A와 B다. B가 A의 값을 덮고 되돌린다. 화면은 없다. */
 class CoveredUndoTest {
     private static final String NOW = "2026-11-16T10:00";
+    private static final String KEPT = " 되돌리지 않았어요";
     private static final String OTHER = "다른 일 기타 18 09:00 30";
     @TempDir
     Path folder;
@@ -53,6 +56,10 @@ class CoveredUndoTest {
         /** "가"를 연 창에서 opened를 wrote로 바꿔 저장한다. */
         boolean save(Tasks.Spec opened, Tasks.Spec wrote) {
             return tasks.update(task("가"), draft(opened), draft(wrote), o -> true, () -> EditScope.ONLY_THIS);
+        }
+
+        void done() {
+            new RewardController(data, new AppController(data, store, errors::add)).complete(task("가"));
         }
     }
 
@@ -135,6 +142,61 @@ class CoveredUndoTest {
     void T_TWO_109_many() throws IOException {
         cover(at("14:00"), task("2장", d(18)).at("15:00").minutes(90), task("3장", d(18)).at("16:00").minutes(120).memo("초안"));
         undone(null, "2장 기타 18 15:00 90 초안");
+    }
+
+    /** 다른 앱이 또 바꾸거나 끝내거나 지우면 그대로이고 까닭을 알린다(S416, S418, S419). 다른 앱의 변경으로는 단추가 없어지지 않는다. */
+    @Test
+    void T_TWO_111_otherAgain() throws IOException {
+        String again = "그 사이 다른 창에서 ";
+        cover(at("14:00"), at("15:00"), at("16:00"));
+        assertTrue(a.save(at("16:00"), at("17:00").memo("A")));
+        undone(again + "17:00으로 바꿔서" + KEPT, "가 기타 18 17:00 30 A");
+        assertTrue(b.tasks.canUndoCovered(c));
+        cover(at("14:00"), at("15:00"), at("16:00"));
+        a.done();
+        undone(again + "끝내서" + KEPT, "가 기타 18 16:00 30 끝");
+        cover(at("14:00"), at("15:00"), at("16:00"));
+        a.tasks.delete(a.task("가"), DeleteScope.ONLY_THIS);
+        assertEquals(again + "지워서" + KEPT, undo());
+        assertEquals(List.of(OTHER), plans());
+        cover(plan(), plan().minutes(90), plan().minutes(120));
+        assertTrue(a.save(plan().minutes(120), plan().minutes(150)));
+        undone(again + "150분으로 바꿔서" + KEPT, "가 기타 18 null 150");
+        cover(at("14:00"), at("15:00"), at("16:00"));
+        assertTrue(a.save(at("16:00"), plan()));
+        undone(again + "바꿔서" + KEPT, "가 기타 18 null 30");
+        cover(period(16, 22), period(16, 24), period(16, 26));
+        assertTrue(a.save(period(16, 26), task("가", d(16))));
+        undone(again + "바꿔서" + KEPT, "가 기타 16 null 30");
+        cover(at("14:00"), at("15:00"), at("16:00")); // 덮지 않은 칸은 남는다.
+        assertTrue(a.save(at("16:00"), task("나", d(19)).at("16:00").memo("A")));
+        undone(null, "나 기타 19 15:00 30 A");
+    }
+
+    /** 여러 칸 가운데 다른 앱이 또 바꾼 칸만 그대로다(S549). */
+    @Test
+    void T_TWO_112_someAgain() throws IOException {
+        cover(at("14:00"), at("15:00").minutes(90), at("16:00").minutes(120));
+        assertTrue(a.save(at("16:00").minutes(120), at("17:00").minutes(120)));
+        undone("그 사이 다른 창에서 바꾼 시작 시각은" + KEPT, "가 기타 18 17:00 90");
+        cover(at("14:00"), task("2장", d(18)).at("15:00").minutes(90), task("3장", d(18)).at("16:00").minutes(120));
+        assertTrue(a.save(task("3장", d(18)).at("16:00").minutes(120), task("3장", d(18)).at("17:00").minutes(150)));
+        undone("그 사이 다른 창에서 바꾼 시작 시각, 걸리는 시간은" + KEPT, "2장 기타 18 17:00 150");
+        cover(at("14:00"), at("15:00").minutes(90), at("16:00").minutes(120));
+        assertTrue(a.save(at("16:00").minutes(120), at("17:00").minutes(150)));
+        undone("그 사이 다른 창에서 바꿔서" + KEPT, "가 기타 18 17:00 150");
+    }
+
+    /** 저장하기 전에 이미 끝낸 일은 끝낸 채 되돌린다(S547). */
+    @Test
+    void T_TWO_116_doneBefore() throws IOException {
+        start(at("14:00"));
+        assertTrue(a.save(at("14:00"), at("15:00")));
+        a.done();
+        assertTrue(b.save(at("14:00"), at("16:00")));
+        assertTrue(b.save(at("16:00"), at("16:00").memo("초안")));
+        assertNull(undo());
+        assertEquals(List.of("가 기타 18 15:00 30 초안끝"), plans());
     }
 
     /** 저장에 실패하면 그대로이고 저장 실패를 알린다. 되돌리기는 남는다. */

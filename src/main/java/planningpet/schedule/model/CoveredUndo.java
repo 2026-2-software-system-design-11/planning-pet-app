@@ -8,16 +8,21 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
+import planningpet.common.model.Words;
 import planningpet.schedule.model.Covered.Column;
 
 /** 덮은 칸의 되돌리기(06 4번, D-148). 저장한 값 그대로인 칸만 다른 앱의 값으로 돌린다. */
 final class CoveredUndo {
     final Covered covered;
+    /** 저장할 때 이미 끝낸 일인가(S547). */
+    private final boolean wasDone;
     private final Map<Column, Object> saved;
 
     /** 저장한 바로 뒤에 만든다. */
     CoveredUndo(Covered covered, Task task) {
         this.covered = covered;
+        wasDone = task.isDone();
         saved = values(task);
     }
 
@@ -27,8 +32,8 @@ final class CoveredUndo {
 
     Plan plan(TaskBook book) {
         Task t = book.find(covered.id());
-        if (t == null || t.isDone()) {
-            return new Plan(null, null);
+        if (t == null || t.isDone() && !wasDone) {
+            return new Plan(null, kept(t == null ? "지워서" : "끝내서"));
         }
         Map<Column, Object> now = values(t);
         Set<Column> changed = EnumSet.copyOf(covered.columns());
@@ -36,14 +41,28 @@ final class CoveredUndo {
         Set<Column> back = EnumSet.copyOf(covered.columns());
         back.removeAll(changed);
         if (back.isEmpty()) {
-            return new Plan(null, null);
+            return new Plan(null, kept(changedTo(TaskDraft.of(t, book.today()))));
         }
         Task next = t.copy();
         back(next, back);
         if (!TaskDraft.of(next, book.today()).validate().isEmpty()) {
             return new Plan(null, null);
         }
-        return new Plan(next, null);
+        String names = changed.stream().map(covered::name).collect(Collectors.joining(", "));
+        return new Plan(next, changed.isEmpty() ? null
+                : "그 사이 다른 창에서 바꾼 " + names + Words.josa(names, "은", "는") + " 되돌리지 않았어요");
+    }
+
+    private static String kept(String why) {
+        return "그 사이 다른 창에서 " + why + " 되돌리지 않았어요";
+    }
+
+    /** 한 칸이면 다른 앱이 또 바꾼 값(S416). 적을 값이 없거나 여러 칸이면 값을 적지 않는다. */
+    private String changedTo(TaskDraft t) {
+        Column c = covered.columns().iterator().next();
+        String now = Covered.value(c, t);
+        boolean said = covered.columns().size() == 1 && now != null && !now.equals(Covered.value(c, covered.mine()));
+        return said ? now + Words.ro(now) + " 바꿔서" : "바꿔서";
     }
 
     private void back(Task t, Set<Column> columns) {
