@@ -8,13 +8,17 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GraphicsEnvironment;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.RenderingHints;
 import java.awt.Window;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.ToIntBiFunction;
@@ -145,6 +149,12 @@ public final class ShopPanel extends Card {
     public Consumer<Runnable> hold = Runnable::run;
     /** 다른 앱이 포인트를 줄였거나 먼저 사서 못 산 까닭의 짧은 글을 보일 곳(D-149, D-157). Main이 넣는다. */
     public Consumer<String> onNote = text -> { };
+    /** 마우스가 동작 단추 위인가. 검사가 바꿔 끼운다. */
+    BooleanSupplier over = () -> !GraphicsEnvironment.isHeadless() && action.getMousePosition() != null;
+    /** 동작 단추가 "구매하기"를 보이는 아이템. 다른 앱이 사도 마우스가 나갈 때까지 남는다(S262). */
+    private ItemId offered;
+    /** 구매 확인 창부터 이 앱이 사는 동안이다. 그때 산 것은 붙잡지 않는다. */
+    private boolean buying;
     /** 카드 줄 맨 앞 아이템의 차례. */
     private int first;
 
@@ -404,6 +414,12 @@ public final class ShopPanel extends Card {
         action.putClientProperty(RoundButtonUI.PRIMARY, Boolean.TRUE);
         action.setIconTextGap(5);
         action.addActionListener(e -> act());
+        action.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseExited(MouseEvent e) {
+                release();
+            }
+        });
         sell.setFont(Theme.bold(12));
         sell.setBorder(BorderFactory.createEmptyBorder(5, 8, 7, 8));
         sell.addActionListener(e -> sellSelected());
@@ -454,22 +470,36 @@ public final class ShopPanel extends Card {
             return;
         }
         if (data.getOwnedItems().contains(selected)) {
-            controller.toggle(selected);
+            if (selected == offered) { // 붙잡은 "구매하기"를 눌렀다(S262).
+                onNote.accept(Shop.boughtText(selected));
+                release();
+            } else {
+                controller.toggle(selected);
+            }
         } else {
-            int[] answer = new int[1];
-            AppData opened = data.copy();
-            JOptionPane pane = buyPane(item(selected), data.getPoints());
-            hold.accept(() -> answer[0] = watched(pane, follow(pane, item(selected), opened)));
-            if (answer[0] == 1) {
-                BuyResult result = controller.buy(selected);
-                String why = result == null ? null : switch (result.outcome()) {
-                    case BOUGHT -> null;
-                    case NOT_ENOUGH -> Shop.spentText(opened, data);
-                    case ALREADY_OWNED -> Shop.boughtText(selected);
-                };
-                if (why != null) {
-                    onNote.accept(why);
-                }
+            buying = true;
+            try {
+                buy();
+            } finally {
+                buying = false;
+            }
+        }
+    }
+
+    private void buy() {
+        int[] answer = new int[1];
+        AppData opened = data.copy();
+        JOptionPane pane = buyPane(item(selected), data.getPoints());
+        hold.accept(() -> answer[0] = watched(pane, follow(pane, item(selected), opened)));
+        if (answer[0] == 1) {
+            BuyResult result = controller.buy(selected);
+            String why = result == null ? null : switch (result.outcome()) {
+                case BOUGHT -> null;
+                case NOT_ENOUGH -> Shop.spentText(opened, data);
+                case ALREADY_OWNED -> Shop.boughtText(selected);
+            };
+            if (why != null) {
+                onNote.accept(why);
             }
         }
     }
@@ -611,9 +641,12 @@ public final class ShopPanel extends Card {
         previewPrice.setText(item == null ? "" : owned ? "보유 중" : item.price() + "P");
         previewPrice.setIcon(item == null || owned ? null : Icons.icon(Icons.Kind.COIN, 16, Theme.COIN));
         int lackBy = item == null || owned ? 0 : item.price() - data.getPoints();
-        action.setText(!owned ? "구매하기" : data.getPlacedItems().contains(selected) ? "방에서 치우기" : "방에 놓기");
-        action.setIcon(Icons.icon(owned ? Icons.Kind.ROOM : Icons.Kind.CART, 16, Theme.ON_PRIMARY));
-        action.setEnabled(item != null && lackBy <= 0);
+        if (!owned || selected != offered || buying || !over.getAsBoolean()) {
+            offered = owned ? null : selected;
+            action.setText(!owned ? "구매하기" : data.getPlacedItems().contains(selected) ? "방에서 치우기" : "방에 놓기");
+            action.setIcon(Icons.icon(owned ? Icons.Kind.ROOM : Icons.Kind.CART, 16, Theme.ON_PRIMARY));
+            action.setEnabled(item != null && lackBy <= 0);
+        }
         cancel.setEnabled(item != null);
         lack.setText(lackBy > 0 ? lackBy + "P 모자라요" : " ");
         // D-85: 되팔기는 보유한 아이템에서 고른 가진 아이템에만 보이고, 그때 모자란 포인트 자리는 숨는다.
@@ -621,6 +654,12 @@ public final class ShopPanel extends Card {
         sell.setVisible(canSell);
         sell.setText(canSell ? "되팔기 +" + item.price() + "P" : "되팔기");
         lack.setVisible(!canSell);
+    }
+
+    /** 붙잡은 동작 단추를 놓는다(S262). */
+    private void release() {
+        offered = null;
+        refreshPreview();
     }
 
     /** 카드 자리에 가운데 맞춘 안내 글 하나를 둔다(13, {@code INK_SUB}). 맞는 아이템이 없을 때와 가진 아이템이 없을 때 쓴다. */
