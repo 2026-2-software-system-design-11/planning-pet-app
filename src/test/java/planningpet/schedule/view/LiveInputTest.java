@@ -181,6 +181,27 @@ class LiveInputTest {
         assertEquals("과제 기타 18 15:00 30 ", saved());
     }
 
+    /** 기간을 켠 창에는 놓인 시각이 보이지 않는다. 따라간 뒤 기간을 끄면 다른 앱이 놓은 시각은 남는다(S303). 시각을 새로 정하면 덮은 글이 있다. */
+    @Test
+    void T_LIVE_73_placedStays() throws Exception {
+        for (boolean first : new boolean[] {true, false}) {
+            for (boolean time : new boolean[] {false, true}) {
+                TaskDialog w = open(first ? task("과제", d(18)).period(d(18), d(22)) : at("14:00"));
+                other(task("과제", d(20)).period(d(18), d(22)).at("10:00"));
+                w.follow();
+                assertEquals("과제 기타 18~22 없음 30 ", shown(w));
+                w.form.period.doClick(0);
+                if (time) {
+                    w.form.timed.doClick(0);
+                    w.form.start.setValue("16:00");
+                }
+                w.save.doClick();
+                assertEquals(time ? "과제 기타 18 16:00 30 " : "과제 기타 20 10:00 30 ", saved());
+                assertEquals(time ? 1 : 0, covered.size());
+            }
+        }
+    }
+
     /** 자리를 건드렸으면 기간을 켠 것과 걸리는 시간은 그대로이고, 저장하면 지금처럼 막힌다(S468). 막힌 창도 따라가지 않는다. */
     @Test
     void T_LIVE_68_blocked() throws Exception {
