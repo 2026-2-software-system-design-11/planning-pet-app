@@ -222,11 +222,11 @@ class SaveResultTest {
         Map<Slot, WearId> none = Map.of();
         Map<Slot, WearId> bare = new EnumMap<>(a.data.pet(PetKind.CAT).getWear());
         Map<Slot, WearId> ribbon = Map.of(Slot.NECK, WearId.RIBBON_NECKLACE);
-        assertEquals(new Change<>(false, bare), a.pets.applyWear(PetKind.CAT, bare, ribbon));
-        assertEquals("그대로", how(b.pets.applyWear(PetKind.CAT, bare, ribbon)));
-        assertEquals(new Change<>(false, ribbon), b.pets.applyWear(PetKind.CAT, ribbon, none));
+        assertEquals(new Change<>(false, bare), a.pets.applyWear(PetKind.CAT, bare, ribbon, PetEvents.WearVia.APPLY_BUTTON));
+        assertEquals("그대로", how(b.pets.applyWear(PetKind.CAT, bare, ribbon, PetEvents.WearVia.APPLY_BUTTON)));
+        assertEquals(new Change<>(false, ribbon), b.pets.applyWear(PetKind.CAT, ribbon, none, PetEvents.WearVia.APPLY_BUTTON));
         Run full = failing(twoPets());
         assertEquals(List.of("실패", "실패", "실패"), List.of(how(full.pets.rename(PetKind.CAT, "콩")),
-                how(full.pets.pose(PetKind.CAT, Pose.SING)), how(full.pets.applyWear(PetKind.CAT, bare, ribbon))));
+                how(full.pets.pose(PetKind.CAT, Pose.SING)), how(full.pets.applyWear(PetKind.CAT, bare, ribbon, PetEvents.WearVia.APPLY_BUTTON))));
     }
 }

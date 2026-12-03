@@ -507,6 +507,18 @@ class MainStartTest {
         assertEquals(Map.of("cause", "other"), two.only("instance_check_failed"));
     }
 
+    /** 빠른 추가 칸에 글을 쓰다가 앱을 끝낸 것을 기록한다(#792). */
+    @Test
+    void eventsOfQuit() {
+        AppData data = saved();
+        Main.start(store(LoadResult.loaded(data), false), folder, CLOCK, shell, false);
+        MemoryUsageLog log = MemoryUsageLog.on(data, CLOCK);
+        parts(root, MainScreen.class).get(0).type("빵");
+        tray.menu().get("끝내기").run();
+        assertEquals("closed", log.only("quick_compose_ended").get("outcome"));
+        assertEquals("끝내기 0", calls.get(calls.size() - 1));
+    }
+
     @Test
     void eMain21AutostartStaysInTray() {
         AppData data = saved();
@@ -1649,6 +1661,33 @@ class MainStartTest {
             assertEquals("끝내기 0", calls.get(calls.size() - 1));
         }
         assertEquals(List.of(), new SqliteDataStore(folder, CLOCK).load().data().getPets());
+    }
+
+    /** 고르기 창이 뜬 까닭(#790). 첫 실행, 켜져 있다가 처음부터 시작한 것, 켤 때 펫이 없는 파일이다. */
+    @Test
+    void eventsOfReason() throws Exception {
+        assertEquals("first_run", reason(u -> Main.start(null, new SqliteDataStore(folder, CLOCK), folder, CLOCK, shell, false, u)));
+        pick.examples.doClick();
+        answer = 0;
+        assertEquals("start_over", reason(u -> {
+            Main.start(null, new SqliteDataStore(folder, CLOCK), folder, CLOCK, shell, false, u);
+            tourEnd().doClick();
+        }));
+        AppData none = saved();
+        none.clearPets();
+        none.setActiveKind(null);
+        assertEquals("reopened", reason(u -> Main.start(null, store(LoadResult.loaded(none), false), folder, CLOCK, shell, false, u)));
+    }
+
+    /** show가 받은 기록으로 켜서 뜬 고르기 창이 남기는 까닭. */
+    private Object reason(Consumer<Usage> show) throws Exception {
+        MemoryUsageLog log = new MemoryUsageLog();
+        show.accept(new Usage(CLOCK, log, e -> {
+            throw new AssertionError("기록하다 난 오류", e);
+        }));
+        SwingUtilities.invokeAndWait(() -> { });
+        pick.shown(new Rectangle(9, 9), 1);
+        return log.only("onboarding_shown").get("reason");
     }
 
     /** "둘러보기 끝내기"에서 취소, 예시만 지우기, 처음부터 시작하기(D-153). */

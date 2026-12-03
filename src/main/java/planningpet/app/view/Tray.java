@@ -16,6 +16,7 @@ import javax.swing.Timer;
 import planningpet.app.controller.AppController;
 import planningpet.app.controller.DayWatcher;
 import planningpet.app.model.RunEvents;
+import planningpet.app.model.WindowEvents;
 import planningpet.common.view.AppIcon;
 import planningpet.home.view.MainScreen;
 import planningpet.schedule.model.Reminder;
@@ -104,7 +105,7 @@ public final class Tray {
             return;
         }
         front.run();
-        window.show("홈");
+        window.show("홈", WindowEvents.Via.NOTIFICATION_GUESS);
         home.showDay(day);
         app.onWindowShown();
     }
