@@ -2,6 +2,7 @@ package planningpet.common.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -24,6 +25,7 @@ class ShortNotesTest {
     private static final String DELETED = "다른 창에서 지운 할 일이에요";
     private static final String TIME = "다른 창에서 15:00으로 바꾼 것을 16:00으로 바꿨어요";
     private static final String PLACED = "다른 창에서 지워서 놓을 할 일이 없어요";
+    private static final String MOVED = "그 사이 다른 창에서 17:00으로 바꿔서 되돌리지 않았어요";
     private final List<String> heard = new ArrayList<>();
     private long now = 7_000_000_000L;
     private final ShortNotes notes = new ShortNotes(() -> now);
@@ -249,6 +251,49 @@ class ShortNotesTest {
         notes.show(DELETED);
         button(TIME);
         notes.clear();
+        assertEquals(List.of(), texts());
+    }
+
+    @Test
+    void T_SN_13_brief() {
+        notes.brief(MOVED);
+        notes.show(DELETED);
+        assertNull(notes.notes.get(0).button.getParent());
+        assertEquals(27, notes.notes.get(0).getHeight());
+        after(2);
+        notes.hold(() -> after(10));
+        after(0.999);
+        assertEquals(List.of(MOVED, DELETED), texts());
+        after(0.001);
+        assertEquals(List.of(DELETED), texts());
+        after(1.999);
+        assertEquals(List.of(DELETED), texts());
+        after(0.001);
+        assertEquals(List.of(), texts());
+    }
+
+    @Test
+    void T_SN_14_briefAgainAndMouse() {
+        notes.brief(MOVED);
+        after(2);
+        notes.brief(MOVED);
+        button(MOVED);
+        after(2.999);
+        assertEquals(List.of(MOVED, MOVED), texts());
+        Input.mouse(notes.notes.get(0), MouseEvent.MOUSE_ENTERED);
+        after(6);
+        Input.mouse(notes.notes.get(0), MouseEvent.MOUSE_EXITED);
+        after(1.001);
+        assertEquals(List.of(MOVED), texts());
+        assertEquals("", notes.notes.get(0).button.getText());
+        after(1.998);
+        assertEquals(List.of(MOVED), texts());
+        after(0.001);
+        assertEquals(List.of(), texts());
+        notes.brief(DELETED);
+        notes.show(DELETED);
+        assertEquals(List.of(DELETED), texts());
+        after(3);
         assertEquals(List.of(), texts());
     }
 }

@@ -24,6 +24,7 @@ import javax.swing.Timer;
 public final class ShortNotes {
     static final int GAP = 12;
     static final int BEAT_MILLIS = 50;
+    static final long BRIEF = 3_000_000_000L;
     static final long PLAIN = 5_000_000_000L;
     static final long BUTTON = 10_000_000_000L;
     /** 보이는 글들. 아래부터다. */
@@ -57,14 +58,23 @@ public final class ShortNotes {
 
     /** 단추 없는 글을 5초 보인다. */
     public void show(String text) {
+        show(text, PLAIN);
+    }
+
+    /** 되돌리지 않은 까닭처럼 단추 없는 글을 3초 보인다(D-148). */
+    public void brief(String text) {
+        show(text, BRIEF);
+    }
+
+    private void show(String text, long full) {
         tick();
         for (Note n : notes) {
-            if (n.full == PLAIN && n.text.getText().equals(text)) {
+            if (n.full != BUTTON && n.text.getText().equals(text)) {
                 n.left = n.full; // 같은 글은 하나다(S440).
                 return;
             }
         }
-        add(new Note(text, PLAIN));
+        add(new Note(text, full));
     }
 
     /** 글 오른쪽에 단추를 두고 10초 보인다. 누르면 글이 없어진 뒤 act를 한 번 부른다. */
