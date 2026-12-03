@@ -5,12 +5,14 @@ import static org.junit.jupiter.api.Assertions.fail;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
+import java.awt.Color;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import javax.swing.JTextField;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
@@ -446,6 +448,39 @@ class BlockedSaveTest {
         w.ask = o -> true;
         w.save.doClick();
         assertEquals(List.of("과제 18 22:00 360", List.of("닫음")), List.of(saved(), closed));
+    }
+
+    /** 비웠던 시작 칸은 시각을 다시 정하면 전과 같은 색으로 보인다(S539). */
+    @Test
+    void tTwo71ColorBack() throws Exception {
+        TaskDialog w = periodOn();
+        JTextField start = TypedFieldTest.field(w.form.start);
+        Color dim = start.getDisabledTextColor();
+        w.form.period.doClick(0);
+        w.form.timed.doClick(0);
+        w.form.period.doClick(0);
+        assertEquals(0, start.getDisabledTextColor().getAlpha());
+        w.form.period.doClick(0);
+        assertEquals(List.of(dim, false), List.of(start.getDisabledTextColor(), start.isEnabled()));
+        w.form.timed.doClick(0);
+        w.form.period.doClick(0);
+        assertEquals(List.of(dim, "다음 날 04:00까지 끝나야 해요"), List.of(start.getDisabledTextColor(), w.form.errorText()));
+        shorter("과제 18 22:00 360 18~22", w, d(18));
+    }
+
+    /** 놓을 날이 다른 앱의 첫날보다 전이면 시각이 빠진다. 장면을 정하지 않아 지금 동작이다. */
+    @Test
+    void tTwo72FirstMovedPastDue() throws Exception {
+        TaskDialog w = periodOn();
+        new Run().save(task("과제", d(20)).period(d(20), d(22)).minutes(60));
+        Ui.setDate(w.form.due, d(19));
+        w.form.minutes.setValue(360);
+        w.save.doClick();
+        assertEquals(List.of(d(20), d(19), "09:00", "마감일이 시작일보다 전이에요", List.of()), List.of(Ui.dateOf(w.form.date),
+                Ui.dateOf(w.form.due), w.form.start.getValue(), w.form.errorText(), closed));
+        Ui.setDate(w.form.due, d(22));
+        w.save.doClick();
+        assertEquals(List.of("과제 20 null 360 20~22", List.of("닫음")), List.of(saved(), closed));
     }
 
     @Test
