@@ -442,7 +442,7 @@ public final class Main {
     static void start(IOException failure, DataStore store, Path folder, Clock clock, Shell shell, boolean autostart, Usage usage) {
         LoadResult result = store.load();
         boolean unread = result.status() == LoadResult.Status.UNREADABLE;
-        usage.record(() -> unread ? RunEvents.startFailed(result) : RunEvents.started(result, autostart, shell.environment()));
+        usage.record(() -> unread ? RunEvents.startFailed(result, shell.environment()) : RunEvents.started(result, autostart, shell.environment()));
         if (failure != null && !unread) {
             usage.record(() -> RunEvents.instanceCheckFailed(failure));
             // 첫 창을 띄운 뒤에 뜨게 뒤로 넣는다. 고르기 창은 막는 창이라 그 뒤의 문장은 고르기가 끝나야 돈다(07).

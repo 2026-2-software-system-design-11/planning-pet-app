@@ -21,21 +21,22 @@ public final class RunEvents {
 
     /** 데이터를 읽었거나 첫 실행이다. */
     public static Event started(LoadResult result, boolean autostart, Environment env) {
-        Event e = Event.of("app_started").with("load_status", result.status()).with("autostart", autostart)
+        Event e = environment(env, Event.of("app_started").with("load_status", result.status()).with("autostart", autostart)
                 .with("db_upgraded", result.upgraded())
-                .with("task_count", result.data() == null ? 0 : result.data().getBook().getTasks().size())
-                .code("os_version", env.osVersion).code("arch", env.arch).code("java_version", env.javaVersion)
-                .code("os_language", env.language).with("screen_w", env.width).with("screen_h", env.height)
-                .with("scale_pct", env.scalePct).with("tray_ok", env.tray);
-        if (env.startMillis != null) {
-            e = e.with("start_ms", env.startMillis.longValue());
-        }
+                .with("task_count", result.data() == null ? 0 : result.data().getBook().getTasks().size()));
         return result.version() == null ? e : e.with("db_version_before", result.version().intValue());
     }
 
-    /** 데이터를 읽지 못했다. */
-    public static Event startFailed(LoadResult result) {
-        Event e = Event.of("app_start_failed").with("reason", result.reason());
+    private static Event environment(Environment env, Event event) {
+        Event e = event.code("os_version", env.osVersion).code("arch", env.arch).code("java_version", env.javaVersion)
+                .code("os_language", env.language).with("screen_w", env.width).with("screen_h", env.height)
+                .with("scale_pct", env.scalePct).with("tray_ok", env.tray);
+        return env.startMillis == null ? e : e.with("start_ms", env.startMillis.longValue());
+    }
+
+    /** 데이터를 읽지 못했다. app_started가 없는 실행이라 컴퓨터의 값도 여기에 적는다. */
+    public static Event startFailed(LoadResult result, Environment env) {
+        Event e = environment(env, Event.of("app_start_failed").with("reason", result.reason()));
         return result.version() == null ? e : e.with("db_version", result.version().intValue());
     }
 
