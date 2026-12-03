@@ -534,4 +534,59 @@ class ShortNotesTest {
         assertEquals(new Rectangle(250, 668 - 4 * line - 12, 500, 4 * line + 12), note.getBounds());
         drawnWhole(note, "되돌리기");
     }
+
+    /** 줄이 폭에 꼭 맞으면 접지 않고 1픽셀이라도 넓으면 접는다. 넓어지면 다시 편다. */
+    @Test
+    void T_SN_23_foldEdge() throws Exception {
+        notes.beside(() -> card);
+        ShortNotes.Note note = lines(THREE);
+        int wide = note.getWidth();
+        card = new Rectangle(187, 300, wide, 353);
+        notes.place();
+        assertEquals(List.of(wide, THREE), List.of(note.getWidth(), note.labels.stream().map(JLabel::getText).toList()));
+        card = new Rectangle(187, 300, wide - 1, 353);
+        notes.place();
+        assertEquals(wide - 1, note.getWidth());
+        assertTrue(note.text.getText().contains("<br>"));
+        notes.clear();
+        card = null;
+        ShortNotes.Note one = lines(List.of(TIME));
+        int full = one.getWidth();
+        for (int w : List.of(2 * full, 2 * full - 1, 2 * full)) {
+            Snap.layOut(root, w, 680);
+            SwingUtilities.invokeAndWait(() -> { });
+            assertEquals(w == 2 * full ? TIME : "접음", one.text.getText().contains("<br>") ? "접음" : one.text.getText());
+            assertEquals(w == 2 * full ? 27 : 2 * one.labels.get(0).getFontMetrics(one.text.getFont()).getHeight() + 12, one.getHeight());
+        }
+    }
+
+    /** 제목이 길면 단추도 접고, 접어도 제목의 꾸밈과 빈칸 없는 글을 적힌 대로 다 그린다. 왼쪽 글 위의 한 줄 글도 카드 폭에서 접는다. */
+    @Test
+    void T_SN_24_foldButtonAndHtml() {
+        notes.beside(() -> card);
+        String title = "<html><b>과제</b> & " + LONG + "가".repeat(60);
+        String one = "다른 창에서 " + title + "로 바꿨어요";
+        notes.show(one, title + "로 되돌리기", () -> heard.add("되돌림"));
+        notes.show(MOVED.repeat(2));
+        for (Rectangle at : new Rectangle[] {CARD, null}) {
+            card = at;
+            notes.place();
+            Snap.layOut(root, 1000, 680);
+            assertEquals(at == null ? List.of("가운데", "가운데") : List.of(187, 187), lefts());
+            ShortNotes.Note long1 = notes.notes.get(0);
+            assertEquals(one, drawnLetters(long1.text.getText()));
+            assertEquals(title + "로 되돌리기", drawnLetters(long1.button.getText()));
+            assertTrue(long1.button.getWidth() <= (at == null ? 250 : 148), "단추는 폭의 절반까지다");
+            assertTrue(long1.getPreferredSize().width <= long1.getWidth() && long1.getPreferredSize().height <= long1.getHeight());
+            assertTrue(notes.notes.get(1).getWidth() <= (at == null ? 500 : 297));
+            assertEquals(MOVED.repeat(2), drawn(notes.notes.get(1).text.getText()));
+        }
+        notes.notes.get(0).button.doClick(0);
+        assertEquals(List.of("되돌림"), heard);
+    }
+
+    /** 빈칸 없이 긴 글은 글자에서 끊긴다. 끊긴 자리에는 빈칸이 없다. */
+    private static String drawnLetters(String text) {
+        return drawn(text.replaceAll("가<br>가", "가가"));
+    }
 }
