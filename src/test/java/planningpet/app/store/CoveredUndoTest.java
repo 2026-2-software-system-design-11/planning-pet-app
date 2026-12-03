@@ -382,6 +382,8 @@ class CoveredUndoTest {
         assertEquals(List.of("되돌리기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
         assertEquals("16:00", b.task("가").getStartTime().toString());
         undone(null, "가 기타 18 15:00 30");
+        assertNull(failing.undoCovered(c, o -> true)); // 되돌릴 것이 없으면 저장하지 않는다.
+        assertEquals(1, errors.size());
     }
 
     /** 기간이 어긋나 저장할 수 없으면 글 없이 그대로이고, 놓인 날이 새 기간 밖이면 시각만 돌아온다(정하지 않음). */
