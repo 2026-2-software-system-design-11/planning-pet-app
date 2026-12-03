@@ -3,9 +3,11 @@ package planningpet.schedule.model;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import planningpet.common.model.Words;
 
 /** 끌어 놓기의 되돌리기(06 4번, D-138). 놓을 날마다 놓기 전 값과 놓은 값을 적고, 놓은 값 그대로인 날만 놓기 전으로 돌린다. */
@@ -92,29 +94,31 @@ final class PlaceUndo {
         return left == null ? null : left + " 그대로 두고 되돌렸어요";
     }
 
-    /** 하나뿐인 날에 다른 앱이 한 일을 알리는 글(S258, S369부터 S372). 정하지 않은 때는 null. */
+    /** 돌린 날이 없을 때, 다른 앱이 모든 날에 한 같은 일을 알리는 글(S258, S369부터 S373). 정하지 않은 때는 null. */
     private String others(TaskBook book) {
-        String one = days.size() == 1 ? otherDid(days.get(0), book.find(days.get(0).id)) : null;
+        Set<String> did = new HashSet<>();
+        days.forEach(d -> did.add(otherDid(d, book.find(d.id), days.size() == 1)));
+        String one = did.size() == 1 ? did.iterator().next() : null;
         return one == null ? null : "그 사이 다른 창에서 " + one + " 되돌리지 않았어요";
     }
 
     /** 다른 앱이 그 날에 한 일. 이 앱이 한 일과 글을 정하지 않은 일은 null. */
-    private static String otherDid(Day d, Task t) {
+    private static String otherDid(Day d, Task t, boolean single) {
         if (t == null) {
-            return d.mine != null ? "지워서" : null;
+            return single && d.mine != null ? "지워서" : null;
         }
         Spot now = Spot.of(t);
         if (t.isDone()) {
-            return now.equals(d.after) ? "끝내서" : null;
+            return single && now.equals(d.after) ? "끝내서" : null;
         }
         if (now.equals(d.mine) || !t.timed()) {
             return null;
         }
         String at = Task.hhmm(t.startMinute()) + (t.isNextDay() ? "(다음 날)" : "");
         if (now.equals(new Spot(now.date(), d.after.start(), d.after.nextDay()))) {
-            at = now.date().getMonthValue() + "월 " + now.date().getDayOfMonth() + "일";
+            at = single ? now.date().getMonthValue() + "월 " + now.date().getDayOfMonth() + "일" : null;
         }
-        return at + Words.ro(at) + " 바꿔서";
+        return at == null ? null : at + Words.ro(at) + " 바꿔서";
     }
 
     /** 지금 돌릴 날이 있는가. */

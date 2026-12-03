@@ -730,16 +730,41 @@ class TwoRunsTest {
         assertNull(undoAfter(() -> { move.run(); window(a, task("가", d(19)).at("15:00"), task("가", d(20)).at("15:00")); }));
     }
 
-    /** 반복의 모든 날을 다른 앱이 바꾸면 돌린 날이 없어 "되돌렸어요"가 없다. */
-    @Test
-    void E_TWO_18_undoLeavesAll() throws IOException {
+    /** 반복 둘을 A가 20:00에 놓고 B가 하나씩 한 뒤 A가 되돌린 글. */
+    private String undoBoth(String first, Consumer<Task> second) throws IOException {
         start(0, untimed(18).id("가18").task(), untimed(19).id("가19").task());
         a.tasks.placeAt(a.task("가18"), d(18), 1200, o -> true, () -> EditScope.THIS_AND_AFTER);
-        for (int day : new int[] {18, 19}) {
-            assertTrue(save(b, b.task("가" + day), task("가", d(day)).at("20:00"), task("가", d(day)).at("21:00"), true, EditScope.ONLY_THIS));
+        if (first != null) {
+            assertTrue(move(b, 18, first));
         }
-        assertNull(a.tasks.undoPlace());
+        second.accept(b.task("가19"));
+        return a.tasks.undoPlace();
+    }
+
+    private static boolean move(Run r, int day, String at) {
+        return save(r, r.task("가" + day), task("가", d(day)).at("20:00"), task("가", d(day)).at(at), true, EditScope.ONLY_THIS);
+    }
+
+    /** 반복의 놓은 날을 다른 앱이 모두 한 시각으로 바꾸면 그 시각을 알린다(S373). */
+    @Test
+    void T_TWO_94_undoTellsAll() throws IOException {
+        assertEquals("그 사이 다른 창에서 21:00으로 바꿔서 되돌리지 않았어요", undoBoth("21:00", t -> move(b, 19, "21:00")));
         assertEquals(List.of("가 기타 18 21:00 30 ", "가 기타 19 21:00 30 "), plans());
+    }
+
+    /** 다른 앱이 저마다 다르게 했거나 이 앱이 바꾼 날이 섞이면 글이 없고(정하지 않음) 남은 것이 지운 날뿐이어도 없다(S374). */
+    @Test
+    void E_TWO_18_undoLeavesMixed() throws IOException {
+        assertNull(undoBoth("21:00", t -> move(b, 19, "22:00")));
+        assertNull(undoBoth("21:00", t -> move(a, 19, "21:00")));
+        assertNull(undoBoth(null, t -> List.of(18, 19).forEach(i -> save(b, b.task("가" + i), task("가", d(i)).at("20:00"),
+                task("가", d(21)).at("20:00"), false, EditScope.ONLY_THIS))));
+        assertEquals(List.of("가 기타 21 20:00 30 ", "가 기타 21 20:00 30 "), plans());
+        assertNull(undoBoth("21:00", b.reward::complete));
+        assertNull(undoBoth("21:00", t -> b.tasks.delete(t, DeleteScope.ONLY_THIS)));
+        assertNull(undoBoth(null, t -> b.tasks.delete(t, DeleteScope.ONLY_THIS)));
+        assertNull(undoBoth(null, t -> b.tasks.delete(b.task("가18"), DeleteScope.THIS_AND_AFTER)));
+        assertNull(undoBoth(null, t -> List.of("가18", "가19").forEach(i -> b.reward.complete(b.task(i)))));
     }
 
     /** 이 앱이 옮긴 날을 다른 앱이 놓은 자리로 돌리고 늘려 04:00을 넘으면 다른 창이 바꾼 날이 아니라 바꾼 날이라고 알린다. */
