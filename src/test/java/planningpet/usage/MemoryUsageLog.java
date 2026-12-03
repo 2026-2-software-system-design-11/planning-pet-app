@@ -33,8 +33,9 @@ public final class MemoryUsageLog implements UsageLog {
         events.add(event);
     }
 
+    /** 저장마다 남는 save_timed는 뺀다. 그것은 all로 본다. */
     public List<String> names() {
-        return events.stream().map(Event::name).toList();
+        return events.stream().map(Event::name).filter(n -> !n.equals("save_timed")).toList();
     }
 
     /** 그 이름이 꼭 하나일 때의 속성. */
