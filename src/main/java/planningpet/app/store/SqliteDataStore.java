@@ -58,40 +58,42 @@ public final class SqliteDataStore implements DataStore {
         if (!Files.exists(file)) {
             return LoadResult.firstRun();
         }
+        Integer version = null;
         try (Connection db = openToRead(file, waitMillis)) {
             db.setAutoCommit(false); // 읽는 동안 다른 실행이 저장해도 한 때의 값이다(06 21번).
-            int version = version(db);
+            version = version(db);
             if (version == 0) {
-                return hasTables(db) ? LoadResult.unreadable(Reason.NOT_DATA_FILE) : LoadResult.firstRun();
+                return hasTables(db) ? LoadResult.unreadable(Reason.NOT_DATA_FILE, version) : LoadResult.firstRun();
             }
             if (version > steps.size() + 1) {
-                return LoadResult.unreadable(Reason.NEWER_VERSION);
+                return LoadResult.unreadable(Reason.NEWER_VERSION, version);
             }
             if (version == steps.size() + 1) {
-                return read(db);
+                return LoadResult.loaded(Rows.read(db, clock), version, false);
             }
         } catch (SQLiteException e) {
             return LoadResult.unreadable(e.getResultCode() == SQLiteErrorCode.SQLITE_NOTADB ? Reason.NOT_DATA_FILE
-                    : Reason.READ_ERROR);
+                    : Reason.READ_ERROR, version);
         } catch (SQLException | RuntimeException e) {
-            return LoadResult.unreadable(Reason.READ_ERROR);
+            return LoadResult.unreadable(Reason.READ_ERROR, version);
         }
         // 읽던 연결을 닫은 뒤에 옮긴다. 열려 있으면 그 읽기 잠금이 커밋을 막는다.
-        return upgrade();
+        return upgrade(version);
     }
 
     /**
      * 낮은 번호 파일을 같은 폴더의 planningpet.v{번호}.db로 복사하고(그 이름이 있으면 덮어쓰지 않는다) 트랜잭션 하나로 옮긴 뒤 읽는다.
      * 옮기다 실패하면 sqlite가 되돌려 파일은 옮기기 전 그대로이고 UNREADABLE(UPGRADE_FAILED)이다(07).
      */
-    private LoadResult upgrade() {
+    private LoadResult upgrade(int seen) {
         try (Connection db = openToWrite()) {
             // 잠금을 기다리는 사이 다른 실행이 옮겼으면 그 번호로 판단한다(07).
             int version = version(db);
             if (version > steps.size() + 1) {
-                return LoadResult.unreadable(Reason.NEWER_VERSION);
+                return LoadResult.unreadable(Reason.NEWER_VERSION, version);
             }
-            if (version < steps.size() + 1) {
+            boolean old = version < steps.size() + 1;
+            if (old) {
                 Path copy = folder.resolve("planningpet.v" + version + ".db");
                 if (!Files.exists(copy)) {
                     // 잠근 채 자바로 파일을 열면 닫을 때 잠금이 풀리므로(07) sqlite가 읽은 바이트를 쓴다.
@@ -99,11 +101,11 @@ public final class SqliteDataStore implements DataStore {
                 }
                 Schema.upgrade(db, version, steps);
             }
-            LoadResult result = read(db); // 읽지 못하면 옮긴 것도 되돌린다.
+            LoadResult result = LoadResult.loaded(Rows.read(db, clock), version, old); // 읽지 못하면 옮긴 것도 되돌린다.
             commit(db);
             return result;
         } catch (IOException | SQLException | RuntimeException e) {
-            return LoadResult.unreadable(Reason.UPGRADE_FAILED);
+            return LoadResult.unreadable(Reason.UPGRADE_FAILED, seen);
         }
     }
 
@@ -116,10 +118,6 @@ public final class SqliteDataStore implements DataStore {
         } finally {
             Files.deleteIfExists(writing);
         }
-    }
-
-    private LoadResult read(Connection db) throws SQLException {
-        return LoadResult.loaded(Rows.read(db, clock));
     }
 
     @Override
