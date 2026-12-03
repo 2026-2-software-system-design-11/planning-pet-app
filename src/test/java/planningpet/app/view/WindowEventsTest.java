@@ -65,6 +65,14 @@ class WindowEventsTest {
         assertEquals(List.of(Map.of("width", 1300L, "height", 700L)), log.all("window_resized"));
     }
 
+    /** 출석을 누른 화면(docs/data/events-e.md). */
+    @Test
+    void attended() {
+        window.show("설정");
+        window.attend.doClick(0);
+        assertEquals("settings", log.only("attended").get("screen"));
+    }
+
     private JToggleButton menu(String name) {
         List<JToggleButton> found = new ArrayList<>();
         find(window.root(), name, found);
