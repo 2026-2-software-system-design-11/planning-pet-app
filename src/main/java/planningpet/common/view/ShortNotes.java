@@ -46,6 +46,13 @@ public final class ShortNotes {
 
     /** 단추 없는 글을 5초 보인다. */
     public void show(String text) {
+        tick();
+        for (Note n : notes) {
+            if (n.full == PLAIN && n.text.getText().equals(text)) {
+                n.left = n.full; // 같은 글은 하나다(S440).
+                return;
+            }
+        }
         add(new Note(text, PLAIN));
     }
 

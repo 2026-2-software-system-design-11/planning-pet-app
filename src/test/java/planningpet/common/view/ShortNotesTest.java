@@ -94,6 +94,38 @@ class ShortNotesTest {
     }
 
     @Test
+    void T_SN_4_lowerGoesFirst() {
+        button(TIME);
+        after(8);
+        notes.show(DELETED);
+        after(1.999);
+        assertEquals(List.of(TIME, DELETED), texts());
+        after(0.001);
+        assertEquals(List.of(DELETED), texts());
+        after(2.999);
+        assertEquals(List.of(DELETED), texts());
+        after(0.001);
+        assertEquals(List.of(), texts());
+    }
+
+    @Test
+    void T_SN_5_sameText() {
+        notes.show(DELETED);
+        notes.show(PLACED);
+        after(2);
+        notes.show(DELETED);
+        assertEquals(List.of(DELETED, PLACED), texts());
+        after(3);
+        assertEquals(List.of(DELETED), texts());
+        after(2);
+        assertEquals(List.of(), texts());
+        button(DELETED);
+        button(DELETED);
+        notes.show(DELETED);
+        assertEquals(List.of(DELETED, DELETED, DELETED), texts());
+    }
+
+    @Test
     void T_SN_7_button() {
         button(TIME);
         button(PLACED);
