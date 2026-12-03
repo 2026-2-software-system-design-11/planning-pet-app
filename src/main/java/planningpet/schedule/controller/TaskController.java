@@ -27,6 +27,7 @@ import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskBook;
 import planningpet.schedule.model.TaskDiff;
 import planningpet.schedule.model.TaskDraft;
+import planningpet.schedule.model.TaskEvents;
 
 /** 일정 controller(07). 일정 입력 창의 넣기, 고치기, 지우기를 받아 TaskBook을 바꾸고 22번 change로 감싼다(docs/porting/task-dialog.md S4d, S4e). */
 public final class TaskController {
@@ -90,6 +91,11 @@ public final class TaskController {
      * 다시 쓴 말로 남긴다(D-94). 저장하지 않았으면 창을 닫지 않는다(T-SAVE-3). 바뀐 것은 날짜 순의 사본이다.
      */
     public TaskSave add(TaskDraft draft, Predicate<Overlap> ask) {
+        return add(draft, ask, new TaskEvents.Way(TaskEvents.Via.QUICK_ADD));
+    }
+
+    /** way는 넣은 길이고 기록만 한다. */
+    public TaskSave add(TaskDraft draft, Predicate<Overlap> ask, TaskEvents.Way way) {
         if (!draft.validate().isEmpty()) {
             return TaskSave.of(How.INVALID);
         }
@@ -116,7 +122,7 @@ public final class TaskController {
                 app.getBubble().tellsAdded(first);
             }
             return diff;
-        });
+        }, diff -> data.usage().record(() -> TaskEvents.added(data, way, draft, diff.added())));
         return made.failed() ? TaskSave.of(How.NOT_SAVED) : new TaskSave(How.SAVED, made.value());
     }
 
