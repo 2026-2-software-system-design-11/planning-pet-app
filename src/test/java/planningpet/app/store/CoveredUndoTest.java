@@ -1,6 +1,7 @@
 package planningpet.app.store;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.schedule.model.Tasks.d;
@@ -61,6 +62,10 @@ class CoveredUndoTest {
         void done() {
             new RewardController(data, new AppController(data, store, errors::add)).complete(task("가"));
         }
+
+        void add(Tasks.Spec spec) {
+            assertTrue(tasks.add(spec.draft(), o -> true));
+        }
     }
 
     private static TaskDraft draft(Tasks.Spec spec) {
@@ -119,6 +124,7 @@ class CoveredUndoTest {
     void T_TWO_108_one() throws IOException {
         cover(at("14:00"), at("15:00"), task("나", d(18)).at("16:00").memo("초안"));
         undone(null, "나 기타 18 15:00 30 초안");
+        assertFalse(b.tasks.canUndoCovered(c));
         cover(plan(), task("2장", d(18)), task("3장", d(18)).minutes(60));
         undone(null, "2장 기타 18 null 60");
         cover(plan(), plan().category(Category.PROJECT), plan().category(Category.STUDY));
@@ -157,6 +163,8 @@ class CoveredUndoTest {
         undone(again + "끝내서" + KEPT, "가 기타 18 16:00 30 끝");
         cover(at("14:00"), at("15:00"), at("16:00"));
         a.tasks.delete(a.task("가"), DeleteScope.ONLY_THIS);
+        b.tasks.delete(b.task("다른 일"), DeleteScope.ONLY_THIS); // 이 앱이 지운 것이 아니다.
+        b.add(task("다른 일", d(18)).at("09:00"));
         assertEquals(again + "지워서" + KEPT, undo());
         assertEquals(List.of(OTHER), plans());
         cover(plan(), plan().minutes(90), plan().minutes(120));
@@ -185,6 +193,34 @@ class CoveredUndoTest {
         cover(at("14:00"), at("15:00").minutes(90), at("16:00").minutes(120));
         assertTrue(a.save(at("16:00").minutes(120), at("17:00").minutes(150)));
         undone("그 사이 다른 창에서 바꿔서" + KEPT, "가 기타 18 17:00 150");
+    }
+
+    /** 이 앱이 그 칸을 또 바꾸거나 끝내거나 지우면 되돌리기가 없다(S417). 다른 칸과 다른 일, 다른 앱의 변경으로는 없어지지 않는다. */
+    @Test
+    void T_TWO_113_ownAgain() throws IOException {
+        List<Runnable> own = List.of(() -> b.save(at("16:00"), at("18:00")), () -> b.done(),
+                () -> b.tasks.delete(b.task("가"), DeleteScope.ONLY_THIS), () -> b.tasks.clearTime(b.task("가"), EditScope.ONLY_THIS));
+        for (Runnable one : own) {
+            cover(at("14:00"), at("15:00"), at("16:00"));
+            one.run();
+            assertFalse(b.tasks.canUndoCovered(c));
+            List<String> before = plans();
+            assertNull(undo());
+            assertEquals(before, plans());
+        }
+        cover(at("14:00"), at("15:00"), at("16:00"));
+        assertTrue(b.save(at("16:00"), task("나", d(18)).at("16:00").minutes(60)));
+        b.tasks.delete(b.task("다른 일"), DeleteScope.ONLY_THIS);
+        assertTrue(b.tasks.canUndoCovered(c));
+        assertNull(undo());
+        assertEquals(List.of("나 기타 18 15:00 60"), plans());
+        cover(at("14:00"), at("15:00"), at("16:00")); // 다른 칸을 또 덮으면 둘 다 되돌릴 수 있다.
+        Covered first = c;
+        assertTrue(a.save(at("16:00"), at("16:00").minutes(90)) && b.save(at("16:00"), at("16:00").minutes(120)));
+        assertTrue(first != c && b.tasks.canUndoCovered(first) && b.tasks.canUndoCovered(c));
+        assertTrue(b.save(at("16:00").minutes(120), at("18:00").minutes(120)));
+        assertFalse(b.tasks.canUndoCovered(first));
+        assertTrue(b.tasks.canUndoCovered(c));
     }
 
     /** 저장하기 전에 이미 끝낸 일은 끝낸 채 되돌린다(S547). */

@@ -284,7 +284,7 @@ public final class TaskController {
         return app.change(UNDO_PLACE, () -> text[0] = data.getBook().undoPlace()) ? text[0] : null;
     }
 
-    /** 덮은 칸을 되돌릴 수 있는가. */
+    /** 덮은 칸을 되돌릴 수 있는가. 이 앱이 그 칸을 또 바꾸거나 끝내거나 지우면 거짓이다(S417). */
     public boolean canUndoCovered(Covered c) {
         return data.getBook().canUndoCovered(c);
     }

@@ -26,6 +26,22 @@ final class CoveredUndo {
         saved = values(task);
     }
 
+    /** 덮은 칸의 지금 값과 끝냈는가. */
+    record Now(Map<Column, Object> values, boolean done) {
+    }
+
+    /** 지워졌으면 null이다. */
+    Now now(TaskBook book) {
+        Task t = book.find(covered.id());
+        return t == null ? null : new Now(values(t), t.isDone());
+    }
+
+    /** 이 앱의 변경이 덮은 칸을 바꾸거나 끝내거나 지웠는가(S417). */
+    static boolean touched(Now before, Now after) {
+        return before != null
+                && (after == null || !before.values().equals(after.values()) || after.done() && !before.done());
+    }
+
     /** 되돌린 값(되돌리지 않으면 null)과 남은 것을 알리는 글(없으면 null). */
     record Plan(Task next, String text) {
     }
