@@ -1,17 +1,23 @@
 package planningpet.schedule.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.awt.Component;
 import java.awt.HeadlessException;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Iterator;
 import java.util.List;
 import java.util.stream.IntStream;
 import javax.swing.JOptionPane;
+import javax.swing.Timer;
 import org.junit.jupiter.api.Test;
+import planningpet.common.view.PaneText;
+import planningpet.pet.model.PetKind;
 import planningpet.schedule.model.Category;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
@@ -19,6 +25,7 @@ import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Overlap;
 import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
+import planningpet.schedule.model.Tasks;
 
 /** 일정 입력 창의 물음 창 셋. 번호는 docs/porting/task-dialog.md S4a 2절. 창은 띄우지 않고 내용과 답 바꾸기를 본다. */
 class TaskDialogAskTest {
@@ -79,6 +86,63 @@ class TaskDialogAskTest {
         assertEquals(asked("'과제'는 반복 일정이에요.", scopes, "취소"), shown(TaskDialog.deletePane(task("과제", true))));
     }
 
+    /** opened의 삭제 창이 떠 있을 때 최신 값이 차례로 now이면 그때마다의 글. 단추는 같은 부품이다. */
+    private static List<String> texts(Task opened, Task... now) {
+        JOptionPane pane = TaskDialog.deletePane(opened);
+        Component buttons = pane.getComponent(pane.getComponentCount() - 1);
+        Iterator<Task> next = Arrays.asList(now).iterator();
+        Runnable tick = TaskDialog.follow(pane, opened, next::next);
+        List<String> out = new ArrayList<>();
+        for (Task t : now) {
+            tick.run();
+            out.add(PaneText.text(pane));
+            assertSame(buttons, pane.getComponent(pane.getComponentCount() - 1));
+        }
+        assertEquals("취소", pane.getInitialValue());
+        return out;
+    }
+
+    private static Tasks.Spec todo(String title) {
+        return Tasks.task(title, DAY);
+    }
+
+    @Test
+    void tDel5DoneElsewhere() {
+        Task paid = todo("통계 과제").done(DAY).reward(10, 10, DAY, PetKind.CAT).task();
+        Task unpaid = todo("통계 과제").done(DAY).task();
+        Task open = todo("통계 과제").task();
+        String first = "'통계 과제'를 삭제할까요?";
+        String done = "'통계 과제'는 다른 창에서 끝낸 할 일이에요. 삭제할까요?";
+        assertEquals(List.of(first, done + " 받은 10P는 남아요", first, done), texts(open, open, paid, open, unpaid));
+        // 정하지 않아 지금 글을 두는 것: 지워짐, 제목이 바뀜, 열 때 이미 끝냄
+        assertEquals(List.of(first, done, done), texts(todo("통계 과제").task(), null, unpaid, null));
+        assertEquals(List.of(first), texts(open, todo("과제").task()));
+        assertEquals(List.of(first), texts(unpaid, paid));
+        Timer watch = TaskDialog.watch(() -> { });
+        assertEquals(List.of(500, 500, true), List.of(watch.getInitialDelay(), watch.getDelay(), watch.isRepeats()));
+    }
+
+    @Test
+    void tDel6SeriesDoneElsewhere() {
+        Task done = todo("운동").done(DAY).task();
+        Task paid = todo("운동").done(DAY).reward(10, 10, DAY, PetKind.CAT).task();
+        String text = "'운동'은 다른 창에서 끝낸 할 일이에요. 반복 일정이에요.";
+        assertEquals(List.of("'운동'은 반복 일정이에요.", text, text + " 받은 10P는 남아요"),
+                texts(task("운동", true), task("운동", true), done, paid));
+    }
+
+    /** 붙여 넣은 제목의 줄바꿈과 빈 줄은 처음 글처럼 나뉜 채다(QA F1). 나뉜 줄은 이어서 본다. */
+    @Test
+    void eAsk6LineBreakTitle() {
+        for (String title : List.of("통계 과제\n3장 연습", "통계 과제\n\n3장 연습")) {
+            Task open = todo(title).task();
+            Task paid = todo(title).done(DAY).reward(7, 7, DAY, PetKind.CAT).task();
+            String name = "'" + title.replace("\n", "") + "'";
+            assertEquals(List.of(name + "을 삭제할까요?", name + "은 다른 창에서 끝낸 할 일이에요. 삭제할까요? 받은 7P는 남아요",
+                    name + "을 삭제할까요?"), texts(open, open, paid, open));
+        }
+    }
+
     @Test
     void eAsk5Answer() {
         JOptionPane pane = TaskDialog.scopePane(task("과제", true));
@@ -104,7 +168,7 @@ class TaskDialogAskTest {
         assertEquals(Arrays.asList(DeleteScope.ONLY_THIS, DeleteScope.THIS_AND_AFTER, null, null),
                 IntStream.of(0, 1, 2, -1).mapToObj(a -> TaskDialog.deleteScope(copy, a)).toList());
         assertThrows(HeadlessException.class, () -> TaskDialog.chooseScope(null, copy));
-        assertThrows(HeadlessException.class, () -> TaskDialog.confirmDelete(null, one));
+        assertThrows(HeadlessException.class, () -> TaskDialog.confirmDelete(null, one, () -> one));
     }
 
     @Test

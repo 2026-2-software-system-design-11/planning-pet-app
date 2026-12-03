@@ -2,12 +2,17 @@ package planningpet.schedule.view;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.Dialog;
 import java.awt.FlowLayout;
+import java.awt.Window;
 import java.awt.event.KeyEvent;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Iterator;
 import java.util.List;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -15,11 +20,13 @@ import java.util.function.Supplier;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JRootPane;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import planningpet.app.model.AppData;
 import planningpet.common.model.Words;
 import planningpet.common.view.AppIcon;
@@ -43,6 +50,8 @@ public final class TaskDialog {
     static final String DELETE = "일정 삭제";
     static final String CLEAR = "시각 빼기";
     static final String SAMPLES = "예시 지우기";
+    /** 떠 있는 삭제 창이 최신 값을 보는 사이. */
+    private static final int WATCH_MS = 500;
     private static final String[] SCOPES = {"이 일정만", "이후 반복 모두", "취소"};
     /**
      * S4 O2: 수정 창의 삭제가 저장에 실패하면 창을 남긴다(06 22번 "일정 입력 창은 이때 닫지 않고 입력값을 남긴다"). 거짓이면 지우기를 고른 뒤
@@ -79,7 +88,7 @@ public final class TaskDialog {
         opened = form.draft();
         ask = o -> askOverlap(parent, o);
         scope = () -> chooseScope(parent, this.editing);
-        confirm = t -> confirmDelete(parent, t);
+        confirm = t -> confirmDelete(parent, t, () -> tasks.latest(t));
         form.saveWith(save);
         // D-43: 오른쪽 아래에 취소, 저장 차례이고 삭제는 수정 창의 왼쪽 아래다.
         panel.add(form.panel, BorderLayout.CENTER);
@@ -205,9 +214,69 @@ public final class TaskDialog {
         return editScope(choose(parent, SCOPE, scopePane(task)));
     }
 
-    /** 삭제 확인(D-41). 반복 사본이면 범위도 묻는다. 취소나 창 닫기는 null이고 TaskController.delete를 부르지 않는다. */
-    public static DeleteScope confirmDelete(Component parent, Task task) {
-        return deleteScope(task, choose(parent, DELETE, deletePane(task)));
+    /**
+     * 삭제 확인(D-41). 반복 사본이면 범위도 묻는다. 취소나 창 닫기는 null이고 TaskController.delete를 부르지 않는다. 떠 있는 동안 latest로
+     * 그 일의 최신 값을 보고 닫히면 멈춘다(D-145).
+     */
+    public static DeleteScope confirmDelete(Component parent, Task task, Supplier<Task> latest) {
+        JOptionPane pane = deletePane(task);
+        Timer watch = watch(follow(pane, task, latest));
+        watch.start();
+        try {
+            return deleteScope(task, choose(parent, DELETE, pane));
+        } finally {
+            watch.stop();
+        }
+    }
+
+    /** 떠 있는 동안 되풀이해 tick을 부르는 멈춘 타이머. 두 번이 1초 안이다(D-145). */
+    static Timer watch(Runnable tick) {
+        return new Timer(WATCH_MS, e -> tick.run());
+    }
+
+    /** 삭제 창의 글을 최신 값에 맞춘다(06 5번, D-145). 열 때 끝낸 일이면 읽지 않고, 지워졌으면 글을 바꾸지 않는다. */
+    static Runnable follow(JOptionPane pane, Task task, Supplier<Task> latest) {
+        if (task.isDone()) {
+            return () -> { };
+        }
+        String first = (String) pane.getMessage();
+        String finished = quoted(task, "은", "는") + " 다른 창에서 끝낸 할 일이에요. "
+                + (task.getSeriesId() == null ? "삭제할까요?" : "반복 일정이에요.");
+        List<JLabel> lines = new ArrayList<>();
+        lines(pane, lines);
+        String[] shown = {first};
+        return () -> {
+            Task now = latest.get();
+            String text = now == null ? shown[0] : !now.isDone() ? first
+                    : finished + (now.getRewardPoints() > 0 ? " 받은 " + now.getRewardPoints() + "P는 남아요" : "");
+            if (!text.equals(shown[0])) {
+                shown[0] = text;
+                // 줄바꿈은 제목에만 있어 글이 바뀌어도 줄 수가 같다.
+                Iterator<String> next = Arrays.stream(text.split("\n")).filter(l -> !l.isBlank()).iterator();
+                lines.forEach(l -> l.setText(next.next()));
+                fit(SwingUtilities.getWindowAncestor(pane));
+            }
+        };
+    }
+
+    /** pane이 보이는 글의 줄(빈 줄은 빼고). setMessage는 단추까지 새로 만들어 골라 둔 것을 잃으므로 이 글만 바꾼다. */
+    private static void lines(Container in, List<JLabel> out) {
+        for (Component c : in.getComponents()) {
+            if (c instanceof JLabel l && l.getText() != null && !l.getText().isBlank()) {
+                out.add(l);
+            } else if (c instanceof Container k) {
+                lines(k, out);
+            }
+        }
+    }
+
+    /** 바뀐 글에 맞춘다. 가운데를 두어 단추가 제자리다. */
+    private static void fit(Window w) {
+        if (w != null) {
+            int middle = w.getX() + w.getWidth() / 2;
+            w.pack();
+            w.setLocation(middle - w.getWidth() / 2, w.getY());
+        }
     }
 
     /** 반복 사본의 시각 빼기 범위(D-72, 05 그 밖의 창과 알림). 취소나 창 닫기는 null. TimeEditor가 부른다. */
