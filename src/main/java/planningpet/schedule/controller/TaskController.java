@@ -28,6 +28,7 @@ import planningpet.schedule.model.TaskBook;
 import planningpet.schedule.model.TaskDiff;
 import planningpet.schedule.model.TaskDraft;
 import planningpet.schedule.model.TaskEvents;
+import planningpet.usage.model.Event;
 
 /** 일정 controller(07). 일정 입력 창의 넣기, 고치기, 지우기를 받아 TaskBook을 바꾸고 22번 change로 감싼다(docs/porting/task-dialog.md S4d, S4e). */
 public final class TaskController {
@@ -406,6 +407,11 @@ public final class TaskController {
      * sampleLooks, 둘러보기를 시작한 날(D-153)을 비운 뒤 펫이 SAMPLES_CLEARED를 말한다. 남은 예시가 없으면 아무것도 바꾸지 않는다. 받은 보상은 그대로다(D-19). 결과는 지운 수와 고쳐서 남은 예시의 수다(06 22번).
      */
     public Change<Cleared> clearSamples(Predicate<String> confirm) {
+        return clearSamples(confirm, null);
+    }
+
+    /** place는 누른 자리이고 기록만 한다. */
+    public Change<Cleared> clearSamples(Predicate<String> confirm, SamplePlace place) {
         List<Task> list = Examples.samples(data);
         if (list.isEmpty()) {
             return Change.none();
@@ -426,13 +432,17 @@ public final class TaskController {
             data.setTourDay(null);
             app.say(talk.say(Situation.SAMPLES_CLEARED), null);
             return new Cleared(left.size(), edited);
-        });
+        }, made -> data.usage().record(() -> Event.of("samples_cleared").with("place", place).with("deleted_count", made.deleted())
+                .with("kept_edited", made.kept())));
     }
 
     private int editedSamples() {
         return (int) data.getBook().getTasks().stream()
                 .filter(t -> data.getSampleIds().contains(t.getId()) && Examples.edited(data, t)).count();
     }
+
+    /** 예시를 지운 자리. 둘러보기 끝내기 창의 "예시만 지우고 계속하기"는 null이다. */
+    public enum SamplePlace { HOME, SETTINGS }
 
     /** 예시 지우기의 결과: 지운 수와 고쳐서 남은 예시의 수. */
     public record Cleared(int deleted, int kept) {
