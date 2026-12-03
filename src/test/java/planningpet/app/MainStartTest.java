@@ -1213,8 +1213,13 @@ class MainStartTest {
         Tray old = tray;
         old.start();
         assertEquals(List.of(true, true), Trays.running(old));
-        parts(root, JButton.class).stream().filter(b -> b.getText().startsWith("출석")).findFirst().orElseThrow().doClick();
-        assertEquals(List.of(), calls);
+        List<String> pressed = new ArrayList<>(List.of("아직 누르지 않음"));
+        SwingUtilities.invokeAndWait(() -> { // 화면 스레드에서 눌러야 미룬 일이 누른 사건 뒤에 돈다.
+            parts(root, JButton.class).stream().filter(b -> b.getText().startsWith("출석")).findFirst().orElseThrow().doClick();
+            pressed.clear();
+            pressed.addAll(calls);
+        });
+        assertEquals(List.of(), pressed);
         SwingUtilities.invokeAndWait(() -> { });
         assertEquals(List.of("메인 창 버림", "Cmd+Q", "트레이", "타이머", "고르기 창"), calls);
         assertNotSame(first, pick);
