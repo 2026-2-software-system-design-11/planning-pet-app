@@ -32,7 +32,7 @@ public record Parsed(String title, LocalDate date, Integer start, Integer minute
      * 칠 때 칸 아래에 보일 글(06 33번 미리 보기, D-119 Q5, Q14). 읽은 것이 없으면 null. 반복 요일은 한 주 시작부터 적는다(D-91).
      */
     public String preview(LocalDate selected, int chipMinutes, LocalDateTime now, DayOfWeek weekStart) {
-        if (date == null && start == null && minutes == null) {
+        if (!read()) {
             return null;
         }
         TaskDraft d = draft(selected, chipMinutes, AppDay.of(now));
@@ -49,9 +49,23 @@ public record Parsed(String title, LocalDate date, Integer start, Integer minute
         } else {
             text = day(d.date()) + said + (said.isEmpty() ? "에" : to) + " 넣어요";
         }
+        return past(d, now) ? text + ". 지금보다 전이에요" : text;
+    }
+
+    private boolean read() {
+        return date != null || start != null || minutes != null;
+    }
+
+    /** 미리 보기가 지금보다 전이라고 알리는가. */
+    public boolean warned(LocalDate selected, int chipMinutes, LocalDateTime now) {
+        return read() && past(draft(selected, chipMinutes, AppDay.of(now)), now);
+    }
+
+    private boolean past(TaskDraft d, LocalDateTime now) {
+        Integer s = d.startMinute();
         LocalDate last = dueDate != null ? dueDate : d.date();
         LocalDateTime at = s == null || dueDate != null ? last.plusDays(1).atTime(4, 0) : last.atStartOfDay().plusMinutes(s);
-        return at.isBefore(now) ? text + ". 지금보다 전이에요" : text;
+        return at.isBefore(now);
     }
 
     /** "11월 15일(일)". */
