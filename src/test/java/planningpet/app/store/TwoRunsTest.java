@@ -692,7 +692,7 @@ class TwoRunsTest {
 
     /** 다른 앱이 끝냈거나 지웠거나 날짜만 옮긴 일은 그대로 두고 그것을 알린다(S369, S370, S371). */
     @Test
-    void T_TWO_93_undoTellsDoneDeletedMoved() throws IOException {
+    void T_TWO_94_undoTellsDoneDeletedMoved() throws IOException {
         assertEquals("그 사이 다른 창에서 끝내서 되돌리지 않았어요", undoAfter(() -> b.reward.complete(b.task("가"))));
         assertEquals(List.of("가 기타 18 15:00 30  끝"), plans());
         assertEquals("그 사이 다른 창에서 지워서 되돌리지 않았어요", undoAfter(() -> b.tasks.delete(b.task("가"), DeleteScope.ONLY_THIS)));
@@ -748,7 +748,7 @@ class TwoRunsTest {
 
     /** 반복의 놓은 날을 다른 앱이 모두 한 시각으로 바꾸면 그 시각을 알린다(S373). */
     @Test
-    void T_TWO_94_undoTellsAll() throws IOException {
+    void T_TWO_95_undoTellsAll() throws IOException {
         assertEquals("그 사이 다른 창에서 21:00으로 바꿔서 되돌리지 않았어요", undoBoth("21:00", t -> move(b, 19, "21:00")));
         assertEquals(List.of("가 기타 18 21:00 30 ", "가 기타 19 21:00 30 "), plans());
     }
