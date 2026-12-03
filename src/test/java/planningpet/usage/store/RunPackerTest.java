@@ -2,11 +2,14 @@ package planningpet.usage.store;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -82,5 +85,44 @@ class RunPackerTest {
         assertEquals(HEAD + "{\"seq\":1", new String(unzip(gz(killed))));
         assertEquals(HEAD, Files.readString(own));
         assertEquals(0, all(packer()));
+    }
+
+    /** 이름이 이른 것부터 한 실행에 20개다. */
+    @Test
+    void twentyAtMost() throws IOException {
+        for (int i = 0; i < 22; i++) {
+            file(String.format("%02d", i), "r", HEAD + END);
+        }
+        assertEquals(20, all(packer()));
+        assertEquals(2, names().stream().filter(n -> n.endsWith(".jsonl")).count());
+        assertTrue(Files.exists(path("21", "r")) && Files.exists(path("20", "r")));
+    }
+
+    @Test
+    void liveRunStays() throws IOException {
+        Path live = file("05", "a", TEXT);
+        try (FileChannel ch = FileChannel.open(live, StandardOpenOption.WRITE)) {
+            ch.tryLock(RunFile.LIVE_AT, 1, false);
+            assertEquals(0, all(packer()));
+            assertEquals(of(live), names());
+        }
+        assertEquals(1, all(packer()));
+    }
+
+    /** 풀어서 다르면 원본이 남고 줄인 것을 두지 않는다. */
+    @Test
+    void differentTextIsNotKept() throws IOException {
+        Path run = file("05", "a", TEXT);
+        RunPacker wrong = new RunPacker(folder, own, "me", disk) {
+            @Override
+            void zip(FileChannel from, Path to) throws IOException {
+                try (FileChannel less = FileChannel.open(Files.writeString(folder.resolve("less.txt"), HEAD), StandardOpenOption.READ)) {
+                    super.zip(less, to);
+                }
+            }
+        };
+        assertEquals(0, all(wrong));
+        assertEquals(TEXT, Files.readString(run));
+        assertEquals(of(run, folder.resolve("less.txt")), names());
     }
 }
