@@ -60,7 +60,7 @@ D-109의 방향(view에서 controller와 model, controller에서 model, store에
 
 | 표 | 한 행 | 열 |
 |---|---|---|
-| `app` | 앱 하나(행 하나) | `AppData`의 하나뿐인 값: `points`, `rewardCountDay`, `rewardCount`, `attendanceDay`, `lastOpenDay`, `streak`, `activeKind`, `trayNoticeShown`, `calendarFixed`, `listClickTime`, `weekStart`, `nextSeq`, `reduceMotion` |
+| `app` | 앱 하나(행 하나) | `AppData`의 하나뿐인 값: `points`, `rewardCountDay`, `rewardCount`, `attendanceDay`, `lastOpenDay`, `streak`, `activeKind`, `trayNoticeShown`, `calendarFixed`, `listClickTime`, `weekStart`, `nextSeq`, `reduceMotion`, `tourDay` |
 | `task` | 일정 하나 | `Task`의 값 스무 개(`id`가 기본 키)와 `deleted`(`TaskBook.deletedRewarded`에 든 일정이면 1. 읽은 일정을 `TaskBook`에 넣는 길은 M8이 정한다) |
 | `pet` | 펫 하나 | `kind`(기본 키), `name`, `exp`, `pose`, `ord`(`pets` 안의 순서) |
 | `wear` | 펫의 장신구 칸 하나 | `petKind`, `slot`, `wearId` |
@@ -78,6 +78,7 @@ D-109의 방향(view에서 controller와 model, controller에서 model, store에
 - 파일 번호가 `Schema.VERSION`보다 크면 `UNREADABLE`, "새 버전의 플래닝펫에서 만든 파일이에요"다(T-STORE-4).
 - 작으면 옮기기 전에 파일을 같은 폴더의 `planningpet.v{파일 번호}.db`로 복사한다. 그 이름이 이미 있으면 덮어쓰지 않는다. 그다음 `Schema.upgrade`가 1에서 2, 2에서 3처럼 한 단계씩 트랜잭션 하나 안에서 옮기고 `user_version`을 올린다. 쓰기 잠금을 잡은 뒤 번호를 다시 보아, 다른 실행이 먼저 옮겼으면 읽기만 하고, 이 앱보다 높은 번호로 옮겼으면 처음부터 높은 파일을 연 것과 같다. 켠 동안 파일의 번호가 달라졌으면 쓰지 않는다. 새로 생긴 값은 06 데이터 절의 처음 값으로 채운다(T-STORE-7).
 - 형식 2(D-122)는 `app` 표 끝에 `reduce_motion` 열을 더했다. 형식 1 파일은 0(06 처음 값 false)으로 채운다.
+- 형식 3(D-153)은 `app` 표 끝에 `tour_day` 열을 더했다. 형식 1과 2 파일은 NULL(06 처음 값 `null`)로 채운다. 1.0.2 이하의 앱은 형식 3 파일을 열지 않는다(T-STORE-4).
 - 옮기다 실패하면 트랜잭션이 되돌려 파일은 옮기기 전 그대로이고 `UNREADABLE`이다. 옛 앱으로 돌아가면 사본을 열 수 있다.
 - 버린 안: 앱 버전 문자열(형식이 그대로인 릴리스에도 번호가 바뀐다), 사본 없이 옮기기(옛 앱으로 돌아가면 열 수 없다), 파일 형식을 손으로 짜기와 h2(D-111).
 

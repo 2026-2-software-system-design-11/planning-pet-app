@@ -47,6 +47,9 @@ package planningpet.app.controller {
     - lastDay : LocalDate
     + tick(now : LocalDateTime) : void
   }
+  class TourController {
+    + startOver() : boolean
+  }
 }
 package planningpet.app.store {
   class SqliteDataStore {
@@ -59,7 +62,7 @@ package planningpet.app.store {
     + save(data : AppData) : void
   }
   class Schema {
-    {static} + VERSION : int = 1
+    {static} + VERSION : int = 3
     {static} + create(db : Connection) : void
     {static} + upgrade(db : Connection, from : int) : void
   }
@@ -89,6 +92,7 @@ package planningpet.app.model {
     - reduceMotion : boolean
     - sampleIds : Set<String>
     - sampleLooks : Map<String, SampleLook>
+    - tourDay : LocalDate
     - weekStart : DayOfWeek
     - nextSeq : long
     - clock : Clock
@@ -116,6 +120,10 @@ package planningpet.app.model {
   class Examples {
     {static} + fill(data : AppData) : void
   }
+  class Tour {
+    {static} + on(data : AppData) : boolean
+    {static} + startOver(data : AppData) : boolean
+  }
 }
 AppWindow ..> AppController
 AppWindow ..> AppData
@@ -132,9 +140,11 @@ AppWindow ..> planningpet.pet.view.PetArt
 Tray ..> planningpet.home.view.MainScreen
 DayWatcher ..> AppData
 DayWatcher --> "1" AppController
+TourController --> "1" AppController
+TourController ..> Tour
 SqliteDataStore ..|> DataStore
 SqliteDataStore ..> AppData
 SqliteDataStore ..> Schema
 AppData *-- "1" planningpet.schedule.model.TaskBook : book
-AppData *-- "1..2" planningpet.pet.model.PetState : pets
+AppData *-- "0..2" planningpet.pet.model.PetState : pets
 @enduml
