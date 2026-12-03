@@ -39,8 +39,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
+import planningpet.app.model.Examples;
 import planningpet.app.model.Filled;
 import planningpet.app.model.LoadResult;
+import planningpet.app.model.Tour;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.Pose;
@@ -206,6 +208,34 @@ class SqliteDataStoreTest {
         assertEquals("3 0 NULL",
                 value("SELECT (SELECT user_version FROM pragma_user_version) || ' ' || reduce_motion || ' ' || quote(tour_day) FROM app"));
         assertArrayEquals(v1, Files.readAllBytes(copyV1()));
+    }
+
+    @Test
+    void T_TOUR_2_version1HasNoTour() throws Exception {
+        v1File();
+        noTour(1);
+    }
+
+    @Test
+    void T_TOUR_2_version2HasNoTour() throws Exception {
+        v1File();
+        sql("ALTER TABLE app ADD COLUMN reduce_motion DEFAULT 1");
+        sql("PRAGMA user_version = 2");
+        noTour(2);
+    }
+
+    /** 형식 version 파일을 읽으면 시작한 날이 없어 둘러보는 중이 아니고 나머지 값과 예시는 그대로다(D-153). */
+    private void noTour(int version) throws IOException {
+        byte[] old = Files.readAllBytes(file());
+        AppData expected = Filled.data(CLOCK);
+        expected.setReduceMotion(version == 2);
+        expected.setTourDay(null);
+        AppData read = reload();
+        assertEquals(Filled.values(expected), Filled.values(read));
+        assertFalse(Tour.on(read));
+        assertEquals(Examples.samples(expected).stream().map(Task::getId).toList(),
+                Examples.samples(read).stream().map(Task::getId).toList());
+        assertArrayEquals(old, Files.readAllBytes(copy(version)));
     }
 
     @Test

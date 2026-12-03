@@ -254,7 +254,7 @@ public final class TaskController {
     /**
      * 06 31번 예시 지우기(D-74, D-94). 남은 예시가 없으면 묻지 않고 0이다. 있으면 confirm에 물음 글(고친 예시가 있으면 그 수의 꼬리)을
      * 묻고 취소면 0이다. 지우기면 change 하나 안에서 최신 값의 남은 예시를 다시 골라(06 22번) 하나씩 지우고 sampleIds와
-     * sampleLooks를 비운 뒤 펫이 SAMPLES_CLEARED를 말한다. 남은 예시가 없으면 아무것도 바꾸지 않는다. 받은 보상은 그대로다(D-19). 지운 수를 돌려주고, 저장에 실패해 되돌렸으면 0이다(S4 O1).
+     * sampleLooks, 둘러보기를 시작한 날(D-153)을 비운 뒤 펫이 SAMPLES_CLEARED를 말한다. 남은 예시가 없으면 아무것도 바꾸지 않는다. 받은 보상은 그대로다(D-19). 지운 수를 돌려주고, 저장에 실패해 되돌렸으면 0이다(S4 O1).
      */
     public int clearSamples(Predicate<String> confirm) {
         List<Task> list = Examples.samples(data);
@@ -275,6 +275,7 @@ public final class TaskController {
             }
             left.forEach(t -> data.getBook().delete(t, DeleteScope.ONLY_THIS));
             data.setSamples(Set.of(), Map.of());
+            data.setTourDay(null);
             app.say(talk.say(Situation.SAMPLES_CLEARED), null);
         });
         return saved ? left.size() : 0;
