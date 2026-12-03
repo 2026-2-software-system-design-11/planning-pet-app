@@ -14,6 +14,7 @@ import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -32,6 +33,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
+import planningpet.app.model.DataStore;
+import planningpet.app.model.LoadResult;
 import planningpet.app.model.MemoryStore;
 import planningpet.common.view.Icons;
 import planningpet.common.view.Images;
@@ -128,6 +131,24 @@ class ShopPanelTest {
         assertEquals(List.of(List.of(asked + "0P", "닫힘"), " ", 0), meanwhile(80, 1, s -> { }));
         data.setOwnedItems(Set.of());
         assertEquals(List.of(List.of(asked + "40P", "닫힘"), " ", 40), meanwhile(120, 1, s -> s.buy(ItemId.PLANT)));
+    }
+
+    /** 잠금을 얻지 못하면 buy가 값 없이 돌아온다. 저장 실패만 알리고 짧은 글은 없다. */
+    @Test
+    void T_SHOP_21_noNoteWhenLocked() {
+        shop = new ShopPanel(data, new ShopController(data, new AppController(data, new DataStore() {
+            @Override
+            public LoadResult load() { return LoadResult.firstRun(); }
+
+            @Override
+            public void save(AppData d) { }
+
+            @Override
+            public void change(AppData d, Runnable edit) throws IOException { throw new IOException("잠겨 있다"); }
+        }, errors::add)));
+        assertEquals(List.of(List.of("화분을 80P에 살까요? 남는 포인트 40P", "닫힘"), "60P 모자라요", 20),
+                meanwhile(120, 1, s -> s.buy(ItemId.RUG)));
+        assertEquals(List.of("아이템 사기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
     }
 
     /** points 포인트로 item을 고르고 동작 단추를 누른다. */

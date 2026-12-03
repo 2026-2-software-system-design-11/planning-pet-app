@@ -98,18 +98,19 @@ class ShopTest {
         assertEquals("-1, 150P", shop.sell(SOFA) + ", " + data.getPoints() + "P");
     }
 
-    /** 구매 확인 창을 띄운 뒤 다른 앱이 other를 했을 때의 글. 처음에 포인트 points, 화분, 끝낸 할 일 0과 1, 할 일 2가 있다. */
+    private static final List<Integer> DONE = List.of(0, 1, 3, 4, 5, 6, 7, 8);
+
+    /** 구매 확인 창을 띄운 뒤 다른 앱이 other를 했을 때의 글. 처음에 포인트 points, 화분, 끝낸 할 일 0, 1과 3부터 8, 할 일 2가 있다. */
     private static String spent(int points, Consumer<Other> other) {
         Other o = new Other(new AppData(Clock.systemDefaultZone()));
         o.data.addPet(new PetState(PetKind.CAT, "나비"));
         o.data.setActiveKind(PetKind.CAT);
         LocalDate today = o.data.today();
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 9; i++) {
             o.data.getBook().add(new TaskDraft(Kind.TASK, "할 일", Category.OTHER, today, null, null, 30, "", null, null,
                     false, null, today, false));
         }
-        o.check(0);
-        o.check(1);
+        DONE.forEach(o::check);
         o.data.setOwnedItems(Set.of(ItemId.PLANT));
         o.data.setPoints(points);
         AppData opened = o.data.copy();
@@ -185,6 +186,23 @@ class ShopTest {
             o.uncheck(1);
             o.check(2);
         })));
+    }
+
+    /** 얻은 것과 줄어든 것이 섞여 값이 맞거나 산 것이 없어 보여도 여럿이다. 되팔기, 출석, 끝내고 지운 일이다. */
+    @Test
+    void T_SHOP_20_mixedLooksLikeOne() {
+        assertEquals(List.of(20, 75, 75), List.<Integer>of(points("포인트가 바뀌어", spent(120, o -> {
+            o.buy(RUG);
+            new Shop(o.data).sell(ItemId.PLANT);
+            DONE.forEach(o::uncheck);
+        })), points("포인트가 바뀌어", spent(85, o -> {
+            List.of(0, 1, 3).forEach(o::uncheck);
+            new Rewards(o.data).attend(o.data.today());
+        })), points("포인트가 바뀌어", spent(85, o -> {
+            o.check(2);
+            o.delete(2);
+            List.of(0, 1).forEach(o::uncheck);
+        }))));
     }
 
     /** 글이 까닭 why이면 지금 포인트, 아니면 null. */
