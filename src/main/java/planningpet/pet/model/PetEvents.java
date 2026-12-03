@@ -52,6 +52,16 @@ public final class PetEvents {
         return Event.of("pet_selected").with("pet_kind", kind).with("via", via);
     }
 
+    /** name은 이름 칸의 글이고 쳤는지만 적는다. */
+    public static Event renamed(PetKind kind, String name) {
+        return Event.of("pet_renamed").with("pet_kind", kind).with("name_given", !name.isBlank());
+    }
+
+    /** from은 파일에 있던 앞의 자세다. */
+    public static Event posed(PetKind kind, Pose pose, Pose from) {
+        return Event.of("pose_changed").with("pet_kind", kind).with("pose", pose).with("from", from);
+    }
+
     /** on이면 입혀 봤고 아니면 벗겨 봤다. */
     public static Event wearTried(WearId wear, PetKind kind, boolean on) {
         return Event.of("wear_tried").with("wear_id", wear).with("slot", Wardrobe.slotOf(wear)).with("pet_kind", kind)

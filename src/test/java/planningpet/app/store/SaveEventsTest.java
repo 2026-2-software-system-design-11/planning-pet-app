@@ -14,7 +14,10 @@ import planningpet.app.model.Apps;
 import planningpet.app.model.DataStore;
 import planningpet.app.model.MemoryStore;
 import planningpet.pet.controller.PetController;
+import planningpet.pet.model.PetEvents.Via;
 import planningpet.pet.model.PetKind;
+import planningpet.pet.model.PetState;
+import planningpet.pet.model.Pose;
 import planningpet.usage.MemoryUsageLog;
 
 /** 저장의 사용 기록(D-161, docs/data). 바뀐 것이 저장된 때만이고 앞 값은 파일의 최신 값이다. 한 파일을 읽은 두 실행 A와 B다. */
@@ -56,6 +59,13 @@ class SaveEventsTest {
         return new Run(data, store);
     }
 
+    private static AppData twoPets() {
+        AppData data = Apps.data(NOW);
+        data.addPet(new PetState(PetKind.DOG, "바둑이"));
+        data.pet(PetKind.CAT).setExp(1600);
+        return data;
+    }
+
     /** 둘째 펫만이고 다른 앱이 먼저 데려왔으면 없다. 이름은 쳤는지만이다. */
     @Test
     void adopted() throws IOException {
@@ -71,5 +81,51 @@ class SaveEventsTest {
         Run full = failing(Apps.data(NOW));
         full.pets.adopt(PetKind.DOG, "초코");
         assertEquals(List.of(), full.log.all("pet_adopted"));
+    }
+
+    /** 다른 앱이 먼저 그 펫을 골랐으면 없다. */
+    @Test
+    void selected() throws IOException {
+        start(twoPets());
+        a.pets.select(PetKind.DOG, Via.CHIP);
+        b.pets.step(1);
+        assertEquals(List.of(), b.log.all("pet_selected"));
+        b.pets.step(1);
+        b.pets.select(PetKind.CAT, Via.CHIP);
+        assertEquals(List.of(Map.of("pet_kind", "dog", "via", "chip")), a.log.all("pet_selected"));
+        assertEquals(List.of(Map.of("pet_kind", "cat", "via", "arrow")), b.log.all("pet_selected"));
+        Run full = failing(twoPets());
+        full.pets.select(PetKind.DOG, Via.CHIP);
+        assertEquals(List.of(), full.log.all("pet_selected"));
+    }
+
+    /** 최신 이름과 같으면 없다. 이름은 적지 않고 쳤는지만 적는다. */
+    @Test
+    void renamed() throws IOException {
+        start(twoPets());
+        a.pets.rename(PetKind.CAT, "하양");
+        b.pets.rename(PetKind.CAT, "하양");
+        b.pets.rename(PetKind.CAT, null);
+        assertEquals(List.of(), b.log.all("pet_renamed"));
+        b.pets.rename(PetKind.CAT, " ");
+        assertEquals(List.of(Map.of("pet_kind", "cat", "name_given", true)), a.log.all("pet_renamed"));
+        assertEquals(List.of(Map.of("pet_kind", "cat", "name_given", false)), b.log.all("pet_renamed"));
+        Run full = failing(twoPets());
+        full.pets.rename(PetKind.CAT, "콩");
+        assertEquals(List.of(), full.log.all("pet_renamed"));
+    }
+
+    /** 앞의 자세는 이 앱이 보던 것이 아니라 파일의 것이다. */
+    @Test
+    void posed() throws IOException {
+        start(twoPets());
+        a.pets.pose(PetKind.CAT, Pose.SING);
+        a.pets.pose(PetKind.CAT, Pose.SING);
+        b.pets.pose(PetKind.CAT, Pose.SLEEP);
+        assertEquals(List.of(Map.of("pet_kind", "cat", "pose", "sing", "from", "sit")), a.log.all("pose_changed"));
+        assertEquals(List.of(Map.of("pet_kind", "cat", "pose", "sleep", "from", "sing")), b.log.all("pose_changed"));
+        Run full = failing(twoPets());
+        full.pets.pose(PetKind.CAT, Pose.SING);
+        assertEquals(List.of(), full.log.all("pose_changed"));
     }
 }

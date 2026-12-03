@@ -138,7 +138,7 @@ public final class PetController {
                 app.say(talk.say(Situation.RENAMED, pet), null);
             }
             return from.equals(pet.getName()) ? null : from;
-        });
+        }, from -> data.usage().record(() -> PetEvents.renamed(kind, name)));
     }
 
     /** UC-22(D-50). 다섯 자세 가운데 하나일 때만 바꾼다. 다섯 밖의 값은 Pose로 넘길 수 없어 null이 그 자리이고 아무것도 하지 않는다. 결과는 앞의 자세다. */
@@ -151,7 +151,7 @@ public final class PetController {
             Pose from = pet.getPose();
             pet.setPose(pose); // 다른 실행이 처음부터 시작했으면 데이터에 없는 펫이다(D-153)
             return data.pet(kind) == null || from == pose ? null : from;
-        });
+        }, from -> data.usage().record(() -> PetEvents.posed(kind, pose, from)));
     }
 
     /**
