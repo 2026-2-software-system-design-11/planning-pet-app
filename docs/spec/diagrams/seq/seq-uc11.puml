@@ -16,6 +16,15 @@ opt 3a 빈 시간이 모자라 놓지 못한 할 일이 있다
   end
   note right of AutoPlaceDialog : "놓지 못한 일" 칸에\n제목, 날짜나 마감, 까닭
 end
+loop 4a 창이 떠 있는 동안 0.5초마다
+  AutoPlaceDialog -> TaskController : latest(p, at)
+  TaskController -> AppController : peek()
+  TaskController -> AutoPlacer : fits(p, book, at)
+  opt 다른 앱이 바꾸어 놓을 수 없는 줄이 있다(D-157)
+    TaskController -> AutoPlacer : place(book, weekStart, now)
+    note right of AutoPlaceDialog : 새 표와 "다른 창에서 바뀌어 다시 계산했어요".\n대상이 없으면 그대로 둔다
+  end
+end
 사용자 -> AutoPlaceDialog : "적용" 누르기
 AutoPlaceDialog -> TaskController : applyPlacement(p)
 TaskController -> AutoPlacer : fits(p, book, now)
