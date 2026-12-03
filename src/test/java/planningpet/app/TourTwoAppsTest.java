@@ -211,6 +211,23 @@ class TourTwoAppsTest {
         assertEquals(List.of(List.of(), false), List.of(calls, tourEnd().getParent().isVisible()));
     }
 
+    /** 입력 창이 떠 있으면 저장이나 닫기 뒤다. 저장한 일정은 남는다(S499, S526). */
+    @Test
+    void E_TOUR_12_waitsForInput() throws Exception {
+        touring();
+        input = true;
+        new Other().tour.startOver();
+        tick();
+        quick().setText("통계 과제");
+        quick().postActionEvent();
+        tick();
+        assertEquals(List.of(List.of(), List.of("통계 과제"), 1), List.of(calls, titles(), parts(root, MainScreen.class).size()));
+        input = false;
+        tick();
+        assertEquals(FIRST, calls);
+        assertEquals(List.of(List.of(), List.of("통계 과제")), List.of(file().getPets(), titles()));
+    }
+
     /** 물음 창, 결과 창, 캐릭터 창은 닫고 바로 첫 화면이다(S525, S527~S530). */
     @Test
     void E_TOUR_13_closesAsks() throws Exception {
@@ -245,5 +262,52 @@ class TourTwoAppsTest {
         assertSame(before, root);
         pick.start.doClick();
         assertEquals(List.of("통계 과제", List.of()), List.of(quick().getText(), titles()));
+    }
+
+    /** 다른 앱이 예시만 지운 뒤 세 단추 창의 처음부터 시작하기는 아무것도 바꾸지 않는다(S536). */
+    @Test
+    void E_TOUR_16_startOverAfterClear() throws Exception {
+        touring();
+        whileAsked = () -> {
+            Other a = new Other();
+            new TaskController(a.data, a.app).clearSamples(q -> true);
+            asking = true;
+            watch.run();
+            asking = false;
+        };
+        answer = 0;
+        tourEnd().doClick();
+        tick();
+        assertEquals(List.of(List.of(), List.of("나비"), false),
+                List.of(calls, file().getPets().stream().map(PetState::getName).toList(), tourEnd().getParent().isVisible()));
+    }
+
+    /** 예시만 지운 것은 떠 있는 창이 닫힌 뒤에 따라간다. */
+    @Test
+    void E_TOUR_17_clearWaitsForWindows() throws Exception {
+        touring();
+        Other a = new Other();
+        new TaskController(a.data, a.app).clearSamples(q -> true);
+        asking = true;
+        tick();
+        assertEquals(true, tourEnd().getParent().isVisible());
+        asking = false;
+        tick();
+        assertEquals(List.of(List.of(), false), List.of(calls, tourEnd().getParent().isVisible()));
+    }
+
+    /** 입력 창을 연 사이 A가 강아지로 다시 시작했으면 새 펫의 앱 창이다. */
+    @Test
+    void E_TOUR_18_restartedWhileInput() throws Exception {
+        touring();
+        input = true;
+        Other a = new Other();
+        a.tour.startOver();
+        tick();
+        new PetController(a.data, a.app).choose(PetKind.DOG, "보리", true);
+        input = false;
+        tick();
+        assertEquals(List.of("메인 창 버림", "Cmd+Q", "트레이", "메인 창", "앞으로", "타이머"), calls);
+        assertEquals(true, tourEnd().getParent().isVisible());
     }
 }
