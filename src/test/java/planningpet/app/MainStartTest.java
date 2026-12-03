@@ -936,6 +936,18 @@ class MainStartTest {
         assertEquals(2, pane.getLayeredPane().getComponentCount());
     }
 
+    /** 삭제 물음이 떠 있는 동안 0.5초 타이머가 글을 바꾸고(D-145) 짧은 글의 시간은 멈춰 있다. 닫으면 다시 간다(06 36번 T-SN-9). */
+    @Test
+    void tSn9DeleteWatch() {
+        AppData data = saved(task("보고서", d(16)).task());
+        MainScreen home = home(data);
+        other = () -> data.getBook().getTasks().get(0).finish(d(16), 0, 0, null);
+        whileAsked = pane -> calls.add(PaneText.changed(pane) + " " + notes.held());
+        button(home, "삭제").doClick();
+        assertEquals("'보고서'는 다른 창에서 끝낸 할 일이에요. 삭제할까요? true", calls.get(calls.size() - 1));
+        assertFalse(notes.held());
+    }
+
     /** 메뉴의 통계를 누를 때마다 주간 이번 주로 돌아간다(O1 잠정, stats-screen.md E-SPER-7, S9k E-MAIN-32). */
     @Test
     void eMain32MenuShowsThisWeek() {
