@@ -18,7 +18,7 @@ public final class WindowEvents {
         }
 
         /** 모르는 이름이면 OTHER다. */
-        static Screen of(String name) {
+        public static Screen of(String name) {
             for (Screen s : values()) {
                 if (s.label.equals(name)) {
                     return s;
