@@ -31,6 +31,11 @@ public final class PetController {
         this.talk = new PetTalk(data);
     }
 
+    /** 떠 있는 캐릭터 창이 다른 실행의 저장을 읽는다(06 28번, D-157). 잠겨 있으면 다음에 읽는다. */
+    public void latest() {
+        app.peek();
+    }
+
     /** D-27: 앞뒤 공백을 지우고 10자까지, 비우면 고양이는 나비, 강아지는 바둑이. choose, adopt, rename이 같이 쓴다. */
     static String nameOf(PetKind kind, String name) {
         String n = name.strip();
