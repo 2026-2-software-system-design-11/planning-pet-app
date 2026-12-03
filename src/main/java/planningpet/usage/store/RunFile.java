@@ -97,6 +97,21 @@ final class RunFile implements Closeable {
         }
     }
 
+    /** 끝난 실행을 줄이는 것. 자기 파일은 쓰는 바로 그 경로로 뺀다. */
+    RunPacker packer() {
+        return new RunPacker(folder, file, runId, disk);
+    }
+
+    /** 이 실행의 파일이 한도에 닿았는가. */
+    boolean full() throws IOException {
+        return ch != null && ch.position() >= RunPacker.RUN_MAX;
+    }
+
+    /** 폴더가 한도에 닿았는가. 파일을 모두 보므로 실행에 한 번만 부른다. */
+    boolean folderFull() {
+        return RunPacker.folderFull(folder);
+    }
+
     void force() throws IOException {
         disk.force(ch);
     }
