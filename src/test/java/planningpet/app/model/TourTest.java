@@ -12,17 +12,22 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import planningpet.app.controller.AppController;
 import planningpet.app.controller.TourController;
 import planningpet.pet.controller.PetController;
 import planningpet.pet.model.PetKind;
+import planningpet.pet.model.PetState;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
+import planningpet.schedule.model.Kind;
+import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskBook;
+import planningpet.shop.model.ItemId;
 
 /** 06 31번 T-TOUR의 날짜 몫(D-153). 첫 실행이고 11-18 10:00에 시작한다. */
 class TourTest {
@@ -176,5 +181,52 @@ class TourTest {
         List<Object> over = Filled.values(data);
         assertFalse(startOver());
         assertEquals(over, Filled.values(data));
+    }
+
+    private String question() {
+        return Tour.question(data);
+    }
+
+    /** 창의 글(S494, S508, S509, S510, S512, S513). 예시는 "보리"라는 고양이로 시작했다. */
+    @Test
+    void T_TOUR_10_question() {
+        choose(true);
+        assertEquals("처음부터 시작하면 예시와 보리가 사라져요.", question());
+        Task essay = data.getBook().getTasks().stream().filter(t -> t.getTitle().equals("자소서 초안")).findFirst().orElseThrow();
+        data.getBook().update(essay, task("내 자소서", d(18)).draft(), EditScope.ONLY_THIS);
+        data.getBook().add(task("빵 사기", d(18)).draft());
+        data.getBook().add(task("우유 사기", d(18)).draft());
+        assertEquals("처음부터 시작하면 예시와 고친 예시 1개, 보리가 사라져요. 새로 넣은 일정 2개는 그대로 남아요.", question());
+        data.setPoints(-10);
+        assertEquals("처음부터 시작하면 예시와 고친 예시 1개, 보리가 사라져요. 새로 넣은 일정 2개는 그대로 남아요.", question());
+        data.setPoints(20);
+        data.addPet(new PetState(PetKind.DOG, "콩"));
+        assertEquals("처음부터 시작하면 예시와 고친 예시 1개, 보리, 콩, 20P가 사라져요. 새로 넣은 일정 2개는 그대로 남아요.", question());
+        data.setOwnedItems(Set.of(ItemId.CUSHION));
+        assertEquals("처음부터 시작하면 예시와 고친 예시 1개, 보리, 콩, 20P, 산 물건 1개가 사라져요. 새로 넣은 일정 2개는 그대로 남아요.",
+                question());
+        data.setPoints(0);
+        data.setOwnedItems(Set.of());
+        assertEquals("처음부터 시작하면 예시와 고친 예시 1개, 보리, 콩이 사라져요. 새로 넣은 일정 2개는 그대로 남아요.", question());
+    }
+
+    /** 반복 일정은 하나로 센다(S514). 고친 예시도 같다. */
+    @Test
+    void T_TOUR_10_seriesIsOne() {
+        choose(true);
+        data.getBook().add(task("운동", d(18)).series(null, Repeat.DAILY).until(d(29)).draft());
+        assertEquals(21 + 12, data.getBook().getTasks().size());
+        Task lecture = data.getBook().getTasks().stream().filter(t -> t.getTitle().equals("자료구조")).findFirst().orElseThrow();
+        data.getBook().update(lecture, task("내 수업", lecture.getDate()).kind(Kind.FIXED).at("09:00").minutes(75).draft(),
+                EditScope.THIS_AND_AFTER);
+        assertEquals("처음부터 시작하면 예시와 고친 예시 1개, 보리가 사라져요. 새로 넣은 일정 1개는 그대로 남아요.", question());
+    }
+
+    @Test
+    void T_TOUR_10_keepButton() {
+        new PetController(data, app).choose(PetKind.DOG, "콩", true);
+        assertEquals("예시만 지우고 콩과 계속하기", Tour.keep(data));
+        data.addPet(new PetState(PetKind.CAT, "초코"));
+        assertEquals("예시만 지우고 계속하기", Tour.keep(data));
     }
 }
