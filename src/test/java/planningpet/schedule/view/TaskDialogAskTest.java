@@ -1,6 +1,7 @@
 package planningpet.schedule.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -120,6 +121,30 @@ class TaskDialogAskTest {
         assertEquals(List.of(first), texts(unpaid, paid));
         Timer watch = TaskDialog.watch(() -> { });
         assertEquals(List.of(500, 500, true), List.of(watch.getInitialDelay(), watch.getDelay(), watch.isRepeats()));
+    }
+
+    /** 창이 떠 있는 동안만 타이머가 돈다. 창을 띄우지 못해도 멎는다. */
+    @Test
+    void eAsk7WatchWhileOpen() {
+        Timer watch = TaskDialog.watch(() -> { });
+        assertEquals(1, TaskDialog.watched(watch, () -> watch.isRunning() ? 1 : 0));
+        assertFalse(watch.isRunning());
+        assertThrows(HeadlessException.class, () -> TaskDialog.watched(watch, () -> {
+            throw new HeadlessException();
+        }));
+        assertFalse(watch.isRunning());
+    }
+
+    @Test
+    void eAsk7RealTimer() {
+        Task open = todo("통계 과제").task();
+        Task done = todo("통계 과제").done(DAY).task();
+        List<String> shown = new ArrayList<>();
+        assertEquals(DeleteScope.ONLY_THIS, TaskDialog.confirmDelete(open, () -> done, pane -> {
+            shown.add(PaneText.changed(pane));
+            return 0;
+        }));
+        assertEquals(List.of("'통계 과제'는 다른 창에서 끝낸 할 일이에요. 삭제할까요?"), shown);
     }
 
     @Test

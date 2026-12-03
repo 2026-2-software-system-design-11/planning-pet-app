@@ -33,6 +33,7 @@ import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
 import planningpet.common.view.Input;
+import planningpet.common.view.PaneText;
 import planningpet.common.view.Snap;
 import planningpet.common.view.ThemeOn;
 import planningpet.common.view.Ui;
@@ -465,6 +466,20 @@ class TaskDialogTest {
         answer = 1;
         dialog(copy).delete.doClick();
         assertEquals(List.of(2, 3), List.of(closed, data.getBook().getTasks().size()));
+    }
+
+    /** 수정 창의 확인도 다른 앱이 끝낸 것을 본다(D-145). */
+    @Test
+    void eTdlg6DeleteSeesLatest() {
+        Task t = task("과제", d(16)).task();
+        TaskDialog edit = open(t, t);
+        store.other = () -> t.finish(d(16), 0, 0, null);
+        edit.confirm = pane -> {
+            asked.add(PaneText.changed(pane));
+            return -1;
+        };
+        edit.delete.doClick();
+        assertEquals(List.of("'과제'는 다른 창에서 끝낸 할 일이에요. 삭제할까요?"), asked);
     }
 
     @Test
