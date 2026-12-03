@@ -1,5 +1,7 @@
 package planningpet.home.model;
 
+import java.util.List;
+import planningpet.schedule.model.FieldError;
 import planningpet.schedule.model.Parsed;
 import planningpet.schedule.model.ScheduleParser;
 import planningpet.schedule.model.Task;
@@ -36,9 +38,9 @@ public final class HomeEvents {
     public record Typing(int len, boolean url, boolean digit, Long seconds) {
     }
 
-    /** draft는 넣으려던 초안, warned는 지금보다 전이라고 알렸는가, added는 넣은 첫 일정(없으면 null)이다. */
+    /** draft는 넣으려던 초안, warned는 지금보다 전이라고 알렸는가, added는 넣은 첫 일정(없으면 null), wrong은 막힌 칸이다. */
     public static Event submitted(Result result, SubmitVia via, ScheduleParser.Reading read, int chip, TaskDraft draft, boolean warned,
-            Typing typing, Task added) {
+            Typing typing, Task added, List<FieldError> wrong) {
         Parsed p = read.parsed();
         Event e = Event.of("quick_add_submitted").with("result", result).with("via", via).with("read_date", p.date() != null)
                 .with("read_time", p.start() != null).with("read_minutes", p.minutes() != null).with("read_due", p.dueDate() != null)
@@ -46,6 +48,10 @@ public final class HomeEvents {
                 .with("minutes_used", draft.durationMinutes()).with("past_warned", warned).with("text_len", typing.len())
                 .with("has_url", typing.url()).with("has_digit", typing.digit())
                 .with("task_ref", added == null ? null : Ref.task(added.getId()));
+        if (!wrong.isEmpty()) {
+            FieldError.Id first = wrong.get(0).id();
+            e = e.with("field", first.field).with("message_id", first).with("error_count", wrong.size());
+        }
         return typing.seconds() == null ? e : e.with("compose_seconds", typing.seconds());
     }
 
