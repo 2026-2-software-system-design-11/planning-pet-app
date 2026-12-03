@@ -134,7 +134,7 @@ public final class ShopPanel extends Card {
     };
     /** 구매 확인 창을 띄우는 일을 감싼다(짧은 글의 시간 멈춤, D-147). Main이 넣는다. */
     public Consumer<Runnable> hold = Runnable::run;
-    /** 다른 앱이 포인트를 줄여 못 산 까닭의 짧은 글을 보일 곳(D-149). Main이 넣는다. */
+    /** 다른 앱이 포인트를 줄였거나 먼저 사서 못 산 까닭의 짧은 글을 보일 곳(D-149, D-157). Main이 넣는다. */
     public Consumer<String> onNote = text -> { };
     /** 카드 줄 맨 앞 아이템의 차례. */
     private int first;
@@ -439,7 +439,7 @@ public final class ShopPanel extends Card {
         refresh();
     }
 
-    /** 동작 단추(05 나의 방 입력 항목 12): 가진 아이템이면 놓거나 치우고, 아니면 구매 확인 창에서 구매하기(1)를 골랐을 때만 산다(D-85). 모자라면 까닭을 보인다(D-149). */
+    /** 동작 단추(05 나의 방 입력 항목 12): 가진 아이템이면 놓거나 치우고, 아니면 구매 확인 창에서 구매하기(1)를 골랐을 때만 산다(D-85). 모자라거나 이미 샀으면 까닭을 보인다(D-149, D-157). */
     private void act() {
         if (selected == null) {
             return;
@@ -452,7 +452,11 @@ public final class ShopPanel extends Card {
             hold.accept(() -> answer[0] = ask.applyAsInt(BUY, buyPane(item(selected), data.getPoints())));
             if (answer[0] == 1) {
                 BuyResult result = controller.buy(selected);
-                String why = result != null && result.outcome() == BuyResult.Outcome.NOT_ENOUGH ? Shop.spentText(opened, data) : null;
+                String why = result == null ? null : switch (result.outcome()) {
+                    case BOUGHT -> null;
+                    case NOT_ENOUGH -> Shop.spentText(opened, data);
+                    case ALREADY_OWNED -> Shop.boughtText(selected);
+                };
                 if (why != null) {
                     onNote.accept(why);
                 }
