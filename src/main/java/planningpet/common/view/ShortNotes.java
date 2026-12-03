@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.LongSupplier;
 import javax.swing.BorderFactory;
+import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JLayeredPane;
 import javax.swing.JRootPane;
@@ -18,6 +19,7 @@ public final class ShortNotes {
     static final int GAP = 12;
     static final int BEAT_MILLIS = 50;
     static final long PLAIN = 5_000_000_000L;
+    static final long BUTTON = 10_000_000_000L;
     /** 보이는 글들. 아래부터다. */
     final List<Note> notes = new ArrayList<>();
     final Timer timer = new Timer(BEAT_MILLIS, e -> tick());
@@ -45,6 +47,23 @@ public final class ShortNotes {
     /** 단추 없는 글을 5초 보인다. */
     public void show(String text) {
         add(new Note(text, PLAIN));
+    }
+
+    /** 글 오른쪽에 단추를 두고 10초 보인다. 누르면 글이 없어진 뒤 act를 한 번 부른다. */
+    public void show(String text, String button, Runnable act) {
+        Note note = new Note(text, BUTTON);
+        note.button.setText(button);
+        note.button.putClientProperty(RoundButtonUI.NAV, Boolean.TRUE);
+        note.button.setFont(Theme.bold(12));
+        note.button.setForeground(Theme.TASK_TEXT);
+        note.button.addActionListener(e -> {
+            if (notes.contains(note)) {
+                remove(note);
+                act.run();
+            }
+        });
+        note.add(note.button, BorderLayout.EAST);
+        add(note);
     }
 
     private void add(Note note) {
@@ -87,10 +106,13 @@ public final class ShortNotes {
     /** 글 하나. */
     static final class Note extends Card {
         final JLabel text;
+        final JButton button = new JButton();
+        private final long full;
         private long left;
 
         Note(String message, long full) {
             super(new BorderLayout(8, 0), Theme.BUBBLE_RADIUS);
+            this.full = full;
             left = full;
             text = new JLabel(message);
             text.setFont(Theme.font(12));
