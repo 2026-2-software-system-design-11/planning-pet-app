@@ -134,7 +134,7 @@ public final class Main {
         /** 0.5초마다 tick을 부른다. 앞서 부르던 것은 그만 부른다(D-153). */
         void watch(Runnable tick);
 
-        /** 일정 입력 창, 시각 고치기 창, 저장 실패 창이 떠 있는가. */
+        /** 일정 입력 창, 시각 고치기 창, 저장 실패 창, 설정의 오류 창이 떠 있는가. */
         boolean input();
 
         /** 그 밖의 막는 창(물음 창, 결과 창, 캐릭터 창)이 떠 있는가. 고르기 창은 아니다. */
@@ -142,6 +142,12 @@ public final class Main {
 
         /** asking의 창을 모두 고르지 않은 채 닫는다. */
         void closeAsks();
+
+        /** 최소화된 채 남은 빈 창이 있는가. */
+        boolean minimized();
+
+        /** 최소화된 채 남은 빈 창의 닫기 버튼에 closing을 잇는다(S580). 새 메인 창을 만들면 그 창의 닫기가 된다. */
+        void onMinimizedClose(Runnable closing);
 
         /** 지금 창이 보이는가. 트레이에 숨었거나 최소화되어 있으면 거짓이다. */
         boolean visible();
@@ -173,6 +179,9 @@ public final class Main {
         /** 저장 실패 창을 띄운다(AppController의 errors). */
         void saveFailed(String text);
 
+        /** 확인만 있는 오류 창을 dialog로 띄우고 닫힐 때까지 기다린다(S579). */
+        void alert(Runnable dialog);
+
         /** 앱을 끝낸다. */
         void exit(int code);
 
@@ -197,7 +206,8 @@ public final class Main {
         private final Timer watch = new Timer(WATCH_MS, e -> SwingUtilities.invokeLater(() -> tick.run()));
         /** 최소화된 채 비운 메인 창. 없으면 null이다(S569). */
         private JFrame folded;
-        /** 떠 있는 입력 창과 저장 실패 창의 수. */
+        private Runnable minimizedClose = () -> { };
+        /** 떠 있는 입력 창과 확인만 있는 오류 창의 수. */
         private int inputs;
         /** 없앤 메인 창의 크기와 자리. 처음이면 null이다. */
         private Rectangle bounds;
@@ -217,6 +227,7 @@ public final class Main {
 
         public void main(JComponent root, ShortNotes notes, Runnable closing) {
             this.root = root;
+            minimizedClose = closing;
             JFrame frame = AppWindow.frame(root, closing);
             if (bounds != null) {
                 frame.setBounds(bounds);
@@ -240,7 +251,7 @@ public final class Main {
             return front instanceof Frame f && (f.getExtendedState() & Frame.ICONIFIED) != 0;
         }
 
-        /** 펼치면 두 번째 실행의 신호처럼 지금 창을 띄우고, 닫으면 지금 창을 닫는다. 펼칠 때 앞의 홈이 보이지 않게 비운다. */
+        /** 펼치면 두 번째 실행의 신호처럼 지금 창을 띄우고, 닫으면 앱 창의 닫기다(S580). 펼칠 때 앞의 홈이 보이지 않게 비운다. */
         private void fold(JFrame f) {
             folded = f;
             f.getLayeredPane().removeAll();
@@ -256,10 +267,13 @@ public final class Main {
 
                 @Override
                 public void windowClosing(WindowEvent e) {
-                    front.dispatchEvent(new WindowEvent(front, WindowEvent.WINDOW_CLOSING));
+                    minimizedClose.run();
                 }
             });
         }
+
+        public boolean minimized() { return folded != null; }
+        public void onMinimizedClose(Runnable closing) { minimizedClose = closing; }
 
         private void unfold() {
             if (folded != null) {
@@ -335,7 +349,8 @@ public final class Main {
         public int endTour(String question, String keep) { return TourDialog.choose(root, question, keep); }
         public void time(TimeEditor time, Component anchor) { input(() -> time.dialog(root, anchor).setVisible(true)); }
         public void autoPlace(AutoPlaceDialog autoPlace) { autoPlace.dialog(root).setVisible(true); }
-        public void saveFailed(String text) { input(() -> AppWindow.saveFailed(text)); }
+        public void saveFailed(String text) { alert(() -> AppWindow.saveFailed(text)); }
+        public void alert(Runnable dialog) { input(dialog); }
         public void exit(int code) { System.exit(code); }
     }
 
@@ -387,7 +402,8 @@ public final class Main {
         Tray tray = new Tray(app, clock, shell::front);
         app.setQuit(() -> shell.exit(0));
         shell.quitKey(app::quit);
-        shell.tray(tray);
+        boolean trayOn = shell.tray(tray);
+        shell.onMinimizedClose(() -> AppWindow.close(app, trayOn, shell::hide, tray::notice));
         shell.signal(() -> { }); // 고르기 창일 때의 신호는 15번을 부르지 않는다(E-ONE-5).
         shell.timer(tray);
         pick(data, app, shown, tray::stop, typed, store, folder, clock, shell);
@@ -518,6 +534,7 @@ public final class Main {
         OsAutostart os = OsAutostart.here();
         SettingsScreen settings = new SettingsScreen(data, new SettingsController(data, app, os), os, folder);
         settings.shown = () -> window.current().equals("설정");
+        settings.alerting = shell::alert;
         settings.touring = () -> Tour.on(data);
         settings.samples = () -> Examples.samples(data).size();
         // 홈 띠와 설정의 "예시 지우기"는 같은 확인 창을 거쳐 controller가 지운다(docs/porting/examples.md C5c).
@@ -565,7 +582,8 @@ public final class Main {
             schedule.windowClosed();
             window.close(trayOn, shell::hide, tray::notice);
         });
-        if (!autostart || !trayOn) { // 트레이가 없으면 창 없이 남지 않는다(페르소나 투표 전 잠정, docs/porting/tray.md).
+        // 트레이가 없으면 창 없이 남지 않는다(페르소나 투표 전 잠정, docs/porting/tray.md). 최소화된 창이 남아 있으면 그대로다(S581).
+        if (!autostart || !trayOn && !shell.minimized()) {
             shell.front();
             app.onWindowShown();
         }

@@ -118,6 +118,9 @@ public final class TaskController {
         }
         boolean sample = data.getSampleIds().contains(task.getId());
         app.refresh();
+        if (sample && app.over()) { // 남지 않을 저장이라 묻지 않는다(S578).
+            return true;
+        }
         if (blocked(task, opened, draft) != null) {
             return false;
         }
@@ -132,7 +135,7 @@ public final class TaskController {
         }
         Covered[] covered = new Covered[1];
         boolean[] written = new boolean[1];
-        boolean saved = change(UPDATE, overlap, ask, () -> blocked(task, opened, draft) != null ? null : book.overlap(task, opened, draft),
+        boolean saved = change(UPDATE, overlap, ask, () -> sample && app.over() || blocked(task, opened, draft) != null ? null : book.overlap(task, opened, draft),
                 () -> {
                     boolean gone = sample && app.over(); // 다른 실행이 처음부터 시작해 없어진 예시는 쓰지 않고 참이다.
                     written[0] = gone || blocked(task, opened, draft) == null; // 묻는 사이 합친 값을 저장할 수 없게 되었으면 쓰지 않는다.
