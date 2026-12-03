@@ -1,9 +1,15 @@
 package planningpet.app.store;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTimeout;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +20,7 @@ import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.Filled;
 import planningpet.app.model.Tour;
+import planningpet.app.model.TourState;
 
 /** 06 31번 처음부터 시작하기가 저장하는 칸(D-153). 저장하는 칸이 늘면 남길지 정할 때까지 떨어진다. */
 class TourStoreTest {
@@ -56,5 +63,29 @@ class TourStoreTest {
         Map<String, Map<List<Object>, List<Object>>> rows = Rows.of(read);
         Schema.TABLES.stream().map(Schema.Table::name).filter(n -> !n.equals("app"))
                 .forEach(n -> assertEquals(n.equals("task") ? 1 : 0, rows.get(n).size(), n));
+    }
+
+    /** 파일이 없거나 잠겼거나 다른 형식이면 null이고 기다리지 않는다. 다른 연결이 쓰려고 잡은 것은 읽기를 막지 않는다. */
+    @Test
+    void E_TOUR_8_tour() throws Exception {
+        SqliteDataStore store = new SqliteDataStore(folder, Apps.clock("2026-11-18T10:00"));
+        assertNull(store.tour());
+        AppData data = Filled.data(Apps.clock("2026-11-18T10:00"));
+        store.save(data);
+        assertEquals(new TourState(true, data.getTourDay()), store.tour());
+        store.change(data, () -> Tour.startOver(data));
+        assertEquals(new TourState(false, null), store.tour());
+        try (Connection held = DriverManager.getConnection("jdbc:sqlite:" + folder.resolve(SqliteDataStore.FILE))) {
+            held.createStatement().execute("BEGIN IMMEDIATE");
+            assertEquals(new TourState(false, null), store.tour());
+            held.createStatement().execute("ROLLBACK");
+            held.createStatement().execute("BEGIN EXCLUSIVE");
+            assertTimeout(Duration.ofSeconds(1), () -> assertNull(store.tour()));
+            held.createStatement().execute("ROLLBACK");
+            held.createStatement().execute("PRAGMA user_version = 99");
+        }
+        assertNull(store.tour());
+        Files.writeString(folder.resolve(SqliteDataStore.FILE), "데이터 파일이 아니다");
+        assertNull(store.tour());
     }
 }

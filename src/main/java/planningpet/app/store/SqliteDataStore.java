@@ -18,6 +18,7 @@ import planningpet.app.model.AppData;
 import planningpet.app.model.DataStore;
 import planningpet.app.model.LoadResult;
 import planningpet.app.model.LoadResult.Reason;
+import planningpet.app.model.TourState;
 
 /** 데이터 폴더의 sqlite 파일 planningpet.db 하나에 쓰고 읽는다(06 21번, 07 저장 형식, D-111). */
 public final class SqliteDataStore implements DataStore {
@@ -144,6 +145,20 @@ public final class SqliteDataStore implements DataStore {
             return true;
         } catch (SQLException | IOException e) {
             return false; // 저장할 때 같은 까닭으로 실패하면 그때 알린다.
+        }
+    }
+
+    @Override
+    public TourState tour() {
+        Path file = folder.resolve(FILE);
+        if (!Files.exists(file)) {
+            return null;
+        }
+        try (Connection db = openToRead(file, 0)) {
+            db.setAutoCommit(false); // 두 값이 한 때의 것이다.
+            return version(db) == steps.size() + 1 ? Rows.tour(db) : null;
+        } catch (SQLException | RuntimeException e) {
+            return null; // 0.5초 뒤 다시 읽는다.
         }
     }
 
