@@ -1308,6 +1308,8 @@ class TwoRunsTest {
         }
         assertEquals(List.of(), covered(at, three, plan().period(d(18), d(22)))); // 기간을 켜 없어진 시각
         assertEquals(List.of(), covered(at, plan().period(d(18), d(22)), four));
+        assertEquals(List.of(), covered(plan().period(d(18), d(22)), task("나", d(18)).period(d(18), d(24)).minutes(60), // 마감도
+                task("다", d(18)).period(d(18), d(26)).minutes(90)));
         Tasks.Spec night = plan().at("20:00").minutes(60); // 합친 값을 저장할 수 없음(#783)
         assertEquals(List.of(), covered(night, plan().at("21:00").minutes(420), plan().at("22:00").minutes(60)));
     }
