@@ -60,7 +60,13 @@ public record TaskDraft(Kind kind, String title, Category category, LocalDate da
         return m.problems.isEmpty() ? null : m.value;
     }
 
-    private record Merged(TaskDraft value, List<FieldError> problems) {
+    /** 이 창이 넣은 시각이 합친 기간 밖이라 들어가지 않는가(S298, S561, S572). */
+    boolean leavesTime(TaskDraft opened, TaskDraft latest) {
+        return merge(opened, latest).left;
+    }
+
+    /** left는 이 창이 넣은 시각이 기간 밖이라 들어가지 않았는가. */
+    private record Merged(TaskDraft value, List<FieldError> problems, boolean left) {
     }
 
     private Merged merge(TaskDraft opened, TaskDraft latest) {
@@ -79,7 +85,9 @@ public record TaskDraft(Kind kind, String title, Category category, LocalDate da
                 : due != null && placed != null ? placed : date;
         // 이 창이 바꾼 시각은 이 창의 날짜가 마감보다 후라 어차피 막힐 때도 남는다. 마감을 고치면 그날에 놓인다(S542).
         boolean waits = !timeOnly && time == this && due != null && due.isBefore(first) && !on.isBefore(first);
-        if (due != null && time.startTime != null && !waits && (on.isBefore(first) || on.isAfter(due))) {
+        boolean outside = due != null && time.startTime != null && !waits && (on.isBefore(first) || on.isAfter(due));
+        boolean left = outside && time == this;
+        if (outside) {
             time = latest.dueDate == null ? null : latest;
             on = kept;
         }
@@ -91,7 +99,7 @@ public record TaskDraft(Kind kind, String title, Category category, LocalDate da
         // 수정 창은 기간 할 일의 시각을 보지 않는다. 최신 값과 같은 자리도 검사하지 않는다.
         boolean same = put && Objects.equals(time.startMinute(), latest.startMinute()) && on.equals(latest.placed);
         boolean keeps = !timeOnly && due != null && (time == latest || same);
-        return new Merged(out, out.validate().stream().filter(e -> !keeps || !e.field().equals("시작 시각")).toList());
+        return new Merged(out, out.validate().stream().filter(e -> !keeps || !e.field().equals("시작 시각")).toList(), left);
     }
 
     private static <T> T pick(T mine, T opened, T latest) {

@@ -212,6 +212,8 @@ class MainStartTest {
 
         public boolean asking() { return false; }
 
+        public boolean busy() { return false; }
+
         public void closeAsks() { }
 
         public boolean visible() { return true; }
@@ -996,6 +998,38 @@ class MainStartTest {
         closing.run();
         assertFalse(notes.held());
         assertEquals(3, pane.getLayeredPane().getComponentCount());
+    }
+
+    /** 여러 줄 글의 왼쪽 끝. 홈에서는 달력 카드 테두리이고 다른 화면에서는 가운데다(06 36번 T-SN-25). */
+    @Test
+    void tSn25LinesBesideTheCalendar() throws Exception {
+        MainScreen home = home(saved(task("보고서", d(16)).task()));
+        JRootPane pane = new JRootPane();
+        pane.setContentPane(root);
+        notes.on(pane);
+        resize(pane, 1000, 680);
+        notes.show(List.of("시작 시각: 15:00을 16:00으로", "걸리는 시간: 90분을 120분으로"), "되돌리기", () -> { });
+        Component note = pane.getLayeredPane().getComponent(0);
+        Rectangle card = SwingUtilities.convertRectangle(home, home.getComponent(1).getBounds(), pane);
+        assertEquals("215,626 " + note.getWidth() + "x42", at(note.getBounds()));
+        assertEquals(List.of(214, 300, 27), List.of(card.x, card.width, 680 - (card.y + card.height - 3)));
+        menu().get(2).doClick();
+        assertEquals((1000 - note.getWidth()) / 2, note.getX());
+        menu().get(0).doClick();
+        assertEquals(215, note.getX());
+        resize(pane, 1300, 800);
+        int leftW = home.getComponent(1).getWidth();
+        assertEquals(List.of(true, 215), List.of(leftW > 300, note.getX()));
+        notes.show(List.of("제목: " + "통계 과제 ".repeat(30), "유형: 공부를 운동으로"), "되돌리기", () -> { });
+        assertEquals(leftW - 3, pane.getLayeredPane().getComponent(1).getWidth());
+        resize(pane, 1000, 680);
+        assertEquals(297, pane.getLayeredPane().getComponent(1).getWidth());
+    }
+
+    /** 앱처럼 이벤트 스레드에서 크기를 바꿔 배치하고, 크기가 바뀐 일까지 한다. */
+    private static void resize(JRootPane pane, int w, int h) throws Exception {
+        SwingUtilities.invokeAndWait(() -> Snap.layOut(pane, w, h));
+        SwingUtilities.invokeAndWait(() -> { });
     }
 
     /** 삭제 물음이 떠 있는 동안 0.5초 타이머가 글을 바꾸고(D-145) 짧은 글의 시간은 멈춰 있다. 닫으면 다시 간다(06 36번 T-SN-9). */

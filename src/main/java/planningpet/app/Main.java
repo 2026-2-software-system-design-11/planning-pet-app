@@ -5,6 +5,7 @@ import java.awt.Desktop;
 import java.awt.Dialog;
 import java.awt.Frame;
 import java.awt.Rectangle;
+import java.awt.Toolkit;
 import java.awt.Window;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
@@ -38,6 +39,7 @@ import planningpet.app.model.TourState;
 import planningpet.app.store.ErrorLog;
 import planningpet.app.store.SqliteDataStore;
 import planningpet.app.view.AppWindow;
+import planningpet.app.view.Busy;
 import planningpet.app.view.LockDialog;
 import planningpet.app.view.TourDialog;
 import planningpet.app.view.Tray;
@@ -141,6 +143,9 @@ public final class Main {
         /** 그 밖의 막는 창(물음 창, 결과 창, 캐릭터 창)이 떠 있는가. 고르기 창은 아니다. */
         boolean asking();
 
+        /** 마우스 단추를 누르고 있거나(끌기를 포함) 메뉴나 펼친 목록이 떠 있는가(D-157). */
+        boolean busy();
+
         /** asking의 창을 모두 고르지 않은 채 닫는다. */
         void closeAsks();
 
@@ -203,6 +208,7 @@ public final class Main {
         /** 트레이 아이콘을 받는 트레이. */
         private Tray tray;
         private Runnable tick = () -> { };
+        private final Busy busy = new Busy();
         /** tick이 막는 창을 띄워도 타이머는 멎지 않게 뒤로 넘긴다. */
         private final Timer watch = new Timer(WATCH_MS, e -> SwingUtilities.invokeLater(() -> tick.run()));
         /** 최소화된 채 비운 메인 창. 없으면 null이다(S569). */
@@ -320,6 +326,9 @@ public final class Main {
         public void timer(Tray tray) { tray.start(); }
         public void watch(Runnable tick) {
             this.tick = tick;
+            if (!watch.isRunning()) {
+                Toolkit.getDefaultToolkit().addAWTEventListener(busy, Busy.EVENTS);
+            }
             watch.start();
         }
 
@@ -334,6 +343,7 @@ public final class Main {
 
         public boolean input() { return inputs > 0; }
         public boolean asking() { return !asks().isEmpty(); }
+        public boolean busy() { return busy.now(); }
         public void closeAsks() { asks().forEach(Window::dispose); }
         public boolean visible() { return front.isVisible() && !iconified(); }
 
@@ -457,7 +467,9 @@ public final class Main {
         AppWindow window = new AppWindow(data, app, motion); // 움직임 시계는 앱에 하나(D-122)
         Press.use(window.motion()); // 누름 반응(#720)도 같은 시계를 쓴다
         ShortNotes notes = new ShortNotes();
-        PetMood.use(new PetMood(data, app.getBubble(), window.motion())); // 펫 표정의 상황(D-127). 첫 브리핑보다 먼저 건다
+        PetMood mood = new PetMood(data, app.getBubble(), window.motion());
+        app.setRead(mood::read);
+        PetMood.use(mood); // 펫 표정의 상황(D-127). 첫 브리핑보다 먼저 건다
         RewardController reward = new RewardController(data, app);
         MainScreen home = new MainScreen(data, app, new HomeController(data, app), reward);
         // 펫이 보이는 곳(홈 카드, 캐릭터 창, 일정관리, 나의 방)은 앱의 움직임 시계로 숨쉰다(design-system.md 11절, #721).
@@ -466,6 +478,9 @@ public final class Main {
         home.samples = () -> !Tour.on(data) && !Examples.samples(data).isEmpty(); // 둘러보는 중에는 둘러보기 끝내기가 있다(D-153)
         window.watch(home::refresh);
         window.addScreen("홈", "오늘도 계획을 세우고, 조금씩 성장해요!", home);
+        // 여러 줄 짧은 글은 홈에서만 달력 카드 쪽이다. 화면을 옮기면 다시 놓는다(06 36번).
+        notes.beside(() -> window.current().equals("홈") ? home.calendarEdge(window.root()) : null);
+        window.watch(notes::place);
         // 캐릭터 창(D-58)의 화면은 데이터 변경에 스스로 다시 그린다(docs/porting/character.md S8e). 홈 펫 카드는 상태 탭으로 열고
         // (D-59, D-80), 나의 방(S7)의 장신구 칸과 "{이름} 꾸미기"는 같은 여는 함수에 꾸미기 탭(true)을 넘긴다(D-83, D-93).
         CharacterDialog character = new CharacterDialog(data, new PetController(data, app));

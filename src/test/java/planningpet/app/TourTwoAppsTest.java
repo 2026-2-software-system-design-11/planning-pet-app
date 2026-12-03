@@ -1,7 +1,9 @@
 package planningpet.app;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.schedule.model.Tasks.d;
@@ -17,12 +19,17 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JRootPane;
+import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import org.junit.jupiter.api.AfterEach;
@@ -50,16 +57,23 @@ import planningpet.home.view.PetCard;
 import planningpet.pet.controller.PetController;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
+import planningpet.pet.model.Slot;
+import planningpet.pet.model.WearId;
 import planningpet.pet.view.PetMood;
 import planningpet.pet.view.PickDialog;
+import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.view.AutoPlaceDialog;
 import planningpet.schedule.view.ScheduleScreen;
+import planningpet.schedule.view.TaskRows;
 import planningpet.settings.view.SettingsScreen;
+import planningpet.shop.controller.ShopController;
+import planningpet.shop.model.ItemId;
+import planningpet.shop.view.ShopPanel;
 
-/** 앱 A와 B가 한 파일을 쓸 때의 둘러보기 끝내기(D-153, docs/porting/examples.md의 E-TOUR-10~22). B는 Main.start로 연 앱이고 창은 띄우지 않는다. */
+/** 앱 A와 B가 한 파일을 쓸 때의 둘러보기 끝내기(D-153, docs/porting/examples.md의 E-TOUR-10~22)와 다른 앱의 저장을 따라가기(D-157). B는 Main.start로 연 앱이고 창은 띄우지 않는다. */
 class TourTwoAppsTest {
     private static final List<String> FIRST = List.of("메인 창 버림", "Cmd+Q", "트레이", "타이머", "고르기 창");
     @TempDir
@@ -76,6 +90,7 @@ class TourTwoAppsTest {
     private Runnable signalled;
     private boolean input;
     private boolean asking;
+    private boolean busy;
     private boolean visible = true;
     private boolean trayOn = true;
     /** 최소화된 빈 창이 남아 있는가와 그것을 닫을 때의 일. */
@@ -120,6 +135,7 @@ class TourTwoAppsTest {
                 case "saveFailed" -> call((String) args[0]);
                 case "input" -> input;
                 case "asking" -> asking;
+                case "busy" -> busy;
                 case "closeAsks" -> {
                     asking = false;
                     yield call("물음 창 닫기");
@@ -427,6 +443,132 @@ class TourTwoAppsTest {
         AppData file = file();
         assertEquals(List.of(day, day, day, true), List.of(file.getTourDay(), file.getLastOpenDay(), file.getBook().getTasks().stream()
                 .filter(t -> t.getTitle().equals("자소서 초안")).findFirst().orElseThrow().getDate(), tourEnd().getParent().isVisible()));
+    }
+
+    /** 예시를 지운 앱 A와 B. 오늘 할 일 titles가 있고 100P다. 둘러보지 않는다. */
+    private Other two(String... titles) throws Exception {
+        AppData first = Apps.data("2026-11-16T10:00", Arrays.stream(titles).map(t -> task(t, d(16)).task()).toArray(Task[]::new));
+        first.setPoints(100);
+        first.setLastOpenDay(d(16));
+        new SqliteDataStore(folder, clock).save(first);
+        Main.start(counting(), folder, clock, shell, false);
+        calls.clear();
+        return new Other();
+    }
+
+    /** B의 홈 막대의 남은 할 일, 펫 카드의 글, 나의 방의 보유 포인트. */
+    private List<String> screens() {
+        List<String> labels = parts(root, JLabel.class).stream().map(JLabel::getText).filter(Objects::nonNull).toList();
+        return List.of(labels.stream().filter(t -> t.startsWith("남은 할 일 ")).findFirst().orElseThrow(),
+                parts(root, PetCard.class).get(0).getAccessibleContext().getAccessibleDescription(),
+                labels.stream().filter(t -> t.contains("보유 포인트")).findFirst().orElseThrow());
+    }
+
+    /** 다른 앱이 끝내고 산 것, 고른 펫(S267), 입힌 장신구(S271)가 홈과 나의 방에 0.5초 뒤 보인다. 말은 수만 바뀌고 다 끝나면 바뀐다(S247). */
+    @Test
+    void T_LIVE_9_follows() throws Exception {
+        Other a = two("가", "나");
+        RewardController reward = new RewardController(a.data, a.app);
+        reward.complete(a.data.getBook().getTasks().get(0));
+        tick();
+        assertEquals(List.of("남은 할 일 1건", "나비 Lv. 1, 경험치 10 / 50, 오늘 끝낸 일 1 / 2, 오늘 할 일 1개 남았어.",
+                "<html>보유 포인트 <b>110P</b></html>"), screens());
+        new ShopController(a.data, a.app).buy(ItemId.CUSHION);
+        reward.complete(a.data.getBook().getTasks().get(1));
+        tick();
+        assertEquals(List.of("남은 할 일 0건", "나비 Lv. 1, 경험치 20 / 50, 오늘 끝낸 일 2 / 2, 오늘 할 일은 다 끝냈어!",
+                "<html>보유 포인트 <b>70P</b></html>"), screens());
+        a.app.change("데려오기", () -> a.data.addPet(new PetState(PetKind.DOG, "바둑이")));
+        PetController pets = new PetController(a.data, a.app);
+        pets.select(PetKind.DOG);
+        pets.applyWear(PetKind.DOG, Map.of(), Map.of(Slot.NECK, WearId.BASIC_NECKLACE));
+        tick();
+        assertTrue(screens().get(1).startsWith("바둑이 Lv. 1"));
+        List<JButton> buttons = parts(root, JButton.class);
+        assertTrue(buttons.stream().anyMatch(b -> "바둑이 꾸미기".equals(b.getText())));
+        assertTrue(buttons.stream().anyMatch(b -> "목걸이: 기본 목걸이".equals(b.getToolTipText())));
+        assertTrue(parts(root, JLabel.class).stream().anyMatch(l -> ("" + l.getText()).startsWith("<html>배치 아이템 <b>1 /")));
+    }
+
+    /** 입력 창, 막는 창, 누르는 동안과 메뉴가 떠 있는 동안에는 그대로이고 그 뒤에 보인다. */
+    @Test
+    void T_LIVE_10_waits() throws Exception {
+        Other a = two("가", "나", "다");
+        List<Consumer<Boolean>> blocks = List.of(on -> input = on, on -> asking = on, on -> busy = on);
+        for (int i = 0; i < 3; i++) {
+            blocks.get(i).accept(true);
+            new RewardController(a.data, a.app).complete(a.data.getBook().getTasks().get(i));
+            tick();
+            assertEquals("남은 할 일 " + (3 - i) + "건", screens().get(0));
+            blocks.get(i).accept(false);
+            tick();
+            assertEquals("남은 할 일 " + (2 - i) + "건", screens().get(0));
+        }
+    }
+
+    /** 앱이 하나이거나 다른 앱이 저장하지 않으면 다시 그리지 않고 파일도 그대로다. 스스로 저장한 것도 다시 읽어 그리지 않는다. */
+    @Test
+    void T_LIVE_11_nothingAlone() throws Exception {
+        two("가");
+        quick().setText("우유");
+        quick().postActionEvent();
+        List<Component> rows = List.of(parts(root, TaskRows.class).get(0).getComponents());
+        byte[] file = Files.readAllBytes(folder.resolve(SqliteDataStore.FILE));
+        for (int i = 0; i < 5; i++) {
+            tick();
+        }
+        assertEquals(rows, List.of(parts(root, TaskRows.class).get(0).getComponents()));
+        assertArrayEquals(file, Files.readAllBytes(folder.resolve(SqliteDataStore.FILE)));
+    }
+
+    /** 쓰던 글, 고른 날은 그대로다. */
+    @Test
+    void T_LIVE_12_keepsTyped() throws Exception {
+        Other a = two("가");
+        MainScreen home = parts(root, MainScreen.class).get(0);
+        home.showDay(d(18));
+        quick().setText("우유 사");
+        JTextField search = parts(parts(root, ShopPanel.class).get(0), JTextField.class).get(0);
+        search.setText("쿠");
+        new TaskController(a.data, a.app).add(task("나", d(18)).draft(), o -> true);
+        tick();
+        assertEquals(List.of("남은 할 일 1건", "우유 사", "쿠", d(18)), List.of(screens().get(0), quick().getText(), search.getText(), home.selectedDay()));
+    }
+
+    /** 두 앱이 번갈아 넣고 끝내도 잃는 것이 없다. */
+    @Test
+    void T_LIVE_13_losesNothing() throws Exception {
+        Other a = two();
+        for (int i = 0; i < 10; i++) {
+            quick().setText("B" + i);
+            quick().postActionEvent();
+            new TaskController(a.data, a.app).add(task("A" + i, d(16)).draft(), o -> true);
+            if (i % 2 == 0) {
+                tick();
+            }
+            new RewardController(a.data, a.app).complete(a.data.getBook().getTasks().get(2 * i));
+        }
+        tick();
+        assertEquals(List.of(20L, 10L, 200), List.of(titles().stream().distinct().count(),
+                file().getBook().getTasks().stream().filter(Task::isDone).count(), file().getPoints()));
+        assertEquals(List.of("남은 할 일 10건", "<html>보유 포인트 <b>200P</b></html>"), List.of(screens().get(0), screens().get(2)));
+    }
+
+    /** 다른 앱에서 레벨과 단계가 오른 것을 읽거나 저장하며 읽으면 반짝 눈도 단계 반짝임도 없다. */
+    @Test
+    void T_LIVE_15_noFaceForOtherLevel() throws Exception {
+        Other a = two("가");
+        a.app.change("레벨", () -> a.data.pet(PetKind.CAT).setExp(240)); // 레벨 4, 2단계
+        tick();
+        assertTrue(screens().get(1).startsWith("나비 Lv. 4"));
+        assertNull(PetMood.face(PetKind.CAT, false));
+        assertEquals(-1, PetMood.flash(PetKind.CAT));
+        a.app.change("레벨", () -> a.data.pet(PetKind.CAT).setExp(750)); // 레벨 7, 3단계
+        quick().setText("우유");
+        quick().postActionEvent();
+        assertTrue(screens().get(1).startsWith("나비 Lv. 7"));
+        assertNull(PetMood.face(PetKind.CAT, false));
+        assertEquals(-1, PetMood.flash(PetKind.CAT));
     }
 
     /** 보이는 짧은 글. */

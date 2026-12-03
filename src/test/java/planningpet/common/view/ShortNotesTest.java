@@ -1,19 +1,24 @@
 package planningpet.common.view;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.BorderLayout;
 import java.awt.Graphics2D;
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.IntStream;
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JLabel;
 import javax.swing.JRootPane;
 import javax.swing.SwingUtilities;
 import javax.swing.plaf.basic.BasicHTML;
@@ -212,8 +217,7 @@ class ShortNotesTest {
         Snap.layOut(root, 1000, 680);
         ShortNotes.Note note = notes.notes.get(0);
         assertEquals(List.of(27, 27), notes.notes.stream().map(ShortNotes.Note::getHeight).toList());
-        assertEquals(notes.notes.get(1).text.getY() + notes.notes.get(1).text.getHeight() / 2,
-                note.text.getY() + note.text.getHeight() / 2);
+        assertEquals(middle(notes.notes.get(1)), middle(note));
         Rectangle card = new Rectangle(1, 1, note.getWidth() - 2, note.getHeight() - 4);
         List<Runnable> states = List.of(() -> { }, () -> note.button.getModel().setRollover(true), () -> {
             note.button.getModel().setArmed(true);
@@ -232,6 +236,11 @@ class ShortNotesTest {
             assertTrue(inked.size() > 100);
             assertTrue(inked.stream().allMatch(i -> card.contains(i % img.getWidth() - 10, i / img.getWidth() - 10)));
         }
+    }
+
+    /** 첫 줄 글의 가운데 높이. */
+    private static int middle(ShortNotes.Note n) {
+        return SwingUtilities.convertPoint(n.text, 0, n.text.getHeight() / 2, n).y;
     }
 
     @Test
@@ -341,5 +350,243 @@ class ShortNotesTest {
             assertNull(n.button.getClientProperty(BasicHTML.propertyKey));
             assertEquals(n.text.getFontMetrics(n.text.getFont()).stringWidth(n.text.getText()), n.text.getPreferredSize().width);
         }
+    }
+
+    /** 한 줄 글은 카드와 라벨과 얇은 단추만으로 그린 것과 픽셀까지 같다. */
+    @Test
+    void T_SN_17_oneLineLooksTheSame() {
+        notes.show(DELETED);
+        button(TIME);
+        Snap.layOut(root, 1000, 680);
+        for (ShortNotes.Note n : notes.notes) {
+            boolean plain = n.button.getParent() == null;
+            Card want = new Card(new BorderLayout(8, 0), Theme.BUBBLE_RADIUS);
+            want.setBorder(BorderFactory.createEmptyBorder(plain ? 6 : 2, 10, plain ? 6 : 2, 6));
+            JLabel text = new JLabel(plain ? DELETED : TIME);
+            text.setFont(Theme.font(12));
+            want.add(text);
+            if (!plain) {
+                JButton b = new JButton("되돌리기");
+                b.putClientProperty(RoundButtonUI.NAV, Boolean.TRUE);
+                b.setBorder(BorderFactory.createEmptyBorder(4, 12, 4, 12));
+                b.setFont(Theme.bold(12));
+                b.setForeground(Theme.TASK_TEXT);
+                want.add(b, BorderLayout.EAST);
+            }
+            assertEquals(want.getPreferredSize(), n.getSize());
+            Snap.layOut(want, n.getWidth(), n.getHeight());
+            assertArrayEquals(Snap.pixels(Snap.paint(want)), Snap.pixels(Snap.paint(n)));
+        }
+    }
+
+    private static final List<String> THREE = List.of("제목: 통계 과제 2장을 통계 과제 3장으로", "시작 시각: 15:00을 16:00으로",
+            "걸리는 시간: 90분을 120분으로");
+
+    private ShortNotes.Note lines(List<String> lines) {
+        notes.show(lines, "되돌리기", () -> heard.add(lines.size() + "줄"));
+        return notes.notes.get(notes.notes.size() - 1);
+    }
+
+    /** 줄마다 라벨 하나이고 왼쪽 위부터 차례다. 단추는 오른쪽에 하나다. */
+    @Test
+    void T_SN_18_lines() {
+        ShortNotes.Note note = lines(THREE);
+        lines(THREE.subList(1, 3));
+        Snap.layOut(root, 1000, 680);
+        texts();
+        int line = note.text.getPreferredSize().height;
+        assertEquals(List.of(3 * line + 12, 2 * line + 12), notes.notes.stream().map(ShortNotes.Note::getHeight).toList());
+        assertEquals(THREE, note.labels.stream().map(JLabel::getText).toList());
+        for (int i = 0; i < 3; i++) {
+            JLabel l = note.labels.get(i);
+            assertEquals(new Point(10, 6 + i * line), SwingUtilities.convertPoint(l, 0, 0, note));
+            assertEquals(Theme.font(12), l.getFont());
+        }
+        JButton b = note.button;
+        assertEquals(note.getWidth() - 6, b.getX() + b.getWidth());
+        assertEquals(10 + note.labels.get(0).getPreferredSize().width + 8, b.getX());
+        after(9.999);
+        b.doClick(0);
+        assertEquals(List.of("3줄"), heard);
+        assertEquals(1, notes.notes.size());
+        after(0.001);
+        assertEquals(List.of(), texts());
+    }
+
+    /** 줄 하나짜리 목록은 한 줄 글과 같은 그림이다. 여러 줄의 손잡이와 마우스와 같은 글도 한 줄 글과 같다. */
+    @Test
+    void T_SN_19_linesActTheSame() {
+        button(TIME);
+        lines(List.of(TIME));
+        Runnable gone = notes.show(THREE, "되돌리기", () -> heard.add("안 부른다"));
+        lines(THREE);
+        Snap.layOut(root, 1000, 680);
+        assertArrayEquals(Snap.pixels(Snap.paint(notes.notes.get(0))), Snap.pixels(Snap.paint(notes.notes.get(1))));
+        gone.run();
+        assertEquals(3, notes.notes.size());
+        Input.mouse(notes.notes.get(2), MouseEvent.MOUSE_ENTERED);
+        after(12);
+        assertEquals(List.of(THREE.get(0)), texts());
+        Input.mouse(notes.notes.get(0), MouseEvent.MOUSE_EXITED);
+        notes.hold(() -> after(20));
+        after(10);
+        assertEquals(List.of(), texts());
+        assertEquals(List.of(), heard);
+    }
+
+    private static final Rectangle CARD = new Rectangle(187, 300, 297, 353);
+    /** 홈의 달력 카드. 다른 화면이면 null이다. */
+    private Rectangle card = CARD;
+
+    /** 글의 왼쪽 끝. 가운데면 "가운데"다. 아래부터이고 첫 글은 창 맨 아래에서 12 위, 다음 글은 바로 위다. */
+    private List<Object> lefts() {
+        int bottom = root.getHeight() - 12;
+        List<Object> lefts = new ArrayList<>();
+        for (ShortNotes.Note n : notes.notes) {
+            assertEquals(n.getPreferredSize().height, n.getHeight());
+            assertEquals(bottom, n.getY() + n.getHeight());
+            bottom = n.getY();
+            lefts.add(n.getX() == (root.getWidth() - n.getWidth()) / 2 ? "가운데" : n.getX());
+        }
+        return lefts;
+    }
+
+    /** 여러 줄은 홈에서 달력 카드의 왼쪽 끝, 다른 화면에서 가운데다. 화면을 옮겨도 시간은 그대로 간다. */
+    @Test
+    void T_SN_20_besideTheCalendar() {
+        lines(THREE);
+        assertEquals(List.of("가운데"), lefts());
+        notes.beside(() -> card);
+        notes.place();
+        assertEquals(List.of(187), lefts());
+        after(3);
+        card = null;
+        notes.place();
+        assertEquals(List.of("가운데"), lefts());
+        after(6.999);
+        card = new Rectangle(190, 300, 297, 353);
+        notes.place();
+        assertEquals(List.of(190), lefts());
+        after(0.001);
+        assertEquals(List.of(), lefts());
+        lines(THREE.subList(1, 3));
+        assertEquals(List.of(190), lefts());
+        notes.clear();
+        button(TIME);
+        notes.show(DELETED);
+        assertEquals(List.of("가운데", "가운데"), lefts());
+    }
+
+    /** 왼쪽 글 위에 온 글은 왼쪽이다. 왼쪽 글이 먼저 없어지면 자기 자리로 간다. 아래의 한 줄 글은 가운데 그대로다. */
+    @Test
+    void T_SN_21_stackBesideTheCalendar() {
+        notes.beside(() -> card);
+        notes.show(PLACED);
+        lines(THREE);
+        after(3);
+        notes.show(DELETED);
+        lines(THREE.subList(0, 2));
+        assertEquals(List.of("가운데", 187, 187, 187), lefts());
+        after(2);
+        assertEquals(List.of(187, 187, 187), lefts());
+        notes.notes.get(0).button.doClick(0);
+        assertEquals(List.of("가운데", 187), lefts());
+        after(3);
+        assertEquals(List.of(187), lefts());
+        assertEquals(CARD.x, notes.notes.get(0).getX());
+        card = null;
+        notes.place();
+        notes.show(DELETED);
+        assertEquals(List.of("가운데", "가운데"), lefts());
+    }
+
+    private static final String LONG = "통계 과제 2장 연습문제 1번부터 10번까지 풀고 검산하기";
+    private static final List<String> LONG_THREE = List.of(
+            "제목: " + LONG + "를 " + LONG.replace("2장", "3장") + "로", THREE.get(1), THREE.get(2));
+
+    /** 그려지는 글. 접은 글은 줄 바꿈 자리가 빈칸이다. */
+    private static String drawn(String text) {
+        return !text.startsWith("<html><font") ? text
+                : text.replace("<br>", " ").replaceAll("<[^>]*>", "").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&");
+    }
+
+    private void drawnWhole(ShortNotes.Note n, String button) {
+        assertEquals(n.lines, n.labels.stream().map(l -> drawn(l.getText())).toList());
+        assertEquals(button, drawn(n.button.getText()));
+        for (JLabel l : n.labels) {
+            assertTrue(l.getWidth() >= l.getPreferredSize().width && l.getHeight() >= l.getPreferredSize().height, l.getText());
+        }
+        assertTrue(n.button.getWidth() >= n.button.getPreferredSize().width && n.button.getHeight() >= n.button.getPreferredSize().height);
+    }
+
+    /** 긴 제목은 다 적고 접는다. 홈에서는 달력 카드의 폭, 다른 화면에서는 창 폭의 절반이다. */
+    @Test
+    void T_SN_22_foldLongTitle() {
+        notes.beside(() -> card);
+        ShortNotes.Note note = lines(LONG_THREE);
+        int line = note.labels.get(1).getPreferredSize().height;
+        Snap.layOut(root, 1000, 680);
+        assertEquals(new Rectangle(187, 668 - 5 * line - 12, 297, 5 * line + 12), note.getBounds());
+        drawnWhole(note, "되돌리기");
+        card = null;
+        notes.place();
+        Snap.layOut(root, 1000, 680);
+        assertEquals(new Rectangle(250, 668 - 4 * line - 12, 500, 4 * line + 12), note.getBounds());
+        drawnWhole(note, "되돌리기");
+    }
+
+    /** 줄이 폭에 꼭 맞으면 접지 않고 1픽셀이라도 넓으면 접는다. 넓어지면 다시 편다. */
+    @Test
+    void T_SN_23_foldEdge() throws Exception {
+        notes.beside(() -> card);
+        ShortNotes.Note note = lines(THREE);
+        int wide = note.getWidth();
+        card = new Rectangle(187, 300, wide, 353);
+        notes.place();
+        assertEquals(List.of(wide, THREE), List.of(note.getWidth(), note.labels.stream().map(JLabel::getText).toList()));
+        card = new Rectangle(187, 300, wide - 1, 353);
+        notes.place();
+        assertEquals(wide - 1, note.getWidth());
+        assertTrue(note.text.getText().contains("<br>"));
+        notes.clear();
+        card = null;
+        ShortNotes.Note one = lines(List.of(TIME));
+        int full = one.getWidth();
+        for (int w : List.of(2 * full, 2 * full - 1, 2 * full)) {
+            Snap.layOut(root, w, 680);
+            SwingUtilities.invokeAndWait(() -> { });
+            assertEquals(w == 2 * full ? TIME : "접음", one.text.getText().contains("<br>") ? "접음" : one.text.getText());
+            assertEquals(w == 2 * full ? 27 : 2 * one.labels.get(0).getFontMetrics(one.text.getFont()).getHeight() + 12, one.getHeight());
+        }
+    }
+
+    /** 제목이 길면 단추도 접고, 접어도 제목의 꾸밈과 빈칸 없는 글을 적힌 대로 다 그린다. 왼쪽 글 위의 한 줄 글도 카드 폭에서 접는다. */
+    @Test
+    void T_SN_24_foldButtonAndHtml() {
+        notes.beside(() -> card);
+        String title = "<html><b>과제</b> & " + LONG + "가".repeat(60);
+        String one = "다른 창에서 " + title + "로 바꿨어요";
+        notes.show(one, title + "로 되돌리기", () -> heard.add("되돌림"));
+        notes.show(MOVED.repeat(2));
+        for (Rectangle at : new Rectangle[] {CARD, null}) {
+            card = at;
+            notes.place();
+            Snap.layOut(root, 1000, 680);
+            assertEquals(at == null ? List.of("가운데", "가운데") : List.of(187, 187), lefts());
+            ShortNotes.Note long1 = notes.notes.get(0);
+            assertEquals(one, drawnLetters(long1.text.getText()));
+            assertEquals(title + "로 되돌리기", drawnLetters(long1.button.getText()));
+            assertTrue(long1.button.getWidth() <= (at == null ? 250 : 148), "단추는 폭의 절반까지다");
+            assertTrue(long1.getPreferredSize().width <= long1.getWidth() && long1.getPreferredSize().height <= long1.getHeight());
+            assertTrue(notes.notes.get(1).getWidth() <= (at == null ? 500 : 297));
+            assertEquals(MOVED.repeat(2), drawn(notes.notes.get(1).text.getText()));
+        }
+        notes.notes.get(0).button.doClick(0);
+        assertEquals(List.of("되돌림"), heard);
+    }
+
+    /** 빈칸 없이 긴 글은 글자에서 끊긴다. 끊긴 자리에는 빈칸이 없다. */
+    private static String drawnLetters(String text) {
+        return drawn(text.replaceAll("가<br>가", "가가"));
     }
 }

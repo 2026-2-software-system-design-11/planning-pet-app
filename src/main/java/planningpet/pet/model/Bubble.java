@@ -19,7 +19,7 @@ public final class Bubble {
     private Supplier<String> recount;
     /** 나의 방 말풍선에 한 번 보일 말. 없으면 null이고 방은 하트를 그린다(D-56). */
     private String roomLine;
-    private LocalDate countedDay;
+    private LocalDate briefedDay;
     /** 이 말이 넣었다고 한 일. 그 일이 없어지거나 바뀌면 말을 바꾼다(06 16번 다시 세기 4, D-136). 없으면 null이다. */
     private Added added;
 
@@ -51,9 +51,9 @@ public final class Bubble {
         this.recount = recount;
     }
 
-    /** 브리핑 없이 뒤늦게 센 날(D-134). 걱정 얼굴은 브리핑 뒤만이라 PetMood가 본다. */
-    public void setCountedDay(LocalDate day) { countedDay = day; }
-    public LocalDate getCountedDay() { return countedDay; }
+    /** 이 앱이 마지막으로 브리핑한 날. 걱정 얼굴은 브리핑 뒤만이라 PetMood가 본다(D-127, D-157). 브리핑 없이 뒤늦게 센 날(D-134)은 아니다. */
+    public void setBriefedDay(LocalDate day) { briefedDay = day; }
+    public LocalDate getBriefedDay() { return briefedDay; }
 
     /** 지금 말이 task를 넣었다고 한다. */
     public void tellsAdded(Task task) {
@@ -87,7 +87,7 @@ public final class Bubble {
         recountDay = from.recountDay;
         recount = from.recount;
         roomLine = from.roomLine;
-        countedDay = from.countedDay;
+        briefedDay = from.briefedDay;
         added = from.added;
     }
 }

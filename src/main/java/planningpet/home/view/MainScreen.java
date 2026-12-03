@@ -5,6 +5,7 @@ import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -20,6 +21,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JToggleButton;
+import javax.swing.SwingUtilities;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import planningpet.app.controller.AppController;
@@ -54,6 +56,7 @@ public final class MainScreen extends JPanel {
 
     private final AppData data;
     final CalendarPanel calendar;
+    private final Card calendarCard = new Card(new BorderLayout());
     final TaskRows rows;
     final PetCard pet;
     final JLabel listTitle = new JLabel();
@@ -140,12 +143,17 @@ public final class MainScreen extends JPanel {
         list.add(scroll, BorderLayout.CENTER);
         list.add(quickAdd(), BorderLayout.SOUTH);
 
-        Card calendarCard = new Card(new BorderLayout());
         calendarCard.setBorder(BorderFactory.createEmptyBorder(12, 14, 12, 14));
         calendarCard.add(calendar);
         add(pet);
         add(calendarCard);
         add(list);
+    }
+
+    /** 달력 카드의 보이는 테두리 자리, in 기준. 여러 줄 짧은 글이 맞춰 놓인다(06 36번). */
+    public Rectangle calendarEdge(Component in) {
+        Rectangle r = SwingUtilities.convertRectangle(this, calendarCard.getBounds(), in);
+        return new Rectangle(r.x + 1, r.y + 1, r.width - 3, r.height - 5);
     }
 
     /** 펫 카드가 앱의 Motion 시계로 숨쉰다(design-system.md 11절). */
