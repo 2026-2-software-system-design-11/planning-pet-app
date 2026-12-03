@@ -675,6 +675,23 @@ class BlockedSaveTest {
         assertEquals(List.of("과제 17 22:00 360", List.of("닫음")), List.of(saved(), closed));
     }
 
+    /** 시작일 25, 마감 20인 창에서 끈 사이 고른 날도 시작일 칸을 따른다(S608). */
+    @Test
+    void tTwo89OffDateFromLate() throws Exception {
+        TaskDialog w = dueBlocks();
+        pick(w, 26);
+        change(w, -27, 18);
+        w.save.doClick();
+        assertEquals(List.of("과제 18 22:00 60 18~27", List.of("닫음")), List.of(saved(), closed));
+    }
+
+    /** 기간을 끄고 날짜를 고르고 다시 켠다. */
+    private static void pick(TaskDialog w, int day) {
+        w.form.period.doClick(0);
+        change(w, day);
+        w.form.period.doClick(0);
+    }
+
     private void blockedBy(TaskDialog w, String problem, String kept) {
         w.form.minutes.setValue(360);
         w.save.doClick();
