@@ -29,14 +29,18 @@ public final class ShortNotes {
     /** 보이는 글들. 아래부터다. */
     final List<Note> notes = new ArrayList<>();
     final Timer timer = new Timer(BEAT_MILLIS, e -> tick());
-    private final LongSupplier nanos;
+    final LongSupplier nanos;
     private JLayeredPane pane = new JLayeredPane();
     /** 시간을 마지막으로 센 때. */
     private long last;
     private int holds;
 
-    /** nanos는 나노초 시계다. */
-    public ShortNotes(LongSupplier nanos) {
+    public ShortNotes() {
+        this(System::nanoTime);
+    }
+
+    /** 검사가 손으로 옮기는 나노초 시계로 센다. */
+    ShortNotes(LongSupplier nanos) {
         this.nanos = nanos;
     }
 
@@ -68,6 +72,9 @@ public final class ShortNotes {
         Note note = new Note(text, BUTTON);
         note.button.setText(button);
         note.button.putClientProperty(RoundButtonUI.NAV, Boolean.TRUE);
+        // 위아래 여백을 상자와 단추로 나눠 단추 없는 한 줄과 같은 높이다(S492).
+        note.setBorder(BorderFactory.createEmptyBorder(2, 10, 2, 6));
+        note.button.setBorder(BorderFactory.createEmptyBorder(4, 12, 4, 12));
         note.button.setFont(Theme.bold(12));
         note.button.setForeground(Theme.TASK_TEXT);
         note.button.addActionListener(e -> {
@@ -103,6 +110,11 @@ public final class ShortNotes {
         if (notes.isEmpty()) {
             timer.stop();
         }
+    }
+
+    /** 앱 창을 버릴 때 남은 글을 없애고 시간을 그만 센다(D-153). */
+    public void clear() {
+        List.copyOf(notes).forEach(this::remove);
     }
 
     /** 창을 띄우는 dialog가 끝날 때까지 모든 글의 시간을 멈춘다. */
