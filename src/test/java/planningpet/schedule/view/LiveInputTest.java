@@ -9,6 +9,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import javax.swing.JFormattedTextField;
+import javax.swing.JSpinner;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
@@ -96,5 +98,40 @@ class LiveInputTest {
         assertEquals(List.of("리포트 학업 19 15:00 90 초안", List.of("닫음")), List.of(saved(), closed));
         // 보지 않고 덮은 칸은 덮은 글이 있다(S250).
         assertEquals(List.of("다른 창에서 보고서로 바꾼 것을 리포트로 바꿨어요"), covered.get(0).lines());
+    }
+
+    /** 바뀐 값을 보고 고쳐 저장한 것은 덮은 것이 아니다(정해진 것 2). */
+    @Test
+    void T_LIVE_65_seenThenEdited() throws Exception {
+        TaskDialog w = open(at("14:00"));
+        other(other());
+        w.follow();
+        w.follow();
+        assertEquals("보고서 학업 19 15:00 90 초안", shown(w));
+        w.form.start.setValue("16:00");
+        w.save.doClick();
+        assertEquals(List.of("보고서 학업 19 16:00 90 초안", List.of()), List.of(saved(), covered)); // 바뀐 값을 보고 고쳤다.
+    }
+
+    /** 커서가 있어도 글자를 고치지 않았으면 바뀌고, 쳐 넣는 중인 칸은 그대로다. */
+    @Test
+    void T_LIVE_64_typing() throws Exception {
+        TaskDialog w = open(at("14:00"));
+        w.form.title.setCaretPosition(1);
+        field(w.form.start).setText("13");
+        other(other());
+        w.follow();
+        assertEquals("보고서 학업 18 14:00 90 초안", shown(w));
+        assertEquals(List.of(1, "13:00"), List.of(w.form.title.getCaretPosition(), field(w.form.start).getText()));
+        field(w.form.start).setValue("14:00");
+        field(w.form.minutes).setText("4");
+        other(other().minutes(120));
+        w.follow();
+        assertEquals("보고서 학업 19 15:00 90 초안", shown(w));
+        assertEquals("4", field(w.form.minutes).getText());
+    }
+
+    private static JFormattedTextField field(JSpinner s) {
+        return ((JSpinner.DefaultEditor) s.getEditor()).getTextField();
     }
 }
