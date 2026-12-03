@@ -53,6 +53,8 @@ package planningpet.schedule.model {
     + validate() : List<FieldError>
     {static} + of(task : Task, today : LocalDate) : TaskDraft
     + onto(opened : TaskDraft, latest : TaskDraft) : TaskDraft
+    + follow(opened : TaskDraft, latest : TaskDraft, placeKept : boolean, minutesKept : boolean) : TaskDraft
+    + moves(opened : TaskDraft) : boolean
   }
   class Overlap <<record>> {
     - other : Task

@@ -83,13 +83,13 @@ public final class TaskDialog {
     ToIntFunction<JOptionPane> confirm;
     /** 창을 닫는다. dialog가 넣는다. */
     Runnable close = () -> { };
-    /** 막힌 창이 다시 보일 때 이 창의 시각이 새 기간 밖이라 빠졌는가. 빠졌으면 shown이 그때 보인 시작이다(S572). */
     /** 떠 있는 동안 따라가는 타이머. 추가 창이거나 띄우기 전이면 null이다. */
     Timer live;
     /** 저장이나 삭제가 묻거나 쓰는 동안이다. 그 사이 칸과 열 때의 값을 바꾸지 않는다. */
     private boolean working;
     /** 다른 앱이 바꾼 자리나 걸리는 시간이 이 창에 보이는가. 이 창이 바꾸지 않았으면 겹침을 묻지 않는다(S355, S382). */
     private boolean followed;
+    /** 막힌 창이 다시 보일 때 이 창의 시각이 새 기간 밖이라 빠졌는가. 빠졌으면 shown이 그때 보인 시작이다(S572). */
     private boolean lost;
     private LocalTime shown;
 
@@ -241,7 +241,7 @@ public final class TaskDialog {
         Task live = tasks.latest(editing);
         if (live != null) {
             TaskDraft was = opened;
-            opened = form.follow(was, TaskDraft.of(live, data.today()));
+            opened = form.follow(was, TaskDraft.of(live, data.today()), live.isDone());
             followed |= opened.moves(was) || was.durationMinutes() > opened.durationMinutes();
         }
     }

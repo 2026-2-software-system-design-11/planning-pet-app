@@ -41,12 +41,12 @@ class FollowTest {
         assertEquals("보고서 학업 18 14:00 30 초안  840", follow(at(), at(), other, true, true));
     }
 
-    /** 기간을 켠 것이 모두 같으면 시작일과 마감은 칸마다이고 놓인 날은 새 값이다. */
+    /** 기간을 켠 것이 모두 같으면 시작일과 마감은 칸마다이고 새로 놓인 날과 시각은 보지 않은 것이다(S303). */
     @Test
     void T_LIVE_61_periodOnBoth() {
         Tasks.Spec other = task("과제", d(20)).period(d(19), d(23)).at("10:00");
-        assertEquals("과제 기타 19 23 null 30  20 600", follow(plan(), plan(), other, false, false));
-        assertEquals("과제 기타 19 22 null 30  20 600", follow(plan(), task("과제", d(18)).period(d(18), d(21)), other, false, false));
+        assertEquals("과제 기타 19 23 null 30   ", follow(plan(), plan(), other, false, false));
+        assertEquals("과제 기타 19 22 null 30   ", follow(plan(), task("과제", d(18)).period(d(18), d(21)), other, false, false));
         assertEquals("과제 기타 18 22 null 30   ", follow(plan(), plan(), other, true, true));
     }
 
