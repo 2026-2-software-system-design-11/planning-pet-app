@@ -34,6 +34,11 @@ else 기본 흐름
     ShopController -> AppController : change(what, edit)
     AppController -> ShopController : edit()
     ShopController -> Shop : buy(item)
+    opt 6a 그 사이 다른 앱이 포인트를 써서 모자란다
+      note right of Shop : NOT_ENOUGH. 사지 않는다
+      ShopPanel -> Shop : spentText(opened, now)
+      note right of ShopPanel : "{포인트}P 모자라요"와 까닭의 짧은 글(D-149).\n아래는 하지 않는다
+    end
     note right of Shop : BOUGHT. 가격만큼 포인트를 빼고\nownedItems와 placedItems에 넣는다
     ShopController -> PetTalk : say(BOUGHT, ...)
     ShopController -> AppController : sayInRoom(line)

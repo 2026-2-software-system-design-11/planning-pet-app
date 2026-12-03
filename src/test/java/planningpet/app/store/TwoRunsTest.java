@@ -63,6 +63,7 @@ import planningpet.settings.controller.SettingsController;
 import planningpet.shop.controller.ShopController;
 import planningpet.shop.model.BuyResult;
 import planningpet.shop.model.ItemId;
+import planningpet.shop.model.Shop;
 
 /** 06 22번 "다른 실행이 먼저 저장했을 때"(D-130). 한 파일을 읽은 두 실행 A와 B다. 화면은 없다. */
 class TwoRunsTest {
@@ -240,6 +241,37 @@ class TwoRunsTest {
         assertEquals(new BuyResult(BuyResult.Outcome.NOT_ENOUGH, 60), b.shop.buy(ItemId.PLANT));
         assertEquals("20P 0 0 []", saved());
         assertEquals(Set.of(ItemId.RUG), new Run().data.getOwnedItems());
+    }
+
+    /** B의 구매 확인 창이 떠 있는 동안 A가 한 일이 까닭의 글이다(D-149). 파일에서 읽은 산 차례를 지킨다. */
+    @Test
+    void T_TWO_93_spentByOtherRun() throws IOException {
+        assertEquals("다른 창에서 러그를 사서 지금 20P예요", spentText(120, () -> a.shop.buy(ItemId.RUG)));
+        assertEquals("다른 창에서 쿠션과 뼈다귀를 사서 지금 60P예요", spentText(150, () -> {
+            a.shop.buy(ItemId.CUSHION);
+            a.shop.buy(ItemId.BONE);
+            a.shop.toggle(ItemId.CUSHION);
+        }));
+        assertEquals("다른 창에서 체크를 풀어 지금 75P예요", spentText(85, () -> a.reward.uncomplete(a.task("나"))));
+        assertEquals("다른 창에서 포인트가 바뀌어 지금 30P예요", spentText(120, () -> {
+            a.shop.buy(ItemId.RUG);
+            a.reward.complete(a.task("가"));
+        }));
+        assertEquals(null, spentText(120, () -> { }));
+        int[] heard = startedOver();
+        AppData opened = b.data.copy();
+        assertEquals(BuyResult.Outcome.NOT_ENOUGH, b.shop.buy(ItemId.PLANT).outcome());
+        assertEquals(Arrays.asList(null, 1), Arrays.asList(Shop.spentText(opened, b.data), heard[1]));
+    }
+
+    /** 할 일 "가"와 끝낸 "나", points 포인트에서 B가 확인 창을 띄운 뒤 A가 other를 하고 B가 화분(80P)을 샀다. 샀으면 null이다. */
+    private String spentText(int points, Runnable other) throws IOException {
+        start(points - 10, todo("가"), todo("나"));
+        a.reward.complete(a.task("나"));
+        b = new Run();
+        AppData opened = b.data.copy();
+        other.run();
+        return b.shop.buy(ItemId.PLANT).outcome() == BuyResult.Outcome.NOT_ENOUGH ? Shop.spentText(opened, b.data) : null;
     }
 
     @Test
