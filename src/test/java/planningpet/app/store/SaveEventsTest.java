@@ -19,6 +19,8 @@ import planningpet.pet.model.PetEvents;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.Pose;
+import planningpet.pet.model.Slot;
+import planningpet.pet.model.WearId;
 import planningpet.usage.MemoryUsageLog;
 
 /** 저장의 사용 기록(D-161, docs/data). 바뀐 것이 저장된 때만이고 앞 값은 파일의 최신 값이다. 한 파일을 읽은 두 실행 A와 B다. */
@@ -138,5 +140,23 @@ class SaveEventsTest {
         Run full = failing(twoPets());
         full.pets.pose(PetKind.CAT, Pose.SING);
         assertEquals(List.of(), full.log.all("pose_changed"));
+    }
+
+    /** 입은 것은 저장한 뒤의 파일의 것이다. 최신 값과 같으면 없고 모두 벗으면 빈 목록이다. */
+    @Test
+    void wearApplied() throws IOException {
+        start(twoPets());
+        Map<Slot, WearId> bare = Map.of(Slot.NECK, WearId.BASIC_NECKLACE);
+        Map<Slot, WearId> dressed = Map.of(Slot.HAT, WearId.CROWN, Slot.NECK, WearId.RIBBON_NECKLACE);
+        a.pets.applyWear(PetKind.CAT, bare, dressed, PetEvents.WearVia.APPLY_BUTTON);
+        b.pets.applyWear(PetKind.CAT, bare, dressed, PetEvents.WearVia.APPLY_BUTTON);
+        assertEquals(List.of(), b.log.all("wear_applied"));
+        b.pets.applyWear(PetKind.CAT, dressed, Map.of(), PetEvents.WearVia.LEAVE_PROMPT);
+        assertEquals(List.of(Map.of("pet_kind", "cat", "worn", List.of("ribbon_necklace", "crown"), "via", "apply_button")),
+                a.log.all("wear_applied"));
+        assertEquals(List.of(Map.of("pet_kind", "cat", "worn", List.of(), "via", "leave_prompt")), b.log.all("wear_applied"));
+        Run full = failing(twoPets());
+        full.pets.applyWear(PetKind.CAT, bare, dressed, PetEvents.WearVia.APPLY_BUTTON);
+        assertEquals(List.of(), full.log.all("wear_applied"));
     }
 }
