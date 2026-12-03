@@ -398,6 +398,37 @@ class TaskPlanTest {
         assertEquals("A 09:00~09:30 0,0 480x39, [시각 없는 할 일] 0,39 75x33, C 시각 정하기 0,72 480x39", kids(rows));
     }
 
+    /** T-LIVE-17: "마감 임박"에서도 옮겨지고 지워진 줄이 제자리이고, 끝낸 줄은 마우스가 밖이면 1.5초 머문다. */
+    @Test
+    void tLive17Due() {
+        TaskRows rows = plan(day(16).atTime(8, 0), day(16), task(1, Kind.TASK, "A", day(16), null, 30, day(17), false),
+                task(2, Kind.TASK, "B", day(16), null, 30, day(18), false), task(3, Kind.TASK, "C", day(16), null, 30, day(18), false));
+        TaskBook book = ((AppData) rows.getClientProperty(AppData.class)).getBook();
+        rows.resort = () -> rows.showDue(book.dayPlan(day(16)), book.dueSoon(), "없음");
+        rows.resort.run();
+        rows.mouse = () -> new Point(5, 5);
+        otherSaves(rows, () -> book.delete(book.getTasks().get(1), DeleteScope.ONLY_THIS));
+        assertEquals(List.of("A", "B", "C"), titles(rows));
+        rows.mouse = () -> null;
+        rows.follow();
+        assertEquals(List.of("A", "C"), titles(rows));
+        Press.use(null, c -> true);
+        otherSaves(rows, () -> book.getTasks().get(0).finish(day(16), 10, 10, PetKind.CAT));
+        Press.use(null);
+        assertEquals(List.of("A", "C"), titles(rows));
+        rows.settle();
+        assertEquals(List.of("C"), titles(rows));
+    }
+
+    /** T-LIVE-17: 줄이 없는 목록은 붙잡지 않는다. */
+    @Test
+    void tLive17Empty() {
+        TaskRows rows = plan(day(16).atTime(8, 0), day(16));
+        rows.mouse = () -> new Point(5, 5);
+        otherSaves(rows, () -> ((AppData) rows.getClientProperty(AppData.class)).getBook().add(Tasks.task("A", day(16)).at("09:00").draft()));
+        assertEquals(List.of("A"), titles(rows));
+    }
+
     /** T-LIVE-18: 붙잡은 동안 이 앱에서 누른 줄은 앞처럼 움직이고 다른 앱이 바꾼 줄은 그대로다. */
     @Test
     void tLive18OwnRowsMove() {
@@ -419,6 +450,23 @@ class TaskPlanTest {
         rows.mouse = () -> null;
         rows.follow();
         assertEquals(List.of("A", "시각 없는 할 일", "D", "E", "C", "끝낸 일 1개", "B"), titles(rows));
+    }
+
+    /** 붙잡은 줄의 수정 창을 열었다 취소해도 그 줄은 제자리이고 마우스가 나가면 놓는다. */
+    @Test
+    void tLive18Cancelled() {
+        TaskRows rows = plan(day(16).atTime(8, 0), day(16), task(1, Kind.TASK, "A", day(16), null, 30, null, false));
+        TaskBook book = ((AppData) rows.getClientProperty(AppData.class)).getBook();
+        rows.mouse = () -> new Point(5, 5);
+        otherSaves(rows, () -> book.update(book.getTasks().get(0), Tasks.task("A", day(17)).draft(), EditScope.ONLY_THIS));
+        Arrays.stream(((JPanel) ((JPanel) rows.getComponent(1)).getComponent(2)).getComponents())
+                .filter(c -> c instanceof AbstractButton b && "수정".equals(b.getToolTipText())).forEach(c -> ((AbstractButton) c).doClick());
+        rows.resort.run();
+        assertEquals(List.of("시각 없는 할 일", "A"), titles(rows));
+        rows.mouse = () -> null;
+        rows.follow();
+        assertEquals(1, rows.getComponentCount());
+        assertTrue(rows.getComponent(0) instanceof JLabel);
     }
 
     /** T-LIVE-19: 다른 앱에서 끝낸 줄이 머무는 사이 마우스가 목록 위로 오면 1.5초가 지나도 나갈 때까지 제자리다. */

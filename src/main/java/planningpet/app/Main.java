@@ -65,6 +65,7 @@ import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.Screen;
 import planningpet.schedule.model.AutoPlacer;
 import planningpet.schedule.view.AutoPlaceDialog;
+import planningpet.schedule.view.CoveredNotes;
 import planningpet.schedule.view.ScheduleScreen;
 import planningpet.schedule.view.TaskDialog;
 import planningpet.schedule.view.TaskRows;
@@ -482,6 +483,9 @@ public final class Main {
         home.samples = () -> !Tour.on(data) && !Examples.samples(data).isEmpty(); // 둘러보는 중에는 둘러보기 끝내기가 있다(D-153)
         window.watch(home::refresh);
         window.addScreen("홈", "오늘도 계획을 세우고, 조금씩 성장해요!", home);
+        // 여러 줄 짧은 글은 홈에서만 달력 카드 쪽이다. 화면을 옮기면 다시 놓는다(06 36번).
+        notes.beside(() -> window.current().equals("홈") ? home.calendarEdge(window.root()) : null);
+        window.watch(notes::place);
         // 캐릭터 창(D-58)의 화면은 데이터 변경에 스스로 다시 그린다(docs/porting/character.md S8e). 홈 펫 카드는 상태 탭으로 열고
         // (D-59, D-80), 나의 방(S7)의 장신구 칸과 "{이름} 꾸미기"는 같은 여는 함수에 꾸미기 탭(true)을 넘긴다(D-83, D-93).
         CharacterDialog character = new CharacterDialog(data, new PetController(data, app));
@@ -496,7 +500,10 @@ public final class Main {
                 new TaskDialog(data, clock, tasks, null, DefaultDates.forAdd(Screen.MAIN, day, null, data.today()))));
         // 빠른 추가는 같은 add로 넣는다. 겹침 물음은 입력 창과 같지만 시각이 없어 불리지 않는다(docs/porting/quick-add.md C4a).
         home.onQuickAdd = d -> tasks.add(d, o -> TaskDialog.askOverlap(home, o));
-        home.onEdit = t -> notes.hold(() -> shell.task(new TaskDialog(data, clock, tasks, t, t.getDate())));
+        // 다른 앱의 저장을 덮었으면 창이 닫힌 뒤 짧은 글과 되돌리기를 보인다(D-148).
+        CoveredNotes covered = new CoveredNotes(tasks, notes, o -> TaskDialog.askOverlap(window.root(), o));
+        window.watch(covered::refresh);
+        home.onEdit = t -> covered.open(() -> shell.task(new TaskDialog(data, clock, tasks, t, t.getDate())));
         // 휴지통은 확인과 범위를 먼저 묻고 취소면 지우지 않는다(seq-uc06, 프로토타입 TaskController.delete).
         home.onDelete = t -> {
             DeleteScope scope = notes.hold(() -> TaskDialog.confirmDelete(t, () -> tasks.latest(t), shell::confirmDelete));
@@ -508,7 +515,7 @@ public final class Main {
         // 전인 기간 할 일은 열지 않는다(프로토타입 TaskController.editTime).
         TaskRows.TimeOpener openTime = (t, day, at) -> {
             if (TimeEditor.opens(t, day, data.today())) {
-                notes.hold(() -> shell.time(TimeEditor.of(t, day, LocalDateTime.now(clock), tasks), at));
+                covered.open(() -> shell.time(TimeEditor.of(t, day, LocalDateTime.now(clock), tasks), at));
             }
         };
         home.onTime = openTime;

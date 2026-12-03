@@ -7,6 +7,7 @@ package planningpet.schedule.view {
   class TaskRows
   class TaskDialog
   class TimeEditor
+  class CoveredNotes
   class AutoPlaceDialog
 }
 package planningpet.schedule.controller {
@@ -16,11 +17,14 @@ package planningpet.schedule.controller {
     + blocked(task : Task, opened : TaskDraft, draft : TaskDraft) : TaskDraft
     + savedDay(task : Task, opened : TaskDraft, draft : TaskDraft) : LocalDate
     + setOnCovered(onCovered : Consumer<Covered>) : void
+    + setOnTimeLeft(onTimeLeft : Runnable) : void
+    + leavesTime(task : Task, opened : TaskDraft, draft : TaskDraft) : boolean
+    + timeLeft() : void
     + clearTime(task : Task, scope : EditScope) : boolean
     + placeAt(task : Task, day : LocalDate, minute : int, ask : Predicate<Overlap>, chooseScope : Supplier<EditScope>) : String
     + undoPlace() : String
     + canUndoCovered(c : Covered) : boolean
-    + undoCovered(c : Covered) : String
+    + undoCovered(c : Covered, ask : Predicate<Overlap>) : String
     + delete(task : Task, scope : DeleteScope) : void
     + latest(task : Task) : Task
     + applyPlacement(p : Placement) : Applied
@@ -71,6 +75,7 @@ ScheduleScreen *-- TaskRows
 ScheduleScreen ..> TaskController
 TaskDialog ..> TaskController
 TimeEditor ..> TaskController
+CoveredNotes ..> TaskController
 AutoPlaceDialog ..> TaskController
 TaskDialog ..> DefaultDates
 TaskDialog ..> Typed

@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /** 일정 다루기(06 3~7번). 앱 데이터의 일정 목록, 넣은 순 번호, 앱의 오늘을 받아 다룬다. */
@@ -149,6 +150,12 @@ public final class TaskBook {
         return live == null || draft.timeOnly() && live.isDone() ? null : draft.blocked(opened, TaskDraft.of(live, today.get()));
     }
 
+    /** 저장하면 창이 넣은 시각이 새 기간 밖이라 들어가지 않는가(S298, S561, S572). 저장이 고치지 않는 일이면 거짓이다. */
+    public boolean leavesTime(Task task, TaskDraft opened, TaskDraft draft) {
+        Task live = find(task.getId());
+        return live != null && !(draft.timeOnly() && live.isDone()) && draft.leavesTime(opened, TaskDraft.of(live, today.get()));
+    }
+
     /** 창의 저장이 들어갈 날(기간 할 일이면 놓일 날, 기간을 켠 창이면 첫날). 겹침 물음에서 취소한 창이 보일 날이다(06 3번, S304). */
     public LocalDate savedDay(Task task, TaskDraft opened, TaskDraft draft) {
         Task live = find(task.getId());
@@ -161,6 +168,11 @@ public final class TaskBook {
 
     /** 한 날의 겹침. 두 일정은 서로의 끝이 서로의 시작보다 늦을 때만 겹친다(18번과 같다). */
     private Overlap overlapOn(LocalDate day, int start, int minutes, Task self) {
+        return overlapOn(day, start, minutes, self, t -> true);
+    }
+
+    /** counts인 일정만 본다. */
+    Overlap overlapOn(LocalDate day, int start, int minutes, Task self, Predicate<Task> counts) {
         int end = start + minutes;
         // D-94: 실제 시각으로 본다. 앞날 일정은 24시간을 빼고, 다음 날 일정은 더해 잰다.
         Overlap best = null;
@@ -171,7 +183,7 @@ public final class TaskBook {
                 int s = t.startMinute() + off;
                 int e = t.endMinute() + off;
                 boolean earlier = s < bestStart || s == bestStart && t.getSeq() < best.other().getSeq();
-                if (t != self && s < end && start < e && earlier) {
+                if (t != self && s < end && start < e && earlier && counts.test(t)) {
                     best = new Overlap(t, Math.min(end, e) - Math.max(start, s), shift == 0);
                     bestStart = s;
                 }
@@ -199,7 +211,7 @@ public final class TaskBook {
         }
         update(draft.timeOnly() && (live == null || live.isDone()) ? now.copy() : live, merged, scope);
         Covered c = merged != draft ? Covered.of(now.getId(), opened, draft, latest, TaskDraft.of(now, today.get())) : null;
-        covering = c == null ? null : new CoveredUndo(c, now);
+        covering = c == null ? null : new CoveredUndo(c, draft.timeOnly(), now, this);
         return c;
     }
 
@@ -376,7 +388,7 @@ public final class TaskBook {
         covers.forEach(u -> were.put(u, u.now(this)));
         covering = null;
         edit.run();
-        kept.removeIf(u -> CoveredUndo.touched(were.get(u), u.now(this)));
+        kept.removeIf(u -> u.touched(were.get(u), u.now(this)));
         if (covering != null) {
             kept.add(covering);
         }
@@ -406,6 +418,11 @@ public final class TaskBook {
     /** 덮은 칸을 되돌릴 수 있는가. 다른 앱의 변경으로는 없어지지 않는다(D-148). */
     public boolean canUndoCovered(Covered c) {
         return covers.stream().anyMatch(u -> u.covered == c);
+    }
+
+    /** 덮은 칸을 되돌리면 새로 겹치는 일, 없으면 null이다(S554). */
+    public Overlap coveredOverlap(Covered c) {
+        return covers.stream().filter(u -> u.covered == c).findFirst().map(u -> u.overlap(this)).orElse(null);
     }
 
     /** 06 4번 덮은 칸의 되돌리기(D-148). 되돌리지 않은 것을 알리는 글, 없으면 null을 돌려준다. */

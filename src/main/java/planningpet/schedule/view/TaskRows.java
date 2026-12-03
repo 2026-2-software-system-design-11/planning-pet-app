@@ -172,7 +172,7 @@ public final class TaskRows extends JPanel implements Scrollable {
             theirs.addAll(done);
             settleTimer.restart();
         }
-        if (moved && held()) {
+        if (moved && held() && rows().findAny().isPresent()) {
             rows().filter(t -> !alive(t) || t != mine && (!lingering.contains(t) || theirs.contains(t))).forEach(pinned::add);
             hidden.clear();
             hidden.addAll(data.getBook().getTasks());
@@ -210,12 +210,16 @@ public final class TaskRows extends JPanel implements Scrollable {
     /** 이 앱에서 t를 고친다. 그 줄은 바로 옮겨 간다(S246). */
     private void own(Task t, Runnable act) {
         mine = t;
-        pinned.remove(t);
+        boolean was = pinned.remove(t);
+        Object before = drawn;
         theirs.remove(t);
         try {
             act.run();
         } finally {
             mine = null;
+            if (was && before == drawn) {
+                pinned.add(t); // 창을 열었다 취소했다.
+            }
         }
     }
 

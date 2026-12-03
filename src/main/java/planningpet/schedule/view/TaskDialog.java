@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.IntSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -81,6 +82,9 @@ public final class TaskDialog {
     ToIntFunction<JOptionPane> confirm;
     /** 창을 닫는다. dialog가 넣는다. */
     Runnable close = () -> { };
+    /** 막힌 창이 다시 보일 때 이 창의 시각이 새 기간 밖이라 빠졌는가. 빠졌으면 shown이 그때 보인 시작이다(S572). */
+    private boolean lost;
+    private LocalTime shown;
 
     /** editing이 null이면 date로 여는 추가 창, 아니면 그 일정의 수정 창이다. clock은 앱 시계다. */
     public TaskDialog(AppData data, Clock clock, TaskController tasks, Task editing, LocalDate date) {
@@ -185,6 +189,9 @@ public final class TaskDialog {
             canceled[0] = insert ? null : day;
             return insert;
         }, scope);
+        if (saved && lost && Objects.equals(draft.startTime(), shown)) {
+            tasks.timeLeft();
+        }
         LocalDate day = canceled[0];
         if (day != null && !day.equals(draft.date()) && draft.on(day).validate().isEmpty()) {
             opened = opened.on(day);
@@ -193,6 +200,8 @@ public final class TaskDialog {
         TaskDraft merged = saved ? null : tasks.blocked(editing, base, draft);
         Task live = merged == null ? null : tasks.stored(editing);
         if (live != null) { // 다른 앱이 바꾼 칸과 합치면 저장할 수 없다(D-146). 다음 저장은 지금의 최신 값과 견준다.
+            lost |= tasks.leavesTime(editing, base, draft);
+            shown = merged.startTime();
             editing = live;
             opened = form(data, clock, editing, null).draft().seen(opened.dueDate() == null ? null : opened.seen());
             form.show(merged, editing);
