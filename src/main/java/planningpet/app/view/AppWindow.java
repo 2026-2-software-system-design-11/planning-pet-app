@@ -21,7 +21,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import javax.swing.AbstractAction;
+import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
@@ -88,6 +90,11 @@ public final class AppWindow {
     /** 화면 이름마다 창 바탕의 덧그림과 메뉴로 그 화면을 고를 때 부를 일. */
     private final Map<String, BufferedImage> arts = new HashMap<>();
     private final Map<String, Runnable> onShow = new HashMap<>();
+    /** "설정" 바로 아래의 둘러보기 끝내기(D-153). 화면이 아니라 메뉴 판 nav에 넣지 않는다. */
+    final JButton tourEnd = new JButton("둘러보기 끝내기");
+    /** 둘러보는 중인지와 둘러보기 끝내기를 누를 때 부를 일. Main.open이 채운다. */
+    public BooleanSupplier touring = () -> false;
+    public Runnable onTourEnd = () -> { };
     /** Cmd/Ctrl+K(빠른 추가 초점), Cmd/Ctrl+N(새 일정) 전역 단축키 연결. Main.open이 채운다. */
     public Runnable onQuickFocus = () -> { };
     public Runnable onNewTask = () -> { };
@@ -111,6 +118,9 @@ public final class AppWindow {
         JPanel navTop = new JPanel(new BorderLayout());
         navTop.setBorder(BorderFactory.createEmptyBorder(16, 0, 0, 0));
         navTop.add(nav, BorderLayout.NORTH);
+        JPanel below = new JPanel(new BorderLayout());
+        below.add(tourRail(), BorderLayout.NORTH);
+        navTop.add(below, BorderLayout.CENTER);
         navWrap.add(navTop, BorderLayout.CENTER);
         navWrap.add(shortcutGuide(), BorderLayout.SOUTH);
         navWrap.setPreferredSize(new Dimension(SIDEBAR_WIDTH, 0));
@@ -213,13 +223,7 @@ public final class AppWindow {
         int index = screenNames.size();
         Icons.Kind kind = ICONS.getOrDefault(name, Icons.Kind.PAW);
         JToggleButton b = new JToggleButton(name);
-        b.putClientProperty(RoundButtonUI.NAV, Boolean.TRUE);
-        b.setFont(Theme.font(15)); // 고르면 NavRail이 Bold로 바꾼다(D-122)
-        b.setHorizontalAlignment(SwingConstants.LEFT);
-        b.setIcon(Icons.icon(kind, 19, Theme.ICON));
-        b.setDisabledIcon(Icons.icon(kind, 19, Theme.INK_DIM));
-        b.setIconTextGap(10);
-        b.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 10));
+        menuRow(b, kind);
         if (index <= 5) {
             b.setToolTipText(name + " (단축키 " + shortcutPrefix() + index + ")");
         }
@@ -264,6 +268,28 @@ public final class AppWindow {
             nav.select(b);
             current = name;
         }
+    }
+
+    /** 메뉴 한 줄의 모양. */
+    private static void menuRow(AbstractButton b, Icons.Kind kind) {
+        b.putClientProperty(RoundButtonUI.NAV, Boolean.TRUE);
+        b.setFont(Theme.font(15)); // 고르면 NavRail이 Bold로 바꾼다(D-122)
+        b.setHorizontalAlignment(SwingConstants.LEFT);
+        b.setIcon(Icons.icon(kind, 19, Theme.ICON));
+        b.setDisabledIcon(Icons.icon(kind, 19, Theme.INK_DIM));
+        b.setIconTextGap(10);
+        b.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 10));
+    }
+
+    /** 둘러보기 끝내기 한 줄. 고르는 메뉴가 없는 판이라 마우스를 올린 모양만 그린다. */
+    private NavRail tourRail() {
+        NavRail rail = new NavRail(motion);
+        rail.setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0)); // 메뉴 사이와 같다
+        menuRow(tourEnd, ICONS.getOrDefault(tourEnd.getText(), Icons.Kind.PAW));
+        tourEnd.addActionListener(e -> onTourEnd.run());
+        rail.add(tourEnd);
+        rail.setVisible(false); // refresh가 둘러보는 중인지 보고 보인다
+        return rail;
     }
 
     /** 그 화면일 때 창 바탕의 사이드바 아래에 art를 그린다. */
@@ -401,6 +427,7 @@ public final class AppWindow {
         attend.setText(attended ? "출석 완료" : "출석 +20P");
         attend.setEnabled(!attended);
         motion.setReduced(data.isReduceMotion());
+        tourEnd.getParent().setVisible(touring.getAsBoolean());
     }
 
     /** 가운데에 가장 가까운 띄어쓰기에서 두 줄로 나눈 HTML. 띄어쓰기가 없으면 그대로다. */

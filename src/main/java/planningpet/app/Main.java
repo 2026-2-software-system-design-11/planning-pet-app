@@ -19,15 +19,18 @@ import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import planningpet.app.controller.AppController;
 import planningpet.app.controller.DayWatcher;
+import planningpet.app.controller.TourController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.DataStore;
 import planningpet.app.model.Examples;
 import planningpet.app.model.LoadResult;
 import planningpet.app.model.LoadResult.Reason;
+import planningpet.app.model.Tour;
 import planningpet.app.store.ErrorLog;
 import planningpet.app.store.SqliteDataStore;
 import planningpet.app.view.AppWindow;
 import planningpet.app.view.LockDialog;
+import planningpet.app.view.TourDialog;
 import planningpet.app.view.Tray;
 import planningpet.app.view.UnreadableDialog;
 import planningpet.common.view.AppIcon;
@@ -132,6 +135,9 @@ public final class Main {
         /** 예시 지우기 확인 창에 question을 묻고 지우기를 골랐으면 참이다(06 31번, docs/porting/examples.md C5c). */
         boolean confirmSamples(String question);
 
+        /** 둘러보기 끝내기 창에 question을 묻고 고른 단추의 번호를 돌려준다. keep은 가운데 단추의 글이다(D-153). */
+        int endTour(String question, String keep);
+
         /** 시각 고치기 창을 누른 단추 anchor 아래에 띄우고 닫힐 때까지 기다린다(05 시각 고치기 창, 프로토타입 TimeEditor.open). */
         void time(TimeEditor time, Component anchor);
 
@@ -226,6 +232,7 @@ public final class Main {
         public void task(TaskDialog task) { task.dialog(root).setVisible(true); }
         public int confirmDelete(JOptionPane pane) { return TaskDialog.chooseDelete(root, pane); }
         public boolean confirmSamples(String question) { return TaskDialog.confirmSamples(root, question); }
+        public int endTour(String question, String keep) { return TourDialog.choose(root, question, keep); }
         public void time(TimeEditor time, Component anchor) { time.dialog(root, anchor).setVisible(true); }
         public void autoPlace(AutoPlaceDialog autoPlace) { autoPlace.dialog(root).setVisible(true); }
         public void saveFailed(String text) { AppWindow.saveFailed(text); }
@@ -318,7 +325,7 @@ public final class Main {
         // 펫이 보이는 곳(홈 카드, 캐릭터 창, 일정관리, 나의 방)은 앱의 움직임 시계로 숨쉰다(design-system.md 11절, #721).
         home.motion(window.motion());
         // 남은 예시(06 31번)는 데이터만 읽어 센다. "예시 지우기"는 아래에서 설정과 같은 clearSamples를 잇는다(docs/porting/examples.md).
-        home.samples = () -> !Examples.samples(data).isEmpty();
+        home.samples = () -> !Tour.on(data) && !Examples.samples(data).isEmpty(); // 둘러보는 중에는 둘러보기 끝내기가 있다(D-153)
         window.watch(home::refresh);
         window.addScreen("홈", "오늘도 계획을 세우고, 조금씩 성장해요!", home);
         // 캐릭터 창(D-58)의 화면은 데이터 변경에 스스로 다시 그린다(docs/porting/character.md S8e). 홈 펫 카드는 상태 탭으로 열고
@@ -393,11 +400,16 @@ public final class Main {
         OsAutostart os = OsAutostart.here();
         SettingsScreen settings = new SettingsScreen(data, new SettingsController(data, app, os), os, folder);
         settings.shown = () -> window.current().equals("설정");
+        settings.touring = () -> Tour.on(data);
         settings.samples = () -> Examples.samples(data).size();
         // 홈 띠와 설정의 "예시 지우기"는 같은 확인 창을 거쳐 controller가 지운다(docs/porting/examples.md C5c).
         Runnable clearSamples = () -> tasks.clearSamples(shell::confirmSamples);
         home.clearSamples = clearSamples;
         settings.clearSamples = clearSamples;
+        // 둘러보기 끝내기(06 31번, D-153). 예시만 지우기는 더 묻지 않는다(S517).
+        TourController tour = new TourController(data, app);
+        window.touring = () -> Tour.on(data);
+        window.onTourEnd = () -> tour.end(shell::endTour, () -> tasks.clearSamples(question -> true));
         window.watch(settings::refresh);
         window.addScreen("설정", "플래닝펫을 내게 맞게 바꿔요.", settings);
         window.onQuickFocus = home::focusQuickAdd;
