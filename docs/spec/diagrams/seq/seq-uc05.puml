@@ -10,6 +10,8 @@ $obj(TaskDraft)
 $obj(TaskController)
 $obj(TaskBook)
 $obj(AppController)
+$obj(CoveredNotes)
+$obj(ShortNotes)
 alt 기본 흐름
   사용자 -> TaskRows : 연필 "수정" 누르기
   note right of TaskRows : 두 번 누르기, 오른쪽 버튼 메뉴 "수정"도 같다.\n현재 값이 채워진 "일정 수정" 창을 연다
@@ -67,5 +69,16 @@ else 통과했다
   TaskBook -> TaskDraft : onto(opened, latest)
   note right of TaskBook : 창에서 건드린 칸만 창의 값(D-131).\n완료 여부와 받은 보상은 그대로.\n이후 반복 모두는 끝내지 않은 뒤 사본에 넣는다
   ref over TaskController, AppController : 저장과 되돌리기. 5a 저장 실패면 바꾸기 전 값
+  opt 다른 앱이 바꾼 같은 칸을 덮고 저장했다(D-148)
+    TaskController -> CoveredNotes : onCovered(c)
+    note right of CoveredNotes : 적어 두고 창이 닫힌 뒤 보인다.\n새 기간 밖이라 넣지 않은 시각은 덮은 칸이\n없어도 onTimeLeft로 받아 단추 없이 5초
+    CoveredNotes -> ShortNotes : show(lines, button, act)
+    opt 10초 안에 되돌리기를 누른다
+      사용자 -> ShortNotes : "15:00으로 되돌리기" 누르기
+      ShortNotes -> CoveredNotes : act
+      CoveredNotes -> TaskController : undoCovered(c, ask)
+      note right of CoveredNotes : 되돌리지 않은 것이 있으면 그 글이 3초.\n이 앱이 그 칸을 또 바꾸면 글이 먼저 없어진다
+    end
+  end
 end
 @enduml
