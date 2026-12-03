@@ -651,7 +651,7 @@ class MainStartTest {
                 + data.getBook().rewardHistory().size());
     }
 
-    /** 반복 사본 11-23 줄의 휴지통에서 이후 반복 모두를 고르면 11-16만 남는다(S4m E-WIRE-4). */
+    /** 반복 사본 11-23 줄의 휴지통을 닫으면 그대로다. 이어서 이후 반복 모두를 고르면 11-16만 남는다(S4m E-WIRE-4). */
     @Test
     void eWire4SeriesTrash() {
         AppData data = saved();
@@ -659,9 +659,11 @@ class MainStartTest {
                 .until(d(30)).draft());
         MainScreen home = home(data);
         home.showDay(d(23));
+        button(home, "삭제").doClick(); // 닫음
+        assertEquals(List.of("삭제 확인 '대학수학'은 반복 일정이에요."), calls.subList(6, calls.size()));
         answer = 1;
         button(home, "삭제").doClick();
-        assertEquals(List.of("삭제 확인 '대학수학'은 반복 일정이에요.", "저장"), calls.subList(6, calls.size()));
+        assertEquals(List.of("삭제 확인 '대학수학'은 반복 일정이에요.", "저장"), calls.subList(7, calls.size()));
         assertEquals(List.of(d(16)), data.getBook().getTasks().stream().map(Task::getDate).toList());
     }
 
