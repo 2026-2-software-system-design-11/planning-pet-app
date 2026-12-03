@@ -421,6 +421,9 @@ public final class Main {
         PickDialog pick = new PickDialog();
         BiConsumer<Boolean, Boolean> start = (hidden, joined) -> {
             picked.run();
+            if (joined) {
+                app.join();
+            }
             ShortNotes notes = open(data, app, store, folder, clock, shell, hidden, motion, typed);
             if (joined) {
                 joined(data, notes);
@@ -576,6 +579,7 @@ public final class Main {
             if (latest.getPets().isEmpty()) {
                 back(latest, next, shown, home.typed(), store, folder, clock, shell);
             } else {
+                next.join();
                 joined(latest, open(latest, next, store, folder, clock, shell, !shown, Motion.swing(latest.isReduceMotion()), home.typed()));
             }
         });

@@ -700,4 +700,37 @@ class TourTwoAppsTest {
         assertEquals(FIRST, calls);
         assertTrue(file().getBook().getTasks().stream().filter(t -> t.getTitle().equals("빵 사기")).findFirst().orElseThrow().timed());
     }
+
+    /** 먼저 시작한 앱의 첫 말이 아직 저장되지 않았어도 B는 평소의 말을 한다(S594). A의 첫 말은 그대로다. */
+    @Test
+    void E_TOUR_49_usualLineBeforeFirstLine() throws Exception {
+        for (String way : List.of("읽음", "누름", "열기", "또 시작")) {
+            Main.start(counting(), folder, clock, shell, false);
+            visible = !way.equals("열기");
+            if (way.equals("또 시작")) {
+                pick.examples.doClick();
+                input = true;
+                new Other().tour.startOver();
+                tick();
+            }
+            AppData first = way.equals("또 시작") ? new Other().data : new AppData(clock);
+            AppController a = new AppController(first, new SqliteDataStore(folder, clock), calls::add);
+            new PetController(first, a).choose(PetKind.CAT, "", false);
+            input = false;
+            if (way.equals("누름")) {
+                pick.start.doClick();
+            } else {
+                tick();
+            }
+            if (way.equals("열기")) {
+                tray.menu().get("열기").run();
+            }
+            String card = parts(root, PetCard.class).get(0).getAccessibleContext().getAccessibleDescription();
+            assertTrue(card.endsWith(", 오늘은 할 일이 없어."), way + " " + card);
+            a.onWindowShown();
+            assertEquals("처음 만났네! 나는 나비야. 수업부터 넣어 볼까?", a.getBubble().getLine());
+            assertEquals(List.of(clock.now.toLocalDate(), 1), List.of(file().getLastOpenDay(), file().getStreak()));
+            Files.delete(folder.resolve(SqliteDataStore.FILE));
+        }
+    }
 }
