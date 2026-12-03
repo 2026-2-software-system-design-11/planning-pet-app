@@ -32,6 +32,7 @@ import planningpet.home.view.MainScreen;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.Tasks;
+import planningpet.usage.MemoryUsageLog;
 
 /** docs/porting/app-window.md 2절의 E-TRAY-1과 docs/porting/tray.md 2절. 타이머를 켜지 않고 한 번 돈 것처럼 부른다. */
 @ExtendWith(ThemeOn.class)
@@ -196,6 +197,20 @@ class TrayTest {
         tray.clicked();
         assertEquals(List.of(ALERT, "앞으로"), got);
         assertEquals(List.of("홈", Tasks.d(16), Tasks.d(16)), List.of(window.current(), calendar(home).selected(), data.getLastOpenDay()));
+    }
+
+    /** 알림 뒤 첫 사건이 홈을 연 것을 어림으로 기록하고 다음 사건은 아니다(#795). */
+    @Test
+    void eventsOfAlertClick() {
+        open(stats());
+        MemoryUsageLog log = MemoryUsageLog.on(data, at(AT_1450));
+        window.show("일정관리");
+        tray.clicked();
+        tray.tick(AT_1450);
+        tray.clicked();
+        tray.clicked();
+        assertEquals(Map.of("screen", "home", "prev_screen", "schedule", "via", "notification_guess", "quick_text_left", false),
+                log.only("screen_viewed"));
     }
 
     @Test
