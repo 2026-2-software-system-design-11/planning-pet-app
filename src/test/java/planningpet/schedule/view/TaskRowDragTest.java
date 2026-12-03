@@ -21,6 +21,7 @@ import java.awt.event.KeyEvent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import javax.swing.JComponent;
 import javax.swing.JLayeredPane;
 import javax.swing.JRootPane;
@@ -44,6 +45,8 @@ import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDiff;
+import planningpet.usage.MemoryUsageLog;
+import planningpet.usage.model.Ref;
 
 /**
  * 목록 줄 끌기. 번호는 docs/porting/drag.md C2f 2절. 앱 창 1000x680의 일정관리(804 x 564)를 뿌리 판에 넣어 배치하고 시간표 맨 위는
@@ -502,6 +505,31 @@ class TaskRowDragTest {
                 assertEquals(0, Press.of(row(0)).value(), 1e-9);
                 move(title(0), MOUSE_RELEASED, at(19));
             }
+        });
+    }
+
+    /** 끌기마다 기록 하나다. 5px 안에서 놓으면 없다(docs/data/events-d.md). */
+    @Test
+    void dragEnded() throws Exception {
+        edt(() -> {
+            open("2026-11-17T10:00", task("과제", d(17)).task());
+            MemoryUsageLog log = MemoryUsageLog.on(data, Apps.clock("2026-11-17T10:00"));
+            wire();
+            Input.mouse(title(0), MOUSE_PRESSED, 10, 10);
+            Input.mouse(title(0), MOUSE_RELEASED, 10, 10);
+            for (Point to : new Point[] {new Point(-200, 622), at(16)}) {
+                drag(title(0), to);
+                move(title(0), MOUSE_RELEASED, to);
+            }
+            drag(title(0), at(18));
+            for (AWTEventListener l : Toolkit.getDefaultToolkit().getAWTEventListeners(AWTEvent.KEY_EVENT_MASK)) {
+                l.eventDispatched(new KeyEvent(row(0), KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_ESCAPE, KeyEvent.CHAR_UNDEFINED));
+            }
+            move(title(0), MOUSE_RELEASED, at(18));
+            dropFirst();
+            assertEquals(List.of("outside", "past_day", "escaped", "placed"), log.all("task_drag_ended").stream().map(m -> m.get("outcome")).toList());
+            Map<String, Object> want = Map.of("task_ref", Ref.task("과제"), "is_sample", false, "outcome", "outside", "is_period", false, "is_series", false);
+            assertEquals(want, log.without("drag_seconds", "task_drag_ended").get(0));
         });
     }
 }
