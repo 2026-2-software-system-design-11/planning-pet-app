@@ -125,7 +125,7 @@ class CoveredUndoTest {
         return b.tasks.undoCovered(c, o -> {
             asked.add(o.question());
             return answer;
-        });
+        }).text();
     }
 
     /** 새로 읽은 일의 제목, 유형, 날짜, 시작, 걸리는 시간, 메모, 기간, 끝냄. */
@@ -352,7 +352,7 @@ class CoveredUndoTest {
                     e.getValue().run();
                 }
                 return asked.size() == 1;
-            }));
+            }).text());
             assertEquals(e.getKey().isEmpty() ? 2 : 1, asked.size());
             String left = plans().get(0);
             assertTrue(left.startsWith(e.getKey().startsWith("17") ? "가 기타 18 17:00 60" : e.getKey().equals("지워서") ? "스터디 " : "가 기타 18 16:00 60"), left);
@@ -377,7 +377,7 @@ class CoveredUndoTest {
     @Test
     void T_TWO_119_place() throws IOException {
         cover(at("14:00"), at("15:00"), at("16:00"));
-        assertNotNull(b.tasks.placeAt(b.task("가"), d(18), 18 * 60, o -> true, () -> null));
+        assertNotNull(b.tasks.placeAt(b.task("가"), d(18), 18 * 60, o -> true, () -> null).text());
         assertFalse(b.tasks.canUndoCovered(c));
         b.tasks.undoPlace();
         assertFalse(b.tasks.canUndoCovered(c));
@@ -458,11 +458,11 @@ class CoveredUndoTest {
                 throw new IOException("저장 실패");
             }
         });
-        assertNull(failing.undoCovered(c, o -> true));
+        assertNull(failing.undoCovered(c, o -> true).text());
         assertEquals(List.of("되돌리기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
         assertEquals("16:00", b.task("가").getStartTime().toString());
         undone(null, "가 기타 18 15:00 30");
-        assertNull(failing.undoCovered(c, o -> true)); // 되돌릴 것이 없으면 저장하지 않는다.
+        assertNull(failing.undoCovered(c, o -> true).text()); // 되돌릴 것이 없으면 저장하지 않는다.
         assertEquals(1, errors.size());
     }
 
