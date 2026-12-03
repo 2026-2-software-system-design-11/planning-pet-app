@@ -599,7 +599,7 @@ final class TaskForm {
     }
 
     /** 친 글자가 아직 칸의 값이 되지 않았는가. */
-    private static boolean typing(JSpinner s) {
+    static boolean typing(JSpinner s) {
         JFormattedTextField f = ((JSpinner.DefaultEditor) s.getEditor()).getTextField();
         try {
             return !f.getText().equals(f.getFormatter().valueToString(s.getValue()));
