@@ -16,6 +16,7 @@ import java.util.stream.IntStream;
 import javax.swing.JButton;
 import javax.swing.JRootPane;
 import javax.swing.SwingUtilities;
+import javax.swing.plaf.basic.BasicHTML;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
@@ -324,5 +325,21 @@ class ShortNotesTest {
         late.run();
         assertEquals(List.of(TIME, PLACED), texts());
         assertEquals(List.of(TIME + " 1"), heard);
+    }
+
+    /** 제목에서 온 글과 단추 글은 꾸밈으로 읽지 않고 적힌 글자를 그대로 그린다. */
+    @Test
+    void T_SN_16_htmlAsIs() {
+        String title = "<html><b>과제</b>";
+        notes.show(title);
+        notes.brief(title + "2");
+        notes.show(title, title + "로 되돌리기", () -> { });
+        Snap.layOut(root, 1000, 680);
+        assertEquals(List.of(27, 27, 27), notes.notes.stream().map(ShortNotes.Note::getHeight).toList());
+        for (ShortNotes.Note n : notes.notes) {
+            assertNull(n.text.getClientProperty(BasicHTML.propertyKey));
+            assertNull(n.button.getClientProperty(BasicHTML.propertyKey));
+            assertEquals(n.text.getFontMetrics(n.text.getFont()).stringWidth(n.text.getText()), n.text.getPreferredSize().width);
+        }
     }
 }

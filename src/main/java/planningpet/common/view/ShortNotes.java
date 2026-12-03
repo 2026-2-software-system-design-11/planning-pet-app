@@ -80,6 +80,7 @@ public final class ShortNotes {
     /** 글 오른쪽에 단추를 두고 10초 보인다. 누르면 글이 없어진 뒤 act를 한 번 부른다. 누르기 전에 그 글만 없애는 손잡이를 돌려준다(S417). */
     public Runnable show(String text, String button, Runnable act) {
         Note note = new Note(text, BUTTON);
+        note.button.putClientProperty("html.disable", Boolean.TRUE);
         note.button.setText(button);
         note.button.putClientProperty(RoundButtonUI.NAV, Boolean.TRUE);
         // 위아래 여백을 상자와 단추로 나눠 단추 없는 한 줄과 같은 높이다(S492).
@@ -177,7 +178,10 @@ public final class ShortNotes {
             super(new BorderLayout(8, 0), Theme.BUBBLE_RADIUS);
             this.full = full;
             left = full;
-            text = new JLabel(message);
+            text = new JLabel();
+            // 제목이 <html>로 시작해도 적힌 글자를 그린다. 글보다 먼저 넣어야 듣는다.
+            text.putClientProperty("html.disable", Boolean.TRUE);
+            text.setText(message);
             text.setFont(Theme.font(12));
             setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 6));
             add(text, BorderLayout.CENTER);
