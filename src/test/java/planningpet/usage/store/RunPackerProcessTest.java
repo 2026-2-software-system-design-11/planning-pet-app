@@ -99,6 +99,44 @@ class RunPackerProcessTest {
         }
     }
 
+    /** 다른 앱이 줄이는 파일은 건드리지 않는다. 그 앱이 이어서 끝낸다. */
+    @Test
+    void anotherAppIsPacking() throws Exception {
+        for (String step : List.of("zip", "linked", "delete")) {
+            Path run = run(0);
+            Process other = start(step);
+            BufferedReader out = out(other);
+            assertEquals("at", out.readLine(), step);
+            List<String> before = names();
+            assertEquals(0, pack(), step);
+            assertEquals(before, names(), step);
+            assertEquals(TEXT, Files.readString(run), step);
+            other.getOutputStream().write('\n');
+            other.getOutputStream().flush();
+            assertEquals("1", out.readLine(), step);
+            onlyPacked(run);
+        }
+    }
+
+    /** 앱 넷이 함께 줄여도 파일마다 한 번이고 글이 같다. */
+    @Test
+    void appsTogether() throws Exception {
+        List<Path> runs = new ArrayList<>();
+        for (int i = 0; i < 12; i++) {
+            runs.add(run(i));
+        }
+        List<Process> apps = List.of(start("pack"), start("pack"), start("pack"), start("pack"));
+        int sum = 0;
+        for (Process p : apps) {
+            sum += Integer.parseInt(out(p).readLine());
+        }
+        assertEquals(12, sum);
+        assertEquals(runs.stream().map(r -> r.getFileName() + ".gz").toList(), names());
+        for (Path r : runs) {
+            assertArrayEquals(TEXT.getBytes(), RunPackerTest.unzip(r.resolveSibling(r.getFileName() + ".gz")));
+        }
+    }
+
     /** 새 JVM. run은 실행 파일을 열고 기다린다. 나머지는 줄이며, 그 단계에서 "at"을 찍고 한 글자를 기다린 뒤 줄인 수를 찍는다. */
     static final class Child {
         public static void main(String[] args) throws IOException {
