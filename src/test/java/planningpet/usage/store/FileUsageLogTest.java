@@ -3,6 +3,7 @@ package planningpet.usage.store;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTimeout;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -18,6 +19,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
@@ -44,8 +46,9 @@ class FileUsageLogTest {
         final AtomicInteger forced = new AtomicInteger();
         final AtomicInteger fails = new AtomicInteger();
         final AtomicInteger looked = new AtomicInteger();
-        /** 남은 만큼 쓰기와 디스크까지 보내기가 Error를 낸다. */
+        /** 남은 만큼 쓰기가, 디스크까지 보내기가 Error를 낸다. */
         final AtomicInteger errors = new AtomicInteger();
+        final AtomicInteger forceErrors = new AtomicInteger();
         final CountDownLatch stuck = new CountDownLatch(1);
         volatile boolean stick;
         volatile long usable = RunFile.ROOM;
@@ -74,7 +77,7 @@ class FileUsageLogTest {
         @Override
         void force(FileChannel ch) {
             forced.incrementAndGet();
-            if (errors.getAndUpdate(n -> Math.max(0, n - 1)) > 0) {
+            if (forceErrors.getAndUpdate(n -> Math.max(0, n - 1)) > 0) {
                 throw new OutOfMemoryError("보내기 오류");
             }
         }
@@ -211,21 +214,40 @@ class FileUsageLogTest {
         assertEquals(List.of(6L, 2L, 0L), List.of(f.end().get("last"), f.end().get("lost"), f.end().get("write_failures")));
     }
 
-    /** 쓰다가, 디스크까지 보내다가, 끝 줄을 쓰다가 난 Error도 쓰는 스레드를 멈추지 않는다. */
+    /** 쓰다가, 디스크까지 보내다가 난 Error는 쓰는 스레드를 멈추지 않는다. */
     @Test
     void errorDoesNotStopTheWriter() throws Exception {
         FileUsageLog log = open(QUICK);
         disk.errors.set(2);
         add(log, "x");
         until(() -> wrote(f -> f.events().size() == 1));
-        disk.errors.set(1);
+        disk.forceErrors.set(1);
         add(log, "window_hidden");
-        until(() -> disk.errors.get() == 0);
+        until(() -> disk.forceErrors.get() == 0);
         add(log, "x");
         log.close();
         UsageFile f = read();
         assertEquals(List.of(1L, 2L, 3L), f.seqs());
         assertTrue((long) f.end().get("write_failures") >= 3, f.end().toString());
+    }
+
+    /** 끝 줄을 쓰다 난 Error는 스레드 밖으로 나가지 않는다. */
+    @Test
+    void errorInTheEndLineStaysInside() throws Exception {
+        List<Throwable> out = new CopyOnWriteArrayList<>();
+        Thread.UncaughtExceptionHandler was = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((t, e) -> out.add(e));
+        try {
+            FileUsageLog log = open(QUICK);
+            add(log, "x");
+            until(() -> wrote(f -> f.events().size() == 1));
+            disk.errors.set(1);
+            log.close();
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(was);
+        }
+        assertEquals(List.of(), out);
+        assertNull(read().end());
     }
 
     /** 창을 숨긴 뒤와 쉬는 동안에만 디스크까지 보낸다. 쉬는 동안은 한 번이다. */
