@@ -160,6 +160,8 @@ class MainStartTest {
             calls.add("메인 창");
         }
 
+        public void closeMain() { calls.add("메인 창 버림"); }
+
         public void hide() { calls.add("숨기기"); }
 
         public void quitKey(Runnable quit) {
