@@ -234,6 +234,40 @@ class ShopPanelTest {
         assertEquals(withIcons, tabWidths());
     }
 
+    /** 분류 탭 다섯이 글 전체로 사이 gap을 두고 한 줄에 들고 줄 밖으로 나가지 않는다. */
+    private void assertTabsInRow(int gap) {
+        int right = 0;
+        for (Pill p : shop.tabs) {
+            assertEquals(List.of(right + gap, 0, p.getPreferredSize().width), List.of(p.getX(), p.getY(), p.getWidth()));
+            assertTrue(p.getFontMetrics(p.getFont()).stringWidth(p.getText()) + 12 <= p.getWidth(), p.getText());
+            right = p.getX() + p.getWidth();
+        }
+        assertTrue(right <= shop.tabs[0].getParent().getWidth(), right + " / " + shop.tabs[0].getParent().getWidth());
+    }
+
+    /** D-155: 글만 남겨도 다섯이 들지 않으면 양옆 여백을 줄이고 사이를 3으로 해 한 줄에 둔다. 744, 760은 창 안 984, 1000의 상점 칸 폭이다. */
+    @Test
+    void E_SHOP_26_smallestKeepsFiveTabs() {
+        for (int[] w : new int[][] {{744, 38}, {760, 42}}) {
+            Snap.layOut(shop, w[0], 236);
+            assertTabsInRow(3);
+            assertEquals(w[1], shop.tabs[0].getWidth());
+        }
+        JPanel row = (JPanel) shop.tabs[0].getParent();
+        int plain = 5;
+        for (String t : ShopPanel.TABS) {
+            plain += new Pill(t, null, 12).getPreferredSize().width + 5;
+        }
+        Snap.layOut(row, plain, 30);
+        assertTabsInRow(5);
+        assertEquals(new Pill("전체", null, 12).getPreferredSize().width, shop.tabs[0].getWidth());
+        Snap.layOut(row, plain - 1, 30);
+        assertTabsInRow(3);
+        Snap.layOut(row, plain + 200, 30);
+        assertTabsInRow(5);
+        assertEquals(new Pill("전체", null, 12).getPreferredSize().width + 24, shop.tabs[0].getWidth());
+    }
+
     @Test
     void E_SHOP_14_categoryStartsFromFirst() {
         width(340);

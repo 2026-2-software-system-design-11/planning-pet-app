@@ -225,4 +225,18 @@ class PillTest {
         p.setSize(148, 58);
         assertEquals("가…", p.shown());
     }
+
+    /** D-155: 양옆 여백을 줄이면 알맞은 폭이 그만큼 줄고, 그 폭에서 글을 줄이지 않는다. */
+    @Test
+    void ePill9LessPadding() {
+        Pill p = new Pill("장난감", null, 12);
+        int full = p.getPreferredSize().width;
+        assertEquals(30, p.fullPad());
+        p.pad(18);
+        assertEquals(full - 12, p.getPreferredSize().width);
+        p.setSize(p.getPreferredSize());
+        assertEquals("장난감", p.shown());
+        p.setSize(full - 13, 30);
+        assertEquals("장…", p.shown());
+    }
 }

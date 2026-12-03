@@ -25,11 +25,14 @@ public class Pill extends JToggleButton {
     private final int size;
     /** 좁은 자리에서 아이콘이나 그림을 빼고 글자만 보인다(그림은 나의 방 펫 칩, docs/porting/room.md S7i O3). */
     private boolean showIcon = true;
+    /** 글 양옆 여백의 합. 좁은 줄(나의 방 분류 탭, D-155)에서 줄인다. */
+    private int pad;
 
     public Pill(String text, Icons.Kind kind, int size) {
         super(text);
         this.kind = kind;
         this.size = size;
+        pad = fullPad();
         setFont(Theme.bold(size));
         setOpaque(false);
         setContentAreaFilled(false);
@@ -73,6 +76,20 @@ public class Pill extends JToggleButton {
         return second;
     }
 
+    /** 줄이지 않은 양옆 여백의 합. */
+    public int fullPad() {
+        return size * 2 + 6;
+    }
+
+    /** 글 양옆 여백의 합을 바꾼다. */
+    public void pad(int px) {
+        if (pad != px) {
+            pad = px;
+            revalidate();
+            repaint();
+        }
+    }
+
     private Font smallFont() {
         return Theme.font(Math.max(10, size - 3));
     }
@@ -98,7 +115,7 @@ public class Pill extends JToggleButton {
      */
     String shown() {
         FontMetrics fm = getFontMetrics(getFont());
-        int room = getWidth() - (mark() + (mark() > 0 ? 8 : 0) + size * 2 + 6);
+        int room = getWidth() - (mark() + (mark() > 0 ? 8 : 0) + pad);
         if (firstLine(fm) <= room) {
             return getText();
         }
@@ -121,7 +138,7 @@ public class Pill extends JToggleButton {
         }
         int h = second != null ? size * 3 + 10 : size + 18;
         int gap = mark() > 0 ? 8 : 0;
-        return new Dimension(text + mark() + gap + size * 2 + 6, Math.max(h, picture != null ? size * 2 + 14 : 0));
+        return new Dimension(text + mark() + gap + pad, Math.max(h, picture != null ? size * 2 + 14 : 0));
     }
 
     @Override
