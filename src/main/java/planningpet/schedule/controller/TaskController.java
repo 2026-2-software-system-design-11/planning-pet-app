@@ -323,10 +323,12 @@ public final class TaskController {
         return new Drop(task, true, null, start, live == null || task.isDone() ? null : book.overlap(at, task));
     }
 
-    /** UC-05, 06 4번 끌어 놓기의 되돌리기(D-99). 묻지 않고 change 하나로 놓은 날을 돌리고 남은 날의 글을 돌려준다(D-138). 없거나 저장에 실패하면 null이다. 펫은 말하지 않는다. */
-    public String undoPlace() {
+    /** UC-05, 06 4번 끌어 놓기의 되돌리기(D-99). 묻지 않고 change 하나로 놓은 날을 돌리고 남은 날의 글을 돌려준다(D-138). 없거나 저장에 실패하면 글이 null이다. 펫은 말하지 않는다. */
+    public TaskSave undoPlace() {
+        TaskBook book = data.getBook();
         String[] text = new String[1];
-        return app.change(UNDO_PLACE, () -> text[0] = data.getBook().undoPlace()) ? text[0] : null;
+        Change<TaskDiff> made = app.make(UNDO_PLACE, () -> TaskDiff.of(book, () -> text[0] = book.undoPlace()));
+        return made.failed() ? TaskSave.of(How.NOT_SAVED) : new TaskSave(How.SAVED, made.value(), text[0]);
     }
 
     /** 덮은 칸을 되돌릴 수 있는가. 이 앱이 그 칸을 또 바꾸거나 끝내거나 지우면 거짓이다(S417). */
@@ -336,17 +338,23 @@ public final class TaskController {
 
     /**
      * 06 4번 덮은 칸의 되돌리기(D-148). 덮은 칸만 다른 앱의 값으로 한다. 되돌리면 새로 겹치는 일이 있으면 ask에 묻고 취소면 그대로다(S554).
-     * 되돌리지 않은 것을 알리는 글, 없거나 저장에 실패하면 null을 돌려준다.
+     * 되돌리지 않은 것을 알리는 글, 없거나 저장에 실패하면 글이 null이다.
      */
-    public String undoCovered(Covered c, Predicate<Overlap> ask) {
+    public TaskSave undoCovered(Covered c, Predicate<Overlap> ask) {
         app.refresh();
         TaskBook book = data.getBook();
         Overlap overlap = book.coveredOverlap(c);
-        if (!book.canUndoCovered(c) || overlap != null && !ask.test(overlap)) {
-            return null;
+        if (!book.canUndoCovered(c)) {
+            return TaskSave.of(How.INVALID);
+        }
+        if (overlap != null && !ask.test(overlap)) {
+            return TaskSave.of(How.CANCELED);
         }
         String[] text = new String[1];
-        return change(UNDO_PLACE, overlap, ask, () -> book.coveredOverlap(c), () -> text[0] = book.undoCovered(c)) == How.SAVED ? text[0] : null;
+        TaskDiff[] diff = new TaskDiff[1];
+        How how = change(UNDO_PLACE, overlap, ask, () -> book.coveredOverlap(c),
+                () -> diff[0] = TaskDiff.of(book, () -> text[0] = book.undoCovered(c)));
+        return how == How.SAVED ? new TaskSave(how, diff[0], text[0]) : TaskSave.of(how);
     }
 
     private static String md(LocalDate d) {

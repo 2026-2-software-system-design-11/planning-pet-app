@@ -7,6 +7,7 @@ import static planningpet.schedule.model.Tasks.task;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,6 +22,7 @@ import planningpet.app.model.MemoryStore;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.controller.TaskSave;
+import planningpet.schedule.model.Covered;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Repeat;
@@ -60,6 +62,10 @@ class TaskResultTest {
         TaskSave at(String id, String at) {
             TaskDraft opened = opened(id);
             return tasks.update(task(id), opened, opened.at(LocalTime.parse(at)), o -> true, () -> EditScope.THIS_AND_AFTER);
+        }
+
+        TaskSave place(String id, int day, int hour) {
+            return tasks.placeAt(task(id), d(day), hour * 60, o -> true, () -> EditScope.ONLY_THIS);
         }
     }
 
@@ -142,5 +148,34 @@ class TaskResultTest {
         Run full = failing();
         assertEquals("실패", text(full.tasks.clearTime(full.task("가"), EditScope.ONLY_THIS)));
         assertEquals("실패", text(full.tasks.delete(full.task("가"), DeleteScope.ONLY_THIS)));
+    }
+
+    /** 놓을 수 없음, 취소, 저장 실패를 가르고 놓은 일의 앞 시각은 최신 값이다. 되돌리기는 돌린 일이고, 다시 누르면 고친 것이 없다. */
+    @Test
+    void T_SAVE_19_placeAndUndo() {
+        a.at("가", "13:00");
+        assertEquals("SAVED +[] -[] [가 13:00>15:00] 11/16 15:00~15:30에 놓았어요", text(b.place("가", 16, 15)));
+        assertEquals("INVALID +[] -[] [] 지난 날에는 놓을 수 없어요", text(b.place("가", 15, 15)));
+        assertEquals("SAVED +[] -[] [가 15:00>13:00]", text(b.tasks.undoPlace()));
+        assertEquals("SAVED +[] -[] []", text(b.tasks.undoPlace()));
+        assertEquals("CANCELED +[] -[] []", text(b.tasks.placeAt(b.task("가"), d(16), 20 * 60, o -> false, () -> null)));
+        assertEquals("CANCELED +[] -[] []", text(b.tasks.placeAt(b.task("매일16"), d(16), 18 * 60, o -> true, () -> null)));
+        a.tasks.delete(a.task("가"), DeleteScope.ONLY_THIS);
+        assertEquals("INVALID +[] -[] []", text(b.place("가", 16, 15)));
+        Run full = failing();
+        assertEquals("NOT_SAVED +[] -[] []", text(full.place("가", 16, 15)));
+        assertEquals("NOT_SAVED +[] -[] []", text(full.tasks.undoPlace()));
+    }
+
+    /** 덮은 칸의 되돌리기는 다른 앱의 값으로 돌린 일이다. 다시 누르면 돌릴 것이 없다. */
+    @Test
+    void T_SAVE_20_undoCovered() {
+        List<Covered> covered = new ArrayList<>();
+        b.tasks.setOnCovered(covered::add);
+        TaskDraft opened = b.opened("가");
+        a.at("가", "13:00");
+        b.tasks.update(b.task("가"), opened, opened.at(LocalTime.of(14, 0)), o -> true, () -> null);
+        assertEquals("SAVED +[] -[] [가 14:00>13:00]", text(b.tasks.undoCovered(covered.get(0), o -> true)));
+        assertEquals("INVALID +[] -[] []", text(b.tasks.undoCovered(covered.get(0), o -> true)));
     }
 }

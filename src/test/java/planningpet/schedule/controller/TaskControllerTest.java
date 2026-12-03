@@ -727,7 +727,7 @@ class TaskControllerTest {
         tasks.placeAt(p, d(17), 22 * 60, answer(true), scope(null));
         tasks.placeAt(p, d(20), 600, answer(true), scope(null));
         write(p, task("P", d(19)).period(d(19), d(21)).minutes(480));
-        assertNull(tasks.undoPlace());
+        assertNull(tasks.undoPlace().text());
         assertEquals(Arrays.asList(19, null, 480), at(p));
     }
 
@@ -741,7 +741,7 @@ class TaskControllerTest {
         if (done >= 0) {
             new RewardController(data, app).complete(week[done]);
         }
-        return tasks.undoPlace();
+        return tasks.undoPlace().text();
     }
 
     @Test
@@ -750,7 +750,7 @@ class TaskControllerTest {
                 "바꾸거나 끝낸 날은 그대로 두고 되돌렸어요"),
                 Arrays.asList(undoText(false, -1), undoText(true, -1), undoText(false, 2), undoText(false, 4), undoText(true, 3)));
         placed();
-        assertNull(tasks.undoPlace());
+        assertNull(tasks.undoPlace().text());
     }
 
     /** 돌리면 끝이 다음 날 04:00을 넘는 날은 그대로 두고 알린다(S384). 끝이 04:00이면 돌린다. */
@@ -762,7 +762,7 @@ class TaskControllerTest {
             write(week[5], task("운동", d(21)).at("22:00"));
             tasks.placeAt(week[2], d(18), 14 * 60, answer(true), scope(EditScope.THIS_AND_AFTER));
             write(week[5], task("운동", d(21)).at("14:00").minutes(minutes));
-            seen.add(tasks.undoPlace());
+            seen.add(tasks.undoPlace().text());
             seen.add(at(week[5]));
             seen.add(week[4].timed());
         }
@@ -778,7 +778,7 @@ class TaskControllerTest {
         write(week[5], task("운동", d(21)).at("22:00"));
         tasks.placeAt(week[2], d(18), 14 * 60, answer(true), scope(EditScope.THIS_AND_AFTER));
         assertEquals(List.of(21, LocalTime.of(14, 0), 480), at(week[5]));
-        assertNull(tasks.undoPlace());
+        assertNull(tasks.undoPlace().text());
         assertEquals(List.of(21, LocalTime.of(22, 0), 30), at(week[5]));
     }
 
@@ -794,7 +794,7 @@ class TaskControllerTest {
             write(hw, task("과제", d(19)).at("14:00").minutes(minutes[i]));
             assertTrue(data.getBook().canUndoPlace());
             assertEquals(Arrays.asList("끝이 다음 날 04:00을 넘어 되돌리지 않았어요", List.of(19, LocalTime.of(14, 0), minutes[i])),
-                    Arrays.asList(tasks.undoPlace(), at(hw)));
+                    Arrays.asList(tasks.undoPlace().text(), at(hw)));
         }
     }
 

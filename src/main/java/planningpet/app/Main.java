@@ -552,7 +552,7 @@ public final class Main {
         // (docs/porting/drag.md C2b, 프로토타입 TaskRows의 control.drop).
         schedule.onPlace = (t, day, minute) -> tasks.placeAt(t, day, minute, o -> TaskDialog.askOverlap(schedule, o),
                 () -> TaskDialog.chooseScope(schedule, t)).text();
-        schedule.onUndo = tasks::undoPlace;
+        schedule.onUndo = () -> tasks.undoPlace().text();
         schedule.shown = () -> window.current().equals("일정관리");
         schedule.redraw = window::redraw;
         window.watch(schedule::refresh);

@@ -728,7 +728,7 @@ class TwoRunsTest {
         start(0, plan().task());
         a.tasks.placeAt(a.task("가"), d(18), 900, o -> true, () -> null);
         one.run();
-        return a.tasks.undoPlace();
+        return a.tasks.undoPlace().text();
     }
 
     @Test
@@ -759,7 +759,7 @@ class TwoRunsTest {
         start(0, plan().task());
         a.tasks.placeAt(a.task("가"), d(18), 1470, o -> true, () -> null);
         assertTrue(window(b, plan().at("00:30").nextDay(), plan().at("00:30")));
-        assertEquals("그 사이 다른 창에서 00:30으로 바꿔서 되돌리지 않았어요", a.tasks.undoPlace());
+        assertEquals("그 사이 다른 창에서 00:30으로 바꿔서 되돌리지 않았어요", a.tasks.undoPlace().text());
     }
 
     /** 다른 앱이 날짜와 시각을 함께 바꿨으면 시각을 알린다. 시각을 뺐으면 글이 없다(S372). */
@@ -788,7 +788,7 @@ class TwoRunsTest {
             assertTrue(move(b, 18, first));
         }
         second.accept(b.task("가19"));
-        return a.tasks.undoPlace();
+        return a.tasks.undoPlace().text();
     }
 
     private static boolean move(Run r, int day, String at) {
@@ -825,7 +825,7 @@ class TwoRunsTest {
         Tasks.Spec own = task("가", d(19)).at("15:00");
         assertTrue(save(a, a.task("가19"), task("가", d(19)).at("14:00"), own, true, EditScope.ONLY_THIS));
         assertTrue(save(b, b.task("가19"), own, task("가", d(19)).at("14:00").minutes(480), true, EditScope.ONLY_THIS));
-        assertEquals("바꾼 날은 그대로 두고 되돌렸어요", a.tasks.undoPlace());
+        assertEquals("바꾼 날은 그대로 두고 되돌렸어요", a.tasks.undoPlace().text());
         assertEquals(List.of("가 기타 18 null 30 ", "가 기타 19 14:00 480 "), plans());
     }
 
@@ -839,7 +839,7 @@ class TwoRunsTest {
             if (mine) {
                 save(a, a.task("가20"), task("가", d(20)).at("20:00"), task("가", d(20)).at("22:00"), true, EditScope.ONLY_THIS);
             }
-            texts.add(a.tasks.undoPlace());
+            texts.add(a.tasks.undoPlace().text());
             assertEquals(List.of("가 기타 18 null 30 ", "가 기타 19 21:00 30 ", "가 기타 20 " + (mine ? "22:00" : null) + " 30 "), plans());
         }
         assertEquals(List.of("다른 창에서 바꾼 날은 그대로 두고 되돌렸어요", "바꾼 날은 그대로 두고 되돌렸어요"), texts);
