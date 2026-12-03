@@ -195,7 +195,7 @@ public final class TaskDialog extends LiveWindow {
         TaskDraft draft = form.draft();
         List<FieldError> problems = draft.validate();
         form.showErrors(problems);
-        seen(problems);
+        seen(problems, false);
         if (!problems.isEmpty()) {
             return false;
         }
@@ -226,13 +226,15 @@ public final class TaskDialog extends LiveWindow {
             editing = live;
             opened = form(data, clock, editing, null).draft().seen(opened.dueDate() == null ? null : opened.seen());
             form.show(merged, editing);
-            seen(form.draft().validate());
+            seen(form.draft().validate(), true);
         }
         return saved;
     }
 
-    private void seen(List<FieldError> problems) {
+    /** 저장을 눌러 뜬 빨간 글을 사용 기록에 남긴다. merged는 다른 앱의 값과 합친 뒤인가. */
+    private void seen(List<FieldError> problems, boolean merged) {
         problems.forEach(e -> errorFields.add(e.id().field));
+        errors(data, Place.TASK_DIALOG, problems, merged);
     }
 
     /** 떠 있던 동안을 사용 기록에 남긴다. by는 창을 연 길이다. */

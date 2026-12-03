@@ -4,6 +4,7 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongFunction;
 import java.util.function.Supplier;
@@ -11,6 +12,9 @@ import javax.swing.JDialog;
 import javax.swing.Timer;
 import planningpet.app.model.AppData;
 import planningpet.schedule.model.DialogEvents.Outcome;
+import planningpet.schedule.model.DialogEvents.Place;
+import planningpet.schedule.model.DialogEvents;
+import planningpet.schedule.model.FieldError;
 import planningpet.usage.model.Event;
 import planningpet.usage.model.Ref;
 
@@ -41,6 +45,11 @@ abstract class LiveWindow {
                 outcome = Outcome.WINDOW_CLOSE;
             }
         });
+    }
+
+    /** 저장을 눌러 뜬 빨간 글을 기록한다. */
+    void errors(AppData data, Place place, List<FieldError> problems, boolean merged) {
+        problems.forEach(e -> data.usage().record(() -> DialogEvents.error(ref, place, e, presses, merged)));
     }
 
     /** show가 창을 띄우기 앞과 닫힌 뒤를 기록한다. closed는 떠 있던 초를 받는다. 컴퓨터 시각을 뒤로 돌렸으면 0이다. */

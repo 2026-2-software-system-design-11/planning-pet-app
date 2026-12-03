@@ -202,8 +202,21 @@ public final class TimeEditor extends LiveWindow {
      * 프로토타입과 일부러 다름(E-TED-13): 프로토타입은 끝만 보아 5분 단위가 아니거나 범위 밖인 저장 값을 그대로 넘긴다.
      */
     String check() {
-        List<String> problems = draft().validate().stream().filter(p -> FIELDS.contains(p.field())).map(FieldError::message).toList();
+        List<String> problems = problems().stream().map(FieldError::message).toList();
         return problems.isEmpty() ? null : String.join(" / ", problems);
+    }
+
+    private List<FieldError> problems() {
+        return draft().validate().stream().filter(p -> FIELDS.contains(p.field())).toList();
+    }
+
+    /** 뜬 빨간 글을 사용 기록에 남긴다. merged는 다른 앱의 값과 합친 뒤인가. */
+    private void shown(boolean merged) {
+        List<FieldError> problems = problems();
+        errorSeen |= !problems.isEmpty();
+        if (data != null) {
+            errors(data, Place.TIME_EDITOR, problems, merged);
+        }
     }
 
     private void typed(FormField field, Typed.Read r) {
@@ -246,7 +259,7 @@ public final class TimeEditor extends LiveWindow {
         String problem = check();
         if (problem != null) {
             checked = true;
-            errorSeen = true;
+            shown(false);
             error.setText(problem);
         } else if (work(() -> onSave.test(task, draft()))) {
             close(Outcome.SAVED);
@@ -338,7 +351,7 @@ public final class TimeEditor extends LiveWindow {
         }
         checked = true;
         recheck();
-        errorSeen |= check() != null;
+        shown(true);
         relayout.run();
     }
 
