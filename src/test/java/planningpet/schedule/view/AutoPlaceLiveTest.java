@@ -9,7 +9,9 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
@@ -22,6 +24,10 @@ import planningpet.app.store.SqliteDataStore;
 import planningpet.common.view.ThemeOn;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DeleteScope;
+import planningpet.schedule.model.EditScope;
+import planningpet.schedule.model.Kind;
+import planningpet.schedule.model.Placement.Gone;
+import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskBook;
 import planningpet.schedule.model.Tasks;
 
@@ -71,10 +77,90 @@ class AutoPlaceLiveTest {
         return task("통계 과제", d(18)).id("통계").seq(2).minutes(60);
     }
 
+    private static Tasks.Spec meeting(String at, int minutes) {
+        return task("팀 회의", d(18)).kind(Kind.FIXED).at(at).minutes(minutes);
+    }
+
+    /** 창의 0.5초가 한 번 지남. */
+    private void tick() {
+        Arrays.stream(w.watch.getActionListeners()).forEach(l -> l.actionPerformed(null));
+    }
+
+    private void after(int millis) {
+        time[0] += millis * 1_000_000L;
+        w.listen();
+    }
+
     /** 표의 줄(할 일, 시각), 표 위의 글이 보이는지, 적용을 누를 수 있는지. */
     private List<Object> shown() {
         return List.of(IntStream.range(0, w.table.getRowCount()).mapToObj(r -> w.table.getValueAt(r, 0) + " " + w.table.getValueAt(r, 2)).toList(),
                 w.changed.isVisible(), w.apply.isEnabled());
+    }
+
+    /** 표의 할 일과 겹치는 시각이 바뀌면 1초 안에 다시 계산하고 글이 보인다. 적용은 새 표가 보인 1초 뒤부터 누를 수 있다(S263, D-143). */
+    @Test
+    void T_LIVE_40_again() throws IOException {
+        open();
+        a.delete("통계");
+        a.edit(book -> book.add(meeting("17:00", 60).draft()));
+        tick();
+        List<String> rows = List.of("자소서 초안 14:00 ~ 16:00", "영어 단어 16:00 ~ 16:30");
+        assertEquals(List.of(rows, true, false), shown());
+        assertEquals("다른 창에서 바뀌어 다시 계산했어요", w.changed.getText());
+        after(900);
+        a.edit(book -> book.add(meeting("16:10", 20).draft()));
+        tick();
+        rows = List.of("자소서 초안 14:00 ~ 16:00", "영어 단어 16:30 ~ 17:00");
+        after(900);
+        assertEquals(List.of(rows, true, false), shown());
+        after(200);
+        assertEquals(List.of(rows, true, true), shown());
+        w.apply.doClick();
+        assertEquals("닫음", calls.get(1));
+        Task english = new Run().data.getBook().find("영어");
+        assertEquals("16:30", english.getStartTime().toString());
+    }
+
+    /** 표의 할 일이 끝남, 시각이 정해짐, 다른 날로 감, 짧아짐, 자리가 겹침마다 다시 계산한다(S263). */
+    @Test
+    void T_LIVE_42_each() throws IOException {
+        String essay = FIRST.get(0);
+        each(book -> book.find("통계").finish(d(18), 0, 0, null), essay, "영어 단어 16:00 ~ 16:30");
+        each(book -> book.placeAt(book.find("통계"), d(18), 20 * 60, EditScope.ONLY_THIS), essay, "영어 단어 16:00 ~ 16:30");
+        each(book -> book.update(book.find("통계"), task("통계 과제", d(19)).minutes(60).draft(), EditScope.ONLY_THIS), essay,
+                "영어 단어 16:00 ~ 16:30", "통계 과제 09:00 ~ 10:00");
+        each(book -> book.update(book.find("통계"), statistics().minutes(30).draft(), EditScope.ONLY_THIS), essay, "통계 과제 16:00 ~ 16:30",
+                "영어 단어 16:30 ~ 17:00");
+        each(book -> book.add(meeting("16:30", 30).draft()), essay, "통계 과제 17:00 ~ 18:00", "영어 단어 16:00 ~ 16:30");
+    }
+
+    private void each(Consumer<TaskBook> edit, String... rows) throws IOException {
+        open();
+        a.edit(edit);
+        tick();
+        assertEquals(List.of(List.of(rows), true, false), shown());
+    }
+
+    /** 놓을 일이 하나도 없게 되면 창은 그대로이고 적용을 누르면 닫히며 까닭이 남는다(D-150). */
+    @Test
+    void T_LIVE_43_none() throws IOException {
+        open();
+        List.of("자소서", "통계", "영어").forEach(a::delete);
+        tick();
+        assertEquals(List.of(FIRST, false, true), shown());
+        w.apply.doClick();
+        assertEquals(List.of(List.of("닫음"), Set.of(Gone.DELETED)), List.of(calls, w.gone()));
+    }
+
+    /** 놓지 못한 일만 남으면 빈 표이고 적용은 1초가 지나도 흐리다. */
+    @Test
+    void T_LIVE_44_onlyUnplaced() throws IOException {
+        open();
+        a.edit(book -> book.add(meeting("14:00", 600).draft()));
+        tick();
+        after(1500);
+        assertEquals(List.of(List.of(), true, false), shown());
+        assertEquals(5, w.missed.getComponentCount()); // 제목, 일 셋, 안내
     }
 
     /** 1초 안에 적용을 누르면 저장하지 않고 다시 계산한 표와 글을 보인다(S289). */
