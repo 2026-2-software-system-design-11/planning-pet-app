@@ -21,6 +21,12 @@ import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
+import java.util.logging.StreamHandler;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import javax.swing.JComponent;
@@ -36,6 +42,7 @@ import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
 import planningpet.common.view.Card;
+import planningpet.common.view.Input;
 import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
@@ -110,11 +117,17 @@ class AutoPlaceDialogTest {
 
     /** 13:57에 자소서 초안 120분과 통계 과제 60분의 창을 연다. 적용을 누르기 전에 자소서 초안이 60분으로 바뀐다. */
     private AutoPlaceDialog changed(long[][] t) {
+        return changed(t, w -> { });
+    }
+
+    /** changed와 같되 적용을 누르기 앞서 before를 한다. */
+    private AutoPlaceDialog changed(long[][] t, Consumer<AutoPlaceDialog> before) {
         calls.clear();
         Task essay = task("자소서 초안", d(18)).minutes(120).task();
         AutoPlaceDialog w = moving(new String[] {"2026-11-18T13:57"}, essay, task("통계 과제", d(18)).seq(2).minutes(60).task());
         t[0] = clock(w);
         minutes(essay, 60);
+        before.accept(w);
         w.apply.doClick();
         return w;
     }
@@ -161,6 +174,51 @@ class AutoPlaceDialogTest {
         assertFalse(w.apply.isEnabled());
         after(w, t[0], 200);
         assertEquals(List.of(true, 0, true), List.of(w.apply.isEnabled(), store.saves, moving(new String[] {"2026-11-18T13:57"}, task("빨래", d(18)).task()).apply.isEnabled()));
+    }
+
+    /**
+     * E-APD-13: 적용에 초점이 있었으면 1초 뒤 적용에 초점을 청한다. 초점이 표에 있었거나 취소로 옮겼으면 청하지 않는다.
+     * 창이 없으면 초점을 청해도 옮겨지지 않으므로 자바가 남기는 거절 기록으로 청했는지 본다.
+     */
+    @Test
+    void eApd13FocusBack() {
+        Logger log = Logger.getLogger("java.awt.focus.Component");
+        List<String> asked = new ArrayList<>();
+        Handler heard = new StreamHandler() {
+            @Override
+            public void publish(LogRecord r) {
+                asked.add(r.getMessage());
+            }
+        };
+        log.setLevel(Level.ALL);
+        log.setUseParentHandlers(false);
+        log.addHandler(heard);
+        List<Boolean> seen = new ArrayList<>();
+        try (Input.Focus focus = Input.focus()) {
+            for (String[] c : new String[][] {{"적용", "표"}, {"적용", "취소"}, {"표", "표"}}) {
+                long[][] t = {null};
+                AutoPlaceDialog w = changed(t, v -> pressedWith(focus, v, c[0].equals("적용") ? v.apply : v.table));
+                focus.own(c[1].equals("표") ? w.table : w.cancel);
+                asked.clear();
+                after(w, t[0], 1500);
+                seen.add(asked.contains("requestFocus is not accepted"));
+            }
+        } finally {
+            log.removeHandler(heard);
+            log.setUseParentHandlers(true);
+            log.setLevel(null);
+        }
+        assertEquals(List.of(true, false, false), seen);
+    }
+
+    /** 초점을 owner에 두고 적용이 흐려지면 표로 옮긴다. 실제 창에서 흐려진 단추의 초점이 옮겨 가는 것을 흉내 낸다. */
+    private static void pressedWith(Input.Focus focus, AutoPlaceDialog w, Component owner) {
+        focus.own(owner);
+        w.apply.addPropertyChangeListener("enabled", e -> {
+            if (Boolean.FALSE.equals(e.getNewValue())) {
+                focus.own(w.table);
+            }
+        });
     }
 
     /** 06 T-AUTO-19: 지나지 않은 자리면 바로 들어간다. */
