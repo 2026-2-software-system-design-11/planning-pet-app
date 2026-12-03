@@ -14,6 +14,7 @@ import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.RenderingHints;
 import java.awt.Window;
+import java.awt.event.ActionListener;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.Arrays;
@@ -56,6 +57,10 @@ import planningpet.shop.model.BuyResult;
 import planningpet.shop.model.Item;
 import planningpet.shop.model.ItemId;
 import planningpet.shop.model.Shop;
+import planningpet.shop.model.ShopEvents;
+import planningpet.shop.model.ShopEvents.Action;
+import planningpet.shop.model.ShopEvents.Category;
+import planningpet.shop.model.ShopEvents.Mode;
 
 /**
  * 나의 방 아래 칸의 상점(D-53, 05 나의 방 "상점 칸"). 왼쪽 메뉴(꾸미기 상점, 보유한 아이템, 미리보기 스위치, 쇼핑백), 가운데 분류 탭과
@@ -156,6 +161,10 @@ public final class ShopPanel extends Card {
     private ItemId offered;
     /** 구매 확인 창부터 이 앱이 사는 동안이다. 그때 산 것은 붙잡지 않는다. */
     private boolean buying;
+    /** 글을 치고 멈춘 때 검색을 기록한다(docs/data/events-e.md). */
+    final Timer searching = once(400, e -> searched());
+    /** 앞에 누른 왼쪽 메뉴. */
+    private Mode pressed = Mode.SHOP;
     /** 카드 줄 맨 앞 아이템의 차례. */
     private int first;
 
@@ -192,14 +201,19 @@ public final class ShopPanel extends Card {
             b.addChangeListener(e -> b.setIcon(Icons.icon(k, 20, b.isSelected() ? Theme.ON_PRIMARY : Theme.ICON)));
             b.setIcon(Icons.icon(k, 20, b.isSelected() ? Theme.ON_PRIMARY : Theme.ICON));
             b.addActionListener(e -> {
+                boolean changed = pressed != mode();
+                pressed = mode();
                 first = 0;
                 refresh();
+                if (changed) {
+                    viewed(Action.MODE, mode());
+                }
             });
             modes.add(b);
             col.add(b);
         }
         col.add(previewToggle);
-        previewToggle.addActionListener(e -> refresh());
+        previewToggle.addActionListener(e -> previewToggled());
         bag.setPreferredSize(new Dimension(130, 40));
         JPanel left = new JPanel(new BorderLayout(0, 8));
         left.add(col, BorderLayout.NORTH);
@@ -216,12 +230,10 @@ public final class ShopPanel extends Card {
         top.add(tabRow(), BorderLayout.CENTER);
         top.add(searchBox(), BorderLayout.EAST);
         prev.addActionListener(e -> {
-            first = Math.max(0, first - perPage());
-            refresh();
+            page(Action.PREV, Math.max(0, first - perPage()));
         });
         next.addActionListener(e -> {
-            first += perPage();
-            refresh();
+            page(Action.NEXT, first + perPage());
         });
         JPanel row = new JPanel(new BorderLayout(4, 0));
         row.add(prev, BorderLayout.WEST);
@@ -314,9 +326,13 @@ public final class ShopPanel extends Card {
             Pill p = new Pill(name, TAB_ICONS.get(i), 12);
             p.setSelected(i == 0);
             p.addActionListener(e -> {
+                boolean changed = !category.equals(name);
                 category = name;
                 first = 0;
                 refresh();
+                if (changed) {
+                    viewed(Action.CATEGORY, category());
+                }
             });
             group.add(p);
             tabs[i] = p;
@@ -335,6 +351,7 @@ public final class ShopPanel extends Card {
             private void changed() {
                 first = 0;
                 refresh();
+                searching.restart();
             }
 
             @Override
@@ -373,6 +390,40 @@ public final class ShopPanel extends Card {
         return wrap;
     }
 
+    private void previewToggled() {
+        refresh();
+        data.usage().record(() -> ShopEvents.previewToggled(previewToggle.isSelected()));
+    }
+
+    private void page(Action action, int to) {
+        int was = first;
+        first = to;
+        refresh();
+        if (first != was) {
+            viewed(action, null);
+        }
+    }
+
+    private Mode mode() {
+        return ownedMode.isSelected() ? Mode.OWNED : Mode.SHOP;
+    }
+
+    private Category category() {
+        return Category.values()[TABS.indexOf(category)];
+    }
+
+    private void viewed(Action action, Enum<?> value) {
+        data.usage().record(() -> ShopEvents.viewChanged(action, value,
+                (int) Arrays.stream(cards.getComponents()).filter(c -> c instanceof ShopCard).count()));
+    }
+
+    private void searched() {
+        if (!search.getText().isBlank()) {
+            data.usage().record(() -> ShopEvents.searched(search.getText().length(),
+                    shop.find(category, search.getText(), ownedMode.isSelected()).size(), mode()));
+        }
+    }
+
     /** 카드 줄에 들어가는 카드 수. 적어도 둘이고, 아직 배치 전이면 여섯이다. */
     int perPage() {
         int w = cards.getWidth() > 0 ? cards.getWidth() : 6 * (ShopCard.W + 10);
@@ -391,7 +442,7 @@ public final class ShopPanel extends Card {
         title.setIconTextGap(6);
         close.addActionListener(e -> {
             previewToggle.setSelected(false);
-            refresh();
+            previewToggled();
         });
         JPanel head = new JPanel(new BorderLayout());
         head.add(title, BorderLayout.WEST);
@@ -461,6 +512,11 @@ public final class ShopPanel extends Card {
         selected = item == null || item == selected ? null : item;
         if (selected != null) {
             previewToggle.setSelected(true);
+            if (searching.isRunning()) {
+                searching.stop();
+                searched();
+            }
+            data.usage().record(() -> ShopEvents.selected(data, item(selected), category(), !search.getText().isBlank(), mode()));
         }
         refresh();
     }
@@ -587,6 +643,12 @@ public final class ShopPanel extends Card {
     /** 아이템 하나. 07의 Shop에 하나를 찾는 함수가 없어 전체 목록에서 찾는다(docs/porting/room.md S7f2). 없으면 null이다. */
     Item item(ItemId id) {
         return shop.find("전체", "", false).stream().filter(i -> i.id() == id).findFirst().orElse(null);
+    }
+
+    private static Timer once(int ms, ActionListener act) {
+        Timer t = new Timer(ms, act);
+        t.setRepeats(false);
+        return t;
     }
 
     /** 지금 데이터로 다시 채운다. 데이터가 바뀔 때도 부른다. */

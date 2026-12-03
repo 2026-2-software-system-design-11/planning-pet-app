@@ -1,6 +1,7 @@
 package planningpet.app.store;
 
 import java.io.IOException;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -18,6 +19,8 @@ import planningpet.app.model.AppData;
 import planningpet.app.model.DataStore;
 import planningpet.app.model.LoadResult;
 import planningpet.app.model.LoadResult.Reason;
+import planningpet.app.model.SaveFailure;
+import planningpet.app.model.SaveFailure.Kind;
 import planningpet.app.model.TourState;
 
 /** 데이터 폴더의 sqlite 파일 planningpet.db 하나에 쓰고 읽는다(06 21번, 07 저장 형식, D-111). */
@@ -137,7 +140,7 @@ public final class SqliteDataStore implements DataStore {
         }
         try (Connection db = openToRead(file, wait)) {
             db.setAutoCommit(false); // 읽는 동안 다른 실행이 저장해도 한 때의 값이다(06 21번).
-            AppData latest = current(db);
+            AppData latest = current(db, 0);
             if (latest == null || Rows.of(latest).equals(Rows.of(data))) {
                 return false;
             }
@@ -176,9 +179,16 @@ public final class SqliteDataStore implements DataStore {
 
     /** latest면 파일의 값을 data에 먼저 넣는다. 던지면 data는 edit 전 값이다. 커밋하지 않고 닫으면 sqlite가 되돌린다. */
     private void write(AppData data, boolean latest, Runnable edit) throws IOException {
-        Files.createDirectories(folder);
+        try {
+            Files.createDirectories(folder);
+        } catch (IOException e) {
+            throw new SaveFailure(e instanceof AccessDeniedException ? Kind.READONLY : Kind.OTHER, 0, e);
+        }
+        long began = System.nanoTime();
+        long waited = -1;
         try (Connection db = openToWrite()) {
-            AppData file = current(db);
+            waited = millisSince(began);
+            AppData file = current(db, waited);
             if (file == null) {
                 Schema.create(db);
             }
@@ -197,20 +207,38 @@ public final class SqliteDataStore implements DataStore {
                 }
             }
         } catch (SQLException e) {
-            throw new IOException(e);
+            throw new SaveFailure(kind(e), waited < 0 ? millisSince(began) : waited, e);
         }
     }
 
-    /** 연 트랜잭션이 보는 파일의 값. 파일이 없었거나 표가 없으면(형식 번호 0) null이다. 형식 번호가 이 앱의 것이 아니면 쓰지 않는다(07). */
-    private AppData current(Connection db) throws IOException, SQLException {
+    private static long millisSince(long nanos) {
+        return (System.nanoTime() - nanos) / 1_000_000;
+    }
+
+    /** 자세한 번호(SQLITE_BUSY_SNAPSHOT 같은 것)는 아래 8비트가 그 종류다. */
+    private static Kind kind(SQLException e) {
+        int code = e instanceof SQLiteException s ? s.getResultCode().code & 0xff : -1;
+        if (code == SQLiteErrorCode.SQLITE_BUSY.code || code == SQLiteErrorCode.SQLITE_LOCKED.code) {
+            return Kind.LOCKED;
+        }
+        if (code == SQLiteErrorCode.SQLITE_FULL.code) {
+            return Kind.DISK_FULL;
+        }
+        boolean shut = code == SQLiteErrorCode.SQLITE_READONLY.code || code == SQLiteErrorCode.SQLITE_CANTOPEN.code
+                || code == SQLiteErrorCode.SQLITE_PERM.code;
+        return shut ? Kind.READONLY : Kind.OTHER;
+    }
+
+    /** 연 트랜잭션이 보는 파일의 값. 파일이 없었거나 표가 없으면(형식 번호 0) null이다. 형식 번호가 이 앱의 것이 아니면 쓰지 않는다(07). waited는 잠금을 기다린 시간이다. */
+    private AppData current(Connection db, long waited) throws IOException, SQLException {
         int version = version(db);
         if (version != 0 && version != steps.size() + 1) {
-            throw new IOException("켠 동안 파일의 형식 번호가 " + version + "로 바뀌었다");
+            throw new SaveFailure(Kind.VERSION_CHANGED, waited, "켠 동안 파일의 형식 번호가 " + version + "로 바뀌었다");
         }
         try {
             return version == 0 ? null : Rows.read(db, clock);
         } catch (RuntimeException e) {
-            throw new IOException(e);
+            throw new SaveFailure(Kind.OTHER, waited, e);
         }
     }
 

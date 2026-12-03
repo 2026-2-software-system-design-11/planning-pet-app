@@ -29,6 +29,7 @@ import planningpet.common.view.Press;
 import planningpet.common.view.Theme;
 import planningpet.pet.model.Bubble;
 import planningpet.pet.model.PetFace;
+import planningpet.pet.model.PetEvents;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.reward.model.Level;
@@ -165,6 +166,7 @@ public final class RoomView extends JComponent {
         patted = kind;
         patLine = p.pat();
         repaint();
+        data.usage().record(() -> PetEvents.patted(kind, Level.of(p.getExp()).getLevel()));
     }
 
     /** (x, y)에 그린 펫의 종류. 없으면 null. 펫 상자(발 아래부터 그린 높이까지, 폭은 상자의 5분의 4)로 잰다. */
