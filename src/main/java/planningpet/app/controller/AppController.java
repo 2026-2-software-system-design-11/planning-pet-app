@@ -11,6 +11,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -18,6 +19,7 @@ import planningpet.app.model.AppData;
 import planningpet.app.model.DataStore;
 import planningpet.app.model.SaveEvents;
 import planningpet.app.model.Visits;
+import planningpet.app.model.WindowEvents;
 import planningpet.pet.model.Bubble;
 import planningpet.pet.model.PetTalk;
 import planningpet.pet.model.Situation;
@@ -45,6 +47,10 @@ public final class AppController {
     private boolean saidAtHome;
     /** 창이 보이는 중인지. onWindowShown이 true로, onClose가 false로 둔다. */
     private boolean windowVisible;
+    /** 창이 열린 때(nanoTime). 열린 적이 없으면 null이다. */
+    private Long shownAt;
+    /** 홈의 빠른 추가 칸에 글이 남았는가. 앱 창이 없으면 null이다. */
+    private BooleanSupplier quickTyped;
     /** 연속 접속을 세는 저장이 실패한 날. 다음 저장이 함께 센다(06 12번, D-134). */
     private final NavigableSet<LocalDate> missed = new TreeSet<>();
     /** quit가 부르는 끝내기. Main이 넣는다(docs/porting/tray.md). */
@@ -75,6 +81,7 @@ public final class AppController {
     public Bubble getBubble() { return bubble; }
     public boolean isWindowVisible() { return windowVisible; }
     public void setHomeDay(Supplier<LocalDate> homeDay) { this.homeDay = homeDay; }
+    public void setQuickTyped(BooleanSupplier quickTyped) { this.quickTyped = quickTyped; }
     public void setQuit(Runnable quit) { this.quit = quit; }
     public void setRead(Runnable read) { this.read = read; }
     public void setEnded(Consumer<AppData> ended) { this.ended = ended; }
@@ -315,6 +322,9 @@ public final class AppController {
         if (over()) { // 곧 첫 화면이 된다(D-153).
             return;
         }
+        if (!windowVisible) {
+            shownAt = System.nanoTime();
+        }
         windowVisible = true;
         LocalDate today = data.today();
         LocalDate last = data.getLastOpenDay();
@@ -368,10 +378,17 @@ public final class AppController {
         }
         windowVisible = false;
         if (data.isTrayNoticeShown()) {
+            hidden(false);
             return CloseAction.HIDE;
         }
         change("처음 창 닫기 안내", () -> data.setTrayNoticeShown(true));
+        hidden(true);
         return CloseAction.HIDE_WITH_NOTICE;
+    }
+
+    private void hidden(boolean notice) {
+        data.usage().record(() -> WindowEvents.hidden(notice, quickTyped == null ? null : quickTyped.getAsBoolean(),
+                shownAt == null ? null : (System.nanoTime() - shownAt) / 1_000_000_000L));
     }
 
     /** 트레이 메뉴의 끝내기와 macOS Cmd+Q(06 25번). 변경마다 이미 저장했으므로 끝내기만 한다. */
