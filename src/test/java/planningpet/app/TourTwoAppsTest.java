@@ -31,6 +31,7 @@ import planningpet.app.controller.TourController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.DataStore;
+import planningpet.app.model.Examples;
 import planningpet.app.model.LoadResult;
 import planningpet.app.model.TourState;
 import planningpet.app.store.ErrorLog;
@@ -48,6 +49,7 @@ import planningpet.pet.model.PetState;
 import planningpet.pet.view.PetMood;
 import planningpet.pet.view.PickDialog;
 import planningpet.schedule.controller.TaskController;
+import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.Task;
 
 /** 앱 A와 B가 한 파일을 쓸 때의 둘러보기 끝내기(D-153, docs/porting/examples.md의 E-TOUR-10~22). B는 Main.start로 연 앱이고 창은 띄우지 않는다. */
@@ -439,6 +441,39 @@ class TourTwoAppsTest {
         assertEquals(List.of("다른 창에서 강아지로 시작했어요"), notes());
     }
 
+    /** 남은 예시를 휴지통으로 지운 뒤에도 그날은 따라간다(S568). 켤 때부터 둘러보지 않은 앱은 읽지 않는다. */
+    @Test
+    void E_TOUR_26_followsAfterTrash() throws Exception {
+        touring();
+        Other asked = new Other();
+        trashSamples();
+        quick().setText("빵 사기");
+        quick().postActionEvent();
+        assertEquals(false, tourEnd().getParent().isVisible());
+        assertEquals(true, asked.tour.startOver());
+        tick();
+        assertEquals(List.of(FIRST, List.of("빵 사기")), List.of(calls, titles()));
+    }
+
+    /** 남은 예시를 지운 앱의 읽기는 04:00에 멈춘다. 그 파일을 켠 앱은 읽지 않는다. */
+    @Test
+    void E_TOUR_27_readsAfterTrash() throws Exception {
+        touring();
+        trashSamples();
+        quick().setText("빵 사기");
+        quick().postActionEvent();
+        tick();
+        assertEquals(1, reads);
+        clock.now = LocalDateTime.parse("2026-11-17T04:00");
+        tick();
+        tick();
+        assertEquals(2, reads);
+        clock.now = LocalDateTime.parse("2026-11-16T10:00");
+        Main.start(counting(), folder, clock, shell, false);
+        tick();
+        assertEquals(2, reads);
+    }
+
     /** 다른 앱이 처음부터 시작한 뒤의 열기는 연속 접속을 남기지 않는다. 첫말은 처음 켠 때와 같다(N-3, S505). */
     @Test
     void E_TOUR_31_windowShownOverNoPet() throws Exception {
@@ -452,5 +487,11 @@ class TourTwoAppsTest {
         pick.start.doClick();
         assertEquals(true, parts(root, PetCard.class).get(0).getAccessibleContext().getAccessibleDescription()
                 .endsWith(", 처음 만났네! 나는 나비야. 수업부터 넣어 볼까?"));
+    }
+
+    /** 앱 A가 남은 예시를 모두 휴지통으로 지웠다. */
+    private void trashSamples() {
+        Other a = new Other();
+        Examples.samples(a.data).forEach(t -> a.app.change("삭제", () -> a.data.getBook().delete(t, DeleteScope.ONLY_THIS)));
     }
 }

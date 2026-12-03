@@ -21,6 +21,8 @@ final class TourWatch {
     private AppData latest;
     /** 둘러보기가 끝났어도 한 번 더 읽는다. 04:00 바로 전에 다른 실행이 끝낸 것을 놓치지 않는다. */
     private boolean look;
+    /** 이 앱 창에서 둘러본 적이 있다. 남은 예시를 지운 뒤에도 그날은 다른 앱의 세 단추 창이 처음부터 시작할 수 있다(S568). */
+    private boolean toured;
     private boolean done;
 
     TourWatch(AppData data, AppController app, DataStore store, Main.Shell shell, Consumer<AppData> end) {
@@ -29,6 +31,7 @@ final class TourWatch {
         this.store = store;
         this.shell = shell;
         this.end = end;
+        toured = Tour.on(data);
         app.setEnded(next -> {
             latest = next;
             SwingUtilities.invokeLater(this::leave); // 지금 사건이 입력 창을 닫은 뒤에 본다.
@@ -40,7 +43,8 @@ final class TourWatch {
             leave();
             return;
         }
-        boolean on = Tour.on(data);
+        toured |= Tour.on(data);
+        boolean on = toured && data.today().equals(data.getTourDay());
         TourState now = on || look ? store.tour() : null;
         if (now == null) { // 읽지 않거나 못 읽음
             return;
