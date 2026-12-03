@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import planningpet.app.controller.AppController;
@@ -21,6 +22,8 @@ import planningpet.pet.model.PetState;
 import planningpet.pet.model.Pose;
 import planningpet.pet.model.Slot;
 import planningpet.pet.model.WearId;
+import planningpet.shop.controller.ShopController;
+import planningpet.shop.model.ItemId;
 import planningpet.usage.MemoryUsageLog;
 
 /** 저장의 사용 기록(D-161, docs/data). 바뀐 것이 저장된 때만이고 앞 값은 파일의 최신 값이다. 한 파일을 읽은 두 실행 A와 B다. */
@@ -35,11 +38,13 @@ class SaveEventsTest {
     private static final class Run {
         final MemoryUsageLog log;
         final PetController pets;
+        final ShopController shop;
 
         Run(AppData data, DataStore store) {
             log = MemoryUsageLog.on(data, Apps.clock(NOW));
             AppController app = new AppController(data, store, e -> { });
             pets = new PetController(data, app);
+            shop = new ShopController(data, app);
         }
     }
 
@@ -60,6 +65,13 @@ class SaveEventsTest {
         MemoryStore store = new MemoryStore();
         store.failing = true;
         return new Run(data, store);
+    }
+
+    private static AppData cushion(boolean owned) {
+        AppData data = Apps.data(NOW);
+        data.setPoints(100);
+        data.setOwnedItems(owned ? Set.of(ItemId.CUSHION) : Set.of());
+        return data;
     }
 
     private static AppData twoPets() {
@@ -158,5 +170,48 @@ class SaveEventsTest {
         Run full = failing(twoPets());
         full.pets.applyWear(PetKind.CAT, bare, dressed, PetEvents.WearVia.APPLY_BUTTON);
         assertEquals(List.of(), full.log.all("wear_applied"));
+    }
+
+    /** 이미 샀거나 모자라거나 저장하지 못했으면 없다. */
+    @Test
+    void bought() throws IOException {
+        start(cushion(false));
+        a.shop.buy(ItemId.CUSHION);
+        b.shop.buy(ItemId.CUSHION);
+        b.shop.buy(ItemId.SOFA);
+        assertEquals(List.of(Map.of("item", "cushion", "price", 50L, "balance_after", 50L, "catalog_size", 13L)), a.log.all("item_bought"));
+        assertEquals(List.of(), b.log.all("item_bought"));
+        Run full = failing(cushion(false));
+        full.shop.buy(ItemId.CUSHION);
+        assertEquals(List.of(), full.log.all("item_bought"));
+    }
+
+    /** 다른 앱이 먼저 되팔았으면 없다. */
+    @Test
+    void sold() throws IOException {
+        start(cushion(true));
+        a.shop.sell(ItemId.CUSHION);
+        b.shop.sell(ItemId.CUSHION);
+        assertEquals(List.of(Map.of("item", "cushion", "price", 50L, "balance_after", 150L)), a.log.all("item_sold"));
+        assertEquals(List.of(), b.log.all("item_sold"));
+        Run full = failing(cushion(true));
+        full.shop.sell(ItemId.CUSHION);
+        assertEquals(List.of(), full.log.all("item_sold"));
+    }
+
+    /** 다른 앱이 먼저 놓았으면 없다. 사며 저절로 놓인 것도 없다. */
+    @Test
+    void placed() throws IOException {
+        start(cushion(true));
+        a.shop.toggle(ItemId.CUSHION);
+        b.shop.toggle(ItemId.CUSHION);
+        assertEquals(List.of(), b.log.all("item_placed"));
+        b.shop.toggle(ItemId.CUSHION);
+        b.shop.buy(ItemId.BONE);
+        assertEquals(List.of(Map.of("item", "cushion", "action", "placed", "placed_count", 1L)), a.log.all("item_placed"));
+        assertEquals(List.of(Map.of("item", "cushion", "action", "removed", "placed_count", 0L)), b.log.all("item_placed"));
+        Run full = failing(cushion(true));
+        full.shop.toggle(ItemId.CUSHION);
+        assertEquals(List.of(), full.log.all("item_placed"));
     }
 }
