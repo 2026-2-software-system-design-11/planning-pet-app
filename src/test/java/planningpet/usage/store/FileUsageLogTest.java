@@ -43,6 +43,7 @@ class FileUsageLogTest {
     static final class FakeDisk extends RunFile.Disk {
         final AtomicInteger forced = new AtomicInteger();
         final AtomicInteger fails = new AtomicInteger();
+        final AtomicInteger looked = new AtomicInteger();
         final CountDownLatch stuck = new CountDownLatch(1);
         volatile boolean stick;
         volatile long usable = RunFile.ROOM;
@@ -71,6 +72,7 @@ class FileUsageLogTest {
 
         @Override
         long usable(Path folder) {
+            looked.incrementAndGet();
             return usable;
         }
 
@@ -189,6 +191,8 @@ class FileUsageLogTest {
         for (int i = 0; i < 5; i++) {
             add(log, "x");
         }
+        Thread.sleep(100);
+        assertTrue(disk.looked.get() < 200, "쉬지 않고 다시 한다 " + disk.looked); // 20ms마다 한 번
         disk.usable = RunFile.ROOM;
         until(() -> disk.forced.get() > 0);
         add(log, "x");
