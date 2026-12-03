@@ -253,7 +253,7 @@ class PillTest {
         Pill wide = new Pill("가나다라마바사아자차", null, 16).small("강아지").second("Lv. 3").picture(face).smallBelow();
         assertEquals(84 + width(16, wide.getText()), wide.getPreferredSize().width);
         wide.setSize(148, 58);
-        assertTrue(wide.shown().endsWith("…") && width(16, wide.shown()) <= 148 - 84, wide.shown());
+        assertEquals("가나다…", wide.shown());
         // 작은 글만 다르면 둘째 줄의 픽셀만 다르다.
         BufferedImage a = Snap.paint(p, 200, 58);
         Pill same = new Pill("바둑이", null, 16).small("고양이").second("Lv. 10").picture(face).smallBelow();
