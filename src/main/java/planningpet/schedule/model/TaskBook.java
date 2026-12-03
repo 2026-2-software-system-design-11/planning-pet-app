@@ -399,6 +399,12 @@ public final class TaskBook {
         return Collections.unmodifiableList(deletedRewarded);
     }
 
+    /** 받은 보상의 기록을 모두 지운다. 끝낸 일은 끝낸 채다(06 31번 처음부터 시작하기, D-153). */
+    public void forgetRewards() {
+        deletedRewarded.clear();
+        tasks.forEach(Task::forgetReward);
+    }
+
     /**
      * 06 22번의 되돌리기와 사본(07 AppData.copy, restore). 일정과 지운 보상 기록을 from의 값으로 바꾼다. id가 같은 일정이 이 목록이나
      * 지운 보상 기록에 있으면 그 객체에 값만 넣어, 창이 잡아 둔 일정이 되돌린 뒤에도 목록의 일정이다. 없으면 사본을 넣는다.
