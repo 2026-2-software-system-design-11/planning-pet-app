@@ -344,7 +344,6 @@ class BlockedSaveTest {
         assertEquals(List.of("과제 18 22:00 60", List.of("닫음")), List.of(saved(), closed));
     }
 
-    /** 마감에 막혀도 시작 시각은 남는다(S542). */
     /** A가 기간을 11-18부터 11-20까지로 켰고 B는 11-25 22:00을 저장해 막혔다(S542). */
     private TaskDialog dueBlocks() throws Exception {
         start(night("과제"));
@@ -359,6 +358,7 @@ class BlockedSaveTest {
         return w;
     }
 
+    /** 마감에 막혀도 시작 시각은 남는다(S542). */
     @Test
     void tTwo64DueBlocks() throws Exception {
         TaskDialog w = dueBlocks();
@@ -609,6 +609,61 @@ class BlockedSaveTest {
         for (int day : dates) {
             Ui.setDate(day < 0 ? w.form.due : w.form.date, d(Math.abs(day)));
         }
+    }
+
+    /** 끈 사이 바꾼 날은 마감을 그날보다 전으로 바꿨으면 막는다(S598). */
+    @Test
+    void tTwo84OffDateAndDue() throws Exception {
+        TaskDialog w = periodOn(18, task("과제", d(17)).period(d(17), d(22)));
+        change(w, -17);
+        w.form.period.doClick(0);
+        change(w, 19);
+        w.form.period.doClick(0);
+        change(w, 16);
+        blockedBy(w, "마감일이 시각을 정해 둔 11/19(목)보다 전이에요", "과제 17 null 480 17~22");
+    }
+
+    /** 켠 뒤에 마감을 바꿔도 같다(S599). */
+    @Test
+    void tTwo85OffDateThenDue() throws Exception {
+        TaskDialog w = periodOn(18, task("과제", d(17)).period(d(17), d(22)));
+        w.form.period.doClick(0);
+        change(w, 20);
+        w.form.period.doClick(0);
+        change(w, -19, 17);
+        blockedBy(w, "마감일이 시각을 정해 둔 11/20(금)보다 전이에요", "과제 17 null 480 17~22");
+    }
+
+    /** 막힌 창에서 다른 앱이 기간을 다시 줄인 때. 시작일 칸(17)이 놓을 날(18)과 다르면 시작일을 따르지 않는다(S605). */
+    @Test
+    void tTwo86BlockedAgain() throws Exception {
+        TaskDialog w = periodOn();
+        change(w, 17);
+        new Run().save(task("과제", d(16)).period(d(16), d(16)).minutes(480));
+        blockedBy(w, "마감일이 시작일보다 전이에요", "과제 16 null 480 16~16");
+        assertEquals(List.of(d(17), d(16)), List.of(Ui.dateOf(w.form.date), Ui.dateOf(w.form.due)));
+        change(w, 16);
+        blockedBy(w, "마감일이 시각을 정해 둔 11/18(수)보다 전이에요", "과제 16 null 480 16~16");
+    }
+
+    /** 끈 사이 바꾼 날이 마감보다 후면 다시 켠 뒤에는 시작일 칸의 날에 놓인다(S604). */
+    @Test
+    void tTwo87OffDateAfterDue() throws Exception {
+        TaskDialog w = periodOn(18, task("과제", d(17)).period(d(17), d(22)));
+        w.form.period.doClick(0);
+        change(w, 25);
+        w.form.period.doClick(0);
+        assertEquals(List.of(d(25), d(22)), List.of(Ui.dateOf(w.form.date), Ui.dateOf(w.form.due)));
+        change(w, -27, 18);
+        w.form.minutes.setValue(360);
+        w.save.doClick();
+        assertEquals(List.of("과제 18 22:00 360 18~27", List.of("닫음")), List.of(saved(), closed));
+    }
+
+    private void blockedBy(TaskDialog w, String problem, String kept) {
+        w.form.minutes.setValue(360);
+        w.save.doClick();
+        assertEquals(List.of(problem, List.of(), kept), List.of(w.form.errorText(), closed, saved()));
     }
 
     @Test
