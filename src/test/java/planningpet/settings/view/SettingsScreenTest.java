@@ -227,7 +227,7 @@ class SettingsScreenTest {
             }
         }
         assertEquals(List.of("실행 및 데이터", "일정 및 달력 환경", "데이터 정리 및 앱 정보"), sections);
-        assertEquals(List.of("시작", "데이터 위치", "달력 표시", "켜면 수업·회의 같은 고정 일정도 홈 달력 칸의 수에 들어가요",
+        assertEquals(List.of("시작", "데이터 위치", "달력 표시", "켜면 수업, 회의 같은 고정 일정도 홈 달력 칸의 수에 들어가요",
                 "한 주 시작", "달력, 일정관리, 통계의 한 주가 이 요일부터 시작해요", "목록 누르기", LIST_HINT, "예시 일정", "움직임", MOTION_HINT, "버전", "v" + SettingsScreen.VERSION),
                 labels);
     }

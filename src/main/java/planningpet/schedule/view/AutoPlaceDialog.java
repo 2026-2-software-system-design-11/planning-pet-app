@@ -293,7 +293,7 @@ public final class AutoPlaceDialog {
         return box;
     }
 
-    /** 놓을 일이 없어 닫은 까닭(D-139). 글은 짧은 글 이슈에서 보인다. */
+    /** 놓을 일이 없어 닫은 까닭(D-139). 앱 창이 짧은 글로 보인다(D-150). */
     public Set<Placement.Gone> gone() {
         return gone;
     }

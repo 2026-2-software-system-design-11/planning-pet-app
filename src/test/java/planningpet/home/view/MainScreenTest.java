@@ -217,7 +217,7 @@ class MainScreenTest {
         assertEquals(4, m.quickButton.getParent().getComponentCount());
         assertTrue(m.quick.getWidth() > 0 && m.quick.getHeight() >= 40);
         JLabel hint = (JLabel) m.quick.getParent().getComponent(2);
-        assertEquals("Enter로 바로 추가 · 시간 칩으로 예상 소요 시간을 원클릭 선택 " + Theme.font(11) + " " + Theme.INK_SUB + " 4",
+        assertEquals("Enter로 바로 추가, 시간 칩으로 예상 소요 시간을 원클릭 선택 " + Theme.font(11) + " " + Theme.INK_SUB + " 4",
                 hint.getText().replace(". 예: 내일 오후 3시 팀 회의", "") + " " + hint.getFont() + " " + hint.getForeground() + " "
                         + hint.getInsets().left);
     }
@@ -247,7 +247,7 @@ class MainScreenTest {
         m.calendar.next.doClick();
         press(m, 3);
         got.add(m.listTitle.getText());
-        assertEquals(List.of("11월 14일 (토) 할 일 · 오늘", "11월 15일 (일) 할 일", "11월 16일 (월) 할 일", "11월 1일 (일) 할 일",
+        assertEquals(List.of("11월 14일 (토) 할 일, 오늘", "11월 15일 (일) 할 일", "11월 16일 (월) 할 일", "11월 1일 (일) 할 일",
                 "11월 30일 (월) 할 일", "11월 18일 (수) 할 일", "12월 1일 (화) 할 일", "1월 3일 (일) 할 일"), got);
     }
 
@@ -266,7 +266,7 @@ class MainScreenTest {
         assertEquals("11월 15일 (일) 할 일 아직 일정이 없어요. 작은 계획을 추가해 보세요.", m.listTitle.getText() + " " + rows(m.rows));
         m.calendar.prev.doClick();
         press(m, 14);
-        assertEquals("11월 14일 (토) 할 일 · 오늘 " + first, m.listTitle.getText() + " " + rows(m.rows));
+        assertEquals("11월 14일 (토) 할 일, 오늘 " + first, m.listTitle.getText() + " " + rows(m.rows));
     }
 
     /** 일정 시작 알림을 누르면 Tray가 부르는 날 고르기. 그 날의 달로 옮기고 목록을 그 날로 바꾼다(docs/porting/tray.md E-TRAY-3). */
@@ -326,7 +326,7 @@ class MainScreenTest {
         JCheckBox c = (JCheckBox) ((JPanel) ((JPanel) m.rows.getComponent(4)).getComponent(0)).getComponent(0);
         c.doClick();
         m.rows.settle();
-        assertEquals("11월 14일 (토) 할 일 · 오늘 [ ] 보고서 / 시각 없는 할 일 / [ ] 토익 공부 / [ ] 새 일 / 끝낸 일 2개 / [x] 빨래 / [x] C",
+        assertEquals("11월 14일 (토) 할 일, 오늘 [ ] 보고서 / 시각 없는 할 일 / [ ] 토익 공부 / [ ] 새 일 / 끝낸 일 2개 / [x] 빨래 / [x] C",
                 m.listTitle.getText() + " " + rows(m.rows));
         assertEquals(0, opaque(m.rows));
         noText(m);
@@ -477,10 +477,10 @@ class MainScreenTest {
     /** 막대의 글 가운데 name으로 시작하는 것. 남은 할 일과 예상은 한 줄의 두 글이다. */
     private static String bar(Container c, String name) {
         for (Component k : c.getComponents()) {
-            String text = k instanceof JLabel l && l.getText() != null && l.getText().contains(name) ? l.getText()
+            String text = k instanceof JLabel l && l.getText() != null && l.getText().startsWith(name) ? l.getText()
                     : k instanceof Container in ? bar(in, name) : "";
             if (!text.isEmpty()) {
-                return text.substring(text.indexOf(name));
+                return text;
             }
         }
         return "";

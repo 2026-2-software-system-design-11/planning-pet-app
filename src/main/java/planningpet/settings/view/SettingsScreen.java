@@ -115,7 +115,7 @@ public final class SettingsScreen extends JPanel {
 
         // 2. 일정 및 달력 환경 카드
         Section planner = new Section("일정 및 달력 환경", "바쁜 일정 흐름에 맞게 주간 기준과 클릭 동작을 맞춰요");
-        planner.row("달력 표시", calendarFixed, Ui.hint("켜면 수업·회의 같은 고정 일정도 홈 달력 칸의 수에 들어가요"));
+        planner.row("달력 표시", calendarFixed, Ui.hint("켜면 수업, 회의 같은 고정 일정도 홈 달력 칸의 수에 들어가요"));
         JPanel weekFlow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         weekFlow.add(monday);
         weekFlow.add(Box.createHorizontalStrut(12));

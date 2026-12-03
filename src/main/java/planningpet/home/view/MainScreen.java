@@ -190,6 +190,7 @@ public final class MainScreen extends JPanel {
         summaryRemain.setForeground(Theme.INK);
         summaryTime.setFont(Theme.font(12));
         summaryTime.setForeground(Theme.INK_SUB);
+        summaryTime.setBorder(BorderFactory.createEmptyBorder(0, 9, 0, 0));
         summaryRate.setFont(Theme.bold(12));
         summaryRate.setForeground(Theme.TASK_TEXT);
         JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
@@ -316,7 +317,7 @@ public final class MainScreen extends JPanel {
         quickButton.setBorder(BorderFactory.createEmptyBorder(8, 16, 8, 16));
         right.add(quickButton);
 
-        JLabel hint = new JLabel("Enter로 바로 추가 · 시간 칩으로 예상 소요 시간을 원클릭 선택");
+        JLabel hint = new JLabel("Enter로 바로 추가, 시간 칩으로 예상 소요 시간을 원클릭 선택");
         hint.setForeground(Theme.INK_SUB);
         hint.setFont(Theme.font(11));
         hint.setBorder(BorderFactory.createEmptyBorder(0, 4, 0, 0));
@@ -389,7 +390,7 @@ public final class MainScreen extends JPanel {
     public void refresh() {
         LocalDate date = calendar.selected();
         note();
-        String todayTag = date.equals(data.today()) ? " · 오늘" : "";
+        String todayTag = date.equals(data.today()) ? ", 오늘" : "";
         listTitle.setText(date.getMonthValue() + "월 " + date.getDayOfMonth() + "일 ("
                 + WEEK.charAt(date.getDayOfWeek().getValue() - 1) + ") 할 일" + todayTag);
         DayPlan full = data.getBook().dayPlan(date);
@@ -407,7 +408,7 @@ public final class MainScreen extends JPanel {
         List<Task> dueSoon = data.getBook().dueSoon();
 
         summaryRemain.setText("남은 할 일 " + remainCount + "건");
-        summaryTime.setText("·  " + formatDuration(remainMinutes));
+        summaryTime.setText(formatDuration(remainMinutes));
         int allWithPeriod = totalCount + full.period().size();
         int pct = totalCount == 0 ? 0 : (int) Math.round(doneCount * 100.0 / totalCount);
         summaryRate.setText(allWithPeriod == 0 ? "일정 없음" : totalCount == 0 ? ""
