@@ -4,8 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.zip.GZIPOutputStream;
@@ -78,5 +80,51 @@ class PastRunsTest {
         assertEquals(new PastRuns("past", End.UNCLEAN, "1.0.4", 0), look());
         file("10", "late", HEAD + END);
         assertEquals("late", look().runId());
+    }
+
+    /** 줄인 파일도 읽는다. 원본이 남아 있으면 원본을 읽는다. */
+    @Test
+    void zipped() throws IOException {
+        Path gz = Files.write(folder.resolve("run-20261204T080000Z-past.jsonl.gz"), zip(HEAD + QUIT + END));
+        assertEquals(new PastRuns("past", End.QUIT, "1.0.4", 0), look());
+        file("08", "past", HEAD + EVENT);
+        assertEquals(End.UNCLEAN, look().end());
+        Files.delete(folder.resolve("run-20261204T080000Z-past.jsonl"));
+        Files.writeString(gz, "망가진 글");
+        assertEquals(new PastRuns("past", End.UNKNOWN, null, 0), look());
+    }
+
+    /** 켜져 있으면 끝 줄이 있어도 켜져 있는 것이다. 켜져 있는 다른 실행을 모두 센다. */
+    @Test
+    void running() throws IOException {
+        Path past = file("08", "past", HEAD + END);
+        Path older = file("07", "older", HEAD);
+        try (FileChannel a = lock(past); FileChannel b = lock(older)) {
+            assertEquals(new PastRuns("past", End.RUNNING, "1.0.4", 2), look());
+        }
+        assertEquals(new PastRuns("past", End.CLOSED, "1.0.4", 0), look());
+    }
+
+    /** 머리를 쓰기 앞의 파일은 잠가 보지도 세지도 않는다. 잠가 보면 켜지는 앱이 제 파일을 잠그지 못한다. */
+    @Test
+    void startingIsNotTouched() throws IOException {
+        try (FileChannel a = lock(file("08", "starting", "{\"k\":\"ru"))) {
+            assertEquals(PastRuns.NONE, look());
+        }
+    }
+
+    /** 보는 사이 다른 앱이 줄여 원본이 없어졌으면 줄인 것을 읽는다. 둘 다 없으면 알 수 없다. */
+    @Test
+    void packedWhileLooking() throws IOException {
+        Path gone = folder.resolve("run-20261204T080000Z-past.jsonl");
+        assertEquals(new PastRuns("past", End.UNKNOWN, null, 0), PastRuns.run(gone, 0));
+        Files.write(folder.resolve("run-20261204T080000Z-past.jsonl.gz"), zip(HEAD + QUIT + END));
+        assertEquals(new PastRuns("past", End.QUIT, "1.0.4", 0), PastRuns.run(gone, 0));
+    }
+
+    private static FileChannel lock(Path p) throws IOException {
+        FileChannel ch = FileChannel.open(p, StandardOpenOption.WRITE);
+        ch.tryLock(RunFile.LIVE_AT, 1, false);
+        return ch;
     }
 }
