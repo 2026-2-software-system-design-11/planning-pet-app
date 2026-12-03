@@ -252,14 +252,19 @@ public final class TaskRows extends JPanel implements Scrollable {
         this.view = view;
         next = again;
         drawn = lay(groups);
+        if (holding() && rows().findAny().isEmpty()) { // 보이는 줄이 없으면 붙잡지 않는다.
+            pinned.clear();
+            hidden.clear();
+            drawn = lay(groups);
+        }
         return drawn;
     }
 
-    /** 붙잡은 줄과, 붙잡는 동안 이 앱에서 체크해 머무는 줄(D-88)은 지난번에 그린 자리다. */
+    /** 붙잡은 줄과, 붙잡는 동안 이 앱에서 체크해 머무는 줄(D-88)은 지난번에 그린 자리다. 새 목록에서 빠진 줄(D-66)은 바로 빠진다. */
     private Map<String, List<Task>> lay(Map<String, List<Task>> fresh) {
         Set<Task> stay = new HashSet<>(pinned);
         if (holding()) {
-            rows().filter(lingering::contains).forEach(stay::add);
+            rows().filter(t -> lingering.contains(t) && fresh.values().stream().anyMatch(l -> l.contains(t))).forEach(stay::add);
         }
         Map<String, List<Task>> out = new LinkedHashMap<>();
         fresh.forEach((name, l) -> out.put(name, new ArrayList<>(l.stream().filter(t -> !stay.contains(t) && !hidden.contains(t)).toList())));
@@ -366,7 +371,7 @@ public final class TaskRows extends JPanel implements Scrollable {
         LocalDate today = data.today();
         hold("마감 임박", soon(tasks), () -> soon(data.getBook().dueSoon())).get("soon").forEach(t -> {
             if (!tasks.contains(t)) { // 붙잡은 줄
-                add(row(t, time(t), null, t.getDate()));
+                add(row(t, time(t), null, t.period() ? t.listDay(today) : t.getDate()));
                 return;
             }
             String text = data.getBook().dayText(t, plan.date());
