@@ -11,7 +11,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
@@ -48,7 +47,6 @@ import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DefaultDates;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.Screen;
-import planningpet.schedule.model.Task;
 import planningpet.schedule.view.AutoPlaceDialog;
 import planningpet.schedule.view.ScheduleScreen;
 import planningpet.schedule.view.TaskDialog;
@@ -123,8 +121,8 @@ public final class Main {
         /** 일정 입력 창을 메인 창 내용 가운데에 띄우고 닫힐 때까지 기다린다(05 일정 입력 창, 프로토타입 TaskDialog.open). */
         void task(TaskDialog task);
 
-        /** 휴지통의 삭제 확인 창을 메인 창 내용 가운데에 띄우고 고른 범위를 돌려준다. 취소나 닫기는 null이다(D-41, D-42). latest는 그 일의 최신 값(D-145). */
-        DeleteScope confirmDelete(Task task, Supplier<Task> latest);
+        /** 휴지통의 삭제 확인 창을 메인 창 내용 가운데에 띄우고 고른 단추의 번호를 돌려준다(TaskDialog.confirmDelete의 ask). */
+        int confirmDelete(JOptionPane pane);
 
         /** 예시 지우기 확인 창에 question을 묻고 지우기를 골랐으면 참이다(06 31번, docs/porting/examples.md C5c). */
         boolean confirmSamples(String question);
@@ -200,7 +198,7 @@ public final class Main {
         public void character(CharacterDialog character, boolean dress) { character.open(front, dress); }
         public void adopt(AdoptDialog adopt, JOptionPane pane) { adopt.show(root, pane); }
         public void task(TaskDialog task) { task.dialog(root).setVisible(true); }
-        public DeleteScope confirmDelete(Task task, Supplier<Task> latest) { return TaskDialog.confirmDelete(root, task, latest); }
+        public int confirmDelete(JOptionPane pane) { return TaskDialog.chooseDelete(root, pane); }
         public boolean confirmSamples(String question) { return TaskDialog.confirmSamples(root, question); }
         public void time(TimeEditor time, Component anchor) { time.dialog(root, anchor).setVisible(true); }
         public void autoPlace(AutoPlaceDialog autoPlace) { autoPlace.dialog(root).setVisible(true); }
@@ -279,7 +277,7 @@ public final class Main {
         home.onEdit = t -> shell.task(new TaskDialog(data, clock, tasks, t, t.getDate()));
         // 휴지통은 확인과 범위를 먼저 묻고 취소면 지우지 않는다(seq-uc06, 프로토타입 TaskController.delete).
         home.onDelete = t -> {
-            DeleteScope scope = shell.confirmDelete(t, () -> tasks.latest(t));
+            DeleteScope scope = TaskDialog.confirmDelete(t, () -> tasks.latest(t), shell::confirmDelete);
             if (scope != null) {
                 tasks.delete(t, scope);
             }

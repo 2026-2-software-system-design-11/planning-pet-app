@@ -1,6 +1,7 @@
 package planningpet.schedule.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -12,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
 import javax.swing.JOptionPane;
 import javax.swing.Timer;
@@ -122,6 +124,32 @@ class TaskDialogAskTest {
         assertEquals(List.of(500, 500, true), List.of(watch.getInitialDelay(), watch.getDelay(), watch.isRepeats()));
     }
 
+    /** 창이 떠 있는 동안만 타이머가 돈다. 창을 띄우지 못해도 멎는다. */
+    @Test
+    void eAsk7WatchWhileOpen() {
+        Timer watch = TaskDialog.watch(() -> { });
+        assertEquals(1, TaskDialog.watched(watch, () -> watch.isRunning() ? 1 : 0));
+        assertFalse(watch.isRunning());
+        assertThrows(HeadlessException.class, () -> TaskDialog.watched(watch, () -> {
+            throw new HeadlessException();
+        }));
+        assertFalse(watch.isRunning());
+    }
+
+    @Test
+    void eAsk7RealTimer() {
+        Task open = todo("통계 과제").task();
+        AtomicReference<Task> now = new AtomicReference<>(todo("통계 과제").done(DAY).task());
+        List<String> shown = new ArrayList<>();
+        assertEquals(DeleteScope.ONLY_THIS, TaskDialog.confirmDelete(open, now::get, pane -> {
+            shown.add(PaneText.changed(pane));
+            now.set(open);
+            shown.add(PaneText.changed(pane));
+            return 0;
+        }));
+        assertEquals(List.of("'통계 과제'는 다른 창에서 끝낸 할 일이에요. 삭제할까요?", "'통계 과제'를 삭제할까요?"), shown);
+    }
+
     @Test
     void tDel6SeriesDoneElsewhere() {
         Task done = todo("운동").done(DAY).task();
@@ -168,7 +196,7 @@ class TaskDialogAskTest {
         assertEquals(Arrays.asList(DeleteScope.ONLY_THIS, DeleteScope.THIS_AND_AFTER, null, null),
                 IntStream.of(0, 1, 2, -1).mapToObj(a -> TaskDialog.deleteScope(copy, a)).toList());
         assertThrows(HeadlessException.class, () -> TaskDialog.chooseScope(null, copy));
-        assertThrows(HeadlessException.class, () -> TaskDialog.confirmDelete(null, one, () -> one));
+        assertThrows(HeadlessException.class, () -> TaskDialog.confirmDelete(one, () -> one, pane -> TaskDialog.chooseDelete(null, pane)));
     }
 
     @Test

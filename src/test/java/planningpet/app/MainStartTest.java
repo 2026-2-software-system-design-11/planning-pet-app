@@ -36,7 +36,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Supplier;
+import java.util.function.Consumer;
 import javax.swing.AbstractButton;
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -65,6 +65,7 @@ import planningpet.app.view.Tray;
 import planningpet.common.view.Card;
 import planningpet.common.view.Input;
 import planningpet.common.view.Motion;
+import planningpet.common.view.PaneText;
 import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.RoundField;
 import planningpet.common.view.Snap;
@@ -83,7 +84,6 @@ import planningpet.pet.view.PetScreen;
 import planningpet.pet.view.PickDialog;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.model.Category;
-import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
@@ -126,10 +126,12 @@ class MainStartTest {
     private TimeEditor time;
     /** 띄우라고 받은 자동 배치 결과 창. */
     private AutoPlaceDialog autoPlace;
-    /** 삭제 확인 창의 답. null은 취소다. */
-    private DeleteScope deleteScope;
-    /** 삭제 확인 창이 보는 최신 값. */
-    private Supplier<Task> latest;
+    /** 삭제 확인 창에서 고른 단추의 번호. -1은 닫기다. */
+    private int answer = -1;
+    /** 잠금을 기다리지 않고 읽을 때 다른 실행이 바꾸어 둔 것. */
+    private Runnable other = () -> { };
+    /** 삭제 확인 창이 떠 있는 동안 하는 일. */
+    private Consumer<JOptionPane> whileAsked = pane -> { };
     /** 예시 지우기 확인 창의 답. 거짓은 취소다. */
     private boolean clearSamples;
     /** 이 검사가 화면의 오류를 일부러 내는지. */
@@ -189,10 +191,10 @@ class MainStartTest {
             calls.add("입력 창");
         }
 
-        public DeleteScope confirmDelete(Task t, Supplier<Task> l) {
-            latest = l;
-            calls.add("삭제 확인 " + t.getTitle() + " " + t.getDate());
-            return deleteScope;
+        public int confirmDelete(JOptionPane pane) {
+            calls.add("삭제 확인 " + pane.getMessage());
+            whileAsked.accept(pane);
+            return answer;
         }
 
         public boolean confirmSamples(String question) {
@@ -288,6 +290,10 @@ class MainStartTest {
     private DataStore store(LoadResult result, boolean failing) {
         return new DataStore() {
             public LoadResult load() { return result; }
+            public boolean refreshNow(AppData d) {
+                other.run();
+                return false;
+            }
             public void save(AppData d) throws IOException {
                 if (failing) {
                     throw new IOException("디스크가 찼다");
@@ -617,13 +623,16 @@ class MainStartTest {
     /** 휴지통은 확인을 묻고 취소면 저장하지 않는다. 삭제면 목록에서 빠진다(S4m E-WIRE-3). */
     @Test
     void eWire3TrashAsks() {
-        MainScreen home = home(saved(task("보고서", d(16)).task()));
+        AppData data = saved(task("보고서", d(16)).task());
+        MainScreen home = home(data);
+        other = () -> data.getBook().getTasks().get(0).finish(d(16), 0, 0, null);
+        whileAsked = pane -> calls.add(PaneText.changed(pane));
         button(home, "삭제").doClick();
-        assertEquals("보고서", latest.get().getTitle());
-        deleteScope = DeleteScope.ONLY_THIS;
+        whileAsked = pane -> { };
+        answer = 0;
         button(home, "삭제").doClick();
-        assertNull(latest.get());
-        assertEquals(List.of("삭제 확인 보고서 2026-11-16", "삭제 확인 보고서 2026-11-16", "저장"), calls.subList(6, calls.size()));
+        String first = "삭제 확인 '보고서'를 삭제할까요?";
+        assertEquals(List.of(first, "'보고서'는 다른 창에서 끝낸 할 일이에요. 삭제할까요?", first, "저장"), calls.subList(6, calls.size()));
         assertEquals(List.of(), titles(home));
     }
 
@@ -635,14 +644,14 @@ class MainStartTest {
         data.activePet().setExp(10);
         data.setRewardCount(d(16), 1);
         MainScreen home = home(data);
-        deleteScope = DeleteScope.ONLY_THIS;
+        answer = 0;
         button(home, "삭제").doClick();
         assertEquals(List.of(), titles(home));
         assertEquals("30P 10 1 1", data.getPoints() + "P " + data.activePet().getExp() + " " + data.getRewardCount() + " "
                 + data.getBook().rewardHistory().size());
     }
 
-    /** 반복 사본 11-23 줄의 휴지통에서 이후 반복 모두를 고르면 11-16만 남는다(S4m E-WIRE-4). */
+    /** 반복 사본 11-23 줄의 휴지통을 닫으면 그대로다. 이어서 이후 반복 모두를 고르면 11-16만 남는다(S4m E-WIRE-4). */
     @Test
     void eWire4SeriesTrash() {
         AppData data = saved();
@@ -650,9 +659,11 @@ class MainStartTest {
                 .until(d(30)).draft());
         MainScreen home = home(data);
         home.showDay(d(23));
-        deleteScope = DeleteScope.THIS_AND_AFTER;
+        button(home, "삭제").doClick(); // 닫음
+        assertEquals(List.of("삭제 확인 '대학수학'은 반복 일정이에요."), calls.subList(6, calls.size()));
+        answer = 1;
         button(home, "삭제").doClick();
-        assertEquals(List.of("삭제 확인 대학수학 2026-11-23", "저장"), calls.subList(6, calls.size()));
+        assertEquals(List.of("삭제 확인 '대학수학'은 반복 일정이에요.", "저장"), calls.subList(7, calls.size()));
         assertEquals(List.of(d(16)), data.getBook().getTasks().stream().map(Task::getDate).toList());
     }
 
@@ -905,7 +916,7 @@ class MainStartTest {
         button(schedule, "시각 정하기").doClick();
         parts(time.content(), JSpinner.class).get(0).setValue("14:00");
         button(time.content(), "저장").doClick();
-        assertEquals(List.of("입력 창", "삭제 확인 과제 2026-11-18", "시각 창", "저장"), calls.subList(6, calls.size()));
+        assertEquals(List.of("입력 창", "삭제 확인 '과제'를 삭제할까요?", "시각 창", "저장"), calls.subList(6, calls.size()));
         assertEquals("14:00", data.getBook().getTasks().get(0).getStartTime().toString());
         assertEquals(List.of(home.onEdit, home.onDelete, home.onTime), List.of(schedule.onEdit, schedule.onDelete, schedule.onTime));
     }
