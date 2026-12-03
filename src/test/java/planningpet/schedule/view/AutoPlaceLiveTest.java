@@ -1,6 +1,7 @@
 package planningpet.schedule.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
@@ -121,6 +122,25 @@ class AutoPlaceLiveTest {
         assertEquals("16:30", english.getStartTime().toString());
     }
 
+    /** 제목만 바뀜, 새 할 일, 겹치지 않는 일정, 시각만 지남은 그대로다(S335, S336, S318). 시각이 지나 적용에서 다시 계산하면 글이 없다. */
+    @Test
+    void T_LIVE_41_same() throws IOException {
+        open();
+        w.table.setRowSelectionInterval(1, 1);
+        tick();
+        a.edit(book -> book.update(book.find("통계"), task("통계 2장 과제", d(18)).minutes(60).draft(), EditScope.ONLY_THIS));
+        a.edit(book -> book.add(task("빨래", d(18)).draft()));
+        a.edit(book -> book.add(meeting("17:30", 60).draft()));
+        tick();
+        assertEquals(List.of(FIRST, false, true), shown());
+        now.now = LocalDateTime.parse("2026-11-18T18:31");
+        tick();
+        assertEquals(List.of(FIRST, false, true), shown());
+        assertEquals(1, w.table.getSelectedRow());
+        w.apply.doClick();
+        assertEquals(List.of("자소서 초안 18:35 ~ 20:35", false, 4), List.of(((List<?>) shown().get(0)).get(0), w.changed.isVisible(), w.table.getRowCount()));
+    }
+
     /** 표의 할 일이 끝남, 시각이 정해짐, 다른 날로 감, 짧아짐, 자리가 겹침마다 다시 계산한다(S263). */
     @Test
     void T_LIVE_42_each() throws IOException {
@@ -132,6 +152,16 @@ class AutoPlaceLiveTest {
         each(book -> book.update(book.find("통계"), statistics().minutes(30).draft(), EditScope.ONLY_THIS), essay, "통계 과제 16:00 ~ 16:30",
                 "영어 단어 16:30 ~ 17:00");
         each(book -> book.add(meeting("16:30", 30).draft()), essay, "통계 과제 17:00 ~ 18:00", "영어 단어 16:00 ~ 16:30");
+    }
+
+    /** 시각이 지난 뒤 다른 앱이 바꾸면 지금 시각으로 다시 계산한다. */
+    @Test
+    void T_LIVE_48_atNow() throws IOException {
+        open();
+        now.now = LocalDateTime.parse("2026-11-18T14:21");
+        a.delete("통계");
+        tick();
+        assertEquals(List.of(List.of("자소서 초안 14:25 ~ 16:25", "영어 단어 16:25 ~ 16:55"), true, false), shown());
     }
 
     private void each(Consumer<TaskBook> edit, String... rows) throws IOException {
@@ -171,5 +201,17 @@ class AutoPlaceLiveTest {
         w.apply.doClick();
         assertEquals(List.of(List.of(FIRST.get(0), "영어 단어 16:00 ~ 16:30"), true, false), shown());
         assertEquals(List.of(false, List.of()), List.of(new Run().data.getBook().find("영어").timed(), calls));
+    }
+
+    /** 창이 떠 있는 동안만 읽는다. 예외가 나도 멈춘다. */
+    @Test
+    void T_LIVE_46_whileOpen() throws IOException {
+        open();
+        List<Boolean> seen = new ArrayList<>(List.of(w.watching()));
+        w.during(() -> seen.add(w.watching()));
+        seen.add(w.watching());
+        assertEquals(List.of(false, true, false), seen);
+        assertTrue(w.watch.getDelay() * 2 <= 1000 && w.watch.getInitialDelay() * 2 <= 1000);
+        assertFalse(w.changed.isVisible());
     }
 }

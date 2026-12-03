@@ -524,7 +524,7 @@ public final class Main {
             AutoPlaceDialog plan = AutoPlaceDialog.of(data, start, LocalDateTime.now(clock), tasks, schedule::showPlaced);
             schedule.think(() -> {
                 if (!app.over()) { // 고민하는 사이 첫 화면이 되었으면 띄우지 않는다(D-153).
-                    notes.hold(() -> shell.autoPlace(plan));
+                    notes.hold(() -> plan.during(() -> shell.autoPlace(plan))); // 떠 있는 동안 다른 앱을 따라간다(D-157).
                     String why = AutoPlacer.goneText(plan.gone()); // 놓을 일이 없어 닫은 까닭(D-150)
                     if (why != null) {
                         notes.show(why);
