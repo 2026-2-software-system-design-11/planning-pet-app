@@ -34,6 +34,7 @@ import planningpet.schedule.model.Tasks;
 class CoveredUndoTest {
     private static final String NOW = "2026-11-16T10:00";
     private static final String KEPT = " 되돌리지 않았어요";
+    private static final String LATE = "끝이 다음 날 04:00을 넘어" + KEPT;
     private static final String OTHER = "다른 일 기타 18 09:00 30";
     @TempDir
     Path folder;
@@ -284,6 +285,20 @@ class CoveredUndoTest {
         assertTrue(b.tasks.canUndoCovered(c));
     }
 
+    /** 되돌리면 끝이 04:00을 넘으면 하나도 되돌리지 않는다. 또 바뀐 것이 먼저다(S430, S555, S550). */
+    @Test
+    void T_TWO_115_late() throws IOException {
+        Tasks.Spec two = plan().at("02:00").nextDay().minutes(60);
+        cover(at("14:00").minutes(60), two, at("22:00").minutes(180));
+        undone(LATE, "가 기타 18 22:00 180");
+        cover(at("14:00").minutes(60), plan().at("02:00").nextDay().minutes(90), at("22:00").minutes(180));
+        assertTrue(a.save(at("22:00").minutes(180), at("22:00").minutes(150)));
+        undone(LATE, "가 기타 18 22:00 150");
+        cover(at("14:00").minutes(60), two, at("22:00").minutes(180));
+        assertTrue(a.save(at("22:00").minutes(180), at("21:00").minutes(180)));
+        undone("그 사이 다른 창에서 21:00으로 바꿔서" + KEPT, "가 기타 18 21:00 180");
+    }
+
     /** 저장하기 전에 이미 끝낸 일은 끝낸 채 되돌린다(S547). */
     @Test
     void T_TWO_116_doneBefore() throws IOException {
@@ -315,5 +330,19 @@ class CoveredUndoTest {
         assertEquals(List.of("되돌리기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
         assertEquals("16:00", b.task("가").getStartTime().toString());
         undone(null, "가 기타 18 15:00 30");
+    }
+
+    /** 기간이 어긋나 저장할 수 없으면 글 없이 그대로이고, 놓인 날이 새 기간 밖이면 시각만 돌아온다(정하지 않음). */
+    @Test
+    void E_TWO_26_period() throws IOException {
+        cover(period(16, 22), period(16, 24), period(16, 26));
+        assertTrue(a.save(period(16, 26), period(25, 26)));
+        undone(null, "가 기타 25 null 30 25~26");
+        start(period(16, 22));
+        a.tasks.placeAt(a.task("가"), d(17), 600, o -> true, () -> null);
+        assertTrue(b.save(period(16, 22), task("가", d(19)).at("22:00"), true, EditScope.ONLY_THIS));
+        assertTrue(a.save(period(16, 22), period(18, 22)));
+        assertNull(undo());
+        assertEquals(List.of("가 기타 19 10:00 30 18~22"), plans());
     }
 }

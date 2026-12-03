@@ -64,8 +64,10 @@ final class CoveredUndo {
         }
         Task next = t.copy();
         back(next, back, book);
-        if (!TaskDraft.of(next, book.today()).validate().isEmpty()) {
-            return new Plan(null, null);
+        List<FieldError> problems = TaskDraft.of(next, book.today()).validate();
+        if (!problems.isEmpty()) { // 기간이 어긋나는 때는 정해진 글이 없다.
+            return new Plan(null, problems.stream().anyMatch(e -> e.message().equals(TaskDraft.END_PROBLEM))
+                    ? "끝이 다음 날 04:00을 넘어 되돌리지 않았어요" : null);
         }
         String names = changed.stream().map(covered::name).collect(Collectors.joining(", "));
         return new Plan(next, changed.isEmpty() ? null
