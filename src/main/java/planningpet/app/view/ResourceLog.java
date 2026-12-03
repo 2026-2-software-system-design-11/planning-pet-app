@@ -6,16 +6,18 @@ import java.time.Duration;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
+import planningpet.app.controller.Perf;
 import planningpet.app.model.AppData;
 import planningpet.app.model.PerfEvents;
 
-/** 앱이 쓴 CPU와 메모리를 남긴다(docs/data/events-g.md). 스레드를 두지 않고 30초 타이머(Tray)가 tick을 부른다. */
+/** 앱이 쓴 CPU와 메모리와 걸린 시간을 남긴다(docs/data/events-g.md). 스레드를 두지 않고 30초 타이머(Tray)가 tick을 부른다. */
 public final class ResourceLog {
     private static final long MINUTE = 60_000_000_000L;
     /** 앱 창이 보이는 동안과 숨은 동안의 간격(분). 임시로 정했다. */
     private static final long SHOWN = 10;
     private static final long HIDDEN = 120;
     private final AppData data;
+    private final Perf perf;
     private final BooleanSupplier visible;
     private final Supplier<String> screen;
     private final LongSupplier nanos;
@@ -27,12 +29,13 @@ public final class ResourceLog {
     private boolean was;
 
     /** visible은 앱 창이 보이는가, screen은 지금 화면의 이름이다. */
-    public ResourceLog(AppData data, BooleanSupplier visible, Supplier<String> screen) {
-        this(data, visible, screen, System::nanoTime, ResourceLog::processCpu);
+    public ResourceLog(AppData data, Perf perf, BooleanSupplier visible, Supplier<String> screen) {
+        this(data, perf, visible, screen, System::nanoTime, ResourceLog::processCpu);
     }
 
-    ResourceLog(AppData data, BooleanSupplier visible, Supplier<String> screen, LongSupplier nanos, Supplier<Duration> cpu) {
+    ResourceLog(AppData data, Perf perf, BooleanSupplier visible, Supplier<String> screen, LongSupplier nanos, Supplier<Duration> cpu) {
         this.data = data;
+        this.perf = perf;
         this.visible = visible;
         this.screen = screen;
         this.nanos = nanos;
@@ -49,7 +52,7 @@ public final class ResourceLog {
         }
     }
 
-    /** 처음에는 잴 자리만 잡는다. 간격이 지났거나, 보임이 바뀌었고 1분이 지났으면 하나 남긴다. */
+    /** 처음에는 잴 자리만 잡는다. 간격이 지났거나, 보임이 바뀌었고 1분이 지났으면 하나 남긴다. 그 뒤로 부를 때마다 걸린 시간의 요약을 하나씩 남긴다. */
     public void tick() {
         long now = nanos.getAsLong();
         boolean shown = visible.getAsBoolean();
@@ -63,6 +66,9 @@ public final class ResourceLog {
         long minutes = (now - at) / MINUTE;
         if (minutes >= (was ? SHOWN : HIDDEN) || shown != was && minutes >= 1) {
             sample(now, minutes, was);
+            perf.due();
+        } else {
+            perf.next();
         }
         was = shown;
     }

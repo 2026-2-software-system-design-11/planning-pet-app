@@ -8,18 +8,22 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
+import planningpet.app.model.MemoryStore;
+import planningpet.app.model.PerfEvents.Op;
 import planningpet.usage.MemoryUsageLog;
 
 /** CPU와 메모리의 표본(docs/data/events-g.md). 시간과 CPU는 검사가 옮긴다. */
 class ResourceLogTest {
     private final AppData data = Apps.data("2026-11-18T10:00");
     private final MemoryUsageLog log = MemoryUsageLog.on(data, Apps.clock("2026-11-18T10:00"));
+    private final AppController app = new AppController(data, new MemoryStore(), e -> { });
     private long seconds;
     private Duration used = Duration.ZERO;
     private boolean visible;
-    private final ResourceLog resource = new ResourceLog(data, () -> visible, () -> "일정관리", () -> seconds * 1_000_000_000L, () -> used);
+    private final ResourceLog resource = new ResourceLog(data, app.perf(), () -> visible, () -> "일정관리", () -> seconds * 1_000_000_000L, () -> used);
 
     /** 30초마다 tick을 부르며 minutes를 보내고 1분마다 CPU를 perMinute초 쓴다. */
     private void pass(int minutes, double perMinute) {
@@ -92,11 +96,29 @@ class ResourceLogTest {
         assertEquals(List.of("10 null true", "10 null true", "10 5 true"), samples());
     }
 
+    /** 요약은 표본을 남긴 뒤의 타이머마다 하나씩이다. */
+    @Test
+    void summariesFollowOneByOne() {
+        visible = true;
+        resource.tick();
+        app.perf().timed(Op.STATS, () -> { }).run();
+        app.peek();
+        pass(9, 0);
+        assertEquals(0, log.all("perf_summarized").size());
+        pass(1, 0);
+        assertEquals(List.of(1, 0), List.of(samples().size(), log.all("perf_summarized").size()));
+        seconds += 30;
+        resource.tick();
+        assertEquals("stats", log.only("perf_summarized").get("op"));
+        pass(8, 0);
+        assertEquals(List.of(1, 2), List.of(samples().size(), log.all("perf_summarized").size()));
+    }
+
     /** 운영체제에서 CPU를 읽는다. */
     @Test
     void readsThisProcess() {
         long[] at = {0};
-        ResourceLog real = new ResourceLog(data, () -> true, () -> "홈", () -> at[0], ResourceLog::processCpu);
+        ResourceLog real = new ResourceLog(data, app.perf(), () -> true, () -> "홈", () -> at[0], ResourceLog::processCpu);
         real.tick();
         at[0] = Duration.ofMinutes(10).toNanos();
         real.tick();

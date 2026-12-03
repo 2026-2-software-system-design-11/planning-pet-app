@@ -41,6 +41,7 @@ import planningpet.app.model.DataStore;
 import planningpet.app.model.Examples;
 import planningpet.app.model.LoadResult;
 import planningpet.app.model.LoadResult.Reason;
+import planningpet.app.model.PerfEvents.Op;
 import planningpet.app.model.RunEvents;
 import planningpet.app.model.Tour;
 import planningpet.app.model.TourState;
@@ -551,7 +552,7 @@ public final class Main {
         });
         // 남은 예시(06 31번)는 데이터만 읽어 센다. "예시 지우기"는 아래에서 설정과 같은 clearSamples를 잇는다(docs/porting/examples.md).
         home.samples = () -> !Tour.on(data) && !Examples.samples(data).isEmpty(); // 둘러보는 중에는 둘러보기 끝내기가 있다(D-153)
-        window.watch(home::refresh);
+        window.watch(app.perf().timed(Op.REFRESH_HOME, home::refresh));
         window.addScreen("홈", "오늘도 계획을 세우고, 조금씩 성장해요!", home);
         // 여러 줄 짧은 글은 홈에서만 달력 카드 쪽이다. 화면을 옮기면 다시 놓는다(06 36번).
         notes.beside(() -> window.current().equals("홈") ? home.calendarEdge(window.root()) : null);
@@ -628,7 +629,7 @@ public final class Main {
         schedule.onUndo = () -> tasks.undoPlace().text();
         schedule.shown = () -> window.current().equals("일정관리");
         schedule.redraw = window::redraw;
-        window.watch(schedule::refresh);
+        window.watch(app.perf().timed(Op.REFRESH_SCHEDULE, schedule::refresh));
         window.addScreen("일정관리", "내 일정을 한눈에 확인하고, 체계적으로 관리해요!", schedule);
         // 나의 방(docs/porting/room.md S7k). 장신구 칸과 "{이름} 꾸미기"는 캐릭터 창을 꾸미기 탭으로 열고, "+"는 데려오기 창을 앱 창 위에
         // 띄운다. 머리 오른쪽에는 공통 카드 대신 나의 방 카드 셋을 둔다(D-47, D-52).
@@ -638,12 +639,12 @@ public final class Main {
         room.showAdopt = (d, pane) -> notes.hold(() -> shell.adopt(d, pane));
         room.hold(notes::hold);
         room.onNote(notes::show);
-        window.watch(room::refresh);
+        window.watch(app.perf().timed(Op.REFRESH_ROOM, room::refresh));
         window.addScreen("나의 방", "나만의 공간을 꾸미고, 반려동물과 함께 시간을 보내요!", room, room.headRight());
         // 통계(docs/porting/stats-screen.md S9k). 머리 오른쪽은 기간 단추 줄(D-47)이고, 통계 화면일 때 창 바탕에 자는 고양이를 그린다.
         // 메뉴의 통계를 누를 때마다 주간 이번 주로 돌아간다(O1 잠정, 05, 06이 정하지 않음, 페르소나 투표 전 잠정).
         StatsScreen stats = new StatsScreen(data);
-        window.watch(stats::refresh);
+        window.watch(app.perf().timed(Op.STATS, stats::refresh));
         window.addScreen("통계", "나의 계획 실천과 일정 완료 추이를 한눈에 확인해요!", stats, stats.headControls());
         window.backdrop("통계", StatsScreen.sleepingCat());
         window.onShow("통계", stats::shown);
@@ -662,7 +663,7 @@ public final class Main {
         TourController tour = new TourController(data, app);
         window.touring = () -> Tour.on(data);
         window.onTourEnd = () -> tour.end(shell::endTour, () -> tasks.clearSamples(question -> true));
-        window.watch(settings::refresh);
+        window.watch(app.perf().timed(Op.REFRESH_SETTINGS, settings::refresh));
         window.addScreen("설정", "플래닝펫을 내게 맞게 바꿔요.", settings);
         window.idle = shell::idleSeconds;
         window.onQuickFocus = home::focusQuickAdd;
@@ -676,7 +677,7 @@ public final class Main {
         window.watch(() -> Theme.clear(window.root()));
         Theme.clear(window.root());
         Tray tray = new Tray(app, watcher, clock, window, home, shell::front);
-        ResourceLog resource = new ResourceLog(data, shell::visible, window::current);
+        ResourceLog resource = new ResourceLog(data, app.perf(), shell::visible, window::current);
         tray.onTick = now -> {
             schedule.tickNow(now);
             resource.tick();

@@ -33,6 +33,7 @@ import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
+import planningpet.app.model.PerfEvents.Op;
 import planningpet.common.model.Rules;
 import planningpet.common.view.Breath;
 import planningpet.common.view.Card;
@@ -405,7 +406,7 @@ public final class ScheduleScreen extends JPanel {
         untimed.show(rowsList);
         LocalDateTime now = LocalDateTime.now(clock);
         table.nowMinute = dayMinute(now);
-        int targets = AutoPlacer.place(data.getBook(), start, now).count();
+        int targets = app.perf().time(Op.AUTO_PLACE, () -> AutoPlacer.place(data.getBook(), start, now)).count();
         autoPlace.setEnabled(targets > 0);
         boolean visible = shown.getAsBoolean();
         // D-39: 화면을 열거나 주를 옮기면 SCHEDULE_HINT, 보이는 중에 바뀌면 새 펫 말이 있을 때 그 말, 없으면 SCHEDULE_HINT다. 다시 쓴
