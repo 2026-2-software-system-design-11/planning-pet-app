@@ -27,6 +27,6 @@ ref over TaskController, AppController : 저장과 되돌리기
 note right of AutoPlaceDialog : 창이 닫히고 시간표가 놓인 블록으로\n내려가 2초 동안 진하게 보인다(06 19번)
 else 놓을 수 없는 줄이 있다(D-139)
   TaskController -> AutoPlacer : place(book, weekStart, now)
-  note right of AutoPlaceDialog : 저장하지 않고 새 표를 보인다.\n1초까지 적용을 듣지 않는다(D-143).\n대상이 없으면 까닭을 받고 닫힌다
+  note right of AutoPlaceDialog : 저장하지 않고 새 표를 보인다.\n1초까지 적용을 듣지 않는다(D-143).\n대상이 없으면 까닭을 받고 닫히며,\n까닭을 짧은 글로 보인다(D-150)
 end
 @enduml
