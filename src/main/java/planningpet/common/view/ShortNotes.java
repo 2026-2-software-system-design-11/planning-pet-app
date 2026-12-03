@@ -2,34 +2,74 @@ package planningpet.common.view;
 
 import java.awt.BorderLayout;
 import java.awt.Dimension;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.LongSupplier;
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JLayeredPane;
 import javax.swing.JRootPane;
+import javax.swing.Timer;
 
 /** 앱 창 맨 아래 가운데의 짧은 글들(06 36번, D-147). 이벤트 스레드에서만 쓴다. */
 public final class ShortNotes {
     static final int GAP = 12;
+    static final int BEAT_MILLIS = 50;
+    static final long PLAIN = 5_000_000_000L;
     /** 보이는 글들. 아래부터다. */
     final List<Note> notes = new ArrayList<>();
+    final Timer timer = new Timer(BEAT_MILLIS, e -> tick());
+    private final LongSupplier nanos;
     private JLayeredPane pane = new JLayeredPane();
+    /** 시간을 마지막으로 센 때. */
+    private long last;
+
+    /** nanos는 나노초 시계다. */
+    public ShortNotes(LongSupplier nanos) {
+        this.nanos = nanos;
+    }
 
     /** 창 내용 위에 글을 둔다. */
     public void on(JRootPane root) {
         pane = root.getLayeredPane();
+        pane.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                place();
+            }
+        });
     }
 
-    /** 단추 없는 글을 보인다. */
+    /** 단추 없는 글을 5초 보인다. */
     public void show(String text) {
-        add(new Note(text));
+        add(new Note(text, PLAIN));
     }
 
     private void add(Note note) {
+        tick();
         notes.add(note);
         pane.add(note, JLayeredPane.PALETTE_LAYER);
         place();
+        timer.start();
+    }
+
+    /** 지난 시간을 세고 다 된 글을 없앤다. */
+    void tick() {
+        long now = nanos.getAsLong();
+        notes.forEach(n -> n.left -= now - last);
+        last = now;
+        List.copyOf(notes).stream().filter(n -> n.left <= 0).forEach(this::remove);
+    }
+
+    private void remove(Note note) {
+        notes.remove(note);
+        pane.remove(note);
+        place();
+        if (notes.isEmpty()) {
+            timer.stop();
+        }
     }
 
     /** 첫 글을 창 맨 아래에서 GAP 위 가운데에, 다음 글을 바로 위에 놓는다. */
@@ -47,9 +87,11 @@ public final class ShortNotes {
     /** 글 하나. */
     static final class Note extends Card {
         final JLabel text;
+        private long left;
 
-        Note(String message) {
+        Note(String message, long full) {
             super(new BorderLayout(8, 0), Theme.BUBBLE_RADIUS);
+            left = full;
             text = new JLabel(message);
             text.setFont(Theme.font(12));
             setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 6));
