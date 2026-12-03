@@ -49,6 +49,7 @@ package planningpet.schedule.model {
     - today : LocalDate
     - editing : boolean
     - timeOnly : boolean
+    - seen : Integer
     + validate() : List<FieldError>
     {static} + of(task : Task, today : LocalDate) : TaskDraft
     + onto(opened : TaskDraft, latest : TaskDraft) : TaskDraft
