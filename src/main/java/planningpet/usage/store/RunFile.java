@@ -22,6 +22,19 @@ final class RunFile implements Closeable {
     record Entry(long seq, ZonedDateTime at, long up, Event event) {
     }
 
+    /** 디스크에 하는 일. 검사가 실패를 흉내 낸다. */
+    static class Disk {
+        void write(FileChannel ch, ByteBuffer text) throws IOException {
+            while (text.hasRemaining()) {
+                ch.write(text);
+            }
+        }
+
+        void force(FileChannel ch) throws IOException {
+            ch.force(false);
+        }
+    }
+
     /** 켜져 있는 동안 잠그는 자리. 글이 있는 자리가 아니라 다른 프로세스가 글을 읽을 수 있다. */
     static final long LIVE_AT = Long.MAX_VALUE - 1;
     private static final DateTimeFormatter NAME = DateTimeFormatter.ofPattern("uuuuMMdd'T'HHmmss'Z'", Locale.ROOT);
@@ -30,18 +43,22 @@ final class RunFile implements Closeable {
     private final String runId;
     private final ZonedDateTime started;
     private final RunInfo info;
+    private final Disk disk;
     private Install install = Install.fresh();
     private FileChannel ch;
     private boolean locked;
     /** 이 열기에서 머리를 썼는가. */
     private boolean head;
+    /** 앞선 쓰기가 가운데서 끊겼을 수 있는가. */
+    private boolean cut;
 
-    RunFile(Path folder, String runId, ZonedDateTime started, RunInfo info) {
+    RunFile(Path folder, String runId, ZonedDateTime started, RunInfo info, Disk disk) {
         this.folder = folder;
         this.file = folder.resolve("run-" + NAME.format(started.withZoneSameInstant(ZoneOffset.UTC)) + "-" + runId + ".jsonl");
         this.runId = runId;
         this.started = started;
         this.info = info;
+        this.disk = disk;
     }
 
     /** 머리가 없으면 머리부터 쓰고 entries를 쓴다. */
@@ -57,11 +74,11 @@ final class RunFile implements Closeable {
     void end(long last, long lost, long writeFailures) throws IOException {
         write(List.of());
         put(Lines.end(last, lost, writeFailures));
-        ch.force(false);
+        disk.force(ch);
     }
 
     void force() throws IOException {
-        ch.force(false);
+        disk.force(ch);
     }
 
     /** 없으면 만들고 머리를 쓴다. */
@@ -91,10 +108,10 @@ final class RunFile implements Closeable {
         if (text.isEmpty()) {
             return;
         }
-        ByteBuffer bytes = StandardCharsets.UTF_8.encode(text);
-        while (bytes.hasRemaining()) {
-            ch.write(bytes);
-        }
+        ByteBuffer bytes = StandardCharsets.UTF_8.encode(cut ? "\n" + text : text);
+        cut = true;
+        disk.write(ch, bytes);
+        cut = false;
     }
 
     /** 잠금도 놓는다. 다시 쓰면 다시 연다. */
