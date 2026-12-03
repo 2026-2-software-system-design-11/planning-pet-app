@@ -569,6 +569,7 @@ public final class Main {
         TourWatch watch = new TourWatch(data, app, store, shell, latest -> {
             boolean shown = shell.visible();
             tray.stop();
+            notes.clear();
             shell.closeMain();
             AppController next = new AppController(latest, store, shell::saveFailed);
             next.keepSent(app);

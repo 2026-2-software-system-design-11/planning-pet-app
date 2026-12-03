@@ -112,6 +112,11 @@ public final class ShortNotes {
         }
     }
 
+    /** 앱 창을 버릴 때 남은 글을 없애고 시간을 그만 센다(D-153). */
+    public void clear() {
+        List.copyOf(notes).forEach(this::remove);
+    }
+
     /** 창을 띄우는 dialog가 끝날 때까지 모든 글의 시간을 멈춘다. */
     public void hold(Runnable dialog) {
         hold(() -> {

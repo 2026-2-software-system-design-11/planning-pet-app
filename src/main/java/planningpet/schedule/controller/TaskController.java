@@ -109,6 +109,7 @@ public final class TaskController {
      * 반복 사본이 아니면 ONLY_THIS다. 고쳤으면 참이고, 저장에 실패해 되돌렸으면 거짓이다(06 22번 출력). 펫은 말하지 않는다(프로토타입 save).
      * 겹침은 최신 값에서 저장될 자리로 잰다(S304). opened는 창을 열 때의 값이다(D-131). 다른 실행이 지운 일이면 수정 창의 저장은 되살린다(06 22번).
      * 다른 실행이 처음부터 시작했으면 예시는 되살리지 않고 참이다(D-153).
+     * 다른 실행이 바꾼 칸과 합친 값을 저장할 수 없으면 묻지 않고 거짓이다(blocked, D-146).
      */
     public boolean update(Task task, TaskDraft opened, TaskDraft draft, Predicate<Overlap> ask,
             Supplier<EditScope> chooseScope) {
@@ -119,6 +120,9 @@ public final class TaskController {
         app.refresh();
         if (sample && app.over()) { // 남지 않을 저장이라 묻지 않는다(S578).
             return true;
+        }
+        if (blocked(task, opened, draft) != null) {
+            return false;
         }
         TaskBook book = data.getBook();
         Overlap overlap = app.saveBook().overlap(task, opened, draft);
@@ -136,12 +140,24 @@ public final class TaskController {
             return false;
         }
         Covered[] covered = new Covered[1];
-        boolean saved = change(UPDATE, overlap, ask, () -> sample && app.over() ? null : book.overlap(task, opened, draft),
-                () -> covered[0] = sample && app.over() ? null : book.save(task, opened, draft, scope));
+        boolean[] written = new boolean[1];
+        boolean saved = change(UPDATE, overlap, ask, () -> sample && app.over() || blocked(task, opened, draft) != null ? null : book.overlap(task, opened, draft),
+                () -> {
+                    boolean gone = sample && app.over(); // 다른 실행이 처음부터 시작해 없어진 예시는 쓰지 않고 참이다.
+                    written[0] = gone || blocked(task, opened, draft) == null; // 묻는 사이 합친 값을 저장할 수 없게 되었으면 쓰지 않는다.
+                    if (written[0] && !gone) {
+                        covered[0] = book.save(task, opened, draft, scope);
+                    }
+                });
         if (saved && covered[0] != null) {
             onCovered.accept(covered[0]);
         }
-        return saved;
+        return saved && written[0];
+    }
+
+    /** update가 저장하지 않았을 때 창에 보일 합친 값(06 4번, D-146). 다른 까닭이면 null이다. */
+    public TaskDraft blocked(Task task, TaskDraft opened, TaskDraft draft) {
+        return data.getBook().blocked(task, opened, draft);
     }
 
     /** 답한 겹침 overlap이 변경 안의 최신 값 now에서도 같거나 없으면 edit를 저장한다. 달라졌으면 저장하지 않고 ask에 다시 묻는다(S304). */
