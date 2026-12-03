@@ -409,6 +409,45 @@ class BlockedSaveTest {
         shorter("과제 18 22:00 360 17~22", w, d(17));
     }
 
+    /** 비운 시작 칸은 다시 막혀도 비어 있다(S539). */
+    @Test
+    void tTwo69StaysEmpty() throws Exception {
+        TaskDialog w = offOn(f -> {
+            f.timed.doClick(0);
+            Ui.setDate(f.date, d(21));
+        });
+        new Run().save(task("과제", d(18)).period(d(18), d(20)).minutes(480));
+        w.save.doClick();
+        assertEquals(List.of(d(21), d(20), 0, "마감일이 시작일보다 전이에요", List.of()), List.of(Ui.dateOf(w.form.date),
+                Ui.dateOf(w.form.due), TypedFieldTest.field(w.form.start).getDisabledTextColor().getAlpha(), w.form.errorText(), closed));
+        new Run().save(task("과제", d(18)).period(d(18), d(20)).minutes(60).at("10:00"));
+        Ui.setDate(w.form.due, d(22));
+        assertEquals(List.of(0, ""), List.of(TypedFieldTest.field(w.form.start).getDisabledTextColor().getAlpha(), w.form.errorText()));
+        w.save.doClick();
+        assertEquals(List.of("과제 21 null 60 21~22", List.of("닫음")), List.of(saved(), closed));
+    }
+
+    /** 겹침을 취소해 시작일이 또 옮겨져도 기간을 끄면 날짜 칸은 놓을 날이다(S541). */
+    @Test
+    void tTwo70OffAfterCancel() throws Exception {
+        TaskDialog w = periodOn(18, task("과제", d(17)).period(d(17), d(22)));
+        Run a = new Run();
+        a.tasks.add(task("스터디", d(18)).kind(Kind.FIXED).at("22:00").minutes(60).draft(), o -> true);
+        a.save(task("과제", d(16)).period(d(16), d(22)).minutes(480));
+        w.form.minutes.setValue(360);
+        w.ask = o -> false;
+        w.save.doClick();
+        assertEquals(List.of(d(16), List.of()), List.of(Ui.dateOf(w.form.date), closed));
+        w.form.period.doClick(0);
+        assertEquals(d(18), Ui.dateOf(w.form.date));
+        w.form.period.doClick(0);
+        assertEquals(d(16), Ui.dateOf(w.form.date));
+        w.form.period.doClick(0);
+        w.ask = o -> true;
+        w.save.doClick();
+        assertEquals(List.of("과제 18 22:00 360", List.of("닫음")), List.of(saved(), closed));
+    }
+
     @Test
     void tTwo53Cancel() throws Exception {
         periodOn().cancel.doClick();
