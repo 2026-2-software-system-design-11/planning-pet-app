@@ -19,7 +19,6 @@ import java.awt.Toolkit;
 import java.awt.event.MouseEvent;
 import java.io.IOException;
 import java.lang.reflect.Field;
-import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -1596,28 +1595,28 @@ class MainStartTest {
         assertEquals(List.of(), new SqliteDataStore(folder, CLOCK).load().data().getPets());
     }
 
-    /** 고르기 창이 뜬 까닭(#790). 켤 때 펫이 없는 파일과, 켜져 있다가 처음부터 시작한 것이다. */
+    /** 고르기 창이 뜬 까닭(#790). 첫 실행, 켜져 있다가 처음부터 시작한 것, 켤 때 펫이 없는 파일이다. */
     @Test
     void eventsOfReason() throws Exception {
+        assertEquals("first_run", reason(u -> Main.start(null, new SqliteDataStore(folder, CLOCK), folder, CLOCK, shell, false, u)));
+        pick.examples.doClick();
+        answer = 0;
+        assertEquals("start_over", reason(u -> {
+            Main.start(null, new SqliteDataStore(folder, CLOCK), folder, CLOCK, shell, false, u);
+            tourEnd().doClick();
+        }));
         AppData none = saved();
         none.clearPets();
         none.setActiveKind(null);
-        assertEquals("reopened", reason(MemoryUsageLog.on(none, CLOCK), () -> Main.start(store(LoadResult.loaded(none), false), folder, CLOCK, shell, false)));
-        run();
-        pick.examples.doClick();
-        SqliteDataStore file = new SqliteDataStore(folder, CLOCK);
-        LoadResult read = file.load();
-        MemoryUsageLog log = MemoryUsageLog.on(read.data(), CLOCK);
-        DataStore loaded = (DataStore) Proxy.newProxyInstance(DataStore.class.getClassLoader(), new Class<?>[] {DataStore.class},
-                (p, m, args) -> m.getName().equals("load") ? read : m.invoke(file, args));
-        Main.start(loaded, folder, CLOCK, shell, false);
-        answer = 0;
-        assertEquals("start_over", reason(log, () -> tourEnd().doClick()));
+        assertEquals("reopened", reason(u -> Main.start(null, store(LoadResult.loaded(none), false), folder, CLOCK, shell, false, u)));
     }
 
-    /** show로 뜬 고르기 창이 남기는 까닭. */
-    private Object reason(MemoryUsageLog log, Runnable show) throws Exception {
-        show.run();
+    /** show가 받은 기록으로 켜서 뜬 고르기 창이 남기는 까닭. */
+    private Object reason(Consumer<Usage> show) throws Exception {
+        MemoryUsageLog log = new MemoryUsageLog();
+        show.accept(new Usage(CLOCK, log, e -> {
+            throw new AssertionError("기록하다 난 오류", e);
+        }));
         SwingUtilities.invokeAndWait(() -> { });
         pick.shown(new Rectangle(9, 9), 1);
         return log.only("onboarding_shown").get("reason");
