@@ -590,7 +590,7 @@ public final class Main {
         home.type(typed);
         // 처음부터 시작했다(D-153). 앱 창을 버리고 첫 화면으로 간다. 값은 듣는 곳이 없는 사본이다. 입력 창을 닫기 전에 다른 실행이 또 시작했으면
         // 그 펫의 새 앱 창이다.
-        TourWatch watch = new TourWatch(data, app, store, shell, latest -> {
+        TourWatch watch = new TourWatch(data, app, store, shell, home::follow, latest -> {
             boolean shown = shell.visible();
             tray.stop();
             notes.clear();
