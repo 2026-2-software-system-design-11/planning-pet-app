@@ -1,10 +1,12 @@
 package planningpet.usage.store;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.ZonedDateTime;
@@ -63,6 +65,13 @@ class RunPackerProcessTest {
         }
     }
 
+    private void onlyPacked(Path run) throws IOException {
+        Path gz = run.resolveSibling(run.getFileName() + ".gz");
+        assertEquals(List.of(gz.getFileName().toString()), names());
+        assertArrayEquals(TEXT.getBytes(), RunPackerTest.unzip(gz));
+        Files.delete(gz);
+    }
+
     /** 켜져 있는 실행의 파일은 그대로이고, 강제로 꺼지면 줄인다. */
     @Test
     void liveRunStays() throws Exception {
@@ -76,6 +85,20 @@ class RunPackerProcessTest {
         assertEquals(1, names().stream().filter(n -> n.endsWith(".jsonl.gz")).count());
     }
 
+    /** 어느 단계에서 강제로 꺼져도 원본이 남고, 다음에 켠 앱이 줄인 것 하나로 만든다. */
+    @Test
+    void killedAtAnyStep() throws Exception {
+        for (String step : List.of("zip", "link", "linked", "delete")) {
+            Path run = run(0);
+            Process other = start(step);
+            assertEquals("at", out(other).readLine(), step);
+            kill(other);
+            assertEquals(TEXT, Files.readString(run), step);
+            assertEquals(1, pack(), step);
+            onlyPacked(run);
+        }
+    }
+
     /** 새 JVM. run은 실행 파일을 열고 기다린다. 나머지는 줄이며, 그 단계에서 "at"을 찍고 한 글자를 기다린 뒤 줄인 수를 찍는다. */
     static final class Child {
         public static void main(String[] args) throws IOException {
@@ -86,6 +109,37 @@ class RunPackerProcessTest {
                 at();
                 return;
             }
+            RunPacker packer = new RunPacker(folder, folder.resolve("own"), "child", new RunFile.Disk()) {
+                @Override
+                void zip(FileChannel from, Path to) throws IOException {
+                    super.zip(from, to);
+                    step("zip");
+                }
+
+                @Override
+                void link(Path gz, Path tmp) throws IOException {
+                    step("link");
+                    super.link(gz, tmp);
+                    step("linked");
+                }
+
+                @Override
+                void delete(Path file) throws IOException {
+                    step("delete");
+                    super.delete(file);
+                }
+
+                private void step(String here) throws IOException {
+                    if (here.equals(args[1])) {
+                        at();
+                    }
+                }
+            };
+            int n = 0;
+            while (packer.next(() -> false)) {
+                n++;
+            }
+            System.out.println(n);
         }
 
         private static void at() throws IOException {
