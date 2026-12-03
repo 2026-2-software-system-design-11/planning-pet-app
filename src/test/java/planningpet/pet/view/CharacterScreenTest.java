@@ -98,7 +98,7 @@ class CharacterScreenTest {
 
     /** 창 밖에서 같은 글로 만든 펫 탭의 크기. Pill은 내용 크기를 알맞은 크기로 내 setPreferredSize(폭 200 이상)가 먹지 않는다. */
     static String alone(String name, PetKind kind, int level) {
-        return size(new Pill(name, null, 16).small(kind.label()).picture(PetArt.face(kind, Set.of())).second("Lv. " + level));
+        return size(new Pill(name, null, 16).small(kind.label()).smallBelow().picture(PetArt.face(kind, Set.of())).second("Lv. " + level));
     }
 
     @Test
@@ -257,6 +257,20 @@ class CharacterScreenTest {
         assertEquals(new Rectangle(0, 0, 304, 58), two.petTabs.getBounds());
         assertEquals(List.of(new Rectangle(0, 0, 148, 58), new Rectangle(156, 0, 148, 58)),
                 tabs(two).stream().map(Pill::getBounds).toList());
+    }
+
+    /** D-155: 가장 작은 창(왼쪽 열 304)에서 펫이 둘이어도 두세 글자 이름이 다 보인다. 종류는 레벨 옆이다. */
+    @Test
+    void eChr22WholeNamesInSmallestWindow() {
+        CharacterScreen s = withDog();
+        Snap.layOut(s.left, 304, 400);
+        for (Pill p : tabs(s)) {
+            int name = p.getFontMetrics(Theme.bold(16)).stringWidth(p.getText());
+            int second = p.getFontMetrics(Theme.bold(15)).stringWidth(p.second()) + 5 + p.getFontMetrics(Theme.font(13)).stringWidth(p.small());
+            assertEquals(84 + Math.max(name, second), p.getPreferredSize().width);
+            assertTrue(84 + name <= p.getWidth(), p.getText());
+            assertTrue(8 + 38 + 8 + second + 8 <= p.getWidth(), p.getText() + " " + second);
+        }
     }
 
     /** 끝낸 할 일 하나. 그날 pet에게 10P와 경험치 10을 주었다. pet이 null이면 보상이 없다. */

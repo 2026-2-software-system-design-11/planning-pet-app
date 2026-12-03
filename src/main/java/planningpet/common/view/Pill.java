@@ -22,6 +22,7 @@ public class Pill extends JToggleButton {
     private String second;
     /** 첫 줄 글자 옆의 작은 글("고양이"). null이면 없다(D-81). */
     private String small;
+    private boolean smallBelow;
     private final int size;
     /** 좁은 자리에서 아이콘이나 그림을 빼고 글자만 보인다(그림은 나의 방 펫 칩, docs/porting/room.md S7i O3). */
     private boolean showIcon = true;
@@ -67,6 +68,14 @@ public class Pill extends JToggleButton {
         return this;
     }
 
+    /** 작은 글을 이름 옆이 아니라 둘째 줄 글 옆에 둔다(캐릭터 창의 펫 탭, D-155). */
+    public Pill smallBelow() {
+        smallBelow = true;
+        revalidate();
+        repaint();
+        return this;
+    }
+
     public String small() {
         return small;
     }
@@ -100,8 +109,17 @@ public class Pill extends JToggleButton {
     }
 
     private int firstLine(FontMetrics fm, String text) {
-        int w = fm.stringWidth(text);
-        return small == null ? w : w + 5 + getFontMetrics(smallFont()).stringWidth(small);
+        return fm.stringWidth(text) + (smallBelow ? 0 : smallWidth());
+    }
+
+    /** 둘째 줄의 폭. */
+    private int secondLine() {
+        return getFontMetrics(Theme.bold(size - 1)).stringWidth(second) + (smallBelow ? smallWidth() : 0);
+    }
+
+    /** 글 뒤 작은 글의 폭(사이 5까지). 없으면 0이다. */
+    private int smallWidth() {
+        return small == null ? 0 : 5 + getFontMetrics(smallFont()).stringWidth(small);
     }
 
     /** 글자 앞 표시(그림이나 아이콘)의 폭. 그림이 아이콘보다 앞선다. */
@@ -119,7 +137,7 @@ public class Pill extends JToggleButton {
         if (firstLine(fm) <= room) {
             return getText();
         }
-        return Ui.fit(getText(), fm, room - (small == null ? 0 : 5 + getFontMetrics(smallFont()).stringWidth(small)));
+        return Ui.fit(getText(), fm, room - (smallBelow ? 0 : smallWidth()));
     }
 
     public void showIcon(boolean on) {
@@ -134,7 +152,7 @@ public class Pill extends JToggleButton {
         FontMetrics fm = getFontMetrics(getFont());
         int text = firstLine(fm);
         if (second != null) {
-            text = Math.max(text, getFontMetrics(Theme.bold(size - 1)).stringWidth(second));
+            text = Math.max(text, secondLine());
         }
         int h = second != null ? size * 3 + 10 : size + 18;
         int gap = mark() > 0 ? 8 : 0;
@@ -171,7 +189,7 @@ public class Pill extends JToggleButton {
         String text = shown();
         int textW = firstLine(fm, text);
         if (second != null) {
-            textW = Math.max(textW, g.getFontMetrics(Theme.bold(size - 1)).stringWidth(second));
+            textW = Math.max(textW, secondLine());
         }
         int gap = mark() > 0 ? 8 : 0;
         int x = (w - (mark() + gap + textW)) / 2;
@@ -190,7 +208,8 @@ public class Pill extends JToggleButton {
             g.setFont(smallFont());
             Color subOn = new Color(Theme.ON_PRIMARY.getRed(), Theme.ON_PRIMARY.getGreen(), Theme.ON_PRIMARY.getBlue(), 210);
             g.setColor(!isEnabled() ? Theme.INK_DIM : on ? subOn : Theme.INK_SUB);
-            g.drawString(small, tx + fm.stringWidth(text) + 5, base);
+            int before = smallBelow ? g.getFontMetrics(Theme.bold(size - 1)).stringWidth(second) : fm.stringWidth(text);
+            g.drawString(small, tx + before + 5, smallBelow ? h / 2 + size + 1 : base);
             g.setColor(ink);
         }
         if (second != null) {
