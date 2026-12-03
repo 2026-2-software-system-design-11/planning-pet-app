@@ -30,8 +30,10 @@ class ShortNotesTest {
     private final JRootPane root = new JRootPane();
 
     ShortNotesTest() {
-        notes.on(root);
+        // 이벤트 스레드가 검사와 함께 글을 바꾸지 않게, 시간은 after만 옮기고 처음 크기는 듣기 전에 잡는다.
+        notes.timer.setInitialDelay(Integer.MAX_VALUE);
         Snap.layOut(root, 1000, 680);
+        notes.on(root);
     }
 
     /** 지금부터 seconds초 뒤. */
