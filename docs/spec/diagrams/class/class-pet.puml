@@ -14,7 +14,7 @@ package planningpet.pet.view {
 }
 package planningpet.pet.controller {
   class PetController {
-    + choose(kind : PetKind, name : String, examples : boolean) : void
+    + choose(kind : PetKind, name : String, examples : boolean) : boolean
     + adopt(kind : PetKind, name : String) : boolean
     + select(kind : PetKind) : void
     + step(delta : int) : void
