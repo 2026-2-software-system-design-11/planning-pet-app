@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import planningpet.app.controller.AppController;
@@ -319,6 +320,21 @@ class CoveredUndoTest {
             assertEquals(List.of(q, q), asked);
             assertEquals("가 기타 18 15:00 60", plans().get(0));
         }
+        start(at("14:00").minutes(60)); // 이미 겹쳐 있던 때는 묻지 않는다.
+        assertTrue(a.save(at("14:00").minutes(60), at("15:00").minutes(60)) && b.save(at("14:00").minutes(60), at("15:30").minutes(60)));
+        a.add(task("스터디", d(18)).kind(Kind.FIXED).at("15:40"));
+        assertNull(undo());
+        assertEquals(List.of(), asked);
+    }
+
+    /** 묻는 사이 다른 앱이 또 바꾸면 그대로이고 까닭을 알린다. */
+    @Test
+    void T_TWO_114_changedWhileAsking() throws IOException {
+        cover(at("14:00").minutes(60), at("15:00").minutes(60), at("16:00").minutes(60));
+        a.add(task("스터디", d(18)).at("15:30"));
+        BooleanSupplier late = () -> a.save(at("16:00").minutes(60), at("17:00").minutes(60));
+        assertEquals("그 사이 다른 창에서 17:00으로 바꿔서" + KEPT, b.tasks.undoCovered(c, o -> late.getAsBoolean()));
+        assertEquals("가 기타 18 17:00 60", plans().get(0));
     }
 
     /** 되돌리면 끝이 04:00을 넘으면 하나도 되돌리지 않는다. 또 바뀐 것이 먼저다(S430, S555, S550). */
