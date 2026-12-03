@@ -480,6 +480,10 @@ class MainStartTest {
         }
     }
 
+    /** shell.environment()를 적은 것. */
+    private static final Map<String, Object> ENVIRONMENT = Map.of("start_ms", 812L, "os_version", "14.5", "tray_ok", true, "arch", "aarch64",
+            "java_version", "21.0.9", "os_language", "ko", "screen_w", 1440L, "screen_h", 900L, "scale_pct", 200L);
+
     /** 켤 때마다 app_started 하나다. 창 없이 켜져도 남고, 읽은 데이터의 값을 적는다. */
     @Test
     void startIsRecorded() {
@@ -488,8 +492,8 @@ class MainStartTest {
         trayOn = true;
         Main.start(null, store(LoadResult.loaded(data, 2, true), false), folder, CLOCK, shell, true, new Usage(CLOCK, log));
         Map<String, Object> p = new HashMap<>(Map.of("load_status", "loaded", "autostart", true, "db_version_before", 2L, "db_upgraded", true,
-                "task_count", (long) data.getBook().getTasks().size(), "start_ms", 812L, "os_version", "14.5", "tray_ok", true));
-        p.putAll(Map.of("arch", "aarch64", "java_version", "21.0.9", "os_language", "ko", "screen_w", 1440L, "screen_h", 900L, "scale_pct", 200L));
+                "task_count", (long) data.getBook().getTasks().size()));
+        p.putAll(ENVIRONMENT);
         assertEquals(p, log.only("app_started"));
         MemoryUsageLog first = new MemoryUsageLog();
         Main.start(null, store(LoadResult.firstRun(), false), folder, CLOCK, shell, false, new Usage(CLOCK, first));
@@ -504,7 +508,9 @@ class MainStartTest {
         IOException denied = new AccessDeniedException("planningpet.lock");
         Main.start(denied, store(LoadResult.unreadable(Reason.NEWER_VERSION, 9), false), folder, CLOCK, shell, false, new Usage(CLOCK, log));
         assertEquals(List.of("app_start_failed"), log.names());
-        assertEquals(Map.of("reason", "newer_version", "db_version", 9L), log.only("app_start_failed"));
+        Map<String, Object> p = new HashMap<>(ENVIRONMENT);
+        p.putAll(Map.of("reason", "newer_version", "db_version", 9L));
+        assertEquals(p, log.only("app_start_failed"));
         MemoryUsageLog one = new MemoryUsageLog();
         SwingUtilities.invokeAndWait(() -> Main.start(denied, store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, false, new Usage(CLOCK, one)));
         SwingUtilities.invokeAndWait(() -> { });
@@ -1550,6 +1556,20 @@ class MainStartTest {
                 List.of(kept, samplesShown(), data.getBook().getTasks().size()));
         assertEquals(List.of(Map.of("prompt", "samples", "answer", "cancel"), Map.of("prompt", "samples", "answer", "yes")),
                 log.without("seconds", "prompt_answered"));
+    }
+
+    /** 앱 창이 일마다 걸린 시간을 모으고 끝낼 때 남긴다(docs/data/events-g.md). */
+    @Test
+    void eventsOfPerf() {
+        AppData data = saved();
+        MemoryUsageLog log = new MemoryUsageLog();
+        Main.start(null, store(LoadResult.loaded(data), false), folder, CLOCK, shell, false, new Usage(CLOCK, log, e -> {
+            throw new AssertionError("기록하다 난 오류", e);
+        }));
+        parts(parts(root, MainScreen.class).get(0), RoundField.class).get(0).setText("과제");
+        quitKey.run();
+        assertEquals(List.of("save", "refresh_home", "refresh_schedule", "refresh_room", "stats", "refresh_settings", "quick_parse", "auto_place"),
+                log.all("perf_summarized").stream().map(m -> m.get("op")).toList());
     }
 
     /** 앱 창의 홈 빠른 추가가 controller로 넣는다(docs/porting/quick-add.md C4a E-MAIN-36). 값과 경계는 QuickAddTest가 본다. */

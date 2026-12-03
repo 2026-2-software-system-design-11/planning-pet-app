@@ -18,6 +18,7 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import planningpet.app.model.AppData;
 import planningpet.app.model.DataStore;
+import planningpet.app.model.PerfEvents.Op;
 import planningpet.app.model.RunEvents;
 import planningpet.app.model.SaveEvents;
 import planningpet.app.model.Visits;
@@ -42,6 +43,7 @@ public final class AppController {
     private final Consumer<String> errors;
     private final Bubble bubble = new Bubble();
     private final PetTalk talk;
+    private final Perf perf;
     /** 메인 달력에서 고른 날(D-106). S3의 달력이 잇는다. */
     private Supplier<LocalDate> homeDay;
     private boolean changing;
@@ -83,11 +85,13 @@ public final class AppController {
         this.store = store;
         this.errors = errors;
         this.talk = new PetTalk(data);
+        this.perf = new Perf(data);
         this.homeDay = data::today;
         told = data.getLastOpenDay();
     }
 
     public Bubble getBubble() { return bubble; }
+    public Perf perf() { return perf; }
     public boolean isWindowVisible() { return windowVisible; }
     public void setHomeDay(Supplier<LocalDate> homeDay) { this.homeDay = homeDay; }
     public void setQuickTyped(BooleanSupplier quickTyped) { this.quickTyped = quickTyped; }
@@ -165,7 +169,7 @@ public final class AppController {
 
     /** 저장하기 전의 물음을 최신 값으로 한다(06 3번, D-131). 달라졌으면 말풍선의 수를 다시 세고 데이터 변경 알림을 보낸다. */
     public void refresh() {
-        refresh(store::refresh);
+        refresh(Op.REFRESH, store::refresh);
     }
 
     /** 다른 실행이 그 일을 지웠는가. 사본에 읽어 데이터와 화면은 바꾸지 않는다. 잠겨 있으면 거짓이다(S248). */
@@ -176,16 +180,16 @@ public final class AppController {
 
     /** 떠 있는 창이 되풀이해 부르는 refresh. 다른 실행의 잠금을 기다리지 않아 화면이 굳지 않는다(D-145). */
     public void peek() {
-        refresh(store::refreshNow);
+        refresh(Op.PEEK, store::refreshNow);
     }
 
-    private void refresh(Predicate<AppData> how) {
+    private void refresh(Op op, Predicate<AppData> how) {
         LocalDate day = bubble.getRecountDay() != null ? bubble.getRecountDay() : homeDay.get();
         String list = talk.listKey(day);
         saidAtHome = false;
         AppData before = shown();
         LocalDate opened = data.getLastOpenDay();
-        if (how.test(data)) {
+        if (perf.time(op, () -> how.test(data))) {
             opened(opened);
             if (!over()) {
                 read.run();
@@ -236,7 +240,9 @@ public final class AppController {
         } finally {
             opened(opened);
         }
-        long millis = (System.nanoTime() - from) / 1_000_000;
+        long nanos = System.nanoTime() - from;
+        perf.add(Op.SAVE, nanos);
+        long millis = nanos / 1_000_000;
         boolean saved = failure == null;
         if (!saved) {
             IOException cause = failure;
@@ -441,6 +447,7 @@ public final class AppController {
     public void quit(RunEvents.Via via) {
         if (!quitting) {
             quitting = true; // 실행에 한 건이다(docs/data/events-g.md).
+            perf.all();
             data.usage().record(() -> RunEvents.quit(via));
         }
         quit.run();
