@@ -125,6 +125,12 @@ public final class TaskController {
         if (overlap != null && !ask.test(overlap)) {
             return false;
         }
+        if (sample && overlap != null) {
+            app.refresh();
+            if (app.over()) { // 겹침을 묻는 사이에 없어졌다.
+                return true;
+            }
+        }
         EditScope scope = task.getSeriesId() == null ? EditScope.ONLY_THIS : chooseScope.get();
         if (scope == null) {
             return false;

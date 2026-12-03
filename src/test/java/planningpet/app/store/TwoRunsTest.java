@@ -1438,4 +1438,25 @@ class TwoRunsTest {
             assertEquals(List.of("가", "나", "빵 사기"), new Run().data.getBook().getTasks().stream().map(Task::getTitle).toList());
         }
     }
+
+    /** 겹침을 묻는 사이에 없어진 반복 예시는 범위를 묻지 않는다(S578). */
+    @Test
+    void E_TOUR_40_goneWhileAsked() throws IOException {
+        startedOver();
+        a = new Run();
+        a.pets.choose(PetKind.CAT, "콩", true);
+        b = new Run();
+        b.app.setEnded(latest -> { });
+        assertTrue(b.tasks.add(task("빵 사기", d(17)).at("20:30").minutes(30).draft(), o -> true));
+        Task lecture = b.data.getBook().getTasks().stream().filter(t -> t.getTitle().equals("운영체제")).findFirst().orElseThrow();
+        a = new Run();
+        List<String> asked = new ArrayList<>();
+        assertTrue(b.tasks.update(lecture, TaskDraft.of(lecture, d(17)), task("운영체제", d(17)).kind(Kind.FIXED).at("20:30").minutes(75).draft(),
+                o -> asked.add(o.other().getTitle()) && new TourController(a.data, a.app).startOver(), () -> {
+                    asked.add("범위");
+                    return null;
+                }));
+        assertEquals(List.of("빵 사기"), asked);
+        assertEquals(List.of("가", "나", "빵 사기"), new Run().data.getBook().getTasks().stream().map(Task::getTitle).toList());
+    }
 }
