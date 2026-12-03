@@ -63,6 +63,26 @@ public final class AutoPlacer {
         return out;
     }
 
+    /** 놓을 일이 없어 닫은 까닭의 짧은 글(D-150). 둘까지는 까닭을 지움, 끝냄, 시각 정함, 날짜 바꿈의 차례로 적는다. 까닭이 없으면 null. */
+    public static String goneText(Set<Gone> gone) {
+        if (gone.isEmpty()) {
+            return null;
+        }
+        List<Gone> why = Stream.of(Gone.values()).filter(gone::contains).toList();
+        return (gone.contains(Gone.DAY) ? "날이 바뀌어" : "다른 창에서 " + (why.size() > 2 ? "바뀌어"
+                : (why.size() == 2 ? why(why.get(0), true) : "") + why(why.get(why.size() - 1), false))) + " 놓을 할 일이 없어요";
+    }
+
+    /** 까닭 하나의 말. or면 뒤의 까닭과 잇는 꼴이다. MOVED는 늘 마지막이라 잇지 않는다. */
+    private static String why(Gone g, boolean or) {
+        return switch (g) {
+            case DELETED -> or ? "지우거나 " : "지워서";
+            case DONE -> or ? "끝내거나 " : "끝내서";
+            case TIMED -> or ? "시각을 정하거나 " : "시각을 정해서";
+            default -> "날짜를 바꿔서";
+        };
+    }
+
     private static Gone gone(Task t, Placement p, LocalDate today) {
         return t == null ? Gone.DELETED : t.isDone() ? Gone.DONE : t.onTimetable(today) ? Gone.TIMED
                 : days(t, p.weekStart(), p.today()).isEmpty() ? Gone.MOVED : Gone.DAY;

@@ -6,10 +6,15 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import planningpet.common.model.AppDay;
+import planningpet.schedule.model.Placement.Gone;
 
 /** 06 18번과 docs/porting/auto-place.md 2절의 E-AUTO 경계. */
 class AutoPlacerTest {
@@ -359,5 +364,30 @@ class AutoPlacerTest {
     void E_AUTO_18_lastDayAfterMidnight() {
         period("Q", 16, 29, 30);
         assertEquals("Q 마감 11/29(일): " + NEXT_YES.formatted("11/29(일)"), reasons(16, 23, "01:00"));
+    }
+
+    /** 06 T-AUTO-30: 까닭의 모음 서른둘. 글자는 지움, 끝냄, 시각 정함, 날짜 바꿈의 차례다. */
+    @Test
+    void tAuto30GoneText() {
+        Map<String, String> why = Map.ofEntries(Map.entry("지", "지워서"), Map.entry("끝", "끝내서"), Map.entry("시", "시각을 정해서"),
+                Map.entry("날", "날짜를 바꿔서"), Map.entry("지끝", "지우거나 끝내서"), Map.entry("지시", "지우거나 시각을 정해서"),
+                Map.entry("지날", "지우거나 날짜를 바꿔서"), Map.entry("끝시", "끝내거나 시각을 정해서"), Map.entry("끝날", "끝내거나 날짜를 바꿔서"),
+                Map.entry("시날", "시각을 정하거나 날짜를 바꿔서"), Map.entry("지끝시", "바뀌어"), Map.entry("지끝날", "바뀌어"),
+                Map.entry("지시날", "바뀌어"), Map.entry("끝시날", "바뀌어"), Map.entry("지끝시날", "바뀌어"));
+        Map<String, String> want = new HashMap<>();
+        Map<String, String> got = new HashMap<>();
+        for (int bits = 0; bits < 32; bits++) {
+            Set<Gone> set = EnumSet.noneOf(Gone.class);
+            String key = "";
+            for (Gone g : Gone.values()) {
+                if ((bits >> g.ordinal() & 1) == 1) {
+                    set.add(g);
+                    key += "지끝시날하".charAt(List.of(Gone.DELETED, Gone.DONE, Gone.TIMED, Gone.MOVED, Gone.DAY).indexOf(g));
+                }
+            }
+            want.put(key, key.isEmpty() ? null : key.contains("하") ? "날이 바뀌어 놓을 할 일이 없어요" : "다른 창에서 " + why.get(key) + " 놓을 할 일이 없어요");
+            got.put(key, AutoPlacer.goneText(Set.copyOf(set)));
+        }
+        assertEquals(want, got);
     }
 }
