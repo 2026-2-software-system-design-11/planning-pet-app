@@ -153,6 +153,15 @@ public final class MainScreen extends JPanel {
         pet.motion(m);
     }
 
+    /** 빠른 추가 칸의 글. 다른 실행이 처음부터 시작해 앱 창을 새로 만들 때 이어 준다(D-153). */
+    public String typed() {
+        return quick.getText();
+    }
+
+    public void type(String text) {
+        quick.setText(text);
+    }
+
     /** Cmd/Ctrl+K 단축키: 빠른 추가 칸으로 바로 포커스. */
     public void focusQuickAdd() {
         quick.requestFocusInWindow();
