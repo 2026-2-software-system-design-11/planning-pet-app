@@ -28,7 +28,7 @@ opt 3a 큰 그림 양옆 화살표를 누른다
 end
 사용자 -> CharacterDialog : 자세 칸 누르기
 CharacterDialog -> PetController : pose(kind, pose)
-PetController -> AppController : change(what, edit)
+PetController -> AppController : make(what, edit)
 AppController -> PetController : edit()
 note right of PetController : 그 펫의 자세를 바꾼다
 ref over PetController, AppController : 저장과 되돌리기. 4a 저장 실패면 자세를 되돌린다
@@ -43,7 +43,7 @@ note right of CharacterDialog : 큰 그림에 입혀 보이고 카드에 체크 
 alt 기본 흐름
   사용자 -> CharacterDialog : "꾸미기 적용" 누르기
   CharacterDialog -> PetController : applyWear(kind, worn, chosen)
-  PetController -> AppController : change(what, edit)
+  PetController -> AppController : make(what, edit)
   AppController -> PetController : edit()
   PetController -> Level : of(exp)
   loop 입혀 본 장신구마다

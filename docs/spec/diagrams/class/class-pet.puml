@@ -14,14 +14,14 @@ package planningpet.pet.view {
 }
 package planningpet.pet.controller {
   class PetController {
-    + choose(kind : PetKind, name : String, examples : boolean) : boolean
-    + adopt(kind : PetKind, name : String) : boolean
-    + select(kind : PetKind) : void
-    + step(delta : int) : void
-    + rename(kind : PetKind, name : String) : void
-    + pose(kind : PetKind, pose : Pose) : void
+    + choose(kind : PetKind, name : String, examples : boolean) : Change<PetKind>
+    + adopt(kind : PetKind, name : String) : Change<PetKind>
+    + select(kind : PetKind) : Change<PetKind>
+    + step(delta : int) : Change<PetKind>
+    + rename(kind : PetKind, name : String) : Change<String>
+    + pose(kind : PetKind, pose : Pose) : Change<Pose>
     + latest() : void
-    + applyWear(kind : PetKind, worn : Map<Slot, WearId>, chosen : Map<Slot, WearId>) : boolean
+    + applyWear(kind : PetKind, worn : Map<Slot, WearId>, chosen : Map<Slot, WearId>) : Change<Map<Slot, WearId>>
   }
 }
 package planningpet.pet.model {
