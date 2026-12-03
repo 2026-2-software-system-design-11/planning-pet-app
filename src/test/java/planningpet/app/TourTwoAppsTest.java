@@ -53,6 +53,7 @@ import planningpet.pet.view.PickDialog;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.Task;
+import planningpet.settings.view.SettingsScreen;
 
 /** 앱 A와 B가 한 파일을 쓸 때의 둘러보기 끝내기(D-153, docs/porting/examples.md의 E-TOUR-10~22). B는 Main.start로 연 앱이고 창은 띄우지 않는다. */
 class TourTwoAppsTest {
@@ -115,6 +116,7 @@ class TourTwoAppsTest {
                     yield call("물음 창 닫기");
                 }
                 case "visible" -> visible;
+                case "alert" -> call("알리는 창");
                 case "endTour" -> {
                     whileAsked.run();
                     yield answer;
@@ -575,5 +577,13 @@ class TourTwoAppsTest {
         assertTrue(asked.tour.startOver());
         tick();
         assertEquals(FIRST, calls);
+    }
+
+    /** 설정의 오류 창은 저장 실패 창과 같은 길로 띄운다(S579). */
+    @Test
+    void E_TOUR_36_settingsAlert() {
+        touring();
+        parts(root, SettingsScreen.class).get(0).alerting.accept(() -> { });
+        assertEquals(List.of("알리는 창"), calls);
     }
 }

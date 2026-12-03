@@ -207,6 +207,8 @@ class MainStartTest {
 
         public boolean visible() { return true; }
 
+        public void alert(Runnable dialog) { }
+
         public void character(CharacterDialog c, boolean dress) {
             character = c;
             window("캐릭터 창 " + dress);

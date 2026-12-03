@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.time.DayOfWeek;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.IntSupplier;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -69,8 +70,10 @@ public final class SettingsScreen extends JPanel {
     public Runnable clearSamples = () -> { };
     public BooleanSupplier shown = () -> true;
     Opener opener = folder -> Desktop.getDesktop().open(folder.toFile());
-    BiConsumer<String, Object> alert = (title, message) -> AppIcon.dialog(new JOptionPane(message, JOptionPane.ERROR_MESSAGE,
-            JOptionPane.DEFAULT_OPTION, null, new Object[] {"확인"}, "확인"), this, title).setVisible(true);
+    /** 확인만 있는 오류 창을 띄우는 일. Main이 저장 실패 창과 같은 길을 넣는다(S579). */
+    public Consumer<Runnable> alerting = Runnable::run;
+    BiConsumer<String, Object> alert = (title, message) -> alerting.accept(() -> AppIcon.dialog(new JOptionPane(message,
+            JOptionPane.ERROR_MESSAGE, JOptionPane.DEFAULT_OPTION, null, new Object[] {"확인"}, "확인"), this, title).setVisible(true));
 
     interface Opener {
         void open(Path folder) throws IOException;

@@ -134,7 +134,7 @@ public final class Main {
         /** 0.5초마다 tick을 부른다. 앞서 부르던 것은 그만 부른다(D-153). */
         void watch(Runnable tick);
 
-        /** 일정 입력 창, 시각 고치기 창, 저장 실패 창이 떠 있는가. */
+        /** 일정 입력 창, 시각 고치기 창, 저장 실패 창, 설정의 오류 창이 떠 있는가. */
         boolean input();
 
         /** 그 밖의 막는 창(물음 창, 결과 창, 캐릭터 창)이 떠 있는가. 고르기 창은 아니다. */
@@ -173,6 +173,9 @@ public final class Main {
         /** 저장 실패 창을 띄운다(AppController의 errors). */
         void saveFailed(String text);
 
+        /** 확인만 있는 오류 창을 dialog로 띄우고 닫힐 때까지 기다린다(S579). */
+        void alert(Runnable dialog);
+
         /** 앱을 끝낸다. */
         void exit(int code);
 
@@ -197,7 +200,7 @@ public final class Main {
         private final Timer watch = new Timer(WATCH_MS, e -> SwingUtilities.invokeLater(() -> tick.run()));
         /** 최소화된 채 비운 메인 창. 없으면 null이다(S569). */
         private JFrame folded;
-        /** 떠 있는 입력 창과 저장 실패 창의 수. */
+        /** 떠 있는 입력 창과 확인만 있는 오류 창의 수. */
         private int inputs;
         /** 없앤 메인 창의 크기와 자리. 처음이면 null이다. */
         private Rectangle bounds;
@@ -335,7 +338,8 @@ public final class Main {
         public int endTour(String question, String keep) { return TourDialog.choose(root, question, keep); }
         public void time(TimeEditor time, Component anchor) { input(() -> time.dialog(root, anchor).setVisible(true)); }
         public void autoPlace(AutoPlaceDialog autoPlace) { autoPlace.dialog(root).setVisible(true); }
-        public void saveFailed(String text) { input(() -> AppWindow.saveFailed(text)); }
+        public void saveFailed(String text) { alert(() -> AppWindow.saveFailed(text)); }
+        public void alert(Runnable dialog) { input(dialog); }
         public void exit(int code) { System.exit(code); }
     }
 
@@ -518,6 +522,7 @@ public final class Main {
         OsAutostart os = OsAutostart.here();
         SettingsScreen settings = new SettingsScreen(data, new SettingsController(data, app, os), os, folder);
         settings.shown = () -> window.current().equals("설정");
+        settings.alerting = shell::alert;
         settings.touring = () -> Tour.on(data);
         settings.samples = () -> Examples.samples(data).size();
         // 홈 띠와 설정의 "예시 지우기"는 같은 확인 창을 거쳐 controller가 지운다(docs/porting/examples.md C5c).
