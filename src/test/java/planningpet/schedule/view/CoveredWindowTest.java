@@ -77,6 +77,18 @@ class CoveredWindowTest {
         assertEquals(List.of(), told);
     }
 
+    /** B가 시각을 정하지 않고 기간만 끄면 창의 시작 칸은 연 때와 같이 비어 있어 A가 옮긴 시각을 덮은 것이 아니다. */
+    @Test
+    void periodOffWithoutTimeCoversNothing() throws Exception {
+        start(task("과제", d(18)).period(d(16), d(22)).at("10:00"));
+        TaskDialog w = dialog();
+        new Run().save(task("과제", d(18)).period(d(16), d(22)).at("11:00"));
+        w.form.period.doClick(0);
+        w.save.doClick();
+        assertEquals("null false", b.task.getStartTime() + " " + b.task.period());
+        assertEquals(List.of(), told);
+    }
+
     /** A가 아무것도 하지 않았다. 못 끝낸 계획은 시각 고치기 창이 시각 없이 연다(D-67). */
     @Test
     void leftPlanAloneCoversNothing() throws Exception {

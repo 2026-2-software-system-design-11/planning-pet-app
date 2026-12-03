@@ -71,6 +71,16 @@ class WordsTest {
         assertEquals("으로", Words.josa("1일", "으로", "로"));
     }
 
+    @Test
+    void E_WORD_21_ro() {
+        for (String w : new String[] {"11월 19일", "과제 1", "7", "8", "기타", "2", "00:30(다음 날)", "Max"}) {
+            assertEquals("로", Words.ro(w), w);
+        }
+        for (String w : new String[] {"21:00", "30분", "3", "6", "수업"}) {
+            assertEquals("으로", Words.ro(w), w);
+        }
+    }
+
     private static final String HANGUL_15 = "가나다라마바사아자차카타파하가";
     private static final String SMILE = "\uD83D\uDE00";
 

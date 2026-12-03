@@ -2,6 +2,7 @@ package planningpet.common.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -15,6 +16,7 @@ import java.util.stream.IntStream;
 import javax.swing.JButton;
 import javax.swing.JRootPane;
 import javax.swing.SwingUtilities;
+import javax.swing.plaf.basic.BasicHTML;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
@@ -24,6 +26,7 @@ class ShortNotesTest {
     private static final String DELETED = "다른 창에서 지운 할 일이에요";
     private static final String TIME = "다른 창에서 15:00으로 바꾼 것을 16:00으로 바꿨어요";
     private static final String PLACED = "다른 창에서 지워서 놓을 할 일이 없어요";
+    private static final String MOVED = "그 사이 다른 창에서 17:00으로 바꿔서 되돌리지 않았어요";
     private final List<String> heard = new ArrayList<>();
     private long now = 7_000_000_000L;
     private final ShortNotes notes = new ShortNotes(() -> now);
@@ -91,8 +94,8 @@ class ShortNotesTest {
     }
 
     /** 누르면 그때 보이는 글의 수를 적는 단추 있는 글. */
-    private void button(String text) {
-        notes.show(text, "되돌리기", () -> heard.add(text + " " + notes.notes.size()));
+    private Runnable button(String text) {
+        return notes.show(text, "되돌리기", () -> heard.add(text + " " + notes.notes.size()));
     }
 
     @Test
@@ -250,5 +253,93 @@ class ShortNotesTest {
         button(TIME);
         notes.clear();
         assertEquals(List.of(), texts());
+    }
+
+    @Test
+    void T_SN_13_brief() {
+        notes.brief(MOVED);
+        notes.show(DELETED);
+        assertNull(notes.notes.get(0).button.getParent());
+        assertEquals(27, notes.notes.get(0).getHeight());
+        after(2);
+        notes.hold(() -> after(10));
+        after(0.999);
+        assertEquals(List.of(MOVED, DELETED), texts());
+        after(0.001);
+        assertEquals(List.of(DELETED), texts());
+        after(1.999);
+        assertEquals(List.of(DELETED), texts());
+        after(0.001);
+        assertEquals(List.of(), texts());
+    }
+
+    @Test
+    void T_SN_14_briefAgainAndMouse() {
+        notes.brief(MOVED);
+        after(2);
+        notes.brief(MOVED);
+        button(MOVED);
+        after(2.999);
+        assertEquals(List.of(MOVED, MOVED), texts());
+        Input.mouse(notes.notes.get(0), MouseEvent.MOUSE_ENTERED);
+        after(6);
+        Input.mouse(notes.notes.get(0), MouseEvent.MOUSE_EXITED);
+        after(1.001);
+        assertEquals(List.of(MOVED), texts());
+        assertEquals("", notes.notes.get(0).button.getText());
+        after(1.998);
+        assertEquals(List.of(MOVED), texts());
+        after(0.001);
+        assertEquals(List.of(), texts());
+        notes.brief(DELETED);
+        notes.show(DELETED);
+        assertEquals(List.of(DELETED), texts());
+        after(3);
+        assertEquals(List.of(), texts());
+    }
+
+    /** 손잡이는 그 글만 없애고 act를 부르지 않는다. 없어진 뒤에는 같은 글이 새로 보여도 건드리지 않는다. */
+    @Test
+    void T_SN_15_handle() {
+        Runnable first = button(TIME);
+        Runnable second = button(TIME);
+        notes.show(DELETED);
+        after(1);
+        first.run();
+        assertEquals(List.of(TIME, DELETED), texts());
+        first.run();
+        assertEquals(List.of(TIME, DELETED), texts());
+        second.run();
+        after(3.999);
+        assertEquals(List.of(DELETED), texts());
+        after(0.001);
+        assertEquals(List.of(), texts());
+        second.run();
+        Runnable pressed = button(TIME);
+        Runnable late = button(PLACED);
+        notes.notes.get(0).button.doClick(0);
+        after(10);
+        button(TIME);
+        button(PLACED);
+        pressed.run();
+        late.run();
+        assertEquals(List.of(TIME, PLACED), texts());
+        assertEquals(List.of(TIME + " 1"), heard);
+    }
+
+    /** 제목에서 온 글과 단추 글은 꾸밈으로 읽지 않고 적힌 글자를 그대로 그린다. */
+    @Test
+    void T_SN_16_htmlAsIs() {
+        String title = "<html><b>과제</b>";
+        notes.show(title);
+        notes.brief(title + "2");
+        notes.show(title, title + "로 되돌리기", () -> { });
+        Snap.layOut(root, 1000, 680);
+        assertEquals(List.of(27, 27, 27), notes.notes.stream().map(ShortNotes.Note::getHeight).toList());
+        for (ShortNotes.Note n : notes.notes) {
+            assertNull(n.text.getClientProperty(BasicHTML.propertyKey));
+            assertNull(n.button.getClientProperty(BasicHTML.propertyKey));
+            assertEquals(n.text.getFontMetrics(n.text.getFont()).stringWidth(n.text.getText()), n.text.getPreferredSize().width);
+        }
     }
 }
