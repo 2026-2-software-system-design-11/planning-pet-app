@@ -11,6 +11,7 @@ import java.awt.Window;
 import java.awt.event.KeyEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.util.function.BooleanSupplier;
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
@@ -37,6 +38,8 @@ public final class CharacterDialog {
     private static final int WATCH_MS = 500;
     private final PetController pets;
     final CharacterScreen screen;
+    /** 마우스 단추를 누르고 있는가. 그동안 읽지 않는다. */
+    public BooleanSupplier busy = () -> false;
     /** 떠 있는 동안만 다른 앱의 저장을 따라간다(S271). */
     final Timer watch = new Timer(WATCH_MS, e -> follow());
 
@@ -51,7 +54,9 @@ public final class CharacterDialog {
     }
 
     private void follow() {
-        pets.latest();
+        if (!busy.getAsBoolean() && !screen.asking) {
+            pets.latest();
+        }
     }
 
     /** D-93: 앱 창의 3분의 2쯤이고 MIN보다 작아지지 않는다. */

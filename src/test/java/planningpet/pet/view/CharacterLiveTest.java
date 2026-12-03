@@ -1,9 +1,12 @@
 package planningpet.pet.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -29,6 +32,7 @@ class CharacterLiveTest {
     private static final Map<Slot, WearId> HAT = Map.of(Slot.NECK, WearId.BASIC_NECKLACE, Slot.HAT, WearId.STRAW_HAT);
     private static final Map<Slot, WearId> BOTH = Map.of(Slot.NECK, WearId.BASIC_NECKLACE, Slot.ACCESSORY, WearId.FLOWER_PIN,
             Slot.HAT, WearId.STRAW_HAT);
+    private static final Map<Slot, WearId> PIN = Map.of(Slot.NECK, WearId.BASIC_NECKLACE, Slot.ACCESSORY, WearId.FLOWER_PIN);
     @TempDir Path folder;
     private Run a;
     private Run b;
@@ -76,5 +80,40 @@ class CharacterLiveTest {
         assertEquals(List.of(true, false, false), List.of(0, 1, 2).stream().map(i -> CharacterDressTest.card(screen, i).on).toList());
         screen.apply.doClick(0);
         assertEquals(BOTH, new Run().data.activePet().getWear());
+    }
+
+    /** 다른 앱이 벗기면 벗은 모습이고, 같은 칸을 바꾸면 입혀 보던 것이 남는다(D-131). */
+    @Test
+    void T_LIVE_81_ownSlotStays() {
+        a.wear(HAT);
+        tick();
+        a.wear(NECK);
+        tick();
+        assertEquals(PIN, screen.draft);
+        a.wear(Map.of(Slot.NECK, WearId.BASIC_NECKLACE, Slot.ACCESSORY, WearId.GLASSES));
+        tick();
+        assertEquals(PIN, screen.draft);
+        assertTrue(screen.apply.isEnabled());
+    }
+
+    /** 누르고 있거나 물음 창, 이름 변경 창이 떠 있는 동안은 읽지 않고 그 뒤에 읽는다. */
+    @Test
+    void T_LIVE_82_waits() {
+        List<Object> seen = new ArrayList<>();
+        a.wear(HAT);
+        dialog.busy = () -> true;
+        tick();
+        dialog.busy = () -> false;
+        seen.add(screen.draft.get(Slot.HAT) == null);
+        screen.ask = (title, pane) -> {
+            tick();
+            seen.add(title + " " + (screen.draft.get(Slot.HAT) == null));
+            return -1;
+        };
+        screen.rename.doClick(0);
+        assertFalse(screen.confirmLeave());
+        assertEquals(List.of(true, "이름 변경 true", "꾸미기 true"), seen);
+        tick();
+        assertEquals(BOTH, screen.draft);
     }
 }

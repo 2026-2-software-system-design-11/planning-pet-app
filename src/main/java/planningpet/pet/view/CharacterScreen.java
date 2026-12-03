@@ -159,6 +159,18 @@ final class CharacterScreen extends JPanel {
         return Arrays.asList(pane.getOptions()).indexOf(pane.getValue());
     };
 
+    /** 물음 창이나 이름 변경 창이 떠 있는가. 그동안 다른 앱의 저장을 읽지 않는다(D-157). */
+    boolean asking;
+
+    private int answer(String title, JOptionPane pane) {
+        asking = true;
+        try {
+            return ask.applyAsInt(title, pane);
+        } finally {
+            asking = false;
+        }
+    }
+
     CharacterScreen(AppData data, PetController pets) {
         super(new BorderLayout());
         this.data = data;
@@ -322,7 +334,7 @@ final class CharacterScreen extends JPanel {
         if (draft.equals(p.getWear())) {
             return true;
         }
-        int answer = ask.applyAsInt(LEAVE, leavePane());
+        int answer = answer(LEAVE, leavePane());
         if (answer == 0) {
             return applyDraft();
         }
@@ -379,7 +391,7 @@ final class CharacterScreen extends JPanel {
     private void askRename() {
         PetState p = data.activePet();
         JOptionPane pane = renamePane(p);
-        if (ask.applyAsInt(RENAME, pane) == 1) {
+        if (answer(RENAME, pane) == 1) {
             pets.rename(p.getKind(), nameField(pane).getText());
         }
     }
