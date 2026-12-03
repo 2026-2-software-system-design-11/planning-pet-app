@@ -3,6 +3,7 @@ package planningpet.usage.store;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -78,6 +79,60 @@ class InstallTest {
         } catch (InterruptedException | BrokenBarrierException e) {
             throw new IOException(e);
         }
+    }
+
+    /** 하드 링크가 없는 곳에서 남이 덜 쓴 글은 다시 읽는다. 끝내 덜 쓴 글이면 이 실행만의 값이다. */
+    @Test
+    void waitsForAHalfWrittenFile() throws IOException {
+        Install whole = Install.fresh().open(folder, "run1");
+        String text = Files.readString(file());
+        Files.delete(file());
+        Install mine = Install.fresh();
+        Install.Linker theirs = (link, existing) -> {
+            Files.writeString(link, text.substring(0, 20));
+            throw new IOException("하드 링크 없음");
+        };
+        int[] waited = {0};
+        Install got = mine.open(folder, "run2", theirs, () -> {
+            if (++waited[0] == 3) {
+                assertEquals(text.substring(0, 20), read());
+                write(text);
+            }
+        });
+        assertEquals(List.of(whole.id(), Install.State.KEPT, 3), List.of(got.id(), got.state(), waited[0]));
+        Files.delete(file());
+        waited[0] = 0;
+        got = mine.open(folder, "run2", theirs, () -> waited[0]++);
+        assertEquals(List.of(mine, 10, text.substring(0, 20)), List.of(got, waited[0], read()));
+    }
+
+    private String read() {
+        try {
+            return Files.readString(file());
+        } catch (IOException e) {
+            return fail(e);
+        }
+    }
+
+    private void write(String text) {
+        try {
+            Files.writeString(file(), text);
+        } catch (IOException e) {
+            fail(e);
+        }
+    }
+
+    /** 꼴에 맞지 않는 글은 고치거나 덮지 않는다. */
+    @Test
+    void brokenFilesAreLeftAsTheyAre() throws IOException {
+        String good = "{\"format\":1,\"install_id\":\"8c0f0000-0000-0000-0000-000000000000\",\"salt\":\"" + "0a".repeat(32) + "\"}";
+        Install mine = Install.fresh();
+        for (String bad : new String[] {"", "{", good.replace(":1", ":2"), good + "x", good.replace("0a0a", "0A0A"), "\u00ff"}) {
+            write(bad);
+            assertEquals(List.of(mine, bad), List.of(mine.open(folder, "run2"), read()));
+        }
+        write(good + "\r\n");
+        assertEquals(Install.State.KEPT, mine.open(folder, "run2").state());
     }
 
     @Test
