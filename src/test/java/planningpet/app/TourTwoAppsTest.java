@@ -310,4 +310,75 @@ class TourTwoAppsTest {
         assertEquals(List.of("메인 창 버림", "Cmd+Q", "트레이", "메인 창", "앞으로", "타이머"), calls);
         assertEquals(true, tourEnd().getParent().isVisible());
     }
+
+    /** 첫 화면 둘에서 A가 시작하면 B도 홈이다. 숨은 첫 화면이면 홈도 숨은 채다(S270). */
+    @Test
+    void E_TOUR_19_firstScreens() throws Exception {
+        Main.start(counting(), folder, clock, shell, false);
+        tick();
+        assertEquals(List.of("고르기 창"), calls);
+        AppData first = new AppData(clock);
+        new PetController(first, new AppController(first, new SqliteDataStore(folder, clock), calls::add))
+                .choose(PetKind.CAT, "", true);
+        calls.clear();
+        asking = true;
+        tick();
+        assertEquals(List.of(), calls);
+        asking = false;
+        tick();
+        assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "앞으로", "타이머"), calls);
+        Other a = new Other();
+        a.tour.startOver();
+        visible = false;
+        tick();
+        new PetController(a.data, a.app).choose(PetKind.DOG, "", false);
+        PickDialog closed = pick;
+        calls.clear();
+        tick();
+        assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "타이머"), calls);
+        closed.start.doClick();
+        assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "타이머"), calls);
+    }
+
+    /** 둘러보는 중과 첫 화면에서만 읽는다. 04:00이 지나면 한 번 더 읽고 만다. */
+    @Test
+    void E_TOUR_20_reads() throws Exception {
+        touring();
+        tick();
+        clock.now = LocalDateTime.parse("2026-11-17T04:00");
+        tick();
+        tick();
+        assertEquals(2, reads);
+        Other a = new Other();
+        new TaskController(a.data, a.app).clearSamples(q -> true);
+        Main.start(counting(), folder, clock, shell, false);
+        tick();
+        assertEquals(2, reads);
+    }
+
+    /** 03:59에 끝낸 것을 04:00 뒤에도 따라간다. */
+    @Test
+    void E_TOUR_21_lastLook() throws Exception {
+        touring();
+        clock.now = LocalDateTime.parse("2026-11-17T03:59");
+        tick();
+        new Other().tour.startOver();
+        clock.now = LocalDateTime.parse("2026-11-17T04:00");
+        tick();
+        assertEquals(FIRST, calls);
+    }
+
+    /** 첫 화면이 뜬 채 04:00이 지난 뒤 시작하면 누른 때의 앱 하루다. */
+    @Test
+    void E_TOUR_22_startAfterFour() throws Exception {
+        touring();
+        new Other().tour.startOver();
+        tick();
+        clock.now = LocalDateTime.parse("2026-11-17T04:00");
+        pick.examples.doClick();
+        LocalDate day = LocalDate.of(2026, 11, 17);
+        AppData file = file();
+        assertEquals(List.of(day, day, day, true), List.of(file.getTourDay(), file.getLastOpenDay(), file.getBook().getTasks().stream()
+                .filter(t -> t.getTitle().equals("자소서 초안")).findFirst().orElseThrow().getDate(), tourEnd().getParent().isVisible()));
+    }
 }
