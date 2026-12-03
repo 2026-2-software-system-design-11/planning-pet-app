@@ -79,7 +79,7 @@ public final class TaskDialog {
         opened = form.draft();
         ask = o -> askOverlap(parent, o);
         scope = () -> chooseScope(parent, this.editing);
-        confirm = t -> confirmDelete(parent, t);
+        confirm = t -> confirmDelete(parent, t, () -> tasks.latest(t));
         form.saveWith(save);
         // D-43: 오른쪽 아래에 취소, 저장 차례이고 삭제는 수정 창의 왼쪽 아래다.
         panel.add(form.panel, BorderLayout.CENTER);
@@ -205,8 +205,8 @@ public final class TaskDialog {
         return editScope(choose(parent, SCOPE, scopePane(task)));
     }
 
-    /** 삭제 확인(D-41). 반복 사본이면 범위도 묻는다. 취소나 창 닫기는 null이고 TaskController.delete를 부르지 않는다. */
-    public static DeleteScope confirmDelete(Component parent, Task task) {
+    /** 삭제 확인(D-41). 반복 사본이면 범위도 묻는다. 취소나 창 닫기는 null이고 TaskController.delete를 부르지 않는다. latest는 그 일의 최신 값. */
+    public static DeleteScope confirmDelete(Component parent, Task task, Supplier<Task> latest) {
         return deleteScope(task, choose(parent, DELETE, deletePane(task)));
     }
 

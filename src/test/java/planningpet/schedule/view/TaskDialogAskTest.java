@@ -104,7 +104,7 @@ class TaskDialogAskTest {
         assertEquals(Arrays.asList(DeleteScope.ONLY_THIS, DeleteScope.THIS_AND_AFTER, null, null),
                 IntStream.of(0, 1, 2, -1).mapToObj(a -> TaskDialog.deleteScope(copy, a)).toList());
         assertThrows(HeadlessException.class, () -> TaskDialog.chooseScope(null, copy));
-        assertThrows(HeadlessException.class, () -> TaskDialog.confirmDelete(null, one));
+        assertThrows(HeadlessException.class, () -> TaskDialog.confirmDelete(null, one, () -> one));
     }
 
     @Test

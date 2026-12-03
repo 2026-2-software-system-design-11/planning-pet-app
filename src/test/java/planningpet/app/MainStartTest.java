@@ -36,6 +36,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 import javax.swing.AbstractButton;
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -127,6 +128,8 @@ class MainStartTest {
     private AutoPlaceDialog autoPlace;
     /** 삭제 확인 창의 답. null은 취소다. */
     private DeleteScope deleteScope;
+    /** 삭제 확인 창이 보는 최신 값. */
+    private Supplier<Task> latest;
     /** 예시 지우기 확인 창의 답. 거짓은 취소다. */
     private boolean clearSamples;
     /** 이 검사가 화면의 오류를 일부러 내는지. */
@@ -186,7 +189,8 @@ class MainStartTest {
             calls.add("입력 창");
         }
 
-        public DeleteScope confirmDelete(Task t) {
+        public DeleteScope confirmDelete(Task t, Supplier<Task> l) {
+            latest = l;
             calls.add("삭제 확인 " + t.getTitle() + " " + t.getDate());
             return deleteScope;
         }
@@ -615,8 +619,10 @@ class MainStartTest {
     void eWire3TrashAsks() {
         MainScreen home = home(saved(task("보고서", d(16)).task()));
         button(home, "삭제").doClick();
+        assertEquals("보고서", latest.get().getTitle());
         deleteScope = DeleteScope.ONLY_THIS;
         button(home, "삭제").doClick();
+        assertNull(latest.get());
         assertEquals(List.of("삭제 확인 보고서 2026-11-16", "삭제 확인 보고서 2026-11-16", "저장"), calls.subList(6, calls.size()));
         assertEquals(List.of(), titles(home));
     }
