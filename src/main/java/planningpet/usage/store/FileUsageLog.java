@@ -13,18 +13,21 @@ import planningpet.usage.model.UsageLog;
 
 /** 데이터 폴더의 usage에 실행마다 파일 하나로 적는다(D-160). 부른 스레드는 줄에 넣기만 하고 파일은 스레드 하나가 쓴다. */
 public final class FileUsageLog implements UsageLog, AutoCloseable {
-    /** 못 쓴 뒤 다시 하기, 닫을 때 기다리기(ms, 임시). */
-    record Limits(long retry, long close) {
+    /** 못 쓴 뒤 다시 하기, 쉬는 동안 디스크까지 보내기, 닫을 때 기다리기(ms)와 들고 있을 이벤트의 수(임시). */
+    record Limits(long retry, long idle, long close, int held) {
     }
 
-    private static final Limits LIMITS = new Limits(5_000, 1_000);
+    private static final Limits LIMITS = new Limits(5_000, 30_000, 1_000, 10_000);
     private static final int BATCH = 256;
+    /** 창을 숨기면 오래 쓰지 않을 수 있어 디스크까지 보낸다. */
+    private static final String HIDDEN = "window_hidden";
     private final Limits limits;
     private final RunFile file;
     private final Thread writer = new Thread(this::run, "사용 기록");
     private final long began = System.nanoTime();
     private final Queue<RunFile.Entry> waiting = new ArrayDeque<>();
     private long seq;
+    private long lost;
     private boolean closing;
     /** 쓰는 스레드만 쓴다. */
     private long failures;
@@ -47,13 +50,17 @@ public final class FileUsageLog implements UsageLog, AutoCloseable {
         this.file = file;
     }
 
-    /** 부른 차례가 순번이고 파일의 차례다. */
+    /** 부른 차례가 순번이고 파일의 차례다. 들고 있는 것이 넘치면 새로 온 것을 버리고 세며, 그 순번은 파일에서 빈다. */
     @Override
     public synchronized void add(ZonedDateTime at, Event event) {
         if (closing) {
             return;
         }
         seq++;
+        if (waiting.size() >= limits.held) {
+            lost++;
+            return;
+        }
         waiting.add(new RunFile.Entry(seq, at, (System.nanoTime() - began) / 1_000_000, event));
         notifyAll();
     }
@@ -75,16 +82,18 @@ public final class FileUsageLog implements UsageLog, AutoCloseable {
     private void run() {
         try (file) {
             boolean failed = !write(List.of());
+            boolean unforced = false;
             while (true) {
                 List<RunFile.Entry> batch;
                 boolean last;
                 synchronized (this) {
-                    await(failed);
+                    await(failed, unforced);
                     batch = waiting.stream().limit(BATCH).toList();
                     last = closing;
                 }
                 if (failed || !batch.isEmpty()) {
                     failed = !write(batch);
+                    unforced |= !failed;
                 }
                 if (failed ? last : batch.isEmpty() && last) {
                     if (!failed) {
@@ -92,18 +101,23 @@ public final class FileUsageLog implements UsageLog, AutoCloseable {
                     }
                     return;
                 }
+                boolean hidden = batch.stream().anyMatch(e -> e.event().name().equals(HIDDEN));
+                if (!failed && unforced && (hidden || batch.isEmpty())) {
+                    force();
+                    unforced = false;
+                }
             }
         } catch (InterruptedException | IOException e) {
             // 끝나는 길이라 할 일이 없다. 이 스레드를 멈추게 하는 곳은 없고, 닫다가 난 오류 뒤에는 쓸 것이 없다.
         }
     }
 
-    /** 새 이벤트나 닫기를 기다린다. 못 쓴 뒤에는 다시 할 때까지 기다린다. */
-    private void await(boolean failed) throws InterruptedException {
-        long until = System.nanoTime() + limits.retry * 1_000_000;
+    /** 새 이벤트나 닫기를 기다린다. 못 쓴 뒤에는 다시 할 때까지, 디스크까지 보내지 않은 것이 있으면 쉬는 동안만 기다린다. */
+    private void await(boolean failed, boolean unforced) throws InterruptedException {
+        long until = System.nanoTime() + (failed ? limits.retry : limits.idle) * 1_000_000;
         while (!closing && (failed || waiting.isEmpty())) {
             long left = until - System.nanoTime();
-            if (!failed) {
+            if (!failed && !unforced) {
                 wait();
             } else if (left > 0) {
                 wait(left / 1_000_000 + 1);
@@ -129,13 +143,23 @@ public final class FileUsageLog implements UsageLog, AutoCloseable {
         return true;
     }
 
+    private void force() {
+        try {
+            file.force();
+        } catch (IOException | RuntimeException e) {
+            failures++;
+        }
+    }
+
     private void end() {
         long last;
+        long dropped;
         synchronized (this) {
             last = seq;
+            dropped = lost;
         }
         try {
-            file.end(last, 0, failures);
+            file.end(last, dropped, failures);
         } catch (IOException | RuntimeException e) {
             failures++;
         }

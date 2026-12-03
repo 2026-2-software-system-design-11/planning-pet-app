@@ -24,13 +24,14 @@ import planningpet.usage.model.Event;
 /** 쓰는 스레드(D-160, 06 37번). */
 class FileUsageLogTest {
     private static final RunInfo INFO = new RunInfo("1.0.4", "macos", "installer", false);
-    private static final FileUsageLog.Limits QUICK = new FileUsageLog.Limits(20, 10_000);
+    private static final FileUsageLog.Limits QUICK = new FileUsageLog.Limits(20, 60_000, 10_000, 10_000);
     @TempDir
     Path data;
     private final FakeDisk disk = new FakeDisk();
 
-    /** 볼 때마다 10초가 지난 시계. 남은 자리, 실패할 쓰기의 수를 둔다. */
+    /** 볼 때마다 10초가 지난 시계. 남은 자리, 실패할 쓰기의 수, 디스크까지 보낸 횟수를 둔다. */
     static final class FakeDisk extends RunFile.Disk {
+        final AtomicInteger forced = new AtomicInteger();
         final AtomicInteger fails = new AtomicInteger();
         volatile long usable = RunFile.ROOM;
         private long nanos;
@@ -42,6 +43,11 @@ class FileUsageLogTest {
                 throw new IOException("쓰기 실패");
             }
             super.write(ch, text);
+        }
+
+        @Override
+        void force(FileChannel ch) {
+            forced.incrementAndGet();
         }
 
         @Override
@@ -103,6 +109,7 @@ class FileUsageLogTest {
         UsageFile f = read();
         assertEquals(List.of(oneTo(3), List.of("a", "b", "c")), List.of(f.seqs(), f.events().stream().map(e -> e.get("e")).toList()));
         assertEquals(List.of(3L, 0L, 0L), List.of(f.end().get("last"), f.end().get("lost"), f.end().get("write_failures")));
+        assertEquals(1, disk.forced.get());
     }
 
     /** 쓰다 끊기면 들고 있다가 이어 쓴다. */
@@ -140,5 +147,41 @@ class FileUsageLogTest {
         add(log, "a");
         log.close();
         assertEquals("남의 글", Files.readString(data.resolve("usage")));
+    }
+
+    /** 들고 있을 수를 넘으면 새로 온 것을 버리고 센다. 그 순번은 빈다. */
+    @Test
+    void heldUpToALimit() throws Exception {
+        disk.usable = 0;
+        FileUsageLog log = open(new FileUsageLog.Limits(20, 10, 10_000, 3));
+        for (int i = 0; i < 5; i++) {
+            add(log, "x");
+        }
+        disk.usable = RunFile.ROOM;
+        until(() -> disk.forced.get() > 0);
+        add(log, "x");
+        log.close();
+        UsageFile f = read();
+        assertEquals(List.of(1L, 2L, 3L, 6L), f.seqs());
+        assertEquals(List.of(6L, 2L, 0L), List.of(f.end().get("last"), f.end().get("lost"), f.end().get("write_failures")));
+    }
+
+    /** 창을 숨긴 뒤와 쉬는 동안에만 디스크까지 보낸다. 쉬는 동안은 한 번이다. */
+    @Test
+    void forcedWhenHiddenOrIdle() throws Exception {
+        FileUsageLog busy = open(QUICK);
+        add(busy, "x");
+        until(() -> wrote(f -> !f.events().isEmpty()));
+        assertEquals(0, disk.forced.get());
+        add(busy, "window_hidden");
+        until(() -> disk.forced.get() == 1);
+        busy.close();
+        assertEquals(2, disk.forced.get());
+        try (FileUsageLog idle = open(new FileUsageLog.Limits(20, 50, 10_000, 10))) {
+            add(idle, "x");
+            until(() -> disk.forced.get() == 3);
+            Thread.sleep(200);
+            assertEquals(3, disk.forced.get());
+        }
     }
 }
