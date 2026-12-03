@@ -399,10 +399,11 @@ public final class MainScreen extends JPanel {
 
         summaryRemain.setText("남은 할 일 " + remainCount + "건");
         summaryTime.setText("·  " + formatDuration(remainMinutes));
-        int pct = totalCount == 0 ? 0 : (int) Math.round(doneCount * 100.0 / totalCount);
-        summaryRate.setText(totalCount == 0 ? "일정 없음" : "달성 " + doneCount + "/" + totalCount + " (" + pct + "%)");
-
         int allWithPeriod = totalCount + full.period().size();
+        int pct = totalCount == 0 ? 0 : (int) Math.round(doneCount * 100.0 / totalCount);
+        summaryRate.setText(allWithPeriod == 0 ? "일정 없음" : totalCount == 0 ? ""
+                : "달성 " + doneCount + "/" + totalCount + " (" + pct + "%)");
+
         filterAll.setText("전체 " + allWithPeriod);
         filterOpen.setText("미완료 " + remainCount);
         filterDue.setText("마감 임박 " + dueSoon.stream().filter(t -> !t.isDone()).count());

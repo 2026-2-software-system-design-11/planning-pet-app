@@ -511,6 +511,24 @@ class MainScreenTest {
         assertEquals(List.of("남은 할 일 5건", "예상 3시간 30분", "달성 0/3 (0%)", "전체 5", "미완료 5"), counts(m));
     }
 
+    /** 06 T-LIST-17: 그날 일이 시각 없는 기간 할 일뿐이면 막대 오른쪽이 비고, 하나도 없으면 "일정 없음"이다(D-151). */
+    @Test
+    void tList17OnlyPeriod() {
+        for (String title : List.of("기간", "기간 둘")) {
+            tasks.add(Tasks.task(title, d(10)).seq(tasks.size() + 1).minutes(60).period(d(10), d(17)).task());
+        }
+        MainScreen m = screen();
+        data.changed();
+        for (int day : new int[] {14, 15}) {
+            m.showDay(d(day));
+            assertEquals(List.of("남은 할 일 2건", "예상 2시간", "", "전체 2", "미완료 2"), counts(m));
+            assertEquals("", bar(m, "일정 없음"));
+        }
+        m.showDay(d(25));
+        assertEquals(List.of("남은 할 일 0건", "예상 0분", "", "전체 0", "미완료 0"), counts(m));
+        assertEquals("일정 없음", bar(m, "일정 없음"));
+    }
+
     /** "마감 임박"을 누르고 마감이 가까운 기간 할 일 둘 가운데 하나를 끝내 내려보낸 홈 화면. */
     private MainScreen dueOneDone() {
         period("B", 10, 16);
