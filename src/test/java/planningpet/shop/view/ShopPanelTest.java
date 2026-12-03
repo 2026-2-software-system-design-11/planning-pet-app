@@ -117,7 +117,7 @@ class ShopPanelTest {
         assertEquals(List.of(false, Set.of(ItemId.RUG)), List.of(shop.action.isEnabled(), data.getOwnedItems()));
     }
 
-    /** 앱 하나, 넉넉함, 취소, 이미 산 것, 저장 실패는 앞 판과 같이 글이 없다. */
+    /** 앱 하나, 넉넉함, 취소, 저장 실패는 글이 없다. 이미 산 것이면 그 글을 보인다(설문 55의 정해진 것 6). */
     @Test
     void T_SHOP_19_noNote() {
         String asked = "화분을 80P에 살까요? 남는 포인트 ";
@@ -130,7 +130,7 @@ class ShopPanelTest {
         data.setOwnedItems(Set.of());
         assertEquals(List.of(List.of(asked + "0P", "닫힘"), " ", 0), meanwhile(80, 1, s -> { }));
         data.setOwnedItems(Set.of());
-        assertEquals(List.of(List.of(asked + "40P", "닫힘"), " ", 40), meanwhile(120, 1, s -> s.buy(ItemId.PLANT)));
+        assertEquals(List.of(List.of(asked + "40P", "닫힘", "다른 창에서 이미 산 화분이에요"), " ", 40), meanwhile(120, 1, s -> s.buy(ItemId.PLANT)));
     }
 
     /** 잠금을 얻지 못하면 buy가 값 없이 돌아온다. 저장 실패만 알리고 짧은 글은 없다. */
