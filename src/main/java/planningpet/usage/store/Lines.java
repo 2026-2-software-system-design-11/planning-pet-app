@@ -19,6 +19,32 @@ final class Lines {
     private Lines() {
     }
 
+    /** 실행의 머리. internal은 팀과 시험 설치인가, locked는 켜져 있다는 잠금을 잡았는가, reopened는 지워진 파일을 다시 만들었는가다. */
+    record Run(Install install, String runId, ZonedDateTime started, RunInfo info, boolean internal, boolean locked, boolean reopened) {
+    }
+
+    static String run(Run r) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("k", "run");
+        m.put("format", 1);
+        m.put("plan_version", 1);
+        m.put("install_id", r.install.id());
+        m.put("install_state", r.install.state().name().toLowerCase(Locale.ROOT));
+        m.put("run_id", r.runId);
+        m.put("started", TIME.format(r.started));
+        m.put("app_version", r.info.appVersion());
+        m.put("os_family", r.info.osFamily());
+        m.put("run_form", r.info.runForm());
+        m.put("is_internal", r.internal);
+        m.put("consent_state", "unknown");
+        m.put("custom_folder", r.info.customFolder());
+        m.put("lock", r.locked ? "held" : "none");
+        if (r.reopened) {
+            m.put("reopened", true);
+        }
+        return json(m, ref -> "") + "\n";
+    }
+
     /** 이벤트 하나. up은 실행을 시작한 뒤의 ms, refs는 가명을 만드는 일이다. */
     static String event(long seq, ZonedDateTime at, long up, Event event, Function<Ref, String> refs) {
         Map<String, Object> m = new LinkedHashMap<>();

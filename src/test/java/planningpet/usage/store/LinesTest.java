@@ -1,6 +1,7 @@
 package planningpet.usage.store;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.time.LocalDate;
@@ -17,9 +18,24 @@ class LinesTest {
     private enum Place { HOME }
 
     private static final ZonedDateTime AT = ZonedDateTime.parse("2026-12-04T09:12:03.456789+09:00[Asia/Seoul]");
+    private static final Install INSTALL = new Install("8c0f", "00".repeat(32), Install.State.KEPT);
 
     private static String event(Event e) {
         return Lines.event(2, AT, 355, e, ref -> "h-" + ref.kind());
+    }
+
+    @Test
+    void headHoldsTheRunOnce() {
+        RunInfo info = new RunInfo("1.0.4", "macos", "installer", false);
+        assertEquals("{\"k\":\"run\",\"format\":1,\"plan_version\":1,\"install_id\":\"8c0f\",\"install_state\":\"kept\",\"run_id\":\"1f3a\","
+                + "\"started\":\"2026-12-04T09:12:03.456+09:00\",\"app_version\":\"1.0.4\",\"os_family\":\"macos\",\"run_form\":\"installer\","
+                + "\"is_internal\":false,\"consent_state\":\"unknown\",\"custom_folder\":false,\"lock\":\"held\"}\n",
+                Lines.run(new Lines.Run(INSTALL, "1f3a", AT, info, false, true, false)));
+        Map<String, Object> other = UsageFile.object(Lines.run(new Lines.Run(INSTALL, "1f3a", AT,
+                new RunInfo("1\"\\\n", "a", "b", true), true, false, true)).strip());
+        assertEquals(List.of("1\"\\\n", true, true, "none", true), List.of(other.get("app_version"), other.get("is_internal"),
+                other.get("custom_folder"), other.get("lock"), other.get("reopened")));
+        assertFalse(Lines.run(new Lines.Run(INSTALL, "1f3a", AT, info, false, true, false)).contains(INSTALL.salt()));
     }
 
     @Test
