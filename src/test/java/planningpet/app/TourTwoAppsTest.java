@@ -53,6 +53,7 @@ import planningpet.pet.view.PickDialog;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.Task;
+import planningpet.schedule.view.ScheduleScreen;
 import planningpet.settings.view.SettingsScreen;
 
 /** 앱 A와 B가 한 파일을 쓸 때의 둘러보기 끝내기(D-153, docs/porting/examples.md의 E-TOUR-10~22). B는 Main.start로 연 앱이고 창은 띄우지 않는다. */
@@ -127,6 +128,7 @@ class TourTwoAppsTest {
                 }
                 case "hide" -> call("숨기기");
                 case "alert" -> call("알리는 창");
+                case "autoPlace" -> call("결과 창");
                 case "endTour" -> {
                     whileAsked.run();
                     yield answer;
@@ -634,5 +636,43 @@ class TourTwoAppsTest {
         calls.clear();
         tick();
         assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "타이머"), calls);
+    }
+
+    /** 다른 앱이 처음부터 시작했으면 "둘러보기 끝내기"를 눌러도 묻지 않고 첫 화면이다(06 31번). */
+    @Test
+    void E_TOUR_39_endAfterStartOver() throws Exception {
+        touring();
+        whileAsked = () -> call("물음");
+        new Other().tour.startOver();
+        tourEnd().doClick();
+        tick();
+        assertEquals(FIRST, calls);
+    }
+
+    /** 펫의 고민(D-122)이 끝나기 전에 첫 화면이 되었으면 자동 배치 결과 창을 띄우지 않는다. */
+    @Test
+    void E_TOUR_41_noResultOverFirstScreen() throws Exception {
+        touring();
+        ScheduleScreen schedule = parts(root, ScheduleScreen.class).get(0);
+        new Other().tour.startOver();
+        tick();
+        schedule.openAutoPlace.accept(schedule.weekStart());
+        assertEquals(FIRST, calls);
+    }
+
+    /** 첫 화면 둘에서 다른 앱이 시작했으면 이 앱의 펫은 처음 만난 말이 아니라 평소의 말을 한다(S594). */
+    @Test
+    void E_TOUR_42_usualLineWhenJoined() throws Exception {
+        for (boolean examples : new boolean[] {false, true}) {
+            Main.start(counting(), folder, clock, shell, false);
+            AppData first = new AppData(clock);
+            AppController a = new AppController(first, new SqliteDataStore(folder, clock), calls::add);
+            new PetController(first, a).choose(PetKind.CAT, "", examples);
+            a.onWindowShown();
+            tick();
+            String card = parts(root, PetCard.class).get(0).getAccessibleContext().getAccessibleDescription();
+            assertTrue(card.endsWith(examples ? ", 오늘 할 일 3개 남았어." : ", 오늘은 할 일이 없어."), card);
+            Files.delete(folder.resolve(SqliteDataStore.FILE));
+        }
     }
 }

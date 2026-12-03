@@ -14,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -22,6 +23,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
@@ -56,6 +58,7 @@ import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
 import planningpet.schedule.model.Tasks;
+import planningpet.settings.controller.SettingsController;
 import planningpet.shop.controller.ShopController;
 import planningpet.shop.model.BuyResult;
 import planningpet.shop.model.ItemId;
@@ -1308,6 +1311,41 @@ class TwoRunsTest {
         assertEquals(List.of(), new Run().data.getPets());
     }
 
+    /** 끌어 놓기, 시각 빼기, 자동 배치, 되돌리기, 설정도 예외가 없고 ended를 한 번 부른다. before는 A가 처음부터 시작하기 전이다. */
+    @Test
+    void T_TOUR_7_scheduleForNoPet() throws IOException {
+        Placement[] plan = new Placement[1];
+        pressOver(() -> { }, () -> assertEquals("11/19 10:00~10:30에 놓았어요", drop("가")));
+        pressOver(() -> { }, () -> assertEquals("11/19 10:00~10:30에 놓았어요", drop("다")));
+        pressOver(() -> { }, () -> assertTrue(b.tasks.clearTime(b.task("다"), EditScope.ONLY_THIS)));
+        pressOver(() -> plan[0] = AutoPlacer.place(b.data.getBook(), d(16), b.data.now()),
+                () -> assertTrue(b.tasks.applyPlacement(plan[0]).saved()));
+        pressOver(() -> drop("가"), () -> b.tasks.undoPlace());
+        for (Consumer<SettingsController> press : List.<Consumer<SettingsController>>of(s -> s.setCalendarFixed(false),
+                s -> s.setListClickTime(false), s -> s.setReduceMotion(true), s -> s.setWeekStart(DayOfWeek.SUNDAY))) {
+            pressOver(() -> { }, () -> press.accept(new SettingsController(b.data, b.app, null)));
+        }
+    }
+
+    private String drop(String id) {
+        return b.tasks.placeAt(b.task(id), d(19), 600, o -> true, () -> EditScope.ONLY_THIS);
+    }
+
+    private void pressOver(Runnable before, Runnable press) throws IOException {
+        AppData first = Apps.data(NOW, todo("가"), task("다", d(16)).id("다").at("14:00").minutes(30).task());
+        first.setTourDay(d(16));
+        start(first);
+        before.run();
+        int[] heard = new int[2];
+        b.data.onChange(() -> heard[0]++);
+        b.app.setEnded(latest -> heard[1]++);
+        a = new Run();
+        assertTrue(new TourController(a.data, a.app).startOver());
+        press.run();
+        AppData file = new Run().data;
+        assertEquals(List.of(List.of(), 0, 0, 1), List.of(file.getPets(), file.getPoints(), heard[0], heard[1]));
+    }
+
     /** 내 일정의 체크와 풀기는 남고 포인트는 0P다(S533, S535). */
     @Test
     void T_TOUR_7_checksStay() throws IOException {
@@ -1441,5 +1479,26 @@ class TwoRunsTest {
             assertEquals(List.of(), asked);
             assertEquals(List.of("가", "나", "빵 사기"), new Run().data.getBook().getTasks().stream().map(Task::getTitle).toList());
         }
+    }
+
+    /** 겹침을 묻는 사이에 없어진 반복 예시는 범위를 묻지 않는다(S578). */
+    @Test
+    void E_TOUR_40_goneWhileAsked() throws IOException {
+        startedOver();
+        a = new Run();
+        a.pets.choose(PetKind.CAT, "콩", true);
+        b = new Run();
+        b.app.setEnded(latest -> { });
+        assertTrue(b.tasks.add(task("빵 사기", d(17)).at("20:30").minutes(30).draft(), o -> true));
+        Task lecture = b.data.getBook().getTasks().stream().filter(t -> t.getTitle().equals("운영체제")).findFirst().orElseThrow();
+        a = new Run();
+        List<String> asked = new ArrayList<>();
+        assertTrue(b.tasks.update(lecture, TaskDraft.of(lecture, d(17)), task("운영체제", d(17)).kind(Kind.FIXED).at("20:30").minutes(75).draft(),
+                o -> asked.add(o.other().getTitle()) && new TourController(a.data, a.app).startOver(), () -> {
+                    asked.add("범위");
+                    return null;
+                }));
+        assertEquals(List.of("빵 사기"), asked);
+        assertEquals(List.of("가", "나", "빵 사기"), new Run().data.getBook().getTasks().stream().map(Task::getTitle).toList());
     }
 }
