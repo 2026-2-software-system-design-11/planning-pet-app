@@ -31,6 +31,7 @@ class CoveredWindowTest {
     @TempDir
     Path folder;
     private final List<String> told = new ArrayList<>();
+    private final List<String> texts = new ArrayList<>();
     private Run b;
 
     private final class Run {
@@ -49,7 +50,12 @@ class CoveredWindowTest {
         new SqliteDataStore(folder, Apps.clock(NOW)).save(Apps.data(NOW, first.task()));
         b = new Run();
         told.clear();
-        b.tasks.setOnCovered(c -> told.add(c.columns().toString()));
+        texts.clear();
+        b.tasks.setOnCovered(c -> {
+            told.add(c.columns().toString());
+            texts.addAll(c.lines());
+            texts.add(c.button());
+        });
     }
 
     private TaskDialog dialog() {
@@ -169,6 +175,7 @@ class CoveredWindowTest {
             w.save.doClick();
             assertEquals("22:00 360 true", b.task.getStartTime() + " " + b.task.getDurationMinutes() + " " + b.task.period());
             assertEquals(placed ? List.of("[START]") : List.of(), told);
+            assertEquals(placed ? List.of("다른 창에서 10:00으로 바꾼 것을 22:00으로 바꿨어요", "10:00으로 되돌리기") : List.of(), texts);
         }
     }
 
@@ -186,6 +193,7 @@ class CoveredWindowTest {
             w.save.doClick();
             assertEquals("null 480", b.task.getStartTime() + " " + b.task.getDurationMinutes());
             assertEquals(when.equals("없음") ? List.of() : List.of("[START]"), told, when);
+            assertEquals(when.equals("없음") ? List.of() : List.of("다른 창에서 10:00으로 바꾼 것의 시각을 뺐어요", "10:00으로 되돌리기"), texts, when);
         }
     }
 

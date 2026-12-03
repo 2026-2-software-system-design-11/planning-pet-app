@@ -37,18 +37,26 @@ public record Covered(String id, Set<Column> columns, TaskDraft other, TaskDraft
         return columns.isEmpty() ? null : new Covered(id, columns, latest, saved);
     }
 
-    /** 칸마다 한 줄인 짧은 글. */
+    /** 짧은 글. 한 칸이면 문장 하나, 여러 칸이면 칸마다 한 줄이다. */
     public List<String> lines() {
-        return columns.stream().map(c -> {
-            String theirs = value(c, other);
-            String ours = value(c, mine);
-            return name(c) + ": " + theirs + Words.josa(theirs, "을", "를") + " " + ours + Words.ro(ours);
-        }).toList();
+        if (columns.size() > 1) {
+            return columns.stream().map(c -> {
+                String theirs = Objects.requireNonNullElse(value(c, other), "없음");
+                String ours = Objects.requireNonNullElse(value(c, mine), "없음");
+                return name(c) + ": " + theirs + Words.josa(theirs, "을", "를") + " " + ours + Words.ro(ours);
+            }).toList();
+        }
+        Column c = columns.iterator().next();
+        String theirs = value(c, other);
+        String ours = value(c, mine);
+        return List.of("다른 창에서 " + (theirs == null ? "시각을 뺀 것" : theirs + Words.ro(theirs) + " 바꾼 것")
+                + (ours == null ? "의 시각을 뺐어요" : "을 " + ours + Words.ro(ours) + " 바꿨어요"));
     }
 
     /** 되돌리는 단추의 글. */
     public String button() {
-        return "되돌리기";
+        String theirs = value(columns.iterator().next(), other);
+        return columns.size() > 1 ? "되돌리기" : (theirs == null ? "시각 없이" : theirs + Words.ro(theirs)) + " 되돌리기";
     }
 
     private String name(Column c) {
@@ -62,13 +70,14 @@ public record Covered(String id, Set<Column> columns, TaskDraft other, TaskDraft
         };
     }
 
+    /** 글에 적는 값. 시각이 없으면 null이다. */
     private static String value(Column c, TaskDraft d) {
         return switch (c) {
             case TITLE -> d.title();
             case CATEGORY -> d.category().label();
             case DATE -> day(d.date());
             case DUE -> day(d.dueDate());
-            case START -> (d.nextDay() ? "다음 날 " : "") + Task.hhmm(d.startMinute());
+            case START -> d.startTime() == null ? null : (d.nextDay() ? "다음 날 " : "") + Task.hhmm(d.startMinute());
             case MINUTES -> d.durationMinutes() + "분";
         };
     }

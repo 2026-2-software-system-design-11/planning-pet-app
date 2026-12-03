@@ -65,6 +65,8 @@ package planningpet.schedule.model {
     - columns : Set<Column>
     - other : TaskDraft
     - mine : TaskDraft
+    + lines() : List<String>
+    + button() : String
   }
   class PlaceUndo {
     - days : List<Day>
