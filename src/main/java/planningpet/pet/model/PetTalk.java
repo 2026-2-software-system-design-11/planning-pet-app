@@ -229,18 +229,18 @@ public final class PetTalk {
                 .toList().toString();
     }
 
-    /** 오늘 할 일이 없고 기간 안에 할 일이 있으면 "하기로 한 일"이 없다고 하고 기간 할 일 문장을 붙인다(D-94, D-156). */
+    /** 오늘 할 일이 없고 기간 안에 할 일이 있으면 기간 할 일 문장을 붙인다(D-94). */
     private String usual() {
         String period = checkables(data.today()).isEmpty() ? periodLine(null) : null;
-        return period == null ? left() : "오늘 하기로 한 일은 없어. " + period;
+        return left() + (period == null ? "" : " " + period);
     }
 
-    /** BRIEFING 1번 문장: 오늘 남은 수. */
+    /** BRIEFING 1번 문장: 오늘 남은 수. 기간 안에 할 일만 있는 날은 "하기로 한 일"이 없다고 한다(D-156). */
     private String left() {
         List<Task> list = checkables(data.today());
         long left = list.stream().filter(t -> !t.isDone()).count();
         if (list.isEmpty()) {
-            return "오늘은 할 일이 없어.";
+            return data.getBook().dayPlan(data.today()).period().isEmpty() ? "오늘은 할 일이 없어." : "오늘 하기로 한 일은 없어.";
         }
         return left > 0 ? "오늘 할 일 " + left + "개 남았어." : "오늘 할 일은 다 끝냈어!";
     }

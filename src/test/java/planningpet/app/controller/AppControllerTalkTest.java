@@ -205,7 +205,7 @@ class AppControllerTalkTest {
         brief(Situation.BRIEFING);
         String said = line();
         delete("과제");
-        assertEquals("오늘 할 일 1개 남았어.|오늘은 할 일이 없어. F사 서류는 25일까지야, 7일 남았어.", said + "|" + line());
+        assertEquals("오늘 할 일 1개 남았어.|오늘 하기로 한 일은 없어. F사 서류는 25일까지야, 7일 남았어.", said + "|" + line());
     }
 
     @Test
