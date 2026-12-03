@@ -284,6 +284,17 @@ public final class TaskController {
         return app.change(UNDO_PLACE, () -> text[0] = data.getBook().undoPlace()) ? text[0] : null;
     }
 
+    /** 덮은 칸을 되돌릴 수 있는가. 이 앱이 그 칸을 또 바꾸거나 끝내거나 지우면 거짓이다(S417). */
+    public boolean canUndoCovered(Covered c) {
+        return data.getBook().canUndoCovered(c);
+    }
+
+    /** 06 4번 덮은 칸의 되돌리기(D-148). 덮은 칸만 다른 앱의 값으로 한다. 되돌리지 않은 것을 알리는 글, 없거나 저장에 실패하면 null을 돌려준다. */
+    public String undoCovered(Covered c) {
+        String[] text = new String[1];
+        return canUndoCovered(c) && app.change(UNDO_PLACE, () -> text[0] = data.getBook().undoCovered(c)) ? text[0] : null;
+    }
+
     private static String md(LocalDate d) {
         return d.getMonthValue() + "/" + d.getDayOfMonth();
     }
