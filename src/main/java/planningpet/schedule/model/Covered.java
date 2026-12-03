@@ -1,10 +1,13 @@
 package planningpet.schedule.model;
 
+import java.time.LocalDate;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Stream;
+import planningpet.common.model.Words;
 
 /** 일정 입력 창과 시각 고치기 창의 저장이 덮은 칸(06 4번, D-148). id는 할 일, other는 다른 앱의 값, mine은 저장한 값이다. */
 public record Covered(String id, Set<Column> columns, TaskDraft other, TaskDraft mine) {
@@ -32,6 +35,46 @@ public record Covered(String id, Set<Column> columns, TaskDraft other, TaskDraft
             }
         }
         return columns.isEmpty() ? null : new Covered(id, columns, latest, saved);
+    }
+
+    /** 칸마다 한 줄인 짧은 글. */
+    public List<String> lines() {
+        return columns.stream().map(c -> {
+            String theirs = value(c, other);
+            String ours = value(c, mine);
+            return name(c) + ": " + theirs + Words.josa(theirs, "을", "를") + " " + ours + Words.ro(ours);
+        }).toList();
+    }
+
+    /** 되돌리는 단추의 글. */
+    public String button() {
+        return "되돌리기";
+    }
+
+    private String name(Column c) {
+        return switch (c) {
+            case TITLE -> "제목";
+            case CATEGORY -> "유형";
+            case DATE -> mine.dueDate() == null ? "날짜" : "시작일";
+            case DUE -> "마감";
+            case START -> "시작 시각";
+            case MINUTES -> "걸리는 시간";
+        };
+    }
+
+    private static String value(Column c, TaskDraft d) {
+        return switch (c) {
+            case TITLE -> d.title();
+            case CATEGORY -> d.category().label();
+            case DATE -> day(d.date());
+            case DUE -> day(d.dueDate());
+            case START -> (d.nextDay() ? "다음 날 " : "") + Task.hhmm(d.startMinute());
+            case MINUTES -> d.durationMinutes() + "분";
+        };
+    }
+
+    private static String day(LocalDate d) {
+        return d.getMonthValue() + "월 " + d.getDayOfMonth() + "일";
     }
 
     /** 시작 시각을 덮었는가. 기간 할 일의 창은 시작 칸이 빈 채 열리므로 최신 값은 놓여 있던 시각과 견준다. 기간을 켜 없어진 시각은 세지 않는다. */
