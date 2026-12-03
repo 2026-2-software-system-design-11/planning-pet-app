@@ -27,6 +27,7 @@ import planningpet.pet.model.PetEvents;
 import planningpet.pet.model.PetTalk;
 import planningpet.pet.model.Situation;
 import planningpet.schedule.model.Reminder;
+import planningpet.schedule.model.ReminderEvents;
 import planningpet.schedule.model.ReminderKey;
 import planningpet.schedule.model.Reminders;
 import planningpet.schedule.model.Task;
@@ -58,6 +59,7 @@ public final class AppController {
     /** 연속 접속을 세는 저장이 실패한 날. 다음 저장이 함께 센다(06 12번, D-134). */
     private final NavigableSet<LocalDate> missed = new TreeSet<>();
     /** quit가 부르는 끝내기. Main이 넣는다(docs/porting/tray.md). */
+    private Supplier<WindowEvents.Seen> seen = () -> new WindowEvents.Seen(windowVisible, false, false, false);
     private Runnable quit = () -> { };
     private boolean quitting;
     /** 앱 창이 있는데 최신 값에 펫이 없을 때 할 일(처음부터 시작함, D-153). 최신 값을 받는다. Main이 넣는다. null이면 앱 창이 없다. */
@@ -91,6 +93,9 @@ public final class AppController {
     public void setQuickTyped(BooleanSupplier quickTyped) { this.quickTyped = quickTyped; }
     /** 홈의 빠른 추가 칸에 글이 남았는가. 앱 창이 없으면 null이다. */
     public Boolean quickTyped() { return quickTyped == null ? null : quickTyped.getAsBoolean(); }
+    /** 사용 기록에 적을 지금 창의 모습. Main이 잇는다. */
+    public void setSeen(Supplier<WindowEvents.Seen> seen) { this.seen = seen; }
+    WindowEvents.Seen seen() { return seen.get(); }
     public void setQuit(Runnable quit) { this.quit = quit; }
     public void setRead(Runnable read) { this.read = read; }
     public void setEnded(Consumer<AppData> ended) { this.ended = ended; }
@@ -443,6 +448,10 @@ public final class AppController {
 
     /** 06 17번. 지금 보낼 일정 시작 알림을 고르고 보낸 것으로 적는다. Tray의 30초 타이머가 부른다(07). */
     public List<Reminder> dueReminders(LocalDateTime now) {
-        return Reminders.due(data.getBook(), now, sent);
+        List<Reminder> due = Reminders.due(data.getBook(), now, sent);
+        for (Reminder r : due) {
+            data.usage().record(() -> ReminderEvents.shown(data, r, seen()));
+        }
+        return due;
     }
 }

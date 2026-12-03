@@ -145,6 +145,7 @@ class MainStartTest {
     private Tray tray;
     /** 트레이를 달았는지(shell.tray가 돌려줄 값). */
     private boolean trayOn;
+    private boolean asking;
     private boolean pickBlocks;
     /** 메인 창의 닫기 버튼과 Cmd+Q에 이은 일. */
     private Runnable closing;
@@ -237,7 +238,7 @@ class MainStartTest {
 
         public boolean input() { return false; }
 
-        public boolean asking() { return false; }
+        public boolean asking() { return asking; }
 
         public boolean busy() {
             busyAsked++;
@@ -247,6 +248,8 @@ class MainStartTest {
         public void closeAsks() { }
 
         public boolean visible() { return true; }
+
+        public boolean active() { return true; }
 
         public boolean minimized() { return false; }
 
@@ -1733,6 +1736,25 @@ class MainStartTest {
         SwingUtilities.invokeAndWait(() -> { });
         pick.shown(new Rectangle(9, 9), 1);
         return log.only("onboarding_shown").get("reason");
+    }
+
+    /** 30초 타이머의 기록에 창의 모습이 이어진다(docs/data/events-d.md). */
+    @Test
+    void eventsOfTray() throws Exception {
+        trayOn = true;
+        MemoryUsageLog log = new MemoryUsageLog();
+        Usage usage = new Usage(CLOCK, log, e -> {
+            throw new AssertionError("기록하다 난 오류", e);
+        });
+        AppData data = saved();
+        data.getBook().add(Tasks.task("과제", data.today().plusDays(1)).at("15:00").draft());
+        Main.start(null, store(LoadResult.loaded(data), false), folder, CLOCK, shell, false, usage);
+        LocalDateTime at = data.today().plusDays(1).atTime(14, 55);
+        asking = true;
+        Trays.tick(tray, at);
+        assertEquals(List.of(Map.of("visible", true, "modal", true, "days_jumped", 1L)), log.all("day_rolled"));
+        Map<String, Object> shown = log.only("reminder_shown");
+        assertEquals(List.of(true, true, true), List.of(shown.get("window_visible"), shown.get("window_active"), shown.get("tray_ok")));
     }
 
     /** "둘러보기 끝내기"에서 취소, 예시만 지우기, 처음부터 시작하기(D-153). */
