@@ -19,6 +19,7 @@ class RefTest {
     @Test
     void textHidesTheId() {
         assertFalse(Ref.task("t1").toString().contains("t1"));
+        assertFalse(Event.of("x").with("ref", Ref.task("t1")).props().toString().contains("t1"));
     }
 
     @Test
