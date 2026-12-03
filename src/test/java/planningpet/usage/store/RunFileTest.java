@@ -1,10 +1,15 @@
 package planningpet.usage.store;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.nio.channels.FileChannel;
+import java.nio.channels.OverlappingFileLockException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.ZonedDateTime;
 import java.util.Arrays;
 import java.util.List;
@@ -46,14 +51,34 @@ class RunFileTest {
     private static Object head(UsageFile f, int i, String name) { return f.heads().get(i).get(name); }
 
     @Test
-    void headAndEvents() throws IOException {
+    void headEventsAndEnd() throws IOException {
         open().write(List.of());
         assertEquals(1, read().heads().size());
         run.write(events(1, 2));
         run.write(events(3));
+        run.end(3, 0, 0);
         UsageFile f = read();
-        assertEquals(List.of(1, List.of(1L, 2L, 3L), 0), List.of(f.heads().size(), f.seqs(), f.dropped()));
-        assertEquals(List.of("created", false), List.of(head(f, 0, "install_state"), head(f, 0, "is_internal")));
-        assertEquals(5, Files.readString(file()).split("\n", -1).length);
+        assertEquals(List.of(1, List.of(1L, 2L, 3L), 3L, 0), List.of(f.heads().size(), f.seqs(), f.end().get("last"), f.dropped()));
+        assertEquals(List.of("created", "held", false), List.of(head(f, 0, "install_state"), head(f, 0, "lock"), head(f, 0, "is_internal")));
+        assertEquals(6, Files.readString(file()).split("\n", -1).length);
+    }
+
+    @Test
+    void internalMark() throws IOException {
+        Files.createDirectories(folder());
+        Files.createFile(folder().resolve("internal"));
+        open().write(List.of());
+        assertEquals(true, head(read(), 0, "is_internal"));
+    }
+
+    /** 닫을 때까지 잠근다. */
+    @Test
+    void lockedWhileOpen() throws IOException {
+        open().write(List.of());
+        try (FileChannel other = FileChannel.open(file(), StandardOpenOption.READ)) {
+            assertThrows(OverlappingFileLockException.class, () -> other.tryLock(RunFile.LIVE_AT, 1, true));
+            run.close();
+            assertTrue(other.tryLock(RunFile.LIVE_AT, 1, true).isValid());
+        }
     }
 }

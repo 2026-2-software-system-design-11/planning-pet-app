@@ -4,6 +4,7 @@ import java.io.Closeable;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
+import java.nio.channels.OverlappingFileLockException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -21,6 +22,8 @@ final class RunFile implements Closeable {
     record Entry(long seq, ZonedDateTime at, long up, Event event) {
     }
 
+    /** 켜져 있는 동안 잠그는 자리. 글이 있는 자리가 아니라 다른 프로세스가 글을 읽을 수 있다. */
+    static final long LIVE_AT = Long.MAX_VALUE - 1;
     private static final DateTimeFormatter NAME = DateTimeFormatter.ofPattern("uuuuMMdd'T'HHmmss'Z'", Locale.ROOT);
     private final Path folder;
     private final Path file;
@@ -29,6 +32,7 @@ final class RunFile implements Closeable {
     private final RunInfo info;
     private Install install = Install.fresh();
     private FileChannel ch;
+    private boolean locked;
     /** 이 열기에서 머리를 썼는가. */
     private boolean head;
 
@@ -49,16 +53,37 @@ final class RunFile implements Closeable {
         put(text.toString());
     }
 
+    /** 끝 줄을 쓰고 디스크까지 보낸다. */
+    void end(long last, long lost, long writeFailures) throws IOException {
+        write(List.of());
+        put(Lines.end(last, lost, writeFailures));
+        ch.force(false);
+    }
+
+    void force() throws IOException {
+        ch.force(false);
+    }
+
     /** 없으면 만들고 머리를 쓴다. */
     private void open() throws IOException {
         if (ch == null) {
             install = install.open(folder, runId);
             ch = FileChannel.open(file, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+            locked = lock();
         }
         if (!head) {
             boolean internal = Files.exists(folder.resolve("internal"));
-            put(Lines.run(new Lines.Run(install, runId, started, info, internal, false, false)));
+            put(Lines.run(new Lines.Run(install, runId, started, info, internal, locked, false)));
             head = true;
+        }
+    }
+
+    /** 프로세스가 죽으면 운영체제가 놓는다. */
+    private boolean lock() {
+        try {
+            return ch.tryLock(LIVE_AT, 1, false) != null;
+        } catch (IOException | OverlappingFileLockException e) {
+            return false;
         }
     }
 
@@ -72,7 +97,7 @@ final class RunFile implements Closeable {
         }
     }
 
-    /** 다시 쓰면 다시 연다. */
+    /** 잠금도 놓는다. 다시 쓰면 다시 연다. */
     @Override
     public void close() throws IOException {
         FileChannel was = ch;
