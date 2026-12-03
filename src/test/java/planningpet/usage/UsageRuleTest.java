@@ -17,8 +17,8 @@ import org.junit.jupiter.api.Test;
 
 /** 소스를 읽어 사용 기록의 규칙을 본다(docs/data/README.md). */
 class UsageRuleTest {
-    /** Event.code로 글을 적는 파일. 코드가 정한 글(클래스 이름과 자리)만 넘긴다. 늘리면 무엇을 넘기는지 여기에 적는다. */
-    private static final Set<String> CODE = Set.of("Usage.java");
+    /** Event.code로 글을 적는 파일. 코드가 정한 글(클래스 이름과 자리)만 넘긴다. 늘리면 무엇을 넘기는지 여기에 적는다. RunEvents는 Java의 os.version, os.arch, java.version, user.language다. */
+    private static final Set<String> CODE = Set.of("Usage.java", "RunEvents.java");
     private static final Pattern EVENT = Pattern.compile("Event\\.of\\(\"([a-z0-9_]+)\"\\)");
     private static final Pattern PROP = Pattern.compile("\\.(?:with|code)\\(\\s*\"([a-z0-9_]+)\"");
 
