@@ -26,6 +26,10 @@ public final class ShopEvents {
         return Event.of("shop_searched").with("len", len).with("result_count", results).with("mode", mode);
     }
 
+    public static Event previewToggled(boolean on) {
+        return Event.of("preview_toggled").with("on", on);
+    }
+
     /** searching은 검색 칸에 글이 있는가이다. */
     public static Event selected(AppData data, Item item, Category category, boolean searching, Mode mode) {
         boolean owned = data.getOwnedItems().contains(item.id());

@@ -29,6 +29,10 @@ public final class PetEvents {
         return Event.of("wear_slot_picked").with("slot", slot);
     }
 
+    public static Event patted(PetKind kind, int level) {
+        return Event.of("pet_patted").with("pet_kind", kind).with("level", level);
+    }
+
     /** on이면 입혀 봤고 아니면 벗겨 봤다. */
     public static Event wearTried(WearId wear, PetKind kind, boolean on) {
         return Event.of("wear_tried").with("wear_id", wear).with("slot", Wardrobe.slotOf(wear)).with("pet_kind", kind)
