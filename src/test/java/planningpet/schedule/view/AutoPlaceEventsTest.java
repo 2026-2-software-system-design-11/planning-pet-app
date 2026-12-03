@@ -6,6 +6,8 @@ import static planningpet.schedule.model.Tasks.task;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -15,8 +17,11 @@ import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
+import planningpet.common.view.Motion;
 import planningpet.common.view.ThemeOn;
+import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
+import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.Task;
 import planningpet.usage.MemoryUsageLog;
 
@@ -83,5 +88,58 @@ class AutoPlaceEventsTest {
         assertEquals("save_failed", during(b, () -> b.apply.doClick(0)).get("outcome"));
         AutoPlaceDialog c = open(d(16), three());
         assertEquals("app_close", during(c, () -> { }).get("outcome"));
+    }
+
+    /** 다른 앱이 바꿔 같은 창에 다시 보인 수를 세고, 놓을 일이 없어 닫히면 까닭을 남긴다. */
+    @Test
+    void replannedAndGone() {
+        AutoPlaceDialog a = open(d(16), task("가", d(18)).task(), task("나", d(18)).seq(2).task());
+        Map<String, Object> closed = during(a, () -> {
+            data.getBook().find("가").finish(d(18), 0, 0, null);
+            a.apply.doClick(0);
+            data.getBook().delete(data.getBook().find("나"), DeleteScope.ONLY_THIS);
+            a.apply.setEnabled(true);
+            a.apply.doClick(0);
+        });
+        assertEquals(Map.of("outcome", "gone", "placed", 1L, "unplaced", 0L, "unplaced_reasons", List.of(), "gone_reasons", List.of("deleted"),
+                "replan_count", 1L, "seconds", 12L), closed);
+    }
+
+    /** 고민이 멈춘 까닭과 시간. 고민 중이 아니면 남기지 않고, 끝까지 고민하면 멈춤이 없다. */
+    @Test
+    void stopped() {
+        data = Apps.data((Clock) clock, task("과제", d(19)).task());
+        log = MemoryUsageLog.on(data, clock);
+        AppController app = new AppController(data, store, e -> { });
+        ScheduleScreen screen = new ScheduleScreen(data, app, new RewardController(data, app), clock);
+        long[] at = {0};
+        boolean[] seen = {true, true, true};
+        Motion m = new Motion(() -> at[0], false);
+        screen.motion(m);
+        screen.later = Runnable::run;
+        screen.shown = () -> seen[0];
+        screen.showing = () -> seen[1];
+        screen.active = () -> seen[2];
+        screen.openAutoPlace = start -> screen.think(() -> { });
+        data.changed();
+        screen.next.doClick(0);
+        screen.prev.doClick(0);
+        List<Object> want = new ArrayList<>();
+        List<Runnable> stops = List.of(() -> seen[0] = false, () -> seen[1] = false, () -> seen[2] = false, () -> screen.next.doClick(0),
+                () -> data.changed(), () -> { });
+        for (Runnable stop : stops) {
+            screen.refresh();
+            screen.autoPlace.doClick(0);
+            at[0] += 200_000_000;
+            m.tick();
+            stop.run();
+            m.tick();
+            at[0] += 600_000_000;
+            m.tick();
+            Arrays.fill(seen, true);
+            screen.move(d(16));
+        }
+        List.of("screen", "window", "window", "week", "data").forEach(c -> want.add(Map.of("cause", c, "think_ms", 200L)));
+        assertEquals(want, log.all("auto_place_stopped"));
     }
 }
