@@ -144,7 +144,7 @@ class MainStartTest {
 
         public void unreadable(Reason r, Path f) { calls.add("못 읽음 창 " + r + " " + f); }
 
-        public void pick(PickDialog p, Runnable c) {
+        public void pick(PickDialog p, boolean shown, Runnable c) {
             pick = p;
             closed = c;
             calls.add("고르기 창");
@@ -181,6 +181,16 @@ class MainStartTest {
             tray = t;
             calls.add("타이머");
         }
+
+        public void watch(Runnable tick) { }
+
+        public boolean input() { return false; }
+
+        public boolean asking() { return false; }
+
+        public void closeAsks() { }
+
+        public boolean visible() { return true; }
 
         public void character(CharacterDialog c, boolean dress) {
             character = c;

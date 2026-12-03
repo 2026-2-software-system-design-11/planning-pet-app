@@ -2,6 +2,7 @@ package planningpet.app;
 
 import java.awt.Component;
 import java.awt.Desktop;
+import java.awt.Dialog;
 import java.awt.Frame;
 import java.awt.Rectangle;
 import java.awt.Window;
@@ -9,6 +10,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -17,6 +19,7 @@ import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import planningpet.app.controller.AppController;
 import planningpet.app.controller.DayWatcher;
 import planningpet.app.controller.TourController;
@@ -63,6 +66,8 @@ import planningpet.stats.view.StatsScreen;
 
 /** 진입점. 실행 인자로 데이터 폴더를 정하고 클래스를 만들어 잇는다(07 실행 모드). */
 public final class Main {
+    /** 둘러보기 끝내기를 따라가는 사이. 1초 안에 같은 상태가 된다(06 31번, D-153). */
+    static final int WATCH_MS = 500;
     static final String NO_DATA_DIR = "--data-dir 뒤에 폴더 경로를 넣어 주세요";
 
     private Main() {
@@ -98,8 +103,8 @@ public final class Main {
         /** 못 읽음 창을 띄우고 확인이나 닫기를 누를 때까지 기다린다. */
         void unreadable(Reason reason, Path file);
 
-        /** 고르기 창을 띄운다. 닫기 버튼을 누르면 closed를 부른다. */
-        void pick(PickDialog pick, Runnable closed);
+        /** 고르기 창을 띄운다. shown이 거짓이면 만들기만 하고 front가 띄운다(D-153). 닫기 버튼을 누르면 closed를 부른다. */
+        void pick(PickDialog pick, boolean shown, Runnable closed);
 
         /** 메인 창을 만들기만 한다. 띄우는 일은 front다. 닫기 버튼은 closing을 부른다(06 25번). */
         void main(JComponent root, Runnable closing);
@@ -118,6 +123,21 @@ public final class Main {
 
         /** 30초 타이머를 켠다. */
         void timer(Tray tray);
+
+        /** 0.5초마다 tick을 부른다. 앞서 부르던 것은 그만 부른다(D-153). */
+        void watch(Runnable tick);
+
+        /** 일정 입력 창이나 시각 고치기 창이 떠 있는가. */
+        boolean input();
+
+        /** 그 밖의 막는 창(물음 창, 결과 창, 캐릭터 창)이 떠 있는가. 고르기 창은 아니다. */
+        boolean asking();
+
+        /** asking의 창을 모두 고르지 않은 채 닫는다. */
+        void closeAsks();
+
+        /** 지금 창이 보이는가. 트레이에 숨었으면 거짓이다. */
+        boolean visible();
 
         /** 캐릭터 창을 앱 창 위에 띄운다. dress면 꾸미기 탭으로 연다(D-58, D-93). */
         void character(CharacterDialog character, boolean dress);
@@ -165,6 +185,11 @@ public final class Main {
         private Runnable shown = () -> { };
         /** 트레이 아이콘을 받는 트레이. */
         private Tray tray;
+        private Runnable tick = () -> { };
+        /** tick이 막는 창을 띄워도 타이머는 멎지 않게 뒤로 넘긴다. */
+        private final Timer watch = new Timer(WATCH_MS, e -> SwingUtilities.invokeLater(() -> tick.run()));
+        /** 떠 있는 입력 창의 수. */
+        private int inputs;
         /** 없앤 메인 창의 크기와 자리. 처음이면 null이다. */
         private Rectangle bounds;
         private int state;
@@ -173,10 +198,12 @@ public final class Main {
         public void unreadable(Reason reason, Path file) { UnreadableDialog.show(null, reason, file); }
         public void signal(Runnable shown) { this.shown = shown; }
 
-        public void pick(PickDialog pick, Runnable closed) {
+        public void pick(PickDialog pick, boolean shown, Runnable closed) {
             JDialog dialog = pick.dialog(closed);
             front = dialog;
-            dialog.setVisible(true);
+            if (shown) {
+                dialog.setVisible(true);
+            }
         }
 
         public void main(JComponent root, Runnable closing) {
@@ -206,8 +233,9 @@ public final class Main {
         /** 신호를 받으면 Swing 스레드에서 부른다(02 UC-01 1a). */
         void signalled() {
             if (front != null) {
+                Runnable then = shown; // 숨은 고르기 창은 front가 시작할 때까지 기다린다. 그때의 shown은 새 앱 창의 것이다.
                 front();
-                shown.run();
+                then.run();
             }
         }
 
@@ -225,13 +253,37 @@ public final class Main {
             return on;
         }
         public void timer(Tray tray) { tray.start(); }
+        public void watch(Runnable tick) {
+            this.tick = tick;
+            watch.start();
+        }
+
+        private void input(JDialog dialog) {
+            inputs++;
+            try {
+                dialog.setVisible(true);
+            } finally {
+                inputs--;
+            }
+        }
+
+        public boolean input() { return inputs > 0; }
+        public boolean asking() { return !asks().isEmpty(); }
+        public void closeAsks() { asks().forEach(Window::dispose); }
+        public boolean visible() { return front.isVisible(); }
+
+        private List<Window> asks() {
+            return Arrays.stream(Window.getWindows())
+                    .filter(w -> w instanceof Dialog d && d.isModal() && d.isVisible() && d != front).toList();
+        }
+
         public void character(CharacterDialog character, boolean dress) { character.open(front, dress); }
         public void adopt(AdoptDialog adopt, JOptionPane pane) { adopt.show(root, pane); }
-        public void task(TaskDialog task) { task.dialog(root).setVisible(true); }
+        public void task(TaskDialog task) { input(task.dialog(root)); }
         public int confirmDelete(JOptionPane pane) { return TaskDialog.chooseDelete(root, pane); }
         public boolean confirmSamples(String question) { return TaskDialog.confirmSamples(root, question); }
         public int endTour(String question, String keep) { return TourDialog.choose(root, question, keep); }
-        public void time(TimeEditor time, Component anchor) { time.dialog(root, anchor).setVisible(true); }
+        public void time(TimeEditor time, Component anchor) { input(time.dialog(root, anchor)); }
         public void autoPlace(AutoPlaceDialog autoPlace) { autoPlace.dialog(root).setVisible(true); }
         public void saveFailed(String text) { AppWindow.saveFailed(text); }
         public void exit(int code) { System.exit(code); }
@@ -304,7 +356,7 @@ public final class Main {
             picked.run();
             open(data, app, store, folder, clock, shell, false, motion);
         });
-        shell.pick(pick, () -> shell.exit(0));
+        shell.pick(pick, true, () -> shell.exit(0));
     }
 
     /**
