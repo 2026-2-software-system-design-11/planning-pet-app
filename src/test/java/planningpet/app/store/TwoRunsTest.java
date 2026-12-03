@@ -220,7 +220,7 @@ class TwoRunsTest {
         Task held = b.task("가");
         a.reward.complete(a.task("가"));
         a.tasks.delete(a.task("가"), DeleteScope.ONLY_THIS);
-        assertTrue(b.tasks.update(held, edited("가"), edited("고침"), o -> true, () -> null));
+        assertTrue(b.tasks.update(held, edited("가"), edited("고침"), o -> true, () -> null).done());
         assertSame(held, b.task("가"));
         assertEquals("고침", new Run().task("가").getTitle());
         assertEquals("10P 10 1 [가]", saved());
@@ -239,7 +239,7 @@ class TwoRunsTest {
         Task old = a.task("가");
         a.reward.uncomplete(old);
         a.tasks.delete(old, DeleteScope.ONLY_THIS);
-        assertTrue(b.tasks.update(held, edited("가"), edited("고침"), o -> true, () -> null));
+        assertTrue(b.tasks.update(held, edited("가"), edited("고침"), o -> true, () -> null).done());
         assertEquals("고침", new Run().task("가").getTitle());
         assertEquals("20P 0 0 []", saved());
         a.tasks.delete(old, DeleteScope.ONLY_THIS);
@@ -411,7 +411,7 @@ class TwoRunsTest {
     /** B가 16:00을 저장한다. 물음은 asked에 적고 answer를 하고 나서 그 결과로 답한다. */
     private boolean saveAt16(List<String> asked, BooleanSupplier answer) {
         return b.tasks.update(b.task("가"), draft(plan().minutes(60), true), draft(plan().minutes(60).at("16:00"), true),
-                o -> asked.add(o.question()) && answer.getAsBoolean(), () -> EditScope.ONLY_THIS);
+                o -> asked.add(o.question()) && answer.getAsBoolean(), () -> EditScope.ONLY_THIS).done();
     }
 
     @Test
@@ -508,7 +508,7 @@ class TwoRunsTest {
         start(0, period.task(), task("스터디", d(19)).kind(Kind.FIXED).at("16:00").minutes(60).task());
         window(a, period, task("가", d(19)).at("16:00"));
         TaskDraft longer = draft(task("가", d(17)).period(d(17), d(22)).minutes(45), false);
-        assertFalse(b.tasks.update(b.task("가"), draft(period, false), longer, o -> !asked.add(o.question()), () -> EditScope.ONLY_THIS));
+        assertFalse(b.tasks.update(b.task("가"), draft(period, false), longer, o -> !asked.add(o.question()), () -> EditScope.ONLY_THIS).done());
         assertEquals(List.of("11/19(목) 16:00~17:00 '스터디'와 45분 겹쳐요. 그래도 넣을까요?"), asked);
     }
 
@@ -1086,7 +1086,7 @@ class TwoRunsTest {
 
     /** opened로 연 창에서 wrote를 써 저장한다. 고른 범위는 scope이고 timeOnly면 시각 고치기 창이다. */
     private static boolean save(Run r, Task held, Tasks.Spec opened, Tasks.Spec wrote, boolean timeOnly, EditScope scope) {
-        return r.tasks.update(held, draft(opened, timeOnly), draft(wrote, timeOnly), o -> true, () -> scope);
+        return r.tasks.update(held, draft(opened, timeOnly), draft(wrote, timeOnly), o -> true, () -> scope).done();
     }
 
     private static boolean window(Run r, Tasks.Spec opened, Tasks.Spec wrote) {
@@ -1187,7 +1187,7 @@ class TwoRunsTest {
         for (boolean timeOnly : new boolean[] {false, true}) {
             start(0, night.task());
             window(a, night, task("보고서", d(18)).at("20:00").minutes(480));
-            assertFalse(b.tasks.update(b.task("가"), draft(night, timeOnly), draft(wrote, timeOnly), o -> fail(), () -> fail()));
+            assertFalse(b.tasks.update(b.task("가"), draft(night, timeOnly), draft(wrote, timeOnly), o -> fail(), () -> fail()).done());
             TaskDraft shown = b.tasks.blocked(b.task("가"), draft(night, timeOnly), draft(wrote, timeOnly));
             assertEquals(List.of(LocalTime.of(22, 0), 480), List.of(shown.startTime(), shown.durationMinutes()));
             assertEquals(List.of("보고서 기타 18 20:00 480 "), plans());
@@ -1213,9 +1213,9 @@ class TwoRunsTest {
             Tasks.Spec moved = task("스터디", d(18)).kind(Kind.FIXED).at("22:30").minutes(60); // 겹침도 바뀐다.
             assertTrue(save(a, a.task("스터디"), study, moved, false, EditScope.ONLY_THIS));
             return window(a, night, plan().at("20:00").minutes(480));
-        }, () -> EditScope.ONLY_THIS));
+        }, () -> EditScope.ONLY_THIS).done());
         assertEquals(1, asked.size());
-        assertFalse(b.tasks.update(b.task("가"), draft(night, false), draft(plan().at("22:00").minutes(60), false), o -> fail(), () -> fail()));
+        assertFalse(b.tasks.update(b.task("가"), draft(night, false), draft(plan().at("22:00").minutes(60), false), o -> fail(), () -> fail()).done());
         assertEquals("가 기타 18 20:00 480 ", plans().get(0));
     }
 
@@ -1399,7 +1399,7 @@ class TwoRunsTest {
             }
         }, errors::add));
         failing.setOnCovered(told::add);
-        assertFalse(failing.update(b.task("가"), draft(at, false), draft(plan().at("16:00"), false), o -> true, () -> EditScope.ONLY_THIS));
+        assertFalse(failing.update(b.task("가"), draft(at, false), draft(plan().at("16:00"), false), o -> true, () -> EditScope.ONLY_THIS).done());
         assertEquals(List.of("일정 수정 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
         errors.clear();
         assertEquals(List.of(), told);
@@ -1577,9 +1577,9 @@ class TwoRunsTest {
                 a.pets.choose(PetKind.DOG, "보리", false);
             }
             for (int press = 0; press < 2; press++) {
-                assertTrue(b.tasks.update(sample, opened, task("내 자소서", d(16)).at("14:00").minutes(90).draft(), o -> true, () -> null));
+                assertTrue(b.tasks.update(sample, opened, task("내 자소서", d(16)).at("14:00").minutes(90).draft(), o -> true, () -> null).done());
             }
-            assertTrue(b.tasks.update(b.task("가"), edited("가"), edited("고침"), o -> true, () -> null));
+            assertTrue(b.tasks.update(b.task("가"), edited("가"), edited("고침"), o -> true, () -> null).done());
             assertEquals(List.of("고침", "나"), new Run().data.getBook().getTasks().stream().map(Task::getTitle).toList());
             assertEquals(List.of("콩", 23), List.of(b.data.activePet().getName(), b.data.getBook().getTasks().size()));
         }
@@ -1603,7 +1603,7 @@ class TwoRunsTest {
             List<String> asked = new ArrayList<>();
             Predicate<Overlap> ask = o -> asked.add(o.other().getTitle());
             assertTrue(b.tasks.add(task("스터디", d(16)).at("14:00").minutes(60).draft(), ask).done());
-            assertTrue(b.tasks.update(b.task("가"), edited("가"), task("가", d(16)).at("15:00").minutes(60).draft(), ask, () -> null));
+            assertTrue(b.tasks.update(b.task("가"), edited("가"), task("가", d(16)).at("15:00").minutes(60).draft(), ask, () -> null).done());
             assertEquals(List.of(), asked);
             assertTrue(b.tasks.add(task("회의", d(18)).at("14:00").minutes(30).draft(), ask).done());
             assertEquals(List.of("남음"), asked);
@@ -1664,12 +1664,12 @@ class TwoRunsTest {
             }
             List<String> asked = new ArrayList<>();
             assertTrue(b.tasks.update(sample, TaskDraft.of(sample, d(16)), task("자소서 초안", d(16)).at("15:00").minutes(90).draft(),
-                    o -> asked.add(o.other().getTitle()), () -> null));
+                    o -> asked.add(o.other().getTitle()), () -> null).done());
             assertTrue(b.tasks.update(lecture, TaskDraft.of(lecture, d(16)), TaskDraft.of(lecture, d(16)),
                     o -> asked.add(o.other().getTitle()), () -> {
                         asked.add("범위");
                         return null;
-                    }));
+                    }).done());
             assertEquals(List.of(), asked);
             assertEquals(List.of("가", "나", "빵 사기"), new Run().data.getBook().getTasks().stream().map(Task::getTitle).toList());
         }
@@ -1691,7 +1691,7 @@ class TwoRunsTest {
                 o -> asked.add(o.other().getTitle()) && new TourController(a.data, a.app).startOver(), () -> {
                     asked.add("범위");
                     return null;
-                }));
+                }).done());
         assertEquals(List.of("빵 사기"), asked);
         assertEquals(List.of("가", "나", "빵 사기"), new Run().data.getBook().getTasks().stream().map(Task::getTitle).toList());
     }
@@ -1707,12 +1707,12 @@ class TwoRunsTest {
         Task sample = b.data.getBook().getTasks().stream().filter(t -> t.getTitle().equals("자소서 초안")).findFirst().orElseThrow();
         TaskDraft opened = TaskDraft.of(sample, d(16));
         a = new Run();
-        assertTrue(a.tasks.update(sample, opened, task("자소서 초안", d(16)).at("20:00").minutes(480).draft(), o -> true, () -> null));
+        assertTrue(a.tasks.update(sample, opened, task("자소서 초안", d(16)).at("20:00").minutes(480).draft(), o -> true, () -> null).done());
         b.app.refresh();
         TaskDraft wrote = task("자소서 초안", d(16)).at("22:00").minutes(90).draft();
         assertEquals(480, b.tasks.blocked(sample, opened, wrote).durationMinutes());
         assertTrue(new TourController(a.data, a.app).startOver());
-        assertTrue(b.tasks.update(sample, opened, wrote, o -> true, () -> null));
+        assertTrue(b.tasks.update(sample, opened, wrote, o -> true, () -> null).done());
         assertEquals(List.of("가", "나"), new Run().data.getBook().getTasks().stream().map(Task::getTitle).toList());
     }
 
@@ -1724,7 +1724,7 @@ class TwoRunsTest {
         assertTrue(window(a, night, plan().at("20:00").minutes(480)));
         assertTrue(new TourController(a.data, a.app).startOver());
         TaskDraft wrote = draft(plan().at("22:00").minutes(60), false);
-        assertFalse(b.tasks.update(b.task("가"), draft(night, false), wrote, o -> fail(), () -> fail()));
+        assertFalse(b.tasks.update(b.task("가"), draft(night, false), wrote, o -> fail(), () -> fail()).done());
         TaskDraft shown = b.tasks.blocked(b.task("가"), draft(night, false), wrote);
         assertEquals(List.of(LocalTime.of(22, 0), 480), List.of(shown.startTime(), shown.durationMinutes()));
         assertEquals(List.of("가 기타 18 20:00 480 "), plans());

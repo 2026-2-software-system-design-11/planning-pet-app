@@ -415,7 +415,7 @@ class TaskControllerTest {
 
     /** 저장해 둔 값으로 연 창의 저장. */
     private boolean update(Task t, TaskDraft v, Predicate<Overlap> ask, Supplier<EditScope> scope) {
-        return tasks.update(t, TaskDraft.of(t, data.today()), v, ask, scope);
+        return tasks.update(t, TaskDraft.of(t, data.today()), v, ask, scope).done();
     }
 
     @Test

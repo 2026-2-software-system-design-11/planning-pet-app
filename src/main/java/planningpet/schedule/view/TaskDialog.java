@@ -194,7 +194,7 @@ public final class TaskDialog extends LiveWindow {
             boolean insert = followed && !draft.moves(base) || ask.test(o);
             canceled[0] = insert ? null : day;
             return insert;
-        }, scope);
+        }, scope).done();
         if (saved && lost && Objects.equals(draft.startTime(), shown)) {
             tasks.timeLeft();
         }
