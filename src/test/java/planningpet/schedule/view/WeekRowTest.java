@@ -47,7 +47,7 @@ class WeekRowTest {
         AppData data = Apps.data(now, tasks);
         RewardController reward = new RewardController(data, new AppController(data, new MemoryStore(), e -> { }));
         return new TaskRows(data, reward, (t, by) -> heard.add("수정 " + t.getTitle()), t -> heard.add("삭제 " + t.getTitle()),
-                (t, day, at) -> heard.add("시각 " + t.getTitle() + " " + day));
+                (t, day, at, by) -> heard.add("시각 " + t.getTitle() + " " + day));
     }
 
     /** 오늘 11-18 10:00의 목록에서 t의 day 줄. */

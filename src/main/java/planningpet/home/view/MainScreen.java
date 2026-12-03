@@ -98,13 +98,13 @@ public final class MainScreen extends JPanel {
     public Consumer<Task> onDelete = t -> { };
     /** 다른 앱이 지운 줄을 체크했다(S259). */
     public Runnable onGone = () -> { };
-    public TaskRows.TimeOpener onTime = (t, day, at) -> { };
+    public TaskRows.TimeOpener onTime = (t, day, at, by) -> { };
 
     public MainScreen(AppData data, AppController app, HomeController home, RewardController reward) {
         super(null);
         this.data = data;
         calendar = new CalendarPanel(data, home, app);
-        rows = new TaskRows(data, reward, (t, by) -> onEdit.accept(t, by), t -> onDelete.accept(t), (t, day, at) -> onTime.open(t, day, at));
+        rows = new TaskRows(data, reward, (t, by) -> onEdit.accept(t, by), t -> onDelete.accept(t), (t, day, at, by) -> onTime.open(t, day, at, by));
         rows.resort = this::refresh;
         rows.gone = () -> onGone.run();
         rows.mouse = () -> rows.isShowing() ? rows.getMousePosition(true) : null;

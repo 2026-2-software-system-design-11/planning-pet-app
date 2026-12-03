@@ -102,7 +102,7 @@ public final class ScheduleScreen extends JPanel {
     /** 목록 줄의 연필, 휴지통, 시계 단추와 시간표 블록의 두 번 누르기, 메뉴. 창은 S4와 S5f가 넣는다. */
     public BiConsumer<Task, By> onEdit = (t, by) -> { };
     public Consumer<Task> onDelete = t -> { };
-    public TaskRows.TimeOpener onTime = (t, day, at) -> { };
+    public TaskRows.TimeOpener onTime = (t, day, at, by) -> { };
     /**
      * D-99: 목록 줄을 시간표에 놓으면 할 일, 놓은 날, 손을 놓은 자리의 분을 받아 놓은 자리 옆 글을 돌려주고(취소면 null), 그 글 상자의
      * "되돌리기"를 불러 남은 날의 글을 받는다. 처음은 아무것도 하지 않는다. TaskController.placeAt과 undoPlace는 C2b가 넣는다(docs/porting/drag.md C2f).
@@ -143,7 +143,7 @@ public final class ScheduleScreen extends JPanel {
         start = thisWeekStart();
         table = new TimetablePanel(data, reward, (t, by) -> onEdit.accept(t, by), t -> onDelete.accept(t));
         untimed = new TaskRows(data, reward, (t, by) -> onEdit.accept(t, by), t -> onDelete.accept(t),
-                (t, day, at) -> onTime.open(t, day, at));
+                (t, day, at, by) -> onTime.open(t, day, at, by));
         untimed.dropOn = table;
         untimed.place = (t, day, minute) -> onPlace.place(t, day, minute);
         untimed.undo = () -> onUndo.get();

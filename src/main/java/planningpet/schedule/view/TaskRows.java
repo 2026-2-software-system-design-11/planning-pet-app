@@ -71,9 +71,9 @@ import planningpet.schedule.model.WeekRow;
 
 /** 할 일 줄 목록(07). 홈의 그날 목록과 일정관리 오른쪽 목록이 같이 쓴다. 옮기는 몫은 docs/porting/task-rows.md. */
 public final class TaskRows extends JPanel implements Scrollable {
-    /** 시각 알약을 누르면 할 일, 그 줄이 보이는 목록의 날, 누른 알약을 받는다. 시각 고치기 창(S5)이 알약 아래에 뜬다. */
+    /** 시각 알약을 누르면 할 일, 그 줄이 보이는 목록의 날, 누른 알약, 연 길을 받는다. 시각 고치기 창(S5)이 알약 아래에 뜬다. */
     public interface TimeOpener {
-        void open(Task t, LocalDate day, Component anchor);
+        void open(Task t, LocalDate day, Component anchor, By by);
     }
 
     /** 그날 일정이 하나도 없을 때의 글(D-33). */
@@ -149,7 +149,7 @@ public final class TaskRows extends JPanel implements Scrollable {
         this.reward = reward;
         this.onEdit = (t, by) -> own(t, () -> onEdit.accept(t, by));
         this.onDelete = t -> own(t, () -> onDelete.accept(t));
-        this.onTime = (t, day, at) -> own(t, () -> onTime.open(t, day, at));
+        this.onTime = (t, day, at, by) -> own(t, () -> onTime.open(t, day, at, by));
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
         settleTimer.setRepeats(false);
         doneHead.putClientProperty(RoundButtonUI.NAV, Boolean.TRUE);
@@ -743,7 +743,9 @@ public final class TaskRows extends JPanel implements Scrollable {
         // 마감이 지난 줄은 목록의 날(지난 날)을 그대로 넘겨 시각 고치기 창을 여는 쪽도 막는다(D-99, 06 T-EDIT-42).
         boolean toToday = withDate && t.period() && listDay.isBefore(today) && !t.getDueDate().isBefore(today);
         LocalDate openDay = toToday ? today : listDay;
-        when.addActionListener(e -> onTime.open(t, openDay, when));
+        boolean[] byRow = new boolean[1]; // 줄을 눌러 시각 단추가 눌리는 중인가
+        when.addActionListener(e -> onTime.open(t, openDay, when,
+                new By(byRow[0] ? From.ROW_CLICK : withDate ? From.SCHEDULE_CLOCK : From.HOME_PILL, place)));
         // D-35: 고정 일정도 체크한다. 체크 옆에 "고정" 꼬리표를 둔다.
         row.add(t.getKind() == Kind.FIXED ? middle(box, fixedTag()) : middle(box), BorderLayout.WEST);
         String date = withDate ? rowDay.getMonthValue() + "/" + rowDay.getDayOfMonth() + " " : "";
@@ -795,7 +797,12 @@ public final class TaskRows extends JPanel implements Scrollable {
                 // 같고(흐린 단추면 아무 일도 없다) 두 번째 누름은 아무 일도 하지 않는다(docs/porting/list-click.md C3a).
                 if (data.isListClickTime()) {
                     if (e.getClickCount() == 1 && SwingUtilities.isLeftMouseButton(e)) {
-                        when.doClick(0);
+                        byRow[0] = true;
+                        try {
+                            when.doClick(0);
+                        } finally {
+                            byRow[0] = false;
+                        }
                     }
                 } else if (e.getClickCount() == 2) {
                     onEdit.accept(t, new By(From.DOUBLE_CLICK, place));

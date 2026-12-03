@@ -86,7 +86,7 @@ class ListEventsTest {
 
     private TaskRows rows() {
         RewardController reward = new RewardController(data, new AppController(data, new MemoryStore(), e -> { }));
-        TaskRows rows = new TaskRows(data, reward, (t, by) -> { }, t -> { }, (t, day, at) -> { });
+        TaskRows rows = new TaskRows(data, reward, (t, by) -> { }, t -> { }, (t, day, at, by) -> { });
         rows.resort = () -> rows.showPlan(data.getBook().dayPlan(DAY));
         rows.resort.run();
         return rows;

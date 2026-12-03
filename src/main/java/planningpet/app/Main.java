@@ -519,7 +519,7 @@ public final class Main {
         };
         // 시각 고치기 창(docs/porting/schedule.md S5f). 홈 알약과 일정관리 시계 단추가 같은 여는 함수를 쓰고, 끝낸 일과 창을 연 날이 오늘
         // 전인 기간 할 일은 열지 않는다(프로토타입 TaskController.editTime).
-        TaskRows.TimeOpener openTime = (t, day, at) -> {
+        TaskRows.TimeOpener openTime = (t, day, at, by) -> {
             if (TimeEditor.opens(t, day, data.today())) {
                 covered.open(() -> {
                     TimeEditor time = TimeEditor.of(t, day, LocalDateTime.now(clock), tasks);

@@ -58,7 +58,7 @@ class TaskRowTest {
     private final List<String> heard = new ArrayList<>();
     private final List<Component> anchors = new ArrayList<>();
     private final TaskRows rows = new TaskRows(data, new RewardController(data, app), (t, by) -> heard.add("수정 " + t.getTitle()),
-            t -> heard.add("삭제 " + t.getTitle()), (t, day, at) -> {
+            t -> heard.add("삭제 " + t.getTitle()), (t, day, at, by) -> {
                 heard.add("시각 " + t.getTitle() + " " + day);
                 anchors.add(at);
             });
