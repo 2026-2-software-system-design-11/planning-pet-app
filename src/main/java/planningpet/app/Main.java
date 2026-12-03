@@ -469,12 +469,15 @@ public final class Main {
         Press.use(window.motion()); // 누름 반응(#720)도 같은 시계를 쓴다
         ShortNotes notes = new ShortNotes();
         PetMood mood = new PetMood(data, app.getBubble(), window.motion());
-        app.setRead(mood::read);
         PetMood.use(mood); // 펫 표정의 상황(D-127). 첫 브리핑보다 먼저 건다
         RewardController reward = new RewardController(data, app);
         MainScreen home = new MainScreen(data, app, new HomeController(data, app), reward);
         // 펫이 보이는 곳(홈 카드, 캐릭터 창, 일정관리, 나의 방)은 앱의 움직임 시계로 숨쉰다(design-system.md 11절, #721).
         home.motion(window.motion());
+        app.setRead(() -> {
+            mood.read();
+            home.read();
+        });
         // 남은 예시(06 31번)는 데이터만 읽어 센다. "예시 지우기"는 아래에서 설정과 같은 clearSamples를 잇는다(docs/porting/examples.md).
         home.samples = () -> !Tour.on(data) && !Examples.samples(data).isEmpty(); // 둘러보는 중에는 둘러보기 끝내기가 있다(D-153)
         window.watch(home::refresh);
@@ -598,7 +601,7 @@ public final class Main {
         home.type(typed);
         // 처음부터 시작했다(D-153). 앱 창을 버리고 첫 화면으로 간다. 값은 듣는 곳이 없는 사본이다. 입력 창을 닫기 전에 다른 실행이 또 시작했으면
         // 그 펫의 새 앱 창이다.
-        TourWatch watch = new TourWatch(data, app, store, shell, latest -> {
+        TourWatch watch = new TourWatch(data, app, store, shell, home::follow, latest -> {
             boolean shown = shell.visible();
             tray.stop();
             notes.clear();
