@@ -202,12 +202,12 @@ public final class FileUsageLog implements UsageLog, AutoCloseable {
         }
     }
 
-    /** 다시 쓰게 된 것을 줄에 넣는다. 닫는 중이면 닫을 때의 알림이 맡는다. */
+    /** 다시 쓰게 된 것을 줄에 넣는다. 닫는 중이면 닫을 때의 알림이 맡고, 앞 알림의 줄만 새것이면 알림이 알림을 부르지 않게 남기지 않는다. */
     private void recovered() {
         try {
             long size = file.size();
             synchronized (this) {
-                RunFile.Entry report = closing ? null : report(Cause.RECOVERED, size);
+                RunFile.Entry report = closing || told > 0 && seq == told + 1 ? null : report(Cause.RECOVERED, size);
                 if (report != null) {
                     waiting.add(report);
                 }

@@ -53,6 +53,9 @@ class FileUsageLogTest {
         final AtomicInteger forceErrors = new AtomicInteger();
         final CountDownLatch stuck = new CountDownLatch(1);
         volatile boolean stick;
+        /** 쓰기가 하나 걸러 실패한다. 실패부터다. */
+        volatile boolean alternate;
+        private boolean failedLast;
         volatile long usable = RunFile.ROOM;
         private long nanos;
 
@@ -64,6 +67,10 @@ class FileUsageLogTest {
                 } catch (InterruptedException e) {
                     throw new IOException(e);
                 }
+            }
+            failedLast = alternate && !failedLast;
+            if (failedLast) {
+                throw new IOException("하나 걸러 실패");
             }
             if (errors.getAndUpdate(n -> Math.max(0, n - 1)) > 0) {
                 super.write(ch, text.slice(0, text.limit() / 2));
@@ -277,6 +284,22 @@ class FileUsageLogTest {
         assertEquals(oneTo(7), f.seqs());
         assertEquals(List.of(report("recovered", 1, 1, 0, 1L, 0), report("recovered", 2, 3, 0, 1L, 0), report("recovered", 4, 5, 0, 1L, 0),
                 report("close", 6, 6, 0, 0L, 0)), reports(f).stream().peek(p -> p.put("file_kb", 0L)).toList());
+    }
+
+    /** 알림을 쓰다 실패한 것은 알리지 않아 쓰기가 하나 걸러 실패해도 파일이 자라지 않는다. */
+    @Test
+    void reportsDoNotFeedThemselves() throws Exception {
+        FileUsageLog log = open(QUICK);
+        until(() -> wrote(f -> !f.heads().isEmpty()));
+        disk.alternate = true;
+        add(log, "x");
+        until(() -> wrote(f -> !reports(f).isEmpty()));
+        Thread.sleep(300); // 다시 하기는 20ms마다다.
+        disk.alternate = false;
+        log.close();
+        UsageFile f = read();
+        assertEquals(List.of(report("recovered", 1, 1, 0, 1L, 0), report("close", 2, 2, 0, 1L, 0)), reports(f));
+        assertEquals(oneTo(3), f.seqs());
     }
 
     /** 닫을 때의 알림을 쓰지 못해도 끝 줄은 쓴다. 그 순번은 비고 lost에 든다. */
