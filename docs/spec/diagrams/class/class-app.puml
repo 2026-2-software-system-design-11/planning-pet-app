@@ -44,6 +44,7 @@ package planningpet.app.controller {
     + onWindowShown() : void
     + startedOver() : void
     + over() : boolean
+    + saveBook() : TaskBook
     + say(line : String, day : LocalDate) : void
     + sayInRoom(line : String) : void
     + sayAtHome(line : String, day : LocalDate) : void
