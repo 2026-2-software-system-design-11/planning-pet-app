@@ -106,6 +106,35 @@ public record TaskDraft(Kind kind, String title, Category category, LocalDate da
         return mine.equals(opened) ? latest : mine;
     }
 
+    /**
+     * 떠 있는 수정 창이 다른 앱의 저장을 따라간 열 때의 값(S249). opened에서 이 창이 건드리지 않은 칸만 최신 값 latest다. 기간을 켠 것이
+     * 다르면 자리와 걸리는 시간은 이 창이 자리를 건드리지 않았을 때만 함께 따라간다(D-146). placeKept와 minutesKept는 그 칸을 두는가다.
+     */
+    public TaskDraft follow(TaskDraft opened, TaskDraft latest, boolean placeKept, boolean minutesKept) {
+        boolean day = date.equals(opened.date);
+        boolean last = Objects.equals(dueDate, opened.dueDate);
+        boolean at = Objects.equals(startMinute(), opened.startMinute());
+        boolean on = dueDate != null;
+        if (on != (opened.dueDate != null) || on != (latest.dueDate != null)) {
+            day &= last && at;
+            last = day;
+            at = day;
+            minutesKept |= !day;
+        }
+        day &= !placeKept;
+        at &= !placeKept;
+        LocalTime start = latest.dueDate == null ? latest.startTime : null; // 기간을 켠 창은 시작 시각을 보이지 않는다.
+        return new TaskDraft(kind, pick(title, opened.title, latest.title, opened.title), pick(category, opened.category, latest.category, opened.category),
+                day ? latest.date : opened.date, last && !placeKept ? latest.dueDate : opened.dueDate, at ? start : opened.startTime,
+                !minutesKept && durationMinutes == opened.durationMinutes ? latest.durationMinutes : opened.durationMinutes,
+                pick(memo, opened.memo, latest.memo, opened.memo), opened.repeat, opened.repeatEnd, at ? start != null && latest.nextDay : opened.nextDay,
+                at ? latest.placed : opened.placed, opened.today, opened.editing, opened.timeOnly, at ? latest.startMinute() : opened.seen);
+    }
+
+    private static <T> T pick(T mine, T opened, T latest, T touched) {
+        return mine.equals(opened) ? latest : touched;
+    }
+
     /** 창을 열 때의 값 opened에서 자리(날짜, 시각, 기간)를 바꿨거나 걸리는 시간을 늘렸는가(D-141). 시각 고치기 창에는 기간 칸이 없다. */
     boolean moves(TaskDraft opened) {
         return !date.equals(opened.date) || !Objects.equals(startMinute(), opened.startMinute())
