@@ -558,9 +558,7 @@ class BlockedSaveTest {
     void tTwo79DueAndStart() throws Exception {
         for (int[] dates : new int[][] {{-17, 16}, {16, -17}, {-17, 16, 17}}) {
             TaskDialog w = periodOn(18, task("과제", d(17)).period(d(17), d(22)));
-            for (int day : dates) {
-                Ui.setDate(day < 0 ? w.form.due : w.form.date, d(Math.abs(day)));
-            }
+            change(w, dates);
             w.form.minutes.setValue(360);
             w.save.doClick();
             assertEquals(List.of("마감일이 시각을 정해 둔 11/18(수)보다 전이에요", List.of(), "과제 17 null 480 17~22"),
@@ -576,6 +574,41 @@ class BlockedSaveTest {
         Ui.setDate(w.form.date, d(16));
         Ui.setDate(w.form.due, d(22));
         shorter("과제 18 22:00 360 16~22", w, d(16));
+    }
+
+    /** 시작일 25, 마감 20인 창은 시작일 칸의 날에 놓인다. 칸의 값이 같으면 거친 차례와 상관없다(S596). */
+    @Test
+    void tTwo81AnyOrder() throws Exception {
+        anyOrder("과제 21 22:00 60 21~22", new int[][] {{-22, 21}, {21, -22}, {-26, 21, -22}, {19, -27, 21, -22}});
+    }
+
+    /** 처음 고른 25일이 기간 안이어도 시작일 칸의 날이다(S600). */
+    @Test
+    void tTwo82StartDay() throws Exception {
+        anyOrder("과제 18 22:00 60 18~27", new int[][] {{18, -27}, {-27, 18}, {19, -27, 18}, {-27, 19, 18}, {18, -19, -27}});
+    }
+
+    /** 마감만 늘려도 시작일 칸의 날에 남는다(S601). */
+    @Test
+    void tTwo83LongerDue() throws Exception {
+        anyOrder("과제 19 22:00 60 19~27", new int[][] {{19, -27}, {-27, 19}, {18, -27, 19}, {-26, 19, -27}});
+    }
+
+    private void anyOrder(String then, int[][] orders) throws Exception {
+        for (int[] dates : orders) {
+            TaskDialog w = dueBlocks();
+            change(w, dates);
+            w.save.doClick();
+            assertEquals(List.of("", then, List.of("닫음")), List.of(w.form.errorText(), saved(), closed));
+            closed.clear();
+        }
+    }
+
+    /** 0보다 작으면 마감을, 아니면 시작일을 그날로 바꾼다. */
+    private static void change(TaskDialog w, int... dates) {
+        for (int day : dates) {
+            Ui.setDate(day < 0 ? w.form.due : w.form.date, d(Math.abs(day)));
+        }
     }
 
     @Test

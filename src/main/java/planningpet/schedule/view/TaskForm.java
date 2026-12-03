@@ -135,11 +135,8 @@ final class TaskForm {
     private LocalDate held;
     /** held가 있는 창이 보인 시작일. 바꾸지 않고 기간을 끄면 날짜 칸은 놓을 날이다(S541). */
     private LocalDate heldFirst;
-    /** 지금의 시작일에서 놓을 날과 그 시작일. 시작일이 바뀔 때만 다시 정한다. 마감이 이날보다 전이면 막는다(S582). */
-    private LocalDate heldOn;
-    private LocalDate heldStart;
-    /** 막힌 창을 보이거나 끈 사이 날을 바꿨을 때 놓을 날이 마감보다 후인가. 아니면 마감 때문에는 옮기지 않는다(S574, S591). */
-    private boolean heldLate;
+    /** 시작일 칸의 날이 곧 놓을 날이고 그날이 마감보다 후라 막힌 창(S542)인가. 그때만 놓을 날이 늘 시작일 칸을 따른다(S600). */
+    private boolean heldAtStart;
     /** 막힌 창에서 기간을 끌 때의 시작일과 끈 뒤의 날짜 칸. 날짜를 두고 다시 켜면 그 시작일로 돌아온다(S564, S584). */
     private LocalDate offFirst;
     private LocalDate offDay;
@@ -367,7 +364,7 @@ final class TaskForm {
             timedBeforePeriod = null;
             if (held != null) {
                 offFirst = Ui.dateOf(date);
-                offDay = offFirst.equals(heldFirst) ? heldOn : offFirst;
+                offDay = offFirst.equals(heldFirst) ? heldDay() : offFirst;
                 Ui.setDate(date, offDay);
             }
         }
@@ -382,10 +379,6 @@ final class TaskForm {
             if (!timed.isSelected()) {
                 startTyped.clear();
             }
-        }
-        if (held != null && period.isSelected() && !Ui.dateOf(date).equals(heldStart)) {
-            heldStart = Ui.dateOf(date);
-            heldOn = place(heldStart, Ui.dateOf(due));
         }
         timed.setEnabled(!isFixed && !period.isSelected());
         timed.setToolTipText(period.isSelected() ? "기간 할 일의 시각은 목록에서 정해요" : null);
@@ -511,7 +504,7 @@ final class TaskForm {
         return new TaskDraft(fixed.isSelected() ? Kind.FIXED : Kind.TASK, title.getText(),
                 Category.values()[category.getSelectedIndex()], Ui.dateOf(date), period.isSelected() ? Ui.dateOf(due) : null,
                 s == null ? null : LocalTime.of(s % Task.DAY / 60, s % 60), (int) minutes.getValue(), memo.getText(), how,
-                how == null ? null : Ui.dateOf(repeatEnd), s != null && s >= Task.DAY, holds ? heldOn : held != null ? null : placed,
+                how == null ? null : Ui.dateOf(repeatEnd), s != null && s >= Task.DAY, holds ? heldDay() : held != null ? null : placed,
                 today(), editing);
     }
 
@@ -523,18 +516,18 @@ final class TaskForm {
         if (Ui.dateOf(date).equals(offDay)) {
             Ui.setDate(date, offFirst);
         } else {
-            boolean late = heldLate || !held.isAfter(Ui.dateOf(due));
+            LocalDate last = Ui.dateOf(due);
+            boolean pulled = !heldAtStart && held.isAfter(last); // 이 창이 마감을 놓을 날보다 전으로 바꿔 뒀다(S598).
             held = Ui.dateOf(date);
-            heldLate = late && held.isAfter(Ui.dateOf(due));
+            heldAtStart = !pulled && held.isAfter(last);
             heldFirst = held;
-            heldOn = held;
-            heldStart = held;
         }
     }
 
-    /** 기간이 first부터 last까지일 때 놓을 날. 놓을 날이 기간 안이면 남고 밖이면 시작일이다(S563, S573, S574). 마감을 바꿔 밖이면 남는다(S591). */
-    private LocalDate place(LocalDate first, LocalDate last) {
-        return held.isBefore(first) || heldLate && held.isAfter(last) ? first : held;
+    /** 기간을 켠 채 저장하면 놓을 날. heldAtStart가 아니면 시작일이 held보다 후일 때만 옮기고(S563, S573) 마감은 보지 않는다(S582). */
+    private LocalDate heldDay() {
+        LocalDate first = Ui.dateOf(date);
+        return heldAtStart || held.isBefore(first) ? first : held;
     }
 
     /** 막힌 창에서 기간을 끈 사이 시작 시각을 비우고 다시 켰는가(S539). */
@@ -561,12 +554,13 @@ final class TaskForm {
         placed = latest.period() && latest.timed() ? latest.getDate() : null;
         boolean stays = placed != null && placed.equals(d.placed()) && d.startMinute() == latest.startMinute();
         boolean empty = emptied() && d.dueDate() != null && d.startTime() == null;
-        heldLate = true;
-        held = empty ? place(d.date(), d.dueDate()) : d.startTime() == null || stays ? null : d.placed();
-        heldLate = held != null && d.dueDate() != null && held.isAfter(d.dueDate());
+        if (!empty) {
+            held = d.startTime() == null || stays ? null : d.placed();
+        } else if (held.isBefore(d.date()) || held.isAfter(d.dueDate())) {
+            held = d.date();
+        }
         heldFirst = d.date();
-        heldOn = held;
-        heldStart = heldFirst;
+        heldAtStart = heldFirst.equals(held) && held.isAfter(d.dueDate());
         doneTask = latest.isDone();
         if (nightFrom != null) { // 합친 날짜는 옮기기 전 날로 돌아가지 않는다.
             nightFrom = null;
