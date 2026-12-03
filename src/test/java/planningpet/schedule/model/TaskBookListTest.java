@@ -238,18 +238,27 @@ class TaskBookListTest {
         assertEquals("9 나흘 뒤", book.dueSoon().size() + " " + book.dueSoon().getLast().getTitle()); // 04:00 뒤
     }
 
+    private LocalDate picked;
+
     private String dayText(LocalDate from, LocalDate due, LocalDate date, Integer minute) {
-        return new TaskBook(tasks, () -> 0, () -> today).dayText(plan(from, due, date, minute));
+        return new TaskBook(tasks, () -> 0, () -> today).dayText(plan(from, due, date, minute), picked == null ? today : picked);
+    }
+
+    /** 11-20 마감 기간 할 일 여섯의 글. */
+    private List<String> dayTexts() {
+        LocalDate due = day(11, 20);
+        LocalDate from = day(11, 17);
+        return Arrays.asList(dayText(from, due, day(11, 19), 840), dayText(from, due, day(11, 19), Task.DAY + 30),
+                dayText(from, due, today, 840), dayText(from, due, from, 540), dayText(day(11, 19), due, day(11, 19), null),
+                dayText(from, due, from, null));
     }
 
     @Test
     void E_LIST_13_dayText() {
-        LocalDate due = day(11, 20);
-        LocalDate from = day(11, 17);
-        assertEquals(Arrays.asList("11/19 14:00", "11/19 00:30(다음 날)", null, null, "11/19~11/20", null),
-                Arrays.asList(dayText(from, due, day(11, 19), 840), dayText(from, due, day(11, 19), Task.DAY + 30),
-                        dayText(from, due, today, 840), dayText(from, due, from, 540), dayText(day(11, 19), due, day(11, 19), null),
-                        dayText(from, due, from, null)));
+        assertEquals(Arrays.asList("11/19 14:00", "11/19 00:30(다음 날)", null, null, "11/19~11/20", null), dayTexts());
+        picked = day(11, 25);
+        assertEquals(Arrays.asList("11/19 14:00", "11/19 00:30(다음 날)", "11/18 14:00", null, "11/19~11/20", null), dayTexts());
+        picked = null;
         today = day(12, 30);
         assertEquals("12/31~1/2", dayText(day(12, 31), LocalDate.of(2027, 1, 2), day(12, 31), null));
     }

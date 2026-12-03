@@ -540,10 +540,11 @@ public final class TaskBook {
 
     /**
      * 06 6번. 오늘 목록에 없는 기간 할 일의 글. 시각을 정했으면 "11/19 14:00", 아니면 기간 "11/19~11/20"이다. 오늘 목록에 있으면
-     * null(D-140).
+     * null(D-140)이고, 고른 날 picked가 오늘이 아니면 오늘 목록의 시각 있는 일도 "11/18 10:00"이다(D-142).
      */
-    public String dayText(Task task) {
-        if (!task.getDate().isAfter(today.get())) {
+    public String dayText(Task task, LocalDate picked) {
+        LocalDate now = today.get();
+        if (!task.getDate().isAfter(now) && (picked.equals(now) || !task.timedOnListDay(now))) {
             return null;
         }
         String from = md(task.getDate());
