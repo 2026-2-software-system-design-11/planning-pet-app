@@ -16,6 +16,7 @@ package planningpet.shop.model {
     - data : AppData
     + buy(item : ItemId) : BuyResult
     + sell(item : ItemId) : int
+    {static} + spentText(opened : AppData, now : AppData) : String
     + satisfaction(placed : Set<ItemId>) : int
     + find(category : String, query : String, ownedOnly : boolean) : List<Item>
   }
