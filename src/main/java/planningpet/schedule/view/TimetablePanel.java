@@ -105,9 +105,9 @@ public final class TimetablePanel extends JComponent {
                     if (SwingUtilities.isLeftMouseButton(e)) {
                         // UC-07, UC-08: 끝내지 않은 일은 끝내고 끝낸 일은 체크를 푼다.
                         if (boxed.isDone()) {
-                            reward.uncomplete(boxed);
+                            reward.uncomplete(boxed, ListPlace.TIMETABLE);
                         } else {
-                            reward.complete(boxed);
+                            reward.complete(boxed, ListPlace.TIMETABLE, null);
                         }
                     }
                     return;
