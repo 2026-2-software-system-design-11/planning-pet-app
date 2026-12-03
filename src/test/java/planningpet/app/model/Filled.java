@@ -56,6 +56,7 @@ public final class Filled {
         data.setListClickTime(true);
         data.setReduceMotion(true);
         data.setSamples(Set.of("b"), Map.of("b", new SampleLook("알바", LocalTime.of(1, 0), true, "", d(21))));
+        data.setTourDay(d(18));
         data.setWeekStart(DayOfWeek.SUNDAY);
         return data;
     }
@@ -67,7 +68,7 @@ public final class Filled {
                 a.isListClickTime(), Set.copyOf(a.getOwnedItems()), Set.copyOf(a.getPlacedItems()),
                 Set.copyOf(a.getSampleIds()), Map.copyOf(a.getSampleLooks()), a.getWeekStart(), a.isReduceMotion()));
         out.addAll(Arrays.asList(a.getRewardCountDay(), a.getAttendanceDay(), a.getLastOpenDay(),
-                a.getActiveKind()));
+                a.getActiveKind(), a.getTourDay()));
         a.getPets().forEach(p -> out.add(List.of(p.getKind(), p.getName(), p.getExp(), p.getPose(), Map.copyOf(p.getWear()))));
         a.getBook().getTasks().forEach(t -> out.add(values(t)));
         out.add("지운 보상 기록");
