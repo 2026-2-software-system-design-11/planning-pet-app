@@ -17,6 +17,9 @@ public final class PetEvents {
 
     private enum Action { ON, OFF }
 
+    /** 펫을 고른 길. */
+    public enum Via { CHIP, PANEL_TAB, CHAR_TAB, ARROW }
+
     public static Event opened(From from, Tab tab) {
         return Event.of("character_opened").with("from", from).with("tab", tab);
     }
@@ -38,6 +41,25 @@ public final class PetEvents {
 
     public static Event patted(PetKind kind, int level) {
         return Event.of("pet_patted").with("pet_kind", kind).with("level", level);
+    }
+
+    /** name은 이름 칸의 글이고 쳤는지만 적는다. */
+    public static Event adopted(PetKind kind, String name) {
+        return Event.of("pet_adopted").with("pet_kind", kind).with("name_given", !name.isBlank());
+    }
+
+    public static Event selected(PetKind kind, Via via) {
+        return Event.of("pet_selected").with("pet_kind", kind).with("via", via);
+    }
+
+    /** name은 이름 칸의 글이고 쳤는지만 적는다. */
+    public static Event renamed(PetKind kind, String name) {
+        return Event.of("pet_renamed").with("pet_kind", kind).with("name_given", !name.isBlank());
+    }
+
+    /** from은 파일에 있던 앞의 자세다. */
+    public static Event posed(PetKind kind, Pose pose, Pose from) {
+        return Event.of("pose_changed").with("pet_kind", kind).with("pose", pose).with("from", from);
     }
 
     /** on이면 입혀 봤고 아니면 벗겨 봤다. */
