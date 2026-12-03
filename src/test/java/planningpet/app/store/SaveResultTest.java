@@ -6,6 +6,8 @@ import static planningpet.schedule.model.Tasks.task;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.DayOfWeek;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -23,6 +25,7 @@ import planningpet.reward.model.Uncompleted;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.Task;
+import planningpet.settings.controller.SettingsController;
 import planningpet.shop.controller.ShopController;
 import planningpet.shop.model.BuyResult;
 import planningpet.shop.model.ItemId;
@@ -41,12 +44,14 @@ class SaveResultTest {
         final AppController app;
         final RewardController reward;
         final ShopController shop;
+        final SettingsController settings;
 
         Run(AppData data, DataStore store) {
             this.data = data;
             app = new AppController(data, store, e -> { });
             reward = new RewardController(data, app);
             shop = new ShopController(data, app);
+            settings = new SettingsController(data, app, null);
         }
 
         Task task(String id) {
@@ -146,5 +151,19 @@ class SaveResultTest {
         Run full = failing(cushion(true));
         assertEquals(List.of("실패", "실패"), List.of(how(full.shop.toggle(ItemId.CUSHION)), how(full.shop.sell(ItemId.CUSHION))));
         assertEquals(new BuyResult(BuyResult.Outcome.NOT_SAVED, 0), full.shop.buy(ItemId.RUG));
+    }
+
+    /** 결과는 바꾸기 전 최신 값이고, 최신 값이 이미 그 값이면 그대로다. */
+    @Test
+    void T_SAVE_12_settings() throws IOException {
+        start(Apps.data(NOW));
+        assertEquals(new Change<>(false, false), a.settings.setCalendarFixed(true));
+        assertEquals("그대로", how(b.settings.setCalendarFixed(true)));
+        assertEquals(new Change<>(false, true), b.settings.setCalendarFixed(false));
+        assertEquals(new Change<>(false, DayOfWeek.MONDAY), a.settings.setWeekStart(DayOfWeek.SUNDAY));
+        assertEquals("그대로", how(b.settings.setWeekStart(DayOfWeek.SUNDAY)));
+        assertEquals(List.of("바뀜", "그대로"), List.of(how(a.settings.setListClickTime(true)), how(b.settings.setListClickTime(true))));
+        assertEquals(List.of("바뀜", "그대로"), List.of(how(a.settings.setReduceMotion(true)), how(b.settings.setReduceMotion(true))));
+        assertEquals("실패", how(failing(Apps.data(NOW)).settings.setWeekStart(DayOfWeek.SUNDAY)));
     }
 }
