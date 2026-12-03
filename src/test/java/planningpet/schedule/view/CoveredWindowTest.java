@@ -88,6 +88,36 @@ class CoveredWindowTest {
         assertEquals(List.of(), told);
     }
 
+    /** 시각 고치기 창으로 덮어도 알린다(S426). 못 끝낸 계획은 A가 놓은 시각을 덮은 때만이다. */
+    @Test
+    void tTwo98TimeEditor() throws Exception {
+        start(task("과제", d(18)).at("14:00"));
+        TimeEditor w = editor();
+        new Run().save(task("과제", d(18)).at("15:00"));
+        w.start.setValue("16:00");
+        w.save.doClick();
+        assertEquals(List.of("16:00", List.of("[START]")), List.of(b.task.getStartTime().toString(), told));
+        start(task("과제", d(14)).period(d(12), d(22)).at("10:00"));
+        w = editor();
+        new Run().save(task("과제", d(18)).period(d(12), d(22)).at("09:00"));
+        w.start.setValue("11:00");
+        w.save.doClick();
+        assertEquals(List.of("11:00", List.of("[START]")), List.of(b.task.getStartTime().toString(), told));
+    }
+
+    /** 시각 고치기 창의 날짜는 시작 시각과 함께 다녀 덮은 칸이 아니다. "밤 4시"로 옮긴 날도 같다(D-98). */
+    @Test
+    void timeEditorCoversNoDate() throws Exception {
+        start(task("과제", d(18)).at("14:00"));
+        TimeEditor w = editor();
+        new Run().save(task("과제", d(20)).at("15:00"));
+        TypedFieldTest.field(w.start).setText("밤 4시");
+        TypedFieldTest.field(w.start).postActionEvent();
+        w.save.doClick();
+        assertEquals("19 04:00", b.task.getDate().getDayOfMonth() + " " + b.task.getStartTime());
+        assertEquals(List.of("[START]"), told);
+    }
+
     /** A가 아무것도 하지 않았다. B만 켜져 모든 칸을 바꾼다. */
     @Test
     void aloneCoversNothing() throws Exception {

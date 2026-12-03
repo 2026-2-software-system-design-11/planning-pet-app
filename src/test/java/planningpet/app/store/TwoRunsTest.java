@@ -1205,19 +1205,23 @@ class TwoRunsTest {
         assertEquals(List.of(), covered(night, plan().at("21:00").minutes(420), plan().at("22:00").minutes(60)));
     }
 
-    /** 시각 고치기 창, 이후 반복 모두, 지운 일, 저장 실패는 알리지 않는다. */
+    /** 이후 반복 모두로 덮으면 창을 연 그 일만 알린다(S428). */
+    @Test
+    void T_TWO_99_coveredAfter() throws IOException {
+        List<String> told = new ArrayList<>();
+        daily();
+        b.tasks.setOnCovered(c -> told.add(text(c)));
+        window(a, copy(18), copy(18).at("20:00"));
+        save(b, b.task("가"), copy(18), copy(18).at("21:00"), false, EditScope.THIS_AND_AFTER);
+        assertEquals(List.of("가 [START] 가 20:00 30 > 가 21:00 30"), told);
+        assertEquals(List.of("21:00", "21:00", "21:00"), b.data.getBook().getTasks().stream().map(t -> t.getStartTime().toString()).toList());
+    }
+
+    /** 지운 일과 저장 실패는 알리지 않는다. */
     @Test
     void E_TWO_20_notTold() throws IOException {
         List<Covered> told = new ArrayList<>();
         Tasks.Spec at = plan().at("14:00");
-        start(0, at.task());
-        b.tasks.setOnCovered(told::add);
-        window(a, at, plan().at("15:00"));
-        editor(b, at, plan().at("16:00"));
-        daily();
-        b.tasks.setOnCovered(told::add);
-        window(a, copy(18), copy(18).at("20:00"));
-        save(b, b.task("가"), copy(18), copy(18).at("21:00"), false, EditScope.THIS_AND_AFTER);
         start(0, at.task());
         b.tasks.setOnCovered(told::add);
         Task held = b.task("가");

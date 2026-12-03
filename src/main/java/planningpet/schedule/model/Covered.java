@@ -6,14 +6,16 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
-/** 일정 입력 창의 저장이 덮은 칸(06 4번, D-148). id는 할 일, other는 다른 앱의 값, mine은 저장한 값이다. */
+/** 일정 입력 창과 시각 고치기 창의 저장이 덮은 칸(06 4번, D-148). id는 할 일, other는 다른 앱의 값, mine은 저장한 값이다. */
 public record Covered(String id, Set<Column> columns, TaskDraft other, TaskDraft mine) {
     public enum Column { TITLE, START, MINUTES }
 
     /** 저장이 덮은 칸, 알리기로 정한 모음이 아니면 null이다. draft는 창의 값, latest는 다른 앱의 값, saved는 저장한 값이다. */
     static Covered of(String id, TaskDraft opened, TaskDraft draft, TaskDraft latest, TaskDraft saved) {
-        if (draft.timeOnly() || covers(TaskDraft::category, opened, draft, latest, saved) || covers(TaskDraft::memo, opened, draft, latest, saved)
-                || covers(TaskDraft::date, opened, draft, latest, saved) || covers(TaskDraft::dueDate, opened, draft, latest, saved)) {
+        // 시각 고치기 창의 날짜는 시작 시각과 함께 다닌다.
+        boolean days = !draft.timeOnly() && (covers(TaskDraft::date, opened, draft, latest, saved)
+                || covers(TaskDraft::dueDate, opened, draft, latest, saved));
+        if (days || covers(TaskDraft::category, opened, draft, latest, saved) || covers(TaskDraft::memo, opened, draft, latest, saved)) {
             return null;
         }
         Set<Column> columns = EnumSet.noneOf(Column.class);

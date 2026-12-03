@@ -192,10 +192,10 @@ public final class TimeEditor {
         return draft(days > 0 ? base.plusDays(days) : opened.date(), null, s, (int) minutes.getValue());
     }
 
-    /** 그 일의 값. 시간표에 없으면 시각 없음이다. */
+    /** 그 일의 값. 시간표에 없으면 시각 없음이고, 못 끝낸 계획이 놓여 있던 시각은 seen에 둔다. */
     private TaskDraft stored(Task t) {
         return draft(t.period() ? day : t.getDate(), t.getDueDate(), t.onTimetable(today) ? t.startMinute() : null,
-                t.getDurationMinutes());
+                t.getDurationMinutes()).seen(TaskDraft.of(t, today).startMinute());
     }
 
     private TaskDraft draft(LocalDate date, LocalDate due, Integer s, int length) {
