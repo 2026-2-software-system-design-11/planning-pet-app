@@ -236,7 +236,8 @@ class CoveredNotesTest {
         assertEquals(1, texts().size());
         press();
         assertEquals(List.of("가 null 90"), file());
-        covered.open(() -> { });
+        failing = true; // 저장에 실패하면 글이 없다.
+        covered.open(() -> b.save(plan, at("16:00")));
         assertEquals(List.of(), texts());
     }
 
