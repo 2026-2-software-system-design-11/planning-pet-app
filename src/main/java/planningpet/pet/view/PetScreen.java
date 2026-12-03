@@ -11,6 +11,7 @@ import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
+import java.awt.Insets;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.util.function.BiConsumer;
@@ -153,8 +154,9 @@ public final class PetScreen extends JPanel {
         middle = new JPanel(null) {
             @Override
             public void doLayout() {
-                setLow(getHeight() < FULL_H);
                 int sideW = Math.max(SIDE_W - 30, Math.min(SIDE_W + 60, getWidth() / 4));
+                setLow(getHeight() < FULL_H);
+                fitPortrait(getHeight(), sideW);
                 int roomW = getWidth() - sideW - Theme.GAP;
                 roomCard.setBounds(0, 0, roomW, getHeight());
                 side.setBounds(roomW + Theme.GAP, 0, sideW, getHeight());
@@ -249,9 +251,28 @@ public final class PetScreen extends JPanel {
     private void setLow(boolean on) {
         if (low != on) {
             low = on;
-            portrait.setPreferredSize(low ? new Dimension(52, 48) : new Dimension(104, 104));
-            portrait.invalidate();
             arrange();
+        }
+    }
+
+    /**
+     * 초상의 크기. 낮은 배치에서는 가운데 줄 높이 h에서 남는 높이를 받되 패널 폭 sideW에 이름, 종류, 레벨이 다 보이는 만큼만 커지고 48보다
+     * 작지 않다(D-155).
+     */
+    private void fitPortrait(int h, int sideW) {
+        Dimension size = new Dimension(104, 104);
+        if (low) {
+            int line = name.getIcon().getIconWidth() + name.getIconTextGap() + name.getFontMetrics(name.getFont()).stringWidth(fullName)
+                    + 5 + kindTag.getPreferredSize().width + 6 + level.getPreferredSize().width;
+            Insets out = side.getInsets();
+            Insets in = whoCard.getInsets();
+            int wide = sideW - out.left - out.right - in.left - in.right - 10 - 4 - line;
+            int face = Math.max(48, Math.min(104, Math.min(h - 215, wide)));
+            size.setSize(face + 4, face);
+        }
+        if (!size.equals(portrait.getPreferredSize())) {
+            portrait.setPreferredSize(size);
+            portrait.invalidate();
         }
     }
 

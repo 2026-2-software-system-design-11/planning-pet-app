@@ -486,11 +486,13 @@ class PetScreenTest {
         return SwingUtilities.convertRectangle(part.getParent(), part.getBounds(), screen.whoCard);
     }
 
-    /** D-155: 가운데 줄이 349보다 낮으면 흰 카드의 이름 줄과 레벨, 경험치 글과 막대가 한 줄씩이다. 크기는 창 안 984x641, 1000x652의 것이다. */
+    /** D-155: 가운데 줄이 349보다 낮으면 흰 카드의 이름 줄과 레벨, 경험치 글과 막대가 한 줄씩이고 초상은 이름 줄이 드는 만큼만 커진다. 744, 760은 창 안 984, 1000이다. */
     @Test
     void ePanel14LowHead() {
-        Object[][] cases = {{"나비", 744, 511, 48, "나비"}, {"바둑이", 760, 529, 48, "바둑이"},
-            {"가나다라마", 744, 511, 48, "가나다…"}};
+        Object[][] cases = {{"나비", 744, 511, 48, "나비"}, {"나비", 760, 529, 66, "나비"}, {"나비", 880, 596, 85, "나비"},
+            {"바둑이", 760, 529, 66, "바둑이"}, {"바둑이", 880, 596, 72, "바둑이"}, {"초코우유", 760, 529, 59, "초코우유"},
+            {"가나다라마", 744, 511, 48, "가나다…"}, {"가나다라마", 880, 596, 48, "가나다…"}, {"나비", 1200, 596, 104, "나비"},
+            {"가나다라마바사아자차", 760, 529, 48, "가나다…"}};
         for (Object[] c : cases) {
             String id = Arrays.toString(c);
             data.activePet().setName((String) c[0]);
@@ -512,7 +514,34 @@ class PetScreenTest {
                 assertTrue(new Rectangle(full.getParent().getSize()).contains(full.getBounds()), id);
             }
         }
-        Snap.layOut(screen, 880, 597);
-        assertEquals(List.of(new Dimension(104, 104), Theme.heavy(26)), List.of(screen.portrait.getSize(), screen.level.getFont()));
+        for (int h : new int[] {597, 511, 597}) {
+            Snap.layOut(screen, 880, h);
+            assertEquals(List.of(h == 597 ? new Dimension(104, 104) : new Dimension(52, 48), Theme.heavy(h == 597 ? 26 : 17)),
+                    List.of(screen.portrait.getSize(), screen.level.getFont()));
+        }
+        assertEquals(120, screen.whoCard.getHeight());
+    }
+
+    /** D-155: 어떤 폭과 높이에서도 이름 줄이 초상 48일 때보다 덜 보이지 않고, 종류 글의 조각이 남지 않는다. */
+    @Test
+    void ePanel15NameNeverShrinksForPortrait() {
+        for (String full : List.of("나", "나비", "바둑이", "초코우유", "가나다라마", "WWWWWWWWWW", "가나다라마바사아자차")) {
+            for (int exp : new int[] {0, 1600}) {
+                data.activePet().setName(full);
+                data.activePet().setExp(exp);
+                screen.refresh();
+                for (int w : new int[] {744, 760, 880, 1200, 1440}) {
+                    Snap.layOut(screen, w, 511);
+                    String least = screen.name.getText();
+                    for (int h = 511; h < 597; h += 5) {
+                        Snap.layOut(screen, w, h);
+                        String id = full + " " + exp + " " + w + "x" + h;
+                        assertEquals(least, screen.name.getText(), id);
+                        assertTrue(new Rectangle(screen.kindTag.getParent().getSize()).contains(screen.kindTag.getBounds()), id);
+                        assertTrue(screen.portrait.getHeight() >= 48 && screen.portrait.getHeight() <= 104, id);
+                    }
+                }
+            }
+        }
     }
 }
