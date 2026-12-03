@@ -3,6 +3,7 @@ package planningpet.usage.store;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
+import java.io.UncheckedIOException;
 import java.nio.channels.Channels;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
@@ -58,7 +59,7 @@ class RunPacker {
             for (Path p : all.toList()) {
                 sum += Files.readAttributes(p, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS).size();
             }
-        } catch (IOException e) {
+        } catch (IOException | UncheckedIOException e) {
             return 0;
         }
         return sum;
@@ -75,7 +76,7 @@ class RunPacker {
                     return true;
                 }
             }
-        } catch (IOException e) {
+        } catch (IOException | UncheckedIOException e) {
             return false;
         }
         return false;
@@ -83,8 +84,13 @@ class RunPacker {
 
     private List<Path> list() throws IOException {
         try (Stream<Path> all = Files.list(folder)) {
-            return all.filter(p -> !p.equals(own) && PastRuns.isRun(p) && Files.isRegularFile(p, LinkOption.NOFOLLOW_LINKS)).sorted().toList();
+            return all.filter(p -> !mine(p) && PastRuns.isRun(p) && Files.isRegularFile(p, LinkOption.NOFOLLOW_LINKS)).sorted().toList();
         }
+    }
+
+    /** 이 실행의 파일인가. 열었다 닫기만 해도 켜져 있다는 잠금이 풀리므로(POSIX) 경로의 꼴이 아니라 이름으로 본다. */
+    private boolean mine(Path p) {
+        return p.getFileName().equals(own.getFileName()) || name(p).endsWith("-" + runId + ".jsonl");
     }
 
     /** 끝난 실행이면 줄인다. 잠금은 닫을 때까지 쥔다. 잠그기 앞에 머리를 보아 켜지는 앱의 파일은 잠그지 않는다. */
@@ -102,7 +108,7 @@ class RunPacker {
                     return chosen && pack(file, key, ch);
                 }
             }
-        } catch (IOException | OverlappingFileLockException | UnsupportedOperationException e) {
+        } catch (IOException | UncheckedIOException | OverlappingFileLockException | UnsupportedOperationException e) {
             tried += chosen ? 1 : 0; // 디스크가 찼거나 하드 링크가 없으면 파일마다 되풀이하지 않는다.
             return false;
         }
@@ -113,7 +119,7 @@ class RunPacker {
         long size = ch.size();
         clean(gz);
         if (Files.exists(gz, LinkOption.NOFOLLOW_LINKS)) { // 앞서 원본을 지우기 앞에 멈췄다.
-            if (!same(ch, gz)) {
+            if (!Files.isRegularFile(gz, LinkOption.NOFOLLOW_LINKS) || !same(ch, gz)) {
                 return false;
             }
         } else if (!make(ch, gz)) {

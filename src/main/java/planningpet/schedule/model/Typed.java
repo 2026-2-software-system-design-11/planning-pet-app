@@ -1,6 +1,7 @@
 package planningpet.schedule.model;
 
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
@@ -21,6 +22,18 @@ public final class Typed {
     private static final Pattern CLOCK = Pattern.compile("(\\d{1,2}):(\\d{2})|(\\d{1,2}?)(\\d{2})|(\\d{1,2})");
     private static final Pattern SPOKEN = Pattern.compile("(오전|오후|아침|낮|저녁|밤|새벽)?\\s*(\\d{1,2})\\s*(?:시|:)\\s*(?:(반)|(\\d{1,2})\\s*분?)?");
 
+    /** 받지 않았거나 맞춘 까닭. head는 그 글의 처음이다. AFTERNOON은 1~8시를 오후로 읽은 것이다. */
+    public enum Why {
+        UNREADABLE(null), HALF_HOUR("30분으로 읽었어요"), UNDER_MIN("최소 10분부터"), OVER_MAX("최대 720분(12시간)까지"), STEP("5분 단위로 맞췄어요("),
+        DUE_LIMIT("마감("), NEXT_DAY(null), DAY_END("하루는 새벽 4시에 끝나서 "), MIDNIGHT_AM("오전 12시는 밤 자정"), AM_DROPPED("오전을 빼고 "), AFTERNOON(null);
+
+        private final String head;
+
+        Why(String head) {
+            this.head = head;
+        }
+    }
+
     private Typed() {
     }
 
@@ -37,6 +50,15 @@ public final class Typed {
         public boolean rejected() {
             return value == null;
         }
+
+        /** 받지 않았거나 맞춘 까닭. 친 값 그대로면 null이다. */
+        public Why why() {
+            if (notice == null || rejected()) {
+                return notice == null ? null : Why.UNREADABLE;
+            }
+            return days > 0 ? Why.NEXT_DAY
+                    : Arrays.stream(Why.values()).filter(w -> w.head != null && notice.startsWith(w.head)).findFirst().orElse(Why.AFTERNOON);
+        }
     }
 
     /** 걸리는 시간 칸. "30", "30분", "1시간", "1시간 반", "1.5시간"을 분으로 읽고 10분부터 720분 안의 5분 값으로 맞춘다. */
@@ -51,18 +73,18 @@ public final class Typed {
             n = Double.parseDouble(h.group(1)) * 60 + (h.group(2) != null ? 30 : 0)
                     + (h.group(3) != null ? Integer.parseInt(h.group(3)) : 0);
         } else if (text.replace(" ", "").equals("반시간")) {
-            return new Read(30, "30분으로 읽었어요");
+            return new Read(30, Why.HALF_HOUR.head);
         } else {
             return new Read(null, MINUTES_BAD);
         }
         if (n < 10) {
-            return new Read(10, "최소 10분부터 넣을 수 있어요");
+            return new Read(10, Why.UNDER_MIN.head + " 넣을 수 있어요");
         }
         if (n > 720) {
-            return new Read(720, "최대 720분(12시간)까지 넣을 수 있어요");
+            return new Read(720, Why.OVER_MAX.head + " 넣을 수 있어요");
         }
         int r = (int) Math.round(n / 5) * 5;
-        return new Read(r, r == n ? null : "5분 단위로 맞췄어요(" + r + "분)");
+        return new Read(r, r == n ? null : Why.STEP.head + r + "분)");
     }
 
     /**
@@ -89,7 +111,7 @@ public final class Typed {
             // D-98: "밤 4시", "밤 5시"는 다음 달력 날의 그 시각이다.
             LocalDate d = day.plusDays(1);
             if (due != null && d.isAfter(due)) {
-                return new Read(last, "마감(" + due.getDayOfMonth() + "일) 안에 두려고 03:55로 맞췄어요");
+                return new Read(last, Why.DUE_LIMIT.head + due.getDayOfMonth() + "일) 안에 두려고 03:55로 맞췄어요");
             }
             int at = Math.min((int) Math.round((m - Task.DAY) / 5.0) * 5, Task.DAY - 5);
             String v = text(at);
@@ -101,23 +123,23 @@ public final class Typed {
         int r = (int) Math.round(m / 5.0) * 5;
         // D-98: 까닭이 둘이면 값을 정한 까닭을 보인다. 다음 날 04:00을 넘으면 하루 끝이다.
         if (m >= Task.DAY_END || r > last && m >= Task.DAY) {
-            return new Read(last, "하루는 새벽 4시에 끝나서 " + text(last) + "로 맞췄어요");
+            return new Read(last, Why.DAY_END.head + text(last) + "로 맞췄어요");
         }
         r = Math.min(r, m < Task.DAY ? Task.DAY - 5 : last);
         String v = text(r);
         Matcher w = SPOKEN.matcher(body);
         String said = w.matches() ? w.group(1) : null;
         if ("오전".equals(said) && w.group(2).equals("12")) {
-            return new Read(r, "오전 12시는 밤 자정" + (r == m ? ", " : "이라 ") + v + "로 읽었어요");
+            return new Read(r, Why.MIDNIGHT_AM.head + (r == m ? ", " : "이라 ") + v + "로 읽었어요");
         }
         String as = v + Words.josa(v, "으로", "로") + " 읽었어요";
         if ("오전".equals(said) && Integer.parseInt(w.group(2)) > 12) {
-            return new Read(r, "오전을 빼고 " + as);
+            return new Read(r, Why.AM_DROPPED.head + as);
         }
         if (body.matches("[1-8]:?\\d{2}")) {
             return new Read(r, as);
         }
-        return new Read(r, r == m ? null : "5분 단위로 맞췄어요(" + v + ")");
+        return new Read(r, r == m ? null : Why.STEP.head + v + ")");
     }
 
     /** 쳐 넣는 동안 시작 시각 칸에 채워 보일 값(D-98). 한 글자 1~8은 오후 시각, 아니면 그 앞부분으로 시작하는 첫 목록 값. */
