@@ -54,6 +54,18 @@ class AdoptEventsTest {
         assertEquals(outcomes("other_app_first"), log.all("adopt_dialog_closed"));
     }
 
+    /** 창이 열린 사이 다른 앱이 처음부터 시작해 펫이 하나도 없으면 데려오지 않고 창이 다시 뜬다. */
+    @Test
+    void otherAppStartedOver() {
+        room.showAdopt = (d, pane) -> {
+            data.clearPets();
+            (shown++ == 0 ? d.ok : d.cancel).doClick(0);
+        };
+        room.openAdopt();
+        assertEquals(outcomes("other_app_first", "cancel"), log.all("adopt_dialog_closed"));
+        assertEquals(List.of(), data.getPets());
+    }
+
     private static List<Map<String, Object>> outcomes(String... names) {
         return Stream.of(names).map(name -> Map.<String, Object>of("outcome", name)).toList();
     }
