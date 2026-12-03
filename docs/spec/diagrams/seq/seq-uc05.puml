@@ -76,7 +76,7 @@ else 통과했다
     opt 10초 안에 되돌리기를 누른다
       사용자 -> ShortNotes : "15:00으로 되돌리기" 누르기
       ShortNotes -> CoveredNotes : act
-      CoveredNotes -> TaskController : undoCovered(c)
+      CoveredNotes -> TaskController : undoCovered(c, ask)
       note right of CoveredNotes : 되돌리지 않은 것이 있으면 그 글이 3초.\n이 앱이 그 칸을 또 바꾸면 글이 먼저 없어진다
     end
   end
