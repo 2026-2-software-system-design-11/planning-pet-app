@@ -89,6 +89,8 @@ public final class TaskRows extends JPanel implements Scrollable {
     private final BiConsumer<Task, By> onEdit;
     private final Consumer<Task> onDelete;
     private final TimeOpener onTime;
+    /** 홈의 거르기. 사용 기록이 쓴다. */
+    public Supplier<Enum<?>> filter = () -> null;
     /** "끝낸 일 {수}개" 묶음 제목. 묶음이 없으면 목록에 없다. */
     public final JButton doneHead = new JButton();
     /** D-88: 방금 체크해 아직 제자리에 머무는 일. 1.5초 뒤 "끝낸 일" 묶음으로 내려간다. */
@@ -707,7 +709,7 @@ public final class TaskRows extends JPanel implements Scrollable {
         box.addActionListener(e -> own(t, () -> {
             if (t.isDone()) {
                 lingering.remove(t);
-                reward.uncomplete(t);
+                reward.uncomplete(t, withDate ? ListPlace.SCHEDULE_LIST : ListPlace.HOME);
             } else {
                 if (!withDate) {
                     lingering.add(t);
@@ -715,7 +717,7 @@ public final class TaskRows extends JPanel implements Scrollable {
                         settleTimer.restart();
                     }
                 }
-                reward.complete(t);
+                reward.complete(t, withDate ? ListPlace.SCHEDULE_LIST : ListPlace.HOME, withDate ? null : filter.get());
             }
             if (!alive(t)) {
                 gone.run();
