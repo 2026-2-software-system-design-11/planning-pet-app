@@ -145,14 +145,14 @@ public final class TaskBook {
         return live == null || draft.timeOnly() && live.isDone() ? null : draft.blocked(opened, TaskDraft.of(live, today.get()));
     }
 
-    /** 창의 저장이 들어갈 날(기간 할 일이면 놓일 날). 겹침 물음에서 취소한 창이 보일 날이다(06 3번, S304). */
+    /** 창의 저장이 들어갈 날(기간 할 일이면 놓일 날, 기간을 켠 창이면 첫날). 겹침 물음에서 취소한 창이 보일 날이다(06 3번, S304). */
     public LocalDate savedDay(Task task, TaskDraft opened, TaskDraft draft) {
         Task live = find(task.getId());
         if (live == null) {
             return draft.date();
         }
         TaskDraft merged = draft.onto(opened, TaskDraft.of(live, today.get()));
-        return merged.placed() != null ? merged.placed() : merged.date();
+        return merged.placed() != null && draft.dueDate() == null ? merged.placed() : merged.date();
     }
 
     /** 한 날의 겹침. 두 일정은 서로의 끝이 서로의 시작보다 늦을 때만 겹친다(18번과 같다). */
