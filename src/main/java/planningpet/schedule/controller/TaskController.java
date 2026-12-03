@@ -117,6 +117,9 @@ public final class TaskController {
         }
         boolean sample = data.getSampleIds().contains(task.getId());
         app.refresh();
+        if (sample && app.over()) { // 남지 않을 저장이라 묻지 않는다(S578).
+            return true;
+        }
         TaskBook book = data.getBook();
         Overlap overlap = app.saveBook().overlap(task, opened, draft);
         if (overlap != null && !ask.test(overlap)) {
@@ -127,7 +130,7 @@ public final class TaskController {
             return false;
         }
         Covered[] covered = new Covered[1];
-        boolean saved = change(UPDATE, overlap, ask, () -> book.overlap(task, opened, draft),
+        boolean saved = change(UPDATE, overlap, ask, () -> sample && app.over() ? null : book.overlap(task, opened, draft),
                 () -> covered[0] = sample && app.over() ? null : book.save(task, opened, draft, scope));
         if (saved && covered[0] != null) {
             onCovered.accept(covered[0]);
