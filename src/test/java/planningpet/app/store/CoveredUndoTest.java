@@ -184,6 +184,33 @@ class CoveredUndoTest {
         assertEquals(List.of("가 기타 20 15:00 30"), plans());
     }
 
+    /** 다른 앱이 기간 할 일의 놓인 날만 또 옮겨도 시작 시각을 또 바꾼 것이다. 이 앱이 비운 시각은 그 뒤 첫날이 바뀌어도 돌아온다(S562, S575). */
+    @Test
+    void T_TWO_110_placedDay() throws IOException {
+        start(period(16, 22));
+        a.tasks.placeAt(a.task("가"), d(18), 600, o -> true, () -> null);
+        assertTrue(b.save(period(16, 22), task("가", d(19)).at("22:00"), true, EditScope.ONLY_THIS));
+        assertTrue(a.save(task("가", d(19)).at("22:00"), task("가", d(20)).at("22:00"), true, EditScope.ONLY_THIS));
+        assertEquals("그 사이 다른 창에서 바꿔서" + KEPT, undo());
+        assertEquals(List.of("가 기타 20 22:00 30 16~22"), plans());
+        Tasks.Spec ten = task("가", d(18)).period(d(16), d(22)).at("10:00"); // 다른 앱이 시각을 뺐으면 놓인 날도 없다.
+        start(ten);
+        a.tasks.clearTime(a.task("가"), EditScope.ONLY_THIS);
+        TaskDraft late = draft(task("가", d(19)).period(d(16), d(22)).at("22:00"), false); // 막혔던 창의 값
+        assertTrue(b.tasks.update(b.task("가"), draft(period(16, 22), false).seen(600), late, o -> true, () -> EditScope.ONLY_THIS));
+        assertEquals(List.of("가 기타 19 22:00 30 16~22"), plans());
+        assertNull(undo());
+        assertEquals(List.of("가 기타 16 null 30 16~22"), plans());
+        for (int first : new int[] {17, 20}) {
+            start(ten);
+            a.tasks.placeAt(a.task("가"), d(19), 660, o -> true, () -> null);
+            assertTrue(b.save(ten, period(16, 22)));
+            assertTrue(a.save(period(16, 22), period(first, 22)));
+            assertNull(undo());
+            assertEquals(List.of(first == 17 ? "가 기타 19 11:00 30 17~22" : "가 기타 20 null 30 20~22"), plans());
+        }
+    }
+
     /** 다른 앱이 또 바꾸거나 끝내거나 지우면 그대로이고 까닭을 알린다(S416, S418, S419). 다른 앱의 변경으로는 단추가 없어지지 않는다. */
     @Test
     void T_TWO_111_otherAgain() throws IOException {
