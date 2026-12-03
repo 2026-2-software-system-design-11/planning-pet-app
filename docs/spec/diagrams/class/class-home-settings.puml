@@ -16,10 +16,10 @@ package planningpet.settings.view {
 }
 package planningpet.settings.controller {
   class SettingsController {
-    + setCalendarFixed(on : boolean) : void
-    + setListClickTime(on : boolean) : void
-    + setReduceMotion(on : boolean) : void
-    + setWeekStart(day : DayOfWeek) : void
+    + setCalendarFixed(on : boolean) : Change<Boolean>
+    + setListClickTime(on : boolean) : Change<Boolean>
+    + setReduceMotion(on : boolean) : Change<Boolean>
+    + setWeekStart(day : DayOfWeek) : Change<DayOfWeek>
     + setAutostart(on : boolean) : void
   }
 }
