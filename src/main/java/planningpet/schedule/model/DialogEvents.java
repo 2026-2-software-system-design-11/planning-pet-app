@@ -21,6 +21,19 @@ public final class DialogEvents {
     /** 창이 닫힌 길. APP_CLOSE는 다른 앱이 처음부터 시작해 앱이 닫은 것이다. */
     public enum Outcome { SAVED, CLEARED, DELETED, CANCEL, ESC, WINDOW_CLOSE, APP_CLOSE }
 
+    /** 칸이 있는 자리. */
+    public enum Place { QUICK_ADD, TASK_DIALOG, TIME_EDITOR }
+
+    /** 칸을 읽은 결과. */
+    private enum Result { SAME, ADJUSTED, REJECTED }
+
+    /** 칸에 친 글을 읽은 것. */
+    public static Event typed(Place place, FormField field, Typed.Read r) {
+        return Event.of("typed_value_read").with("place", place).with("field", field)
+                .with("result", r.rejected() ? Result.REJECTED : r.notice() == null ? Result.SAME : Result.ADJUSTED)
+                .with("reason", r.why()).with("moved_day", r.days() > 0);
+    }
+
     /** task는 고치는 일정이고 추가 창이면 null이다. draft는 열 때의 칸의 값이다. */
     public static Event taskOpened(Ref ref, By by, Task task, TaskDraft draft, boolean sample) {
         return Event.of("task_dialog_opened").with("dialog_ref", ref).with("mode", task == null ? Mode.ADD : Mode.EDIT)

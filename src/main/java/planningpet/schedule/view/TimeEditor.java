@@ -38,9 +38,11 @@ import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DefaultDates;
 import planningpet.schedule.model.DialogEvents.By;
 import planningpet.schedule.model.DialogEvents.Outcome;
+import planningpet.schedule.model.DialogEvents.Place;
 import planningpet.schedule.model.DialogEvents;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.FieldError;
+import planningpet.schedule.model.FormField;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Overlap;
 import planningpet.schedule.model.Task;
@@ -142,8 +144,8 @@ public final class TimeEditor extends LiveWindow {
         typedMinutes = new TypedField(minutes, Typed::minutes, m -> m, () -> relayout.run());
         typedStart = new TypedField(start, x -> Typed.start(x, base, task.period() ? task.getDueDate() : null), Times::value,
                 () -> relayout.run());
-        typedStart.heard = r -> typedRejected |= r.rejected();
-        typedMinutes.heard = typedStart.heard;
+        typedStart.heard = r -> typed(FormField.START, r);
+        typedMinutes.heard = r -> typed(FormField.MINUTES, r);
         typedStart.saveWith(save);
         typedMinutes.saveWith(save);
         // 값이 바뀌면 실제 시각 글을 고치고, 그만큼 칸 묶음 폭이 바뀌니 칸 아래 글을 그 폭으로 다시 접는다(05 시각 고치기 창 1번).
@@ -202,6 +204,13 @@ public final class TimeEditor extends LiveWindow {
     String check() {
         List<String> problems = draft().validate().stream().filter(p -> FIELDS.contains(p.field())).map(FieldError::message).toList();
         return problems.isEmpty() ? null : String.join(" / ", problems);
+    }
+
+    private void typed(FormField field, Typed.Read r) {
+        typedRejected |= r.rejected();
+        if (data != null) {
+            data.usage().record(() -> DialogEvents.typed(Place.TIME_EDITOR, field, r));
+        }
     }
 
     /**

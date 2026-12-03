@@ -41,6 +41,7 @@ import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.DialogEvents.By;
 import planningpet.schedule.model.DialogEvents.Outcome;
+import planningpet.schedule.model.DialogEvents.Place;
 import planningpet.schedule.model.DialogEvents;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.FieldError;
@@ -110,6 +111,7 @@ public final class TaskDialog extends LiveWindow {
         scope = () -> chooseScope(parent, this.editing);
         confirm = pane -> chooseDelete(parent, pane);
         form.saveWith(save);
+        form.hear((field, r) -> data.usage().record(() -> DialogEvents.typed(Place.TASK_DIALOG, field, r)));
         // D-43: 오른쪽 아래에 취소, 저장 차례이고 삭제는 수정 창의 왼쪽 아래다.
         panel.add(form.panel, BorderLayout.CENTER);
         JPanel buttons = new JPanel(new BorderLayout());

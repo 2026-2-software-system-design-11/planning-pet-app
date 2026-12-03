@@ -16,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 import javax.swing.AbstractButton;
 import javax.swing.ButtonGroup;
@@ -479,6 +480,12 @@ final class TaskForm {
     void saveWith(AbstractButton save) {
         startTyped.saveWith(save);
         minutesTyped.saveWith(save);
+    }
+
+    /** 시작 시각과 걸리는 시간 칸에 친 글을 읽은 때마다 heard를 부른다. 사용 기록이 쓴다. */
+    void hear(BiConsumer<FormField, Typed.Read> heard) {
+        startTyped.heard = r -> heard.accept(FormField.START, r);
+        minutesTyped.heard = r -> heard.accept(FormField.MINUTES, r);
     }
 
     /** opened와 값이 다른 칸과, 그 값을 고치거나 치지 않았는데 앱이 맞춘 것인가. 사용 기록이 쓴다. */
