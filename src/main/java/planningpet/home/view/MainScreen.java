@@ -35,6 +35,8 @@ import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.home.controller.HomeController;
 import planningpet.home.model.HomeEvents;
+import planningpet.home.model.HomeEvents.By;
+import planningpet.home.model.HomeEvents.Filter;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.model.DayPlan;
 import planningpet.schedule.model.DefaultDates;
@@ -53,8 +55,6 @@ import planningpet.schedule.view.TaskRows;
  */
 public final class MainScreen extends JPanel {
     private static final String WEEK = "월화수목금토일";
-    private enum Filter { ALL, OPEN, DUE }
-
     private final AppData data;
     final CalendarPanel calendar;
     private final Card calendarCard = new Card(new BorderLayout());
@@ -74,8 +74,8 @@ public final class MainScreen extends JPanel {
     /** 빠른 필터 탭(전체 / 미완료 / 마감 임박). */
     private Filter filter = Filter.ALL;
     private final JToggleButton filterAll = filterPill("전체", Filter.ALL, true);
-    private final JToggleButton filterOpen = filterPill("미완료", Filter.OPEN, false);
-    private final JToggleButton filterDue = filterPill("마감 임박", Filter.DUE, false);
+    private final JToggleButton filterOpen = filterPill("미완료", Filter.UNDONE, false);
+    private final JToggleButton filterDue = filterPill("마감 임박", Filter.DUE_SOON, false);
     /** 빠른 추가 소요 시간 프리셋(기본 30분). */
     private int quickMinutes = 30;
     private final JToggleButton preset15 = presetPill(15, false);
@@ -244,10 +244,18 @@ public final class MainScreen extends JPanel {
         b.setFont(Theme.bold(12));
         b.setBorder(BorderFactory.createEmptyBorder(4, 10, 5, 10));
         b.addActionListener(e -> {
+            boolean changed = filter != target;
             filter = target;
             refresh();
+            if (changed) {
+                filterChanged(By.CLICK);
+            }
         });
         return b;
+    }
+
+    private void filterChanged(By via) {
+        data.usage().record(() -> HomeEvents.filterChanged(filter, via, rows.visible()));
     }
 
     private JToggleButton presetPill(int minutes, boolean selected) {
@@ -371,11 +379,12 @@ public final class MainScreen extends JPanel {
     private void showAdded(Task last) {
         Predicate<Task> added = t -> t == last || last.getSeriesId() != null && last.getSeriesId().equals(t.getSeriesId());
         DayPlan plan = data.getBook().dayPlan(calendar.selected());
-        if (filter == Filter.DUE && data.getBook().dueSoon().stream().noneMatch(added)
+        if (filter == Filter.DUE_SOON && data.getBook().dueSoon().stream().noneMatch(added)
                 && Stream.of(plan.dueToday(), plan.timed(), plan.untimed(), plan.period()).anyMatch(l -> l.stream().anyMatch(added))) {
             filter = Filter.ALL;
             filterAll.setSelected(true);
             refresh();
+            filterChanged(By.AUTO);
         }
     }
 
@@ -447,7 +456,7 @@ public final class MainScreen extends JPanel {
         filterDue.setText("마감 임박 " + dueSoon.stream().filter(t -> !t.isDone()).count());
 
         // "마감 임박"은 고른 날과 관계없다(D-140). 나머지는 그날 목록을 거른다(D-133).
-        if (filter == Filter.DUE) {
+        if (filter == Filter.DUE_SOON) {
             rows.showDue(full, dueSoon, "마감이 가까운 할 일이 없어요");
         } else {
             rows.showPlan(full, group -> filter == Filter.ALL || !group.equals("done"), "남은 할 일이 없어요");
