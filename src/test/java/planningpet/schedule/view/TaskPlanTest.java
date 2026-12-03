@@ -9,6 +9,7 @@ import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Insets;
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -46,8 +47,10 @@ import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.model.Category;
+import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Task;
+import planningpet.schedule.model.TaskBook;
 
 /** 홈 그날 목록 showPlan. 번호는 docs/porting/task-rows.md S3w 2절. */
 class TaskPlanTest {
@@ -369,6 +372,26 @@ class TaskPlanTest {
         rows.settleTimer.stop();
         rows.resort.run();
         assertEquals(ABC + " true", kids(rows) + " " + box(rows, "B").isSelected());
+    }
+
+    /** 앱의 TaskRows에 다른 앱이 edit를 저장한 것을 읽게 한다. */
+    private static void otherSaves(TaskRows rows, Runnable edit) {
+        edit.run();
+        rows.read();
+        rows.resort.run();
+    }
+
+    /** T-LIVE-17: 다른 날을 고르면 붙잡지 않는다. 돌아오면 바뀐 줄이다. */
+    @Test
+    void tLive17OtherDay() {
+        TaskRows rows = abc(false);
+        TaskBook book = ((AppData) rows.getClientProperty(AppData.class)).getBook();
+        rows.mouse = () -> new Point(5, 5);
+        otherSaves(rows, () -> book.delete(book.getTasks().get(1), DeleteScope.ONLY_THIS));
+        assertEquals(ABC, kids(rows));
+        pick(rows, day(17));
+        pick(rows, day(16));
+        assertEquals("A 09:00~09:30 0,0 480x39, [시각 없는 할 일] 0,39 75x33, C 시각 정하기 0,72 480x39", kids(rows));
     }
 
     @Test

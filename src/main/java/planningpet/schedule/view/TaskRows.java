@@ -91,6 +91,15 @@ public final class TaskRows extends JPanel implements Scrollable {
     final Timer settleTimer = new Timer(1500, e -> settle());
     /** 홈 목록에 끝내지 않은 줄로 그린 일. 다른 앱에서 끝났는지 본다(D-157). */
     private final Set<Task> open = new HashSet<>();
+    /** 목록 위의 마우스 자리. 밖이면 null이다. 홈이 넣고 없으면 줄을 붙잡지 않는다(S246). */
+    public Supplier<Point> mouse = () -> null;
+    /** 지난번에 그린 묶음과 그 날과 거르기, 같은 것을 지금 값으로 다시 묶는 일. */
+    private Map<String, List<Task>> drawn = Map.of();
+    private String view = "";
+    private Supplier<Map<String, List<Task>>> next = Map::of;
+    /** 다른 앱의 저장으로 바뀌었지만 마우스가 나갈 때까지 제자리에 두는 줄과 감추는 줄(S246). */
+    private final Set<Task> pinned = new HashSet<>();
+    private final Set<Task> hidden = new HashSet<>();
     /** D-94: 지난번에 그린 묶음(due, timed, untimed, period)과 그 날. 머무는 줄을 체크하기 전 자리에 두는 데 쓴다. */
     private Map<String, List<Task>> shown = Map.of();
     private LocalDate shownDay;
@@ -143,10 +152,58 @@ public final class TaskRows extends JPanel implements Scrollable {
     /** 다른 실행의 값을 읽었다. 거기서 끝낸 줄도 제자리에서 회색이 되고 1.5초 뒤 내려간다(S245). 목록이 보이지 않으면 바로 내려간다. */
     public void read() {
         List<Task> done = open.stream().filter(Task::isDone).toList();
+        boolean moved = !drawn.equals(lay(next.get()));
         if (!done.isEmpty() && Press.shown(this)) {
             lingering.addAll(done);
             settleTimer.restart();
         }
+        if (moved && held()) {
+            rows().forEach(pinned::add);
+            hidden.clear();
+            hidden.addAll(data.getBook().getTasks());
+            rows().forEach(hidden::remove);
+        }
+    }
+
+    /** 마우스가 목록 밖으로 나갔으면 붙잡은 줄을 놓는다. 앱 창이 0.5초마다 부른다. */
+    public void follow() {
+        if (!held() && !(pinned.isEmpty() && hidden.isEmpty())) {
+            resort.run();
+        }
+    }
+
+    /** 지난번에 그린 줄. */
+    private Stream<Task> rows() {
+        return drawn.values().stream().flatMap(List::stream);
+    }
+
+    private boolean held() {
+        return mouse.get() != null;
+    }
+
+    /** 날과 거르기가 view인 묶음. 마우스가 목록 위면 붙잡은 줄은 지난번에 그린 자리이고, 아니면 모두 놓는다. */
+    private Map<String, List<Task>> hold(String view, Map<String, List<Task>> groups, Supplier<Map<String, List<Task>>> again) {
+        if (!view.equals(this.view) || !held()) {
+            pinned.clear();
+            hidden.clear();
+        }
+        this.view = view;
+        next = again;
+        drawn = lay(groups);
+        return drawn;
+    }
+
+    private Map<String, List<Task>> lay(Map<String, List<Task>> fresh) {
+        Map<String, List<Task>> out = new LinkedHashMap<>();
+        fresh.forEach((name, l) -> out.put(name, new ArrayList<>(l.stream().filter(t -> !pinned.contains(t) && !hidden.contains(t)).toList())));
+        drawn.forEach((name, before) -> {
+            for (int i = 0; i < before.size(); i++) {
+                if (pinned.contains(before.get(i))) {
+                    place(before, i, out.get(name));
+                }
+            }
+        });
+        return out;
     }
 
     /** before의 i째 줄을 그 앞 줄 뒤에 넣는다. */
@@ -208,10 +265,10 @@ public final class TaskRows extends JPanel implements Scrollable {
         clear();
         LocalDate day = plan.date();
         boolean all = keep.test("done");
-        Map<String, List<Task>> groups = planned(plan, all);
+        Map<String, List<Task>> groups = hold(day + " " + all, planned(plan, all), () -> planned(data.getBook().dayPlan(day), all));
         remember(plan);
-        groups.get("due").forEach(t -> add(row(t, "", null, day)));
-        groups.get("timed").forEach(t -> add(row(t, data.getBook().timeText(t), null, day)));
+        groups.get("due").forEach(t -> add(row(t, time(t), null, day)));
+        groups.get("timed").forEach(t -> add(row(t, t.timed() ? data.getBook().timeText(t) : "", null, day)));
         group("시각 없는 할 일", groups.get("untimed"), day);
         group("기간 안에 할 일", groups.get("period"), day);
         List<Task> done = groups.get("done");
@@ -240,7 +297,11 @@ public final class TaskRows extends JPanel implements Scrollable {
         clear();
         remember(plan);
         LocalDate today = data.today();
-        soon(tasks).get("soon").forEach(t -> {
+        hold("마감 임박", soon(tasks), () -> soon(data.getBook().dueSoon())).get("soon").forEach(t -> {
+            if (!tasks.contains(t)) { // 붙잡은 줄
+                add(row(t, time(t), null, t.getDate()));
+                return;
+            }
             String text = data.getBook().dayText(t, plan.date());
             String time = !t.timedOnListDay(today) ? "" : text != null ? text : data.getBook().timeText(t);
             add(row(t, time, null, t.listDay(today), text == null || t.timed() ? data.getBook().dueText(t) : text));
@@ -288,6 +349,11 @@ public final class TaskRows extends JPanel implements Scrollable {
 
     private Map<String, List<Task>> soon(List<Task> tasks) {
         return Map.of("soon", tasks.stream().filter(t -> !down(t)).toList());
+    }
+
+    /** 시각 없는 묶음의 줄의 시각. 붙잡은 줄은 다른 앱이 시각을 정했을 수 있다. */
+    private String time(Task t) {
+        return pinned.contains(t) && t.onTimetable(data.today()) ? data.getBook().timeText(t) : "";
     }
 
     /** 줄이 없을 때의 흐린 글. */
@@ -369,7 +435,7 @@ public final class TaskRows extends JPanel implements Scrollable {
         head.setForeground(Theme.INK_SUB);
         head.setBorder(BorderFactory.createEmptyBorder(14, 6, 4, 0));
         add(head);
-        tasks.forEach(t -> add(row(t, "", null, day)));
+        tasks.forEach(t -> add(row(t, time(t), null, day)));
     }
 
     /**
