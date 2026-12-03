@@ -29,6 +29,7 @@ import planningpet.app.model.Examples;
 import planningpet.app.model.LoadResult;
 import planningpet.app.model.LoadResult.Reason;
 import planningpet.app.model.Tour;
+import planningpet.app.model.TourState;
 import planningpet.app.store.ErrorLog;
 import planningpet.app.store.SqliteDataStore;
 import planningpet.app.view.AppWindow;
@@ -314,10 +315,10 @@ public final class Main {
             case LOADED -> {
                 AppData data = result.data();
                 if (data.getPets().isEmpty()) { // 처음부터 시작한 뒤 첫 화면을 닫은 파일(D-153)
-                    back(data, null, store, folder, clock, shell);
+                    back(data, new AppController(data, store, shell::saveFailed), true, "", store, folder, clock, shell);
                 } else {
                     open(data, new AppController(data, store, shell::saveFailed), store, folder, clock, shell, autostart,
-                            Motion.swing(data.isReduceMotion()));
+                            Motion.swing(data.isReduceMotion()), "");
                 }
             }
         }
@@ -325,38 +326,48 @@ public final class Main {
 
     /** 첫 실행. 빈 AppData이고 고르기 창과 메인 창이 controller 하나를 같이 쓴다(07 seq-uc01, docs/porting/main.md). */
     private static void pick(AppData data, DataStore store, Path folder, Clock clock, Shell shell) {
-        pick(data, new AppController(data, store, shell::saveFailed), () -> { }, store, folder, clock, shell);
+        pick(data, new AppController(data, store, shell::saveFailed), true, () -> { }, "", store, folder, clock, shell);
     }
 
     /**
-     * 돌아간 첫 화면(D-153). data에는 남은 일정이 있고 펫이 없다. 남은 일정의 알림이 오고 트레이 아이콘이 있다(S524). 켜 둔 채 돌아왔으면
-     * before는 앞의 controller다.
+     * 돌아간 첫 화면(D-153). data에는 남은 일정이 있고 펫이 없다. 남은 일정의 알림이 오고 트레이 아이콘이 있다(S524). 앱 창이 숨어 있었으면
+     * shown이 거짓이고 열기에 띄운다(S531). typed는 앞 앱 창의 빠른 추가 칸의 글이다(S532).
      */
-    private static void back(AppData data, AppController before, DataStore store, Path folder, Clock clock, Shell shell) {
-        AppController app = new AppController(data, store, shell::saveFailed);
-        if (before != null) {
-            app.keepSent(before);
-        }
+    private static void back(AppData data, AppController app, boolean shown, String typed, DataStore store, Path folder, Clock clock,
+            Shell shell) {
         Tray tray = new Tray(app, clock, shell::front);
         app.setQuit(() -> shell.exit(0));
         shell.quitKey(app::quit);
         shell.tray(tray);
         shell.signal(() -> { }); // 고르기 창일 때의 신호는 15번을 부르지 않는다(E-ONE-5).
         shell.timer(tray);
-        pick(data, app, tray::stop, store, folder, clock, shell);
+        pick(data, app, shown, tray::stop, typed, store, folder, clock, shell);
     }
 
-    /** 고르기 창. 펫이 생기면 picked를 부르고 메인 창을 띄운다(docs/porting/tray.md). 닫으면 0으로 끝낸다(프로토타입 Main). */
-    private static void pick(AppData data, AppController app, Runnable picked, DataStore store, Path folder, Clock clock, Shell shell) {
+    /**
+     * 고르기 창. 펫이 생기면 picked를 부르고 메인 창을 띄운다(docs/porting/tray.md). 닫으면 0으로 끝낸다(프로토타입 Main). 다른 실행이 먼저
+     * 시작했으면 1초 안에 창을 닫고 메인 창을 띄운다(S270). 숨은 고르기 창이면 메인 창도 숨긴 채다.
+     */
+    private static void pick(AppData data, AppController app, boolean shown, Runnable picked, String typed, DataStore store,
+            Path folder, Clock clock, Shell shell) {
         // 고르기 창도 앱의 Motion으로 누름이 움직이고 메인 창이 이어 쓴다(motion-spec.md 9.2절, #720).
         Motion motion = Motion.swing(data.isReduceMotion());
         Press.use(motion);
         PickDialog pick = new PickDialog();
-        pick.onStart(new PetController(data, app), data, () -> {
+        Consumer<Boolean> start = hidden -> {
             picked.run();
-            open(data, app, store, folder, clock, shell, false, motion);
+            open(data, app, store, folder, clock, shell, hidden, motion, typed);
+        };
+        pick.onStart(new PetController(data, app), data, () -> start.accept(false));
+        shell.watch(() -> {
+            TourState now = store.tour();
+            if (now != null && now.pets() && !shell.asking()) {
+                boolean hidden = !shell.visible();
+                app.peek();
+                pick.closeIfPicked(data, () -> start.accept(hidden));
+            }
         });
-        shell.pick(pick, true, () -> shell.exit(0));
+        shell.pick(pick, shown, () -> shell.exit(0));
     }
 
     /**
@@ -364,7 +375,7 @@ public final class Main {
      * settings.md S10b). 설정은 이 컴퓨터의 운영체제 등록을 읽는다. 트레이를 먼저 달아야 창 닫기가 트레이 지원을 안다.
      */
     private static void open(AppData data, AppController app, DataStore store, Path folder, Clock clock, Shell shell, boolean autostart,
-            Motion motion) {
+            Motion motion, String typed) {
         data.onError(new ErrorLog(folder, clock, SettingsScreen.VERSION)::record); // 오류를 낸 화면만 옛 값이다(D-128)
         AppWindow window = new AppWindow(data, app, motion); // 움직임 시계는 앱에 하나(D-122)
         Press.use(window.motion()); // 누름 반응(#720)도 같은 시계를 쓴다
@@ -471,11 +482,15 @@ public final class Main {
         Theme.clear(window.root());
         Tray tray = new Tray(app, watcher, clock, window, home, shell::front);
         tray.onTick = schedule::tickNow;
+        home.type(typed);
         // 처음부터 시작했다(D-153). 지금 사건이 끝난 뒤 앱 창을 버리고 첫 화면으로 간다. 값은 듣는 곳이 없는 사본이다.
         app.setEnded(latest -> SwingUtilities.invokeLater(() -> {
             tray.stop();
+            boolean shown = shell.visible();
             shell.closeMain();
-            back(latest, app, store, folder, clock, shell);
+            AppController next = new AppController(latest, store, shell::saveFailed);
+            next.keepSent(app);
+            back(latest, next, shown, home.typed(), store, folder, clock, shell);
         }));
         app.setQuit(() -> shell.exit(0)); // 끝내기는 오류가 아니다(docs/porting/tray.md).
         shell.quitKey(app::quit);
@@ -490,6 +505,7 @@ public final class Main {
         }
         shell.signal(app::onWindowShown); // 고르기 창일 때의 신호는 15번을 부르지 않는다(E-ONE-5).
         shell.timer(tray);
+        shell.watch(() -> { });
     }
 
     /** 데이터 폴더. --data-dir 뒤에 경로가 없으면 IllegalArgumentException. 모르는 인자는 무시한다. */
