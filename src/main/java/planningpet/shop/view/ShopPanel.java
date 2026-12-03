@@ -264,11 +264,11 @@ public final class ShopPanel extends Card {
                 for (Pill p : tabs) {
                     p.showIcon(icons);
                 }
-                int over = icons ? 0 : 5 + tabsWidth() - getWidth();
+                int over = icons ? 0 : tabsWidth() - getWidth();
                 ((FlowLayout) getLayout()).setHgap(over > 0 ? 3 : 5);
                 if (over > 0) {
                     // 글자만으로도 안 들어가면 사이를 3으로 하고 양옆 여백의 합을 12까지 똑같이 줄인다(D-155).
-                    int cut = (Math.max(0, over - 2 * (TABS.size() + 1)) + TABS.size() - 1) / TABS.size();
+                    int cut = (Math.max(0, over + 3 - 2 * TABS.size()) + TABS.size() - 1) / TABS.size();
                     for (Pill p : tabs) {
                         p.pad(Math.max(12, (p.fullPad() - cut) / 2 * 2));
                     }
@@ -276,7 +276,7 @@ public final class ShopPanel extends Card {
                 super.doLayout();
             }
 
-            /** 다섯 탭의 알맞은 폭에 탭마다 사이 5를 더한 값. */
+            /** 다섯 탭의 알맞은 폭에 앞의 5와 사이 5 넷을 더한 값. 이 폭이면 한 줄에 다 들어간다. */
             private int tabsWidth() {
                 int need = 0;
                 for (Pill p : tabs) {
