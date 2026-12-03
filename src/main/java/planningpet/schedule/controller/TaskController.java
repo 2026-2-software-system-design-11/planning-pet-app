@@ -160,7 +160,7 @@ public final class TaskController {
         return app.saveBook().blocked(task, opened, draft);
     }
 
-    /** 막힌 창의 다음 저장이 견줄 그 일의 파일의 값(06 4번). 지워졌으면 null이다. */
+    /** 그 일의 파일의 값. 막힌 창의 다음 저장이 견주고(06 4번) 삭제한 창이 지워졌는지 본다(S571). 지워졌으면 null이다. */
     public Task stored(Task task) {
         return app.saveBook().find(task.getId());
     }

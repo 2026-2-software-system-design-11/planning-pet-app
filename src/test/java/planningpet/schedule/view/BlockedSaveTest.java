@@ -6,6 +6,8 @@ import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
 import java.awt.Color;
+import java.io.IOException;
+import java.lang.reflect.Proxy;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -20,6 +22,7 @@ import planningpet.app.controller.AppController;
 import planningpet.app.controller.TourController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
+import planningpet.app.model.DataStore;
 import planningpet.app.store.SqliteDataStore;
 import planningpet.common.view.ThemeOn;
 import planningpet.common.view.Ui;
@@ -39,11 +42,22 @@ class BlockedSaveTest {
     Path folder;
     private final List<String> closed = new ArrayList<>();
     private Run b;
+    private boolean failing;
+
+    /** failing이면 저장이 실패하는 to. */
+    private DataStore failing(DataStore to) {
+        return (DataStore) Proxy.newProxyInstance(DataStore.class.getClassLoader(), new Class<?>[] {DataStore.class}, (p, method, args) -> {
+            if (failing && method.getName().equals("change")) {
+                throw new IOException();
+            }
+            return method.invoke(to, args);
+        });
+    }
 
     private final class Run {
         final SqliteDataStore store = new SqliteDataStore(folder, Apps.clock(NOW));
         final AppData data = store.load().data();
-        final AppController app = new AppController(data, store, e -> { });
+        final AppController app = new AppController(data, failing(store), e -> { });
         final TaskController tasks = new TaskController(data, app);
         final Task task = data.getBook().getTasks().get(0);
 
@@ -676,5 +690,23 @@ class BlockedSaveTest {
         Run a = new Run();
         a.save(wrote);
         new TourController(a.data, a.app).startOver();
+    }
+
+    /** 다른 앱이 처음부터 시작했어도 수정 창의 삭제는 지우고 닫는다(S571). 저장에 실패하면 남는다(E-TDLG-8). */
+    @Test
+    void eTour47DeleteCloses() throws Exception {
+        startOver();
+        TaskDialog w = dialog();
+        w.confirm = pane -> {
+            overAfter(night("보고서"));
+            failing = true;
+            return 0;
+        };
+        w.delete.doClick();
+        assertEquals(List.of("보고서 18 20:00 60", List.of()), List.of(saved(), closed));
+        w.confirm = pane -> 0;
+        failing = false;
+        w.delete.doClick();
+        assertEquals(List.of(List.of(), List.of("닫음")), List.of(new SqliteDataStore(folder, Apps.clock(NOW)).load().data().getBook().getTasks(), closed));
     }
 }
