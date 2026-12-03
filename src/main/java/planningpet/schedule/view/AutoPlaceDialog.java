@@ -11,9 +11,12 @@ import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.RenderingHints;
 import java.awt.Toolkit;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Set;
 import java.util.function.BiFunction;
@@ -45,9 +48,12 @@ import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.schedule.controller.TaskController;
+import planningpet.schedule.model.AutoPlaceEvents.Outcome;
+import planningpet.schedule.model.AutoPlaceEvents;
 import planningpet.schedule.model.AutoPlacer;
 import planningpet.schedule.model.Placement;
 import planningpet.schedule.model.Task;
+import planningpet.usage.model.Ref;
 
 /**
  * 자동 배치 결과 창(05, UC-11, 프로토타입 AutoPlaceDialog). 보이는 주의 자동 배치 안을 저장하기 전에 보이고 적용을 눌러야 저장한다.
@@ -90,6 +96,13 @@ public final class AutoPlaceDialog {
     /** 떠 있는 동안만 0.5초마다 다른 앱의 저장을 본다(D-157). */
     final Timer watch = TaskDialog.watch(this::follow);
     private Set<Placement.Gone> gone = Set.of();
+    /** 사용 기록: 누름 하나의 값, 안을 계산한 시간, 닫힌 길, 같은 창에 다시 보인 수. */
+    private final Ref batch = Ref.fresh(Ref.Kind.BATCH);
+    private final long calcMs;
+    private Outcome outcome = Outcome.APP_CLOSE;
+    private int replans;
+    /** 안에서 놓지 못한 일의 까닭. 안의 차례다. */
+    private List<AutoPlacer.Why> whys = List.of();
     /** 표가 바뀌면 창 크기를 다시 맞춘다. 창을 만들면 그 창을 맞춘다. */
     private Runnable refit = () -> { };
     /** 새 표가 보인 때(shownAt)를 재는 시계와, HOLD_MILLIS 뒤 적용을 다시 켜는 타이머. 검사는 시계를 바꾸고 listen을 부른다. */
@@ -131,11 +144,15 @@ public final class AutoPlaceDialog {
         scroll.getColumnHeader().setOpaque(false);
         hold.setInitialDelay(HOLD_MILLIS);
         apply.putClientProperty(RoundButtonUI.PRIMARY, Boolean.TRUE);
-        cancel.addActionListener(e -> close.run());
+        cancel.addActionListener(e -> {
+            outcome = Outcome.CANCEL;
+            close.run();
+        });
         apply.addActionListener(e -> {
             TaskController.Applied done = onApply.apply(placement);
             gone = done.gone();
             if (done.next() == null) {
+                outcome = done.saved() ? Outcome.APPLIED : done.made().failed() ? Outcome.SAVE_FAILED : Outcome.GONE;
                 close.run();
             } else {
                 renew(done.next(), !AutoPlacer.fits(placement, data.getBook(), made));
@@ -159,7 +176,10 @@ public final class AutoPlaceDialog {
         pair.add(apply);
         buttons.add(pair, BorderLayout.EAST);
         panel.add(buttons, BorderLayout.SOUTH);
-        show(AutoPlacer.place(data.getBook(), weekStart, now), now);
+        long from = System.nanoTime();
+        Placement plan = AutoPlacer.place(data.getBook(), weekStart, now);
+        calcMs = (System.nanoTime() - from) / 1_000_000;
+        show(plan, now);
     }
 
     /** 같은 창에 다시 계산한 표를 보인다(D-139). other면 다른 앱이 바꾼 것이라 글도 보인다. */
@@ -167,6 +187,7 @@ public final class AutoPlaceDialog {
         if (other) {
             changed.setVisible(true);
         }
+        replans++;
         refocus = apply.isFocusOwner();
         show(next, data.now());
         refit.run();
@@ -184,10 +205,18 @@ public final class AutoPlaceDialog {
 
     /** 창을 띄우고 닫힐 때까지 다른 앱의 저장을 따라간다(D-157). */
     public void during(Runnable open) {
+        LocalDateTime shown = data.now();
+        data.usage().record(() -> AutoPlaceEvents.shown(batch, placement, since(made, ChronoUnit.MILLIS)));
         TaskDialog.watched(watch, () -> {
             open.run();
             return 0;
         });
+        data.usage().record(() -> AutoPlaceEvents.closed(batch, outcome, placement, whys, gone, replans, since(shown, ChronoUnit.SECONDS)));
+    }
+
+    /** 앱 시계로 from부터 지금까지. 컴퓨터 시각을 뒤로 돌렸으면 0이다. */
+    private long since(LocalDateTime from, ChronoUnit unit) {
+        return Math.max(0, unit.between(from, data.now()));
     }
 
     /** 다른 앱의 저장을 보고 있는지. 앱에서 여는 검사가 본다. */
@@ -224,7 +253,8 @@ public final class AutoPlaceDialog {
         if (missed != null) {
             middle.remove(missed);
         }
-        missed = p.unplaced().isEmpty() ? null : unplaced(now);
+        whys = p.unplaced().stream().map(t -> AutoPlacer.why(t, data.getBook(), weekStart, now)).toList();
+        missed = p.unplaced().isEmpty() ? null : unplaced();
         if (missed != null) {
             middle.add(missed, BorderLayout.SOUTH);
         }
@@ -245,6 +275,8 @@ public final class AutoPlaceDialog {
             return done;
         });
         a.latest = tasks::latest;
+        data.usage().record(() -> AutoPlaceEvents.pressed(a.batch, a.placement, a.calcMs,
+                ChronoUnit.WEEKS.between(Rules.weekStart(AppDay.of(now), data.getWeekStart()), weekStart)));
         return a;
     }
 
@@ -306,7 +338,7 @@ public final class AutoPlaceDialog {
     }
 
     /** D-76: 표 아래 "놓지 못한 일" 칸. 일마다 굵은 제목과 날짜 글, 그 아래 빨간 까닭이고 맨 아래에 흐린 안내를 붙인다. */
-    private JPanel unplaced(LocalDateTime now) {
+    private JPanel unplaced() {
         JPanel box = new JPanel() {
             @Override
             protected void paintComponent(Graphics graphics) {
@@ -326,9 +358,10 @@ public final class AutoPlaceDialog {
         JLabel title = new JLabel("놓지 못한 일");
         title.setFont(Theme.bold(13));
         box.add(title);
-        for (Task t : placement.unplaced()) {
+        for (int i = 0; i < whys.size(); i++) {
+            Task t = placement.unplaced().get(i);
             JLabel line = new JLabel("<html><div style='width:400px'><b>" + Ui.esc(t.getTitle()) + "</b> " + AutoPlacer.dateText(t)
-                    + "<br><font color='" + Theme.hex(Theme.SUNDAY) + "'>" + AutoPlacer.reason(t, data.getBook(), weekStart, now) + "</font></div></html>");
+                    + "<br><font color='" + Theme.hex(Theme.SUNDAY) + "'>" + AutoPlacer.reason(t, whys.get(i)) + "</font></div></html>");
             line.setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
             box.add(line);
         }
@@ -356,6 +389,12 @@ public final class AutoPlaceDialog {
         JDialog d = AppIcon.on(new JDialog(SwingUtilities.getWindowAncestor(root), "자동 배치 결과", Dialog.ModalityType.APPLICATION_MODAL));
         d.setContentPane(panel);
         close = d::dispose;
+        d.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent e) {
+                outcome = Outcome.WINDOW_CLOSE;
+            }
+        });
         refit = () -> {
             d.pack();
             GraphicsConfiguration gc = d.getGraphicsConfiguration();

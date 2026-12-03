@@ -50,6 +50,8 @@ import planningpet.pet.view.PetFlash;
 import planningpet.pet.view.PetRigArt;
 import planningpet.reward.controller.RewardController;
 import planningpet.reward.model.Level;
+import planningpet.schedule.model.AutoPlaceEvents.Cause;
+import planningpet.schedule.model.AutoPlaceEvents;
 import planningpet.schedule.model.AutoPlacer;
 import planningpet.schedule.model.DefaultDates;
 import planningpet.schedule.model.DialogEvents.By;
@@ -158,7 +160,7 @@ public final class ScheduleScreen extends JPanel {
                 openAutoPlace.accept(start);
             }
         });
-        data.onChange(this::stopThink);
+        data.onChange(() -> stopThink(Cause.DATA));
         add.putClientProperty(RoundButtonUI.PRIMARY, Boolean.TRUE);
         add.setIcon(Icons.icon(Icons.Kind.PLUS, 14, Theme.ON_PRIMARY));
         add.setIconTextGap(6);
@@ -219,8 +221,9 @@ public final class ScheduleScreen extends JPanel {
     }
 
     /** 고민을 끝낸다. 창을 띄우기 전이면 띄우지 않는다(D-122 C1). 펫은 쉼 모습으로 돌아간다. */
-    private void stopThink() {
+    private void stopThink(Cause cause) {
         if (think != null) {
+            think.stopped(cause);
             think = null;
             pet.thinkMs = -1;
             pet.repaint();
@@ -253,6 +256,7 @@ public final class ScheduleScreen extends JPanel {
                 return false;
             }
             if (!seen()) {
+                stopped(shown.getAsBoolean() ? Cause.WINDOW : Cause.SCREEN);
                 end(() -> { });
                 return false;
             }
@@ -264,6 +268,11 @@ public final class ScheduleScreen extends JPanel {
             }
             end(show);
             return false;
+        }
+
+        void stopped(Cause cause) {
+            long ms = Math.max(0, (motion.now() - from) / 1_000_000);
+            data.usage().record(() -> AutoPlaceEvents.stopped(cause, ms));
         }
 
         /** 고민을 끝낸다. 틱 안에서는 play와 모달 창을 부를 수 없어 단추 놓기와 then을 later로 넘긴다. */
@@ -340,7 +349,7 @@ public final class ScheduleScreen extends JPanel {
 
     /** 보이는 주를 newStart로 옮기고 다시 그린다. 다음 refresh가 처음 보이는 자리로 내린다(D-89). */
     public void move(LocalDate newStart) {
-        stopThink(); // D-122: 고민 중에 보이는 주가 바뀌면 멈춘다.
+        stopThink(Cause.WEEK); // D-122: 고민 중에 보이는 주가 바뀌면 멈춘다.
         start = newStart;
         showHint = true;
         table.note.close();
