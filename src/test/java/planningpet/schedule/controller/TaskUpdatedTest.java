@@ -5,6 +5,7 @@ import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
 import java.time.Clock;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
@@ -13,6 +14,7 @@ import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
+import planningpet.schedule.model.AutoPlacer;
 import planningpet.schedule.model.DialogEvents.By;
 import planningpet.schedule.model.DialogEvents.From;
 import planningpet.schedule.model.EditScope;
@@ -77,5 +79,29 @@ class TaskUpdatedTest {
         store.failing = true;
         tasks.clearTime(walk, EditScope.ONLY_THIS);
         assertEquals(List.of("save_failed"), log.names());
+    }
+
+    @Test
+    void clearDragUndo() {
+        tasks.clearTime(walk, EditScope.ONLY_THIS);
+        tasks.placeAt(walk, d(21), 14 * 60, o -> true, () -> null);
+        tasks.undoPlace();
+        tasks.undoPlace();
+        List<Map<String, Object>> all = log.all("task_updated");
+        assertEquals(List.of("clear_time", "drag", "undo"), all.stream().map(m -> m.get("via")).toList());
+        assertEquals(List.of(List.of("date", "start"), 2L, 840L, "없음"), of(all.get(1), "changed", "date_shift_days", "start_after", "start_shift_minutes"));
+        assertEquals(List.of(-2L, "없음"), of(all.get(2), "date_shift_days", "start_after"));
+    }
+
+    /** 자동 배치는 놓은 일마다 하나고 같은 묶음이다. */
+    @Test
+    void autoPlace() {
+        tasks.add(task("과제", d(20)).draft(), o -> true);
+        Ref batch = Ref.fresh(Ref.Kind.BATCH);
+        int placed = tasks.applyPlacement(AutoPlacer.place(data.getBook(), d(16), LocalDateTime.parse("2026-11-18T10:00")),
+                new Way(Via.AUTO_PLACE, batch, null)).made().value().edited().size();
+        assertEquals(2, placed);
+        assertEquals(List.of(List.of("auto_place", batch, 1L), List.of("auto_place", batch, 1L)),
+                log.all("task_updated").stream().map(m -> of(m, "via", "batch_ref", "series_affected")).toList());
     }
 }
