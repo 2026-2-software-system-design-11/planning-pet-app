@@ -12,7 +12,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import javax.swing.AbstractButton;
+import javax.swing.JTextField;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -159,6 +161,33 @@ class CharacterLiveTest {
         tick();
         screen.opened(false);
         assertEquals("나비", screen.name.getText());
+    }
+
+    /** 고른 펫이 아닌 연 펫의 이름을 바꾸면 홈에 있는 펫의 말은 그대로다. 다른 앱이 고른 것을 읽기 전에도 같다. */
+    @Test
+    void T_LIVE_150_otherPetKeepsLine() {
+        a.app.change("데려오기", () -> a.data.addPet(new PetState(PetKind.DOG, "바둑이")));
+        b.app.peek();
+        b.app.say("안녕", null);
+        a.pets.select(PetKind.DOG);
+        rename(f -> f.setText("나나"));
+        tick();
+        rename(f -> f.setText("하양"));
+        assertEquals(List.of("하양", "바둑이", "안녕"), List.of(new Run().data.pet(PetKind.CAT).getName(),
+                new Run().data.activePet().getName(), b.app.getBubble().getLine()));
+        a.app.peek();
+        a.pets.select(PetKind.CAT);
+        rename(f -> f.setText("나나"));
+        assertEquals("이제 내 이름은 나나야.", b.app.getBubble().getLine());
+    }
+
+    /** 이름 변경 창을 띄워 칸에 typing을 하고 저장한다. */
+    private void rename(Consumer<JTextField> typing) {
+        screen.ask = (title, pane) -> {
+            typing.accept(CharacterScreen.nameField(pane));
+            return 1;
+        };
+        screen.rename.doClick(0);
     }
 
     /** 창의 이름, 입혀 보는 것, 고양이와 강아지 탭이 골라졌는가. */
