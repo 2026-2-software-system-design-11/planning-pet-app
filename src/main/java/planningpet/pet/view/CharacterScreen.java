@@ -404,12 +404,17 @@ final class CharacterScreen extends JPanel {
         return (JTextField) ((JPanel) pane.getMessage()).getComponent(0);
     }
 
-    /** 저장(1)이면 칸의 글로 rename을 부른다(06 30번). 취소와 창 닫기(-1)는 바꾸지 않는다. 저장 실패는 rename이 되돌리고 알린다. */
+    /**
+     * 저장(1)이면 칸의 글로 rename을 부른다(06 30번). 건드리지 않은 칸이면 이름을 쓰지 않는다(S249). 취소와 창 닫기(-1)는 바꾸지 않는다.
+     * 저장 실패는 rename이 되돌리고 알린다.
+     */
     private void askRename() {
         PetState p = pet();
         JOptionPane pane = renamePane(p);
+        String named = nameField(pane).getText();
         if (answer(RENAME, pane) == 1) {
-            pets.rename(p.getKind(), nameField(pane).getText());
+            String text = nameField(pane).getText();
+            pets.rename(p.getKind(), text.equals(named) ? null : text);
         }
     }
 

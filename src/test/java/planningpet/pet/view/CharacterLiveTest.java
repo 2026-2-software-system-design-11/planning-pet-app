@@ -181,6 +181,30 @@ class CharacterLiveTest {
         assertEquals("이제 내 이름은 나나야.", b.app.getBubble().getLine());
     }
 
+    /** 고친 칸은 따라가지 않고 고친 이름이 저장된다. 앱이 하나일 때 고치지 않고 저장해도 전처럼 말한다. */
+    @Test
+    void T_LIVE_152_typedNameWins() {
+        rename(f -> { });
+        assertEquals(List.of("나비", "나비", "이제 내 이름은 나비야."), named());
+        for (String typed : List.of("나나", "")) {
+            rename(f -> {
+                f.setText(typed);
+                a.pets.rename(PetKind.CAT, "하양");
+                tick();
+                assertEquals(typed, f.getText());
+            });
+            String name = typed.isEmpty() ? "나비" : typed;
+            assertEquals(List.of(name, name, "이제 내 이름은 " + name + "야."), named());
+        }
+    }
+
+    /** 이름 변경 창이 떠 있는 사이 다른 앱이 이름을 바꾸고 이 창이 읽기 전에 건드리지 않은 칸을 저장해도 다른 앱의 이름이 남는다. */
+    @Test
+    void T_LIVE_153_savedBeforeRead() {
+        rename(f -> a.pets.rename(PetKind.CAT, "하양"));
+        assertEquals(List.of("하양", "하양", "이제 내 이름은 하양이야."), named());
+    }
+
     /** 이름 변경 창을 띄워 칸에 typing을 하고 저장한다. */
     private void rename(Consumer<JTextField> typing) {
         screen.ask = (title, pane) -> {
@@ -188,6 +212,11 @@ class CharacterLiveTest {
             return 1;
         };
         screen.rename.doClick(0);
+    }
+
+    /** 파일의 이름, 창의 이름, 홈의 말. */
+    private List<String> named() {
+        return List.of(new Run().data.activePet().getName(), screen.name.getText(), b.app.getBubble().getLine());
     }
 
     /** 창의 이름, 입혀 보는 것, 고양이와 강아지 탭이 골라졌는가. */
