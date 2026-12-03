@@ -21,6 +21,7 @@ import planningpet.pet.model.Situation;
 import planningpet.schedule.model.Reminder;
 import planningpet.schedule.model.ReminderKey;
 import planningpet.schedule.model.Reminders;
+import planningpet.schedule.model.TaskBook;
 
 /** 앱 하나의 controller. 도메인 controller의 변경을 저장과 함께 감싼다(06 22번, 07). */
 public final class AppController {
@@ -99,6 +100,16 @@ public final class AppController {
     /** 처음부터 시작했는가. change의 edit 안에서는 다른 실행이 방금 저장한 값까지 본다. */
     public boolean over() {
         return ended != null && (gone || data.getPets().isEmpty());
+    }
+
+    /** 입력 창의 저장이 겹침을 잴 일정(06 3번). 다른 실행이 처음부터 시작했으면 없어진 예시가 없는 파일의 값이다(S567). change 밖에서 부른다. */
+    public TaskBook saveBook() {
+        if (!over()) {
+            return data.getBook();
+        }
+        AppData latest = data.copy();
+        store.refresh(latest);
+        return latest.getBook();
     }
 
     private AppData shown() {

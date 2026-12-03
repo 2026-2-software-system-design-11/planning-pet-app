@@ -79,7 +79,10 @@ public final class TaskController {
         if (!draft.validate().isEmpty()) {
             return false;
         }
-        Overlap overlap = data.getBook().overlap(draft, null);
+        if (data.getTourDay() != null) { // 다른 실행이 방금 처음부터 시작했을 수 있다(S567).
+            app.refresh();
+        }
+        Overlap overlap = app.saveBook().overlap(draft, null);
         if (overlap != null && !ask.test(overlap)) {
             return false;
         }
@@ -115,7 +118,7 @@ public final class TaskController {
         boolean sample = data.getSampleIds().contains(task.getId());
         app.refresh();
         TaskBook book = data.getBook();
-        Overlap overlap = book.overlap(task, opened, draft);
+        Overlap overlap = app.saveBook().overlap(task, opened, draft);
         if (overlap != null && !ask.test(overlap)) {
             return false;
         }
