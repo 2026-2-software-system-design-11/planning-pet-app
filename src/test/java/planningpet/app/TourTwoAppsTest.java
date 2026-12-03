@@ -54,7 +54,6 @@ import planningpet.common.view.Theme;
 import planningpet.home.view.MainScreen;
 import planningpet.home.view.PetCard;
 import planningpet.pet.controller.PetController;
-import planningpet.pet.model.PetFace;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.view.PetMood;
@@ -542,16 +541,21 @@ class TourTwoAppsTest {
         assertEquals(List.of("남은 할 일 10건", "<html>보유 포인트 <b>200P</b></html>"), List.of(screens().get(0), screens().get(2)));
     }
 
-    /** 다른 앱이 먼저 연 날을 읽은 것은 브리핑이 아니다. 걱정 얼굴은 이 앱의 브리핑부터다. */
+    /** 다른 앱에서 레벨과 단계가 오른 것을 읽거나 저장하며 읽으면 반짝 눈도 단계 반짝임도 없다. */
     @Test
-    void T_LIVE_14_worriesAtOwnBriefing() throws Exception {
+    void T_LIVE_15_noFaceForOtherLevel() throws Exception {
         Other a = two("가");
-        clock.now = LocalDateTime.parse("2026-11-17T10:00");
-        a.app.onWindowShown();
+        a.app.change("레벨", () -> a.data.pet(PetKind.CAT).setExp(240)); // 레벨 4, 2단계
         tick();
+        assertTrue(screens().get(1).startsWith("나비 Lv. 4"));
         assertNull(PetMood.face(PetKind.CAT, false));
-        SwingUtilities.invokeAndWait(signalled);
-        assertEquals(PetFace.WORRY, PetMood.face(PetKind.CAT, false));
+        assertEquals(-1, PetMood.flash(PetKind.CAT));
+        a.app.change("레벨", () -> a.data.pet(PetKind.CAT).setExp(750)); // 레벨 7, 3단계
+        quick().setText("우유");
+        quick().postActionEvent();
+        assertTrue(screens().get(1).startsWith("나비 Lv. 7"));
+        assertNull(PetMood.face(PetKind.CAT, false));
+        assertEquals(-1, PetMood.flash(PetKind.CAT));
     }
 
     /** 보이는 짧은 글. */

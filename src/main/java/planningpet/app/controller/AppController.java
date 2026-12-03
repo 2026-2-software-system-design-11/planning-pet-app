@@ -51,6 +51,8 @@ public final class AppController {
     /** 처음부터 시작한 것을 보았다. 그 뒤 다른 실행이 또 시작해도 이 앱 창은 앞사람의 것이다(D-153). */
     private boolean gone;
     private boolean joined;
+    /** 파일에서 다른 실행의 값을 읽은 때. 이 앱의 edit는 아직이다. Main이 펫 표정을 잇는다(D-157). */
+    private Runnable read = () -> { };
     /** 이 앱이 마지막으로 브리핑한 날. 처음은 켤 때(다른 실행이 시작한 펫이면 그때) 파일의 마지막으로 연 날이다(D-157). */
     private LocalDate told;
     /** 마지막으로 연 날이 바뀌기 전의 값. 다른 실행이 오늘 먼저 열었을 때 쓴다(D-157). */
@@ -71,6 +73,7 @@ public final class AppController {
     public boolean isWindowVisible() { return windowVisible; }
     public void setHomeDay(Supplier<LocalDate> homeDay) { this.homeDay = homeDay; }
     public void setQuit(Runnable quit) { this.quit = quit; }
+    public void setRead(Runnable read) { this.read = read; }
     public void setEnded(Consumer<AppData> ended) { this.ended = ended; }
 
     /** 첫 화면으로 돌아가며 만든 controller가 보낸 알림을 이어받는다. 보낸 알림은 실행에 하나다(06 17번). */
@@ -146,15 +149,16 @@ public final class AppController {
         refresh(store::refreshNow);
     }
 
-    private void refresh(Predicate<AppData> read) {
+    private void refresh(Predicate<AppData> how) {
         LocalDate day = bubble.getRecountDay() != null ? bubble.getRecountDay() : homeDay.get();
         String list = talk.listKey(day);
         saidAtHome = false;
         AppData before = shown();
         LocalDate opened = data.getLastOpenDay();
-        if (read.test(data)) {
+        if (how.test(data)) {
             opened(opened);
             if (!over()) {
+                read.run();
                 recount(bubble.getNewLines(), day, list);
             }
             tell(before);
@@ -178,6 +182,7 @@ public final class AppController {
         Runnable[] kept = new Runnable[1];
         try {
             store.change(data, () -> {
+                read.run();
                 if (!over()) { // 펫의 첫말이 처음 켠 때와 같게 연속 접속을 남기지 않는다(D-153).
                     Visits visits = new Visits(data);
                     missed.forEach(visits::recordMissed);

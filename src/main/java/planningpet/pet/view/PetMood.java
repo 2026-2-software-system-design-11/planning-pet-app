@@ -89,17 +89,22 @@ public final class PetMood {
                 data.now().toLocalTime(), PetFace.allDone(data.getBook(), today)));
     }
 
-    /** 데이터 변경: 레벨이 오른 펫, 그날 처음 열기, 새 말을 적고 표정이 끝나는 때에 창을 다시 그린다. */
-    void sync() {
+    /** 다른 실행의 값을 읽었다. 오른 레벨과 단계는 그 앱의 말이라 적어 두기만 한다(D-127 (1)과 (7), D-157). */
+    public void read() {
+        levels(false);
+    }
+
+    /** 레벨을 적는다. 이 앱에서(here) 올랐으면 반짝 눈과 단계 반짝임을 시작한다. */
+    private void levels(boolean here) {
         for (PetState p : data.getPets()) {
             Level now = Level.of(p.getExp());
             Level before = levels.put(p.getKind(), now);
-            if (before != null && now.getLevel() > before.getLevel()) {
+            if (here && before != null && now.getLevel() > before.getLevel()) {
                 leveled = p.getKind();
                 leveledLines = bubble.getNewLines();
                 leveledLine = bubble.getLine();
             }
-            if (before != null && now.getStage() > before.getStage()) { // 단계 반짝임(D-127 (7))
+            if (here && before != null && now.getStage() > before.getStage()) { // 단계 반짝임(D-127 (7))
                 staged = p.getKind();
                 fromStage = before.getStage();
                 stagedAt = motion.now();
@@ -108,6 +113,11 @@ public final class PetMood {
                 stagedAt = Long.MIN_VALUE;
             }
         }
+    }
+
+    /** 데이터 변경: 레벨이 오른 펫, 그날 처음 열기, 새 말을 적고 표정이 끝나는 때에 창을 다시 그린다. */
+    void sync() {
+        levels(true);
         if (!Objects.equals(briefed, bubble.getBriefedDay())) {
             briefed = bubble.getBriefedDay();
             briefAt = motion.now();
