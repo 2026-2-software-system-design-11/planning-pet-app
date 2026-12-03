@@ -14,6 +14,7 @@ import planningpet.app.controller.Change;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.DataStore;
+import planningpet.app.model.MemoryStore;
 import planningpet.pet.model.PetKind;
 import planningpet.reward.controller.RewardController;
 import planningpet.reward.model.Completed;
@@ -59,6 +60,13 @@ class SaveResultTest {
         b = read();
     }
 
+    /** 저장이 늘 실패하는 실행. */
+    private static Run failing(AppData data) {
+        MemoryStore store = new MemoryStore();
+        store.failing = true;
+        return new Run(data, store);
+    }
+
     private static AppData todos() {
         return Apps.data(NOW, task("가", d(16)).task(), task("나", d(16)).task());
     }
@@ -93,5 +101,20 @@ class SaveResultTest {
         Task gone = b.task("나");
         new TaskController(a.data, a.app).delete(a.task("나"), DeleteScope.ONLY_THIS);
         assertEquals(List.of("그대로", "그대로"), List.of(how(b.reward.complete(gone)), how(b.reward.uncomplete(gone))));
+    }
+
+    /** 다른 앱이 처음부터 시작해 펫이 없으면 보상 없이 끝낸다(S533, S535). 저장에 실패하면 셋 다 실패다. */
+    @Test
+    void T_SAVE_10_rewardNoPetAndFailure() {
+        AppData data = todos();
+        data.clearPets();
+        data.setActiveKind(null);
+        Run none = new Run(data, new MemoryStore());
+        assertEquals(new Change<>(false, new Completed(null)), none.reward.complete(none.task("가")));
+        assertEquals(new Change<>(false, new Uncompleted(0, 0, d(16), 0, 0)), none.reward.uncomplete(none.task("가")));
+        Run full = failing(todos());
+        assertEquals(List.of("실패", "실패"), List.of(how(full.reward.attend()), how(full.reward.complete(full.task("가")))));
+        full.task("나").finish(d(16), 0, 0, null);
+        assertEquals("실패", how(full.reward.uncomplete(full.task("나"))));
     }
 }
