@@ -13,6 +13,7 @@ import java.time.LocalTime;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.BiPredicate;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -27,6 +28,7 @@ import javax.swing.JSpinner;
 import javax.swing.KeyStroke;
 import javax.swing.SpinnerListModel;
 import javax.swing.SwingUtilities;
+import planningpet.app.model.AppData;
 import planningpet.common.model.AppDay;
 import planningpet.common.view.AppIcon;
 import planningpet.common.view.Card;
@@ -34,8 +36,13 @@ import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DefaultDates;
+import planningpet.schedule.model.DialogEvents.By;
+import planningpet.schedule.model.DialogEvents.Outcome;
+import planningpet.schedule.model.DialogEvents.Place;
+import planningpet.schedule.model.DialogEvents;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.FieldError;
+import planningpet.schedule.model.FormField;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Overlap;
 import planningpet.schedule.model.Task;
@@ -109,8 +116,11 @@ public final class TimeEditor extends LiveWindow {
     private boolean followed;
     /** 다른 앱이 옮긴 날에 놓인 시작을 따라가기 앞의 열 때의 값. "밤 4시"가 그 날을 없애면 시작을 보지 않은 것으로 본다(D-148). */
     private TaskDraft unseen;
-    /** 창을 닫는다. 띄우는 쪽(S5f)이 넣는다. */
-    Runnable close = () -> { };
+    /** 사용 기록: 앱 데이터와 창을 연 길(from이 넣는다), 빨간 글이 떴는가, 친 글을 받지 않은 적이 있는가. */
+    private AppData data;
+    private By by;
+    private boolean errorSeen;
+    private boolean typedRejected;
 
     /** 할 일 task를 창을 연 목록의 날 day와 앱 시계의 지금 now로 연다. */
     TimeEditor(Task task, LocalDate day, LocalDateTime now, BiPredicate<Task, TaskDraft> onSave,
@@ -134,6 +144,8 @@ public final class TimeEditor extends LiveWindow {
         typedMinutes = new TypedField(minutes, Typed::minutes, m -> m, () -> relayout.run());
         typedStart = new TypedField(start, x -> Typed.start(x, base, task.period() ? task.getDueDate() : null), Times::value,
                 () -> relayout.run());
+        typedStart.heard = r -> typed(FormField.START, r);
+        typedMinutes.heard = r -> typed(FormField.MINUTES, r);
         typedStart.saveWith(save);
         typedMinutes.saveWith(save);
         // 값이 바뀌면 실제 시각 글을 고치고, 그만큼 칸 묶음 폭이 바뀌니 칸 아래 글을 그 폭으로 다시 접는다(05 시각 고치기 창 1번).
@@ -164,7 +176,7 @@ public final class TimeEditor extends LiveWindow {
         buttons.add(Ui.flow(clear), BorderLayout.WEST);
         buttons.add(Ui.flow(cancel, save), BorderLayout.EAST);
         panel.add(buttons, BorderLayout.SOUTH);
-        cancel.addActionListener(e -> close.run());
+        cancel.addActionListener(e -> close(Outcome.CANCEL));
         save.addActionListener(e -> save());
         clear.addActionListener(e -> clear());
         for (JSpinner s : new JSpinner[] {start, minutes}) {
@@ -190,8 +202,28 @@ public final class TimeEditor extends LiveWindow {
      * 프로토타입과 일부러 다름(E-TED-13): 프로토타입은 끝만 보아 5분 단위가 아니거나 범위 밖인 저장 값을 그대로 넘긴다.
      */
     String check() {
-        List<String> problems = draft().validate().stream().filter(p -> FIELDS.contains(p.field())).map(FieldError::message).toList();
+        List<String> problems = problems().stream().map(FieldError::message).toList();
         return problems.isEmpty() ? null : String.join(" / ", problems);
+    }
+
+    private List<FieldError> problems() {
+        return draft().validate().stream().filter(p -> FIELDS.contains(p.field())).toList();
+    }
+
+    /** 뜬 빨간 글을 사용 기록에 남긴다. merged는 다른 앱의 값과 합친 뒤인가. */
+    private void shown(boolean merged) {
+        List<FieldError> problems = problems();
+        errorSeen |= !problems.isEmpty();
+        if (data != null) {
+            errors(data, Place.TIME_EDITOR, problems, merged);
+        }
+    }
+
+    private void typed(FormField field, Typed.Read r) {
+        typedRejected |= r.rejected();
+        if (data != null) {
+            data.usage().record(() -> DialogEvents.typed(Place.TIME_EDITOR, field, r));
+        }
     }
 
     /**
@@ -219,6 +251,7 @@ public final class TimeEditor extends LiveWindow {
 
     /** 저장 단추. 친 채 저장이면 막고, 검사에 걸리면 창 아래 문장만 채우고, 통과하면 저장 함수가 참일 때 닫는다. */
     private void save() {
+        presses++;
         // D-98: 받을 수 없는 글을 친 채 저장을 누르면 저장하지 않고 창을 남겨 그 칸 아래 빨간 글과 커서를 둔다.
         if (typedStart.blocks() || typedMinutes.blocks()) {
             return;
@@ -226,9 +259,10 @@ public final class TimeEditor extends LiveWindow {
         String problem = check();
         if (problem != null) {
             checked = true;
+            shown(false);
             error.setText(problem);
         } else if (work(() -> onSave.test(task, draft()))) {
-            close.run();
+            close(Outcome.SAVED);
         }
     }
 
@@ -317,6 +351,7 @@ public final class TimeEditor extends LiveWindow {
         }
         checked = true;
         recheck();
+        shown(true);
         relayout.run();
     }
 
@@ -327,7 +362,7 @@ public final class TimeEditor extends LiveWindow {
             return scope != null && onClear.test(task, scope);
         });
         if (cleared) {
-            close.run();
+            close(Outcome.CLEARED);
         }
     }
 
@@ -360,6 +395,23 @@ public final class TimeEditor extends LiveWindow {
         return e[0];
     }
 
+    /** 떠 있던 동안을 사용 기록에 남긴다. by는 창을 연 길이다. */
+    public TimeEditor from(AppData data, By by) {
+        this.data = data;
+        this.by = by;
+        return this;
+    }
+
+    @Override
+    public void during(BooleanSupplier busy, Runnable show) {
+        if (data == null) {
+            super.during(busy, show);
+        } else {
+            recorded(data, () -> super.during(busy, show), () -> DialogEvents.timeOpened(ref, by, task),
+                    seconds -> DialogEvents.timeClosed(ref, outcome, presses, errorSeen, typedRejected, seconds));
+        }
+    }
+
     /** 창을 여는가(프로토타입 TaskController.editTime). 끝낸 일과 창을 연 날이 오늘 전인 기간 할 일은 열지 않는다(D-94, D-99, T-EDIT-42). */
     public static boolean opens(Task task, LocalDate day, LocalDate today) {
         return !task.isDone() && !(task.period() && day.isBefore(today));
@@ -374,7 +426,7 @@ public final class TimeEditor extends LiveWindow {
     void into(JRootPane root) {
         root.setContentPane(panel);
         root.setDefaultButton(save);
-        root.registerKeyboardAction(e -> close.run(), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
+        root.registerKeyboardAction(e -> close(Outcome.ESC), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
     }
 
     /**
@@ -392,6 +444,7 @@ public final class TimeEditor extends LiveWindow {
         into(d.getRootPane());
         relayout = d::pack;
         close = d::dispose;
+        listen(d);
         d.pack();
         d.setLocation(spot(anchor, d.getSize(), root, root.getLocationOnScreen()));
         return d;
