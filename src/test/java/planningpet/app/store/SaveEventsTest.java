@@ -9,6 +9,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import planningpet.app.controller.AppController;
+import planningpet.app.controller.Change;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.DataStore;
@@ -97,6 +98,16 @@ class SaveEventsTest {
         Run full = failing(twoPets());
         full.pets.select(PetKind.DOG, Via.CHIP);
         assertEquals(List.of(), full.log.all("pet_selected"));
+    }
+
+    /** 고른 종류가 빈 파일이면 첫 펫이 고른 펫이다. 다른 펫을 고르면 바뀐 것이고 첫 펫을 고르면 그대로다. */
+    @Test
+    void selectedWhenActiveKindIsEmpty() throws IOException {
+        AppData first = twoPets();
+        first.setActiveKind(null);
+        start(first);
+        assertEquals(new Change<>(false, PetKind.CAT), a.pets.select(PetKind.DOG, Via.PANEL_TAB));
+        assertEquals(List.of(Map.of("pet_kind", "dog", "via", "panel_tab")), a.log.all("pet_selected"));
     }
 
     /** 최신 이름과 같으면 없다. 이름은 적지 않고 쳤는지만 적는다. */

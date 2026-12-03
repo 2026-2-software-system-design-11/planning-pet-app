@@ -101,7 +101,7 @@ public final class PetController {
             if (data.pet(kind) == null) { // 다른 실행이 처음부터 시작했다(D-153)
                 return null;
             }
-            PetKind from = data.getActiveKind();
+            PetKind from = data.activePet().getKind();
             data.setActiveKind(kind);
             app.say(talk.say(Situation.SELECTED), data.today());
             return from == kind ? null : from;
