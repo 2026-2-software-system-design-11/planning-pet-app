@@ -72,6 +72,10 @@ class TourTwoAppsTest {
     private boolean input;
     private boolean asking;
     private boolean visible = true;
+    private boolean trayOn = true;
+    /** 최소화된 빈 창이 남아 있는가와 그것을 닫을 때의 일. */
+    private boolean minimized;
+    private Runnable minimizedClose;
     /** 세 단추 창이 떠 있는 동안 하는 일과 고르는 단추. */
     private Runnable whileAsked = () -> { };
     private int answer = -1;
@@ -103,7 +107,7 @@ class TourTwoAppsTest {
                     tray = (Tray) args[0];
                     yield call("타이머");
                 }
-                case "tray" -> call("트레이") == null;
+                case "tray" -> call("트레이") == null && trayOn;
                 case "closeMain" -> call("메인 창 버림");
                 case "quitKey" -> call("Cmd+Q");
                 case "front" -> call("앞으로");
@@ -116,6 +120,12 @@ class TourTwoAppsTest {
                     yield call("물음 창 닫기");
                 }
                 case "visible" -> visible;
+                case "minimized" -> minimized;
+                case "onMinimizedClose" -> {
+                    minimizedClose = (Runnable) args[0];
+                    yield null;
+                }
+                case "hide" -> call("숨기기");
                 case "alert" -> call("알리는 창");
                 case "endTour" -> {
                     whileAsked.run();
@@ -585,5 +595,44 @@ class TourTwoAppsTest {
         touring();
         parts(root, SettingsScreen.class).get(0).alerting.accept(() -> { });
         assertEquals(List.of("알리는 창"), calls);
+    }
+
+    /** 최소화된 채 남은 창을 닫으면 앱 창의 닫기처럼 트레이에 숨는다(S580). 트레이가 없으면 끝난다. */
+    @Test
+    void E_TOUR_37_closeMinimized() throws Exception {
+        for (boolean on : new boolean[] {true, false}) {
+            trayOn = on;
+            visible = true;
+            touring();
+            visible = false;
+            new Other().tour.startOver();
+            tick();
+            calls.clear();
+            minimizedClose.run();
+            minimizedClose.run();
+            assertEquals(on ? List.of("숨기기", "숨기기") : List.of("끝내기", "끝내기"), calls);
+            assertEquals(on, file().isTrayNoticeShown());
+            calls.clear();
+            tray.menu().get("열기").run();
+            assertEquals(List.of("앞으로"), calls);
+            Files.delete(folder.resolve(SqliteDataStore.FILE));
+        }
+    }
+
+    /** 트레이가 없어도 최소화된 앱은 다른 앱이 시작할 때 앞으로 나오지 않는다(S581). */
+    @Test
+    void E_TOUR_38_minimizedWithoutTray() throws Exception {
+        trayOn = false;
+        touring();
+        visible = false;
+        minimized = true;
+        Other a = new Other();
+        a.tour.startOver();
+        tick();
+        assertEquals("고르기 창 숨음", calls.get(calls.size() - 1));
+        new PetController(a.data, a.app).choose(PetKind.DOG, "", false);
+        calls.clear();
+        tick();
+        assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "타이머"), calls);
     }
 }
