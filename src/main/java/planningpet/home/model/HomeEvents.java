@@ -14,6 +14,14 @@ public final class HomeEvents {
         return Event.of("quick_chip_picked").with("minutes", minutes);
     }
 
+    /** 빠른 추가 칸에 쓰던 글이 끝난 길. CLOSED는 앱을 끝낸 것이다. */
+    public enum Outcome { SUBMITTED, CLEARED, LEFT_SCREEN, HIDDEN, CLOSED }
+
+    /** len은 글자 수이고 지웠으면 가장 길었을 때의 것이다. */
+    public static Event composeEnded(Outcome outcome, int len, long seconds) {
+        return Event.of("quick_compose_ended").with("outcome", outcome).with("text_len", len).with("seconds", seconds);
+    }
+
     /** 홈 목록의 거르기. */
     public enum Filter { ALL, UNDONE, DUE_SOON }
 
