@@ -39,6 +39,7 @@ import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.AutoPlacer;
 import planningpet.schedule.model.Category;
+import planningpet.schedule.model.Covered;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Kind;
@@ -1020,6 +1021,122 @@ class TwoRunsTest {
         window(a, night, task("보고서", d(18)).at("20:00").minutes(480));
         window(b, night, plan().at("22:00").minutes(60));
         assertEquals(List.of("가 기타 18 22:00 60 "), plans());
+    }
+
+    /** A와 B가 at으로 연 수정 창에서 A가 one을, B가 two를 저장한다. 차례대로 덮은 칸마다 "칸 다른 앱의 제목 시작(다음 날) 길이 > 저장한 것"이다. */
+    private List<String> covered(Tasks.Spec at, Tasks.Spec one, Tasks.Spec two) throws IOException {
+        start(0, at.task());
+        List<String> out = new ArrayList<>();
+        a.tasks.setOnCovered(c -> out.add("A " + text(c)));
+        b.tasks.setOnCovered(c -> out.add("B " + text(c)));
+        window(a, at, one);
+        window(b, at, two);
+        return out;
+    }
+
+    private static String text(Covered c) {
+        return c.id() + " " + c.columns() + " " + text(c.other()) + " > " + text(c.mine());
+    }
+
+    private static String text(TaskDraft t) {
+        return t.title() + " " + t.startTime() + (t.nextDay() ? "(다음 날) " : " ") + t.durationMinutes();
+    }
+
+    @Test
+    void T_TWO_49_coveredStart() throws IOException {
+        assertEquals(List.of("B 가 [START] 가 15:00 30 > 가 16:00 30"), covered(plan().at("14:00"), plan().at("15:00"), plan().at("16:00")));
+        assertEquals(List.of("가 기타 18 16:00 30 "), plans());
+        assertEquals(List.of("B 가 [START] 가 00:30(다음 날) 30 > 가 16:00 30"),
+                covered(plan().at("14:00"), plan().at("00:30").nextDay(), plan().at("16:00")));
+        assertEquals(List.of("B 가 [START] 가 00:30 30 > 가 00:30(다음 날) 30"),
+                covered(plan().at("14:00"), plan().at("00:30"), plan().at("00:30").nextDay()));
+        // 유형, 날짜, 메모는 한쪽만 바꿨으면 덮지 않았다.
+        Tasks.Spec[][] oneSide = {{plan().at("15:00").category(Category.STUDY), plan().at("16:00")}, {task("가", d(19)).at("15:00"), plan().at("16:00")},
+                {plan().at("15:00").memo("A"), plan().at("16:00")}, {plan().at("15:00"), plan().at("16:00").category(Category.STUDY)},
+                {plan().at("15:00"), task("가", d(19)).at("16:00")}, {plan().at("15:00"), plan().at("16:00").memo("B")}};
+        for (Tasks.Spec[] s : oneSide) {
+            assertEquals(List.of("B 가 [START] 가 15:00 30 > 가 16:00 30"), covered(plan().at("14:00"), s[0], s[1]), s[0].draft() + " " + s[1].draft());
+        }
+    }
+
+    @Test
+    void T_TWO_50_coveredMany() throws IOException {
+        Tasks.Spec at = plan().at("14:00").minutes(60);
+        // 저장한 값의 제목은 저장할 때처럼 앞뒤 빈칸을 뺀다.
+        assertEquals(List.of("B 가 [TITLE, START] 2장 15:00 60 > 3장 16:00 60"),
+                covered(at, task("2장", d(18)).at("15:00").minutes(60), task(" 3장 ", d(18)).at("16:00").minutes(60)));
+        assertEquals(List.of("B 가 [START] 2장 15:00 60 > 2장 16:00 60"),
+                covered(at, task("2장", d(18)).at("15:00").minutes(60), task("2장 ", d(18)).at("16:00").minutes(60)));
+        assertEquals(List.of("B 가 [TITLE, START, MINUTES] 통계 과제 2장 15:00 90 > 통계 과제 3장 16:00 120"),
+                covered(at, task("통계 과제 2장", d(18)).at("15:00").minutes(90), task("통계 과제 3장", d(18)).at("16:00").minutes(120)));
+        assertEquals(List.of("통계 과제 3장 기타 18 16:00 120 "), plans());
+        assertEquals(List.of("B 가 [START, MINUTES] 가 15:00 90 > 가 16:00 120"),
+                covered(at, plan().at("15:00").minutes(90), plan().at("16:00").minutes(120)));
+        assertEquals(List.of("B 가 [TITLE, MINUTES] 나 14:00 90 > 다 14:00 120"),
+                covered(at, task("나", d(18)).at("14:00").minutes(90), task("다", d(18)).at("14:00").minutes(120)));
+        assertEquals(List.of("B 가 [START] 나 15:00 60 > 나 16:00 120"),
+                covered(at, task("나", d(18)).at("15:00").minutes(60), plan().at("16:00").minutes(120)));
+    }
+
+    /** 덮지 않았거나 알리기로 정하지 않은 저장(06 4번). 차례로 다른 칸, 같은 값, 한쪽만, 제목 하나, 걸리는 시간 하나, 시각을 뺀 둘, 유형, 날짜, 메모. */
+    @Test
+    void E_TWO_19_notCovered() throws IOException {
+        Tasks.Spec at = plan().at("14:00");
+        Tasks.Spec three = plan().at("15:00");
+        Tasks.Spec four = plan().at("16:00");
+        Tasks.Spec[][] saves = {{three, plan().at("14:00").minutes(90)}, {three, plan().at("15:00")}, {at, four}, {three, at},
+                {task("나", d(18)).at("14:00"), task("다", d(18)).at("14:00")}, {plan().at("14:00").minutes(60), plan().at("14:00").minutes(90)},
+                {plan(), four}, {three, plan()}, {plan().at("15:00").category(Category.STUDY), plan().at("16:00").category(Category.EXERCISE)},
+                {task("가", d(19)).at("15:00"), task("가", d(20)).at("16:00")}, {plan().at("15:00").memo("A"), plan().at("16:00").memo("B")}};
+        for (Tasks.Spec[] s : saves) {
+            assertEquals(List.of(), covered(at, s[0], s[1]), s[0].draft() + " " + s[1].draft());
+        }
+        Tasks.Spec period = plan().period(d(18), d(22)); // 기간 할 일로 바꾼 쪽이 있으면 재지 않는다.
+        assertEquals(List.of(), covered(period, three, four));
+        assertEquals(List.of(), covered(at, plan().at("15:00").period(d(18), d(22)), four));
+        assertEquals(List.of(), covered(at, three, plan().at("16:00").period(d(18), d(22))));
+        Tasks.Spec night = plan().at("20:00").minutes(60); // 합친 값을 저장할 수 없음(#783)
+        assertEquals(List.of(), covered(night, plan().at("21:00").minutes(420), plan().at("22:00").minutes(60)));
+    }
+
+    /** 시각 고치기 창, 이후 반복 모두, 지운 일, 저장 실패는 알리지 않는다. */
+    @Test
+    void E_TWO_20_notTold() throws IOException {
+        List<Covered> told = new ArrayList<>();
+        Tasks.Spec at = plan().at("14:00");
+        start(0, at.task());
+        b.tasks.setOnCovered(told::add);
+        window(a, at, plan().at("15:00"));
+        editor(b, at, plan().at("16:00"));
+        daily();
+        b.tasks.setOnCovered(told::add);
+        window(a, copy(18), copy(18).at("20:00"));
+        save(b, b.task("가"), copy(18), copy(18).at("21:00"), false, EditScope.THIS_AND_AFTER);
+        start(0, at.task());
+        b.tasks.setOnCovered(told::add);
+        Task held = b.task("가");
+        a.tasks.delete(a.task("가"), DeleteScope.ONLY_THIS);
+        save(b, held, at, plan().at("16:00"), false, EditScope.ONLY_THIS);
+        assertEquals(List.of("가 기타 18 16:00 30 "), plans());
+        start(0, at.task());
+        window(a, at, plan().at("15:00"));
+        b.store.refresh(b.data);
+        TaskController failing = new TaskController(b.data, new AppController(b.data, new DataStore() {
+            @Override
+            public LoadResult load() {
+                return b.store.load();
+            }
+
+            @Override
+            public void save(AppData data) throws IOException {
+                throw new IOException("저장 실패");
+            }
+        }, errors::add));
+        failing.setOnCovered(told::add);
+        assertFalse(failing.update(b.task("가"), draft(at, false), draft(plan().at("16:00"), false), o -> true, () -> EditScope.ONLY_THIS));
+        assertEquals(List.of("일정 수정 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
+        errors.clear();
+        assertEquals(List.of(), told);
     }
 
     /** 매일 19:00인 사본 셋. id는 "가", "가19", "가20"이다. */

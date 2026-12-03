@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import planningpet.app.controller.AppController;
@@ -16,6 +17,7 @@ import planningpet.app.model.Examples;
 import planningpet.pet.model.PetTalk;
 import planningpet.pet.model.Situation;
 import planningpet.schedule.model.AutoPlacer;
+import planningpet.schedule.model.Covered;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Overlap;
@@ -49,6 +51,8 @@ public final class TaskController {
     private final PetTalk talk;
     /** 넣는 화면이 홈인지(D-90, D-94). Main이 앱 창의 지금 화면으로 넣고 처음은 홈이다(docs/porting/schedule.md S5g). */
     private BooleanSupplier fromHome = () -> true;
+    /** 일정 입력 창의 저장이 덮은 칸을 받는 곳(D-148). 처음은 아무것도 하지 않는다. */
+    private Consumer<Covered> onCovered = c -> { };
 
     public TaskController(AppData data, AppController app) {
         this.data = data;
@@ -57,6 +61,7 @@ public final class TaskController {
     }
 
     public void setFromHome(BooleanSupplier fromHome) { this.fromHome = fromHome; }
+    public void setOnCovered(Consumer<Covered> onCovered) { this.onCovered = onCovered; }
 
     /**
      * UC-03, 06 3번. 검사(2번)를 통과하지 않으면 묻지도 바꾸지도 않는다. 겹치면 ask에 묻고(D-87) 넣기가 아니면 바꾸지 않는다. 넣으면
@@ -110,7 +115,13 @@ public final class TaskController {
         if (scope == null) {
             return false;
         }
-        return change(UPDATE, overlap, ask, () -> book.overlap(task, opened, draft), () -> book.save(task, opened, draft, scope));
+        Covered[] covered = new Covered[1];
+        boolean saved = change(UPDATE, overlap, ask, () -> book.overlap(task, opened, draft),
+                () -> covered[0] = book.save(task, opened, draft, scope));
+        if (saved && covered[0] != null) {
+            onCovered.accept(covered[0]);
+        }
+        return saved;
     }
 
     /** 답한 겹침 overlap이 변경 안의 최신 값 now에서도 같거나 없으면 edit를 저장한다. 달라졌으면 저장하지 않고 ask에 다시 묻는다(S304). */
