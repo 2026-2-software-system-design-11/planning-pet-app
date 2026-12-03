@@ -260,6 +260,7 @@ class MainStartTest {
         public void time(TimeEditor t, Component anchor) {
             time = t;
             window("시각 창");
+            inWindow.accept(t.content());
         }
 
         public void autoPlace(AutoPlaceDialog a) {
@@ -1077,15 +1078,40 @@ class MainStartTest {
         assertEquals(want, t.getDate().getDayOfMonth() + " " + t.getStartTime() + " " + t.getDurationMinutes());
     }
 
-    /** 홈에서 연 수정 창이 닫힌 뒤 글이 보이고 단추가 A의 값으로 되돌린다(S250). */
+    /** 홈에서 연 수정 창이 닫힌 뒤 글이 보이고 단추가 A의 값으로 되돌린다(S250). 시각 고치기 창도 같다(S426). */
     @Test
     void T_TWO_128_coveredWindows() throws Exception {
-        covering(MainScreen.class, "수정", task("가", d(16)).at("14:00"), task("가", d(16)).at("15:00"), 30);
-        assertEquals(List.of("다른 창에서 15:00으로 바꾼 것을 16:00으로 바꿨어요", "[15:00으로 되돌리기]"), noteTexts());
-        fileHas("16 16:00 30");
-        button(SwingUtilities.getRootPane(root), "15:00으로 되돌리기").doClick(0);
+        for (boolean edit : new boolean[] {true, false}) {
+            covering(MainScreen.class, edit ? "수정" : "14:00~14:30", task("가", d(16)).at("14:00"),
+                    task("가", d(16)).at("15:00"), 30);
+            assertEquals(List.of("다른 창에서 15:00으로 바꾼 것을 16:00으로 바꿨어요", "[15:00으로 되돌리기]"), noteTexts());
+            fileHas("16 16:00 30");
+            button(SwingUtilities.getRootPane(root), "15:00으로 되돌리기").doClick(0);
+            assertEquals(List.of(), noteTexts());
+            fileHas("16 15:00 30");
+        }
+    }
+
+    /** 여러 칸의 글은 칸마다 한 줄이고, 이 앱이 그 칸을 또 저장하면 없어진다(S277, S417). */
+    @Test
+    void T_TWO_129_linesGoWhenSavedAgain() throws Exception {
+        covering(MainScreen.class, "수정", task("가", d(16)).at("14:00"), task("가", d(16)).at("15:00").minutes(90), 120);
+        assertEquals(List.of("시작 시각: 15:00을 16:00으로", "걸리는 시간: 90분을 120분으로", "[되돌리기]"), noteTexts());
+        inWindow = w -> {
+            spin(w, "16:00").setValue("18:00");
+            button(w, "저장").doClick(0);
+        };
+        button(parts(root, MainScreen.class).get(0), "수정").doClick(0);
         assertEquals(List.of(), noteTexts());
-        fileHas("16 15:00 30");
+        fileHas("16 18:00 120");
+    }
+
+    /** 새 기간 밖이라 넣지 않은 시각은 단추 없는 글이다(S298). */
+    @Test
+    void T_TWO_130_timeLeftWindow() throws Exception {
+        covering(ScheduleScreen.class, "시각 정하기", task("가", d(16)), task("가", d(20)).period(d(20), d(22)), 30);
+        assertEquals(List.of("다른 창에서 기간을 바꿔 시각을 넣지 않았어요"), noteTexts());
+        fileHas("20 null 30");
     }
 
     /** 삭제 물음이 떠 있는 동안 0.5초 타이머가 글을 바꾸고(D-145) 짧은 글의 시간은 멈춰 있다. 닫으면 다시 간다(06 36번 T-SN-9). */

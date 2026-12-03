@@ -486,6 +486,7 @@ public final class Main {
         home.onQuickAdd = d -> tasks.add(d, o -> TaskDialog.askOverlap(home, o));
         // 다른 앱의 저장을 덮었으면 창이 닫힌 뒤 짧은 글과 되돌리기를 보인다(D-148).
         CoveredNotes covered = new CoveredNotes(tasks, notes);
+        window.watch(covered::refresh);
         home.onEdit = t -> covered.open(() -> shell.task(new TaskDialog(data, clock, tasks, t, t.getDate())));
         // 휴지통은 확인과 범위를 먼저 묻고 취소면 지우지 않는다(seq-uc06, 프로토타입 TaskController.delete).
         home.onDelete = t -> {
@@ -498,7 +499,7 @@ public final class Main {
         // 전인 기간 할 일은 열지 않는다(프로토타입 TaskController.editTime).
         TaskRows.TimeOpener openTime = (t, day, at) -> {
             if (TimeEditor.opens(t, day, data.today())) {
-                notes.hold(() -> shell.time(TimeEditor.of(t, day, LocalDateTime.now(clock), tasks), at));
+                covered.open(() -> shell.time(TimeEditor.of(t, day, LocalDateTime.now(clock), tasks), at));
             }
         };
         home.onTime = openTime;
