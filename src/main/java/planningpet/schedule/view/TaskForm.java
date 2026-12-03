@@ -1,5 +1,6 @@
 package planningpet.schedule.view;
 
+import java.awt.Color;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -132,6 +133,10 @@ final class TaskForm {
     private boolean pastDue;
     /** 기간을 켠 채 흐리게 보이는 시작 시각도 값이면 그 시각을 놓을 날(D-146, S468, S474). 기간을 끈 동안은 값이 아니다(S489). */
     private LocalDate held;
+    /** held가 있는 창의 시작일. 기간을 끄면 날짜 칸은 held이고(S541), 날짜를 두고 다시 켜면 이 날로 돌아온다. */
+    private LocalDate heldFirst;
+    /** 흐린 시작 칸의 글자색. 값이 없으면 투명하게 그려 칸을 비운다(S539). */
+    private final Color startDim = startField().getDisabledTextColor();
     /** 수정하는 일정. 추가 창이면 null. */
     private final Task stored;
     /** 끝낸 일을 고치는 중. 마감을 오늘 전으로 두어도 막지 않는다(D-99). */
@@ -346,11 +351,15 @@ final class TaskForm {
         if (period.isSelected()) {
             if (timedBeforePeriod == null) {
                 timedBeforePeriod = timed.isSelected();
+                holdAgain();
             }
             timed.setSelected(false);
         } else if (timedBeforePeriod != null) {
             timed.setSelected(timedBeforePeriod);
             timedBeforePeriod = null;
+            if (held != null && Ui.dateOf(date).equals(heldFirst)) {
+                Ui.setDate(date, held);
+            }
         }
         if (isFixed) {
             timed.setSelected(true);
@@ -367,6 +376,8 @@ final class TaskForm {
         timed.setEnabled(!isFixed && !period.isSelected());
         timed.setToolTipText(period.isSelected() ? "기간 할 일의 시각은 목록에서 정해요" : null);
         start.setEnabled(timed.isSelected());
+        boolean blank = held != null && period.isSelected() && !timedBeforePeriod;
+        startField().setDisabledTextColor(blank ? new Color(0, true) : startDim);
         period.setEnabled(periodAllowed && !pastDue);
         period.setToolTipText(isFixed ? "기간은 할 일만 정할 수 있어요" : pastDue ? LOCKED : null);
         lockHint.setVisible(pastDue);
@@ -491,6 +502,23 @@ final class TaskForm {
                 today(), editing);
     }
 
+    /** 막힌 창에서 끈 기간을 다시 켰다. 끈 사이 날짜를 바꿨으면 그날에 놓는다(S540). */
+    private void holdAgain() {
+        if (held == null) {
+            return;
+        }
+        if (Ui.dateOf(date).equals(held)) {
+            Ui.setDate(date, heldFirst);
+        } else {
+            held = Ui.dateOf(date);
+            heldFirst = held;
+        }
+    }
+
+    private JTextField startField() {
+        return ((JSpinner.DefaultEditor) start.getEditor()).getTextField();
+    }
+
     /** 다른 앱이 바꾼 날짜를 보인다(S304). 시작 시각은 새 날짜를 따라가지 않는다. */
     void follow(LocalDate day) {
         startTouched |= timed.isSelected();
@@ -503,6 +531,7 @@ final class TaskForm {
         placed = latest.period() && latest.timed() ? latest.getDate() : null;
         boolean stays = placed != null && placed.equals(d.placed()) && d.startMinute() == latest.startMinute();
         held = d.startTime() == null || stays ? null : d.placed();
+        heldFirst = d.date();
         doneTask = latest.isDone();
         if (nightFrom != null) { // 합친 날짜는 옮기기 전 날로 돌아가지 않는다.
             nightFrom = null;

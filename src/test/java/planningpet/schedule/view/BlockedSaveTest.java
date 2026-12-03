@@ -10,6 +10,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
@@ -282,6 +283,52 @@ class BlockedSaveTest {
         w.form.start.setValue("22:00");
         w.save.doClick();
         assertEquals(List.of("과제 18 22:00 480 18~22", List.of("닫음")), List.of(saved(), closed));
+    }
+
+    /** 막힌 창에서 기간을 끄고 change를 한 뒤 다시 켠다(S538, S539, S540). */
+    private TaskDialog offOn(Consumer<TaskForm> change) throws Exception {
+        TaskDialog w = periodOn();
+        w.form.period.doClick(0);
+        change.accept(w.form);
+        w.form.period.doClick(0);
+        assertEquals(List.of(true, false, false), List.of(w.form.period.isSelected(), w.form.start.isEnabled(), w.form.timed.isEnabled()));
+        return w;
+    }
+
+    @Test
+    void tTwo62Start() throws Exception {
+        TaskDialog w = offOn(f -> f.start.setValue("21:00"));
+        assertEquals(List.of("21:00", 255, "다음 날 04:00까지 끝나야 해요"), List.of(w.form.start.getValue(),
+                TypedFieldTest.field(w.form.start).getDisabledTextColor().getAlpha(), w.form.errorText()));
+        w.form.minutes.setValue(360);
+        w.save.doClick();
+        assertEquals(List.of("과제 18 21:00 360 18~22", List.of("닫음")), List.of(saved(), closed));
+    }
+
+    @Test
+    void tTwo62TimedOff() throws Exception {
+        TaskDialog w = offOn(f -> f.timed.doClick(0));
+        assertEquals(List.of(0, ""), List.of(TypedFieldTest.field(w.form.start).getDisabledTextColor().getAlpha(), w.form.errorText()));
+        w.save.doClick();
+        assertEquals(List.of("과제 18 null 480 18~22", List.of("닫음")), List.of(saved(), closed));
+    }
+
+    @Test
+    void tTwo62Date() throws Exception {
+        TaskDialog w = offOn(f -> Ui.setDate(f.date, d(19)));
+        assertEquals(List.of("22:00", "다음 날 04:00까지 끝나야 해요"), List.of(w.form.start.getValue(), w.form.errorText()));
+        shorter("과제 19 22:00 360 19~22", w, d(19));
+    }
+
+    /** 기간을 끄면 날짜 칸은 이 창의 날짜다(S541). */
+    @Test
+    void tTwo63OffShowsOwnDay() throws Exception {
+        TaskDialog w = periodOn(18, task("과제", d(17)).period(d(17), d(22)));
+        w.form.period.doClick(0);
+        assertEquals(d(18), Ui.dateOf(w.form.date));
+        w.form.minutes.setValue(60);
+        w.save.doClick();
+        assertEquals(List.of("과제 18 22:00 60", List.of("닫음")), List.of(saved(), closed));
     }
 
     /** 마감에 막혀도 시작 시각은 남는다(S542). */
