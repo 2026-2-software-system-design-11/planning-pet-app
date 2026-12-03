@@ -1,11 +1,13 @@
 package planningpet.common.view;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.BorderLayout;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.event.MouseEvent;
@@ -13,7 +15,9 @@ import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.IntStream;
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JLabel;
 import javax.swing.JRootPane;
 import javax.swing.SwingUtilities;
 import javax.swing.plaf.basic.BasicHTML;
@@ -340,6 +344,33 @@ class ShortNotesTest {
             assertNull(n.text.getClientProperty(BasicHTML.propertyKey));
             assertNull(n.button.getClientProperty(BasicHTML.propertyKey));
             assertEquals(n.text.getFontMetrics(n.text.getFont()).stringWidth(n.text.getText()), n.text.getPreferredSize().width);
+        }
+    }
+
+    /** 한 줄 글은 카드와 라벨과 얇은 단추만으로 그린 것과 픽셀까지 같다. */
+    @Test
+    void T_SN_17_oneLineLooksTheSame() {
+        notes.show(DELETED);
+        button(TIME);
+        Snap.layOut(root, 1000, 680);
+        for (ShortNotes.Note n : notes.notes) {
+            boolean plain = n.button.getParent() == null;
+            Card want = new Card(new BorderLayout(8, 0), Theme.BUBBLE_RADIUS);
+            want.setBorder(BorderFactory.createEmptyBorder(plain ? 6 : 2, 10, plain ? 6 : 2, 6));
+            JLabel text = new JLabel(plain ? DELETED : TIME);
+            text.setFont(Theme.font(12));
+            want.add(text);
+            if (!plain) {
+                JButton b = new JButton("되돌리기");
+                b.putClientProperty(RoundButtonUI.NAV, Boolean.TRUE);
+                b.setBorder(BorderFactory.createEmptyBorder(4, 12, 4, 12));
+                b.setFont(Theme.bold(12));
+                b.setForeground(Theme.TASK_TEXT);
+                want.add(b, BorderLayout.EAST);
+            }
+            assertEquals(want.getPreferredSize(), n.getSize());
+            Snap.layOut(want, n.getWidth(), n.getHeight());
+            assertArrayEquals(Snap.pixels(Snap.paint(want)), Snap.pixels(Snap.paint(n)));
         }
     }
 }
