@@ -13,6 +13,10 @@ else 끌린다
   note right of TaskRows : 끄는 동안 놓을 수 없는 날은 흐리다
   TaskRows -> TaskBook : dropStart(minute, durationMinutes)
   note right of TaskRows : 끄는 동안 상자에 놓을 시각 글
+  loop 끄는 동안 0.5초마다
+    TaskRows -> AppController : deleted(task)
+    note right of TaskRows : 다른 앱이 지웠으면 끌기를 끝내고\n"다른 창에서 지운 할 일이에요"(D-157).\n아래는 하지 않는다
+  end
   사용자 -> TaskRows : 시간표 칸(예: 수요일 15:00)에 놓기
   alt 1g 시간표 밖에 놓거나 Esc를 누른다
     note right of TaskRows : 아무것도 바뀌지 않고 줄은 목록에 남는다
