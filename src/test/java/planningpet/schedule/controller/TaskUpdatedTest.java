@@ -15,6 +15,7 @@ import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
 import planningpet.schedule.model.AutoPlacer;
+import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.DialogEvents.By;
 import planningpet.schedule.model.DialogEvents.From;
 import planningpet.schedule.model.EditScope;
@@ -27,7 +28,7 @@ import planningpet.schedule.model.TaskEvents.Way;
 import planningpet.usage.MemoryUsageLog;
 import planningpet.usage.model.Ref;
 
-/** 일정을 고친 것의 사용 기록(docs/data/events-d.md). */
+/** 일정을 고치고 지운 것의 사용 기록(docs/data/events-d.md). */
 class TaskUpdatedTest {
     private final Apps.Moving clock = new Apps.Moving("2026-11-18T10:00");
     private final MemoryStore store = new MemoryStore();
@@ -78,7 +79,8 @@ class TaskUpdatedTest {
         assertEquals(List.of(), log.names());
         store.failing = true;
         tasks.clearTime(walk, EditScope.ONLY_THIS);
-        assertEquals(List.of("save_failed"), log.names());
+        tasks.delete(walk, DeleteScope.ONLY_THIS);
+        assertEquals(List.of("save_failed", "save_failed"), log.names());
     }
 
     @Test
@@ -103,5 +105,15 @@ class TaskUpdatedTest {
         assertEquals(2, placed);
         assertEquals(List.of(List.of("auto_place", batch, 1L), List.of("auto_place", batch, 1L)),
                 log.all("task_updated").stream().map(m -> of(m, "via", "batch_ref", "series_affected")).toList());
+    }
+
+    @Test
+    void deleted() {
+        tasks.delete(walk, DeleteScope.ONLY_THIS, Way.delete(new By(From.TRASH, ListPlace.SCHEDULE_LIST)));
+        tasks.delete(walk, DeleteScope.ONLY_THIS, Way.delete(new By(From.TRASH, ListPlace.SCHEDULE_LIST)));
+        assertEquals(List.of("row_trash", "schedule_list", 1L, false, false, "task", 30L, 1L, "없음"), of(log.only("task_deleted"), "via", "place",
+                "deleted_count", "was_done", "had_reward", "kind", "minutes", "date_offset_days", "scope"));
+        tasks.delete(copies[1], DeleteScope.THIS_AND_AFTER, Way.delete(new By(From.MENU, ListPlace.TIMETABLE)));
+        assertEquals(List.of(Ref.task("w19"), "menu", "this_and_after", 2L), of(log.all("task_deleted").get(1), "task_ref", "via", "scope", "deleted_count"));
     }
 }
