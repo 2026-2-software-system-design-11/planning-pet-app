@@ -50,6 +50,13 @@ public final class WindowEvents {
         return seconds == null ? e : e.with("seconds_shown", seconds);
     }
 
+    /** 묶은 count개의 활성 변화. gained는 마지막 상태이고 idle은 첫 변화 앞에 쉰 초(모르면 null), from과 to는 첫 변화와 마지막 변화 뒤의 ms이다. */
+    public static Event focusChanged(boolean gained, String screen, Long idle, int count, long from, long to) {
+        Event e = Event.of("window_focus_changed").with("gained", gained).with("screen", Screen.of(screen)).with("merged_count", count)
+                .with("merged_from_ms", from).with("merged_to_ms", to);
+        return idle == null ? e : e.with("idle_before_sec", idle);
+    }
+
     public static Event shortcutUsed(Key key, String screen) {
         return Event.of("shortcut_used").with("key", key).with("screen", Screen.of(screen));
     }

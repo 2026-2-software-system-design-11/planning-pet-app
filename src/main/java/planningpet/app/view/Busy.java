@@ -11,11 +11,19 @@ public final class Busy implements AWTEventListener {
     public static final long EVENTS = AWTEvent.MOUSE_EVENT_MASK | AWTEvent.MOUSE_MOTION_EVENT_MASK;
     private static final int BUTTONS = InputEvent.BUTTON1_DOWN_MASK | InputEvent.BUTTON2_DOWN_MASK | InputEvent.BUTTON3_DOWN_MASK;
     private boolean pressed;
+    /** 마지막 사건의 때(nanoTime). 없었으면 null이다. */
+    private Long last;
 
     /** 누르고 있는 단추를 사건마다 다시 적어, 떼는 사건을 놓쳐도 다음 움직임에 풀린다. */
     @Override
     public void eventDispatched(AWTEvent e) {
+        last = System.nanoTime();
         pressed = (((InputEvent) e).getModifiersEx() & BUTTONS) != 0;
+    }
+
+    /** 마우스를 마지막으로 쓴 뒤의 초. 쓴 적이 없으면 null이다. */
+    public Long idleSeconds() {
+        return last == null ? null : (System.nanoTime() - last) / 1_000_000_000L;
     }
 
     public boolean now() {

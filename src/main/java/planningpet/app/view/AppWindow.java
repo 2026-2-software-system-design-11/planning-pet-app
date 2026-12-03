@@ -10,6 +10,7 @@ import java.awt.Graphics2D;
 import java.awt.GridLayout;
 import java.awt.RenderingHints;
 import java.awt.Toolkit;
+import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
@@ -24,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import javax.swing.AbstractAction;
 import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
@@ -37,6 +39,7 @@ import javax.swing.JPanel;
 import javax.swing.JToggleButton;
 import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import planningpet.app.controller.AppController;
 import planningpet.app.controller.CloseAction;
@@ -105,6 +108,8 @@ public final class AppWindow {
     /** Cmd/Ctrl+K(빠른 추가 초점), Cmd/Ctrl+N(새 일정) 전역 단축키 연결. Main.open이 채운다. */
     public Runnable onQuickFocus = () -> { };
     public Runnable onNewTask = () -> { };
+    /** 마우스를 마지막으로 쓴 뒤의 초. 쓴 적이 없으면 null이다. Main.open이 채운다. */
+    public Supplier<Long> idle = () -> null;
     private String current = "";
     /** 화면에 뜬 적이 있는가. */
     private boolean opened;
@@ -225,6 +230,10 @@ public final class AppWindow {
     private void first() {
         if (!opened) {
             opened = true;
+            Window frame = SwingUtilities.getWindowAncestor(root);
+            if (frame != null) {
+                frame.addWindowFocusListener(new FocusLog(data, app, this::current, () -> idle.get()));
+            }
             data.usage().record(() -> WindowEvents.screenViewed(current, null, Via.INITIAL, app.quickTyped()));
         }
     }
