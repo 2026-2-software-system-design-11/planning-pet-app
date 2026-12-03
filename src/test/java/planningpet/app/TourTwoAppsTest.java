@@ -53,6 +53,7 @@ import planningpet.pet.view.PickDialog;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.Task;
+import planningpet.settings.view.SettingsScreen;
 
 /** 앱 A와 B가 한 파일을 쓸 때의 둘러보기 끝내기(D-153, docs/porting/examples.md의 E-TOUR-10~22). B는 Main.start로 연 앱이고 창은 띄우지 않는다. */
 class TourTwoAppsTest {
@@ -71,6 +72,10 @@ class TourTwoAppsTest {
     private boolean input;
     private boolean asking;
     private boolean visible = true;
+    private boolean trayOn = true;
+    /** 최소화된 빈 창이 남아 있는가와 그것을 닫을 때의 일. */
+    private boolean minimized;
+    private Runnable minimizedClose;
     /** 세 단추 창이 떠 있는 동안 하는 일과 고르는 단추. */
     private Runnable whileAsked = () -> { };
     private int answer = -1;
@@ -102,7 +107,7 @@ class TourTwoAppsTest {
                     tray = (Tray) args[0];
                     yield call("타이머");
                 }
-                case "tray" -> call("트레이") == null;
+                case "tray" -> call("트레이") == null && trayOn;
                 case "closeMain" -> call("메인 창 버림");
                 case "quitKey" -> call("Cmd+Q");
                 case "front" -> call("앞으로");
@@ -115,6 +120,13 @@ class TourTwoAppsTest {
                     yield call("물음 창 닫기");
                 }
                 case "visible" -> visible;
+                case "minimized" -> minimized;
+                case "onMinimizedClose" -> {
+                    minimizedClose = (Runnable) args[0];
+                    yield null;
+                }
+                case "hide" -> call("숨기기");
+                case "alert" -> call("알리는 창");
                 case "endTour" -> {
                     whileAsked.run();
                     yield answer;
@@ -363,7 +375,7 @@ class TourTwoAppsTest {
         assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "타이머"), calls);
     }
 
-    /** 둘러보는 중과 첫 화면에서만 읽는다. 04:00이 지나면 한 번 더 읽고 만다. */
+    /** 둘러보던 앱과 첫 화면에서만 읽는다. 04:00이 지나도 시작한 날이 파일에서 없어질 때까지 읽는다(S577). */
     @Test
     void E_TOUR_20_reads() throws Exception {
         touring();
@@ -371,12 +383,15 @@ class TourTwoAppsTest {
         clock.now = LocalDateTime.parse("2026-11-17T04:00");
         tick();
         tick();
-        assertEquals(2, reads);
+        assertEquals(3, reads);
         Other a = new Other();
         new TaskController(a.data, a.app).clearSamples(q -> true);
+        tick();
+        tick();
+        assertEquals(4, reads);
         Main.start(counting(), folder, clock, shell, false);
         tick();
-        assertEquals(2, reads);
+        assertEquals(4, reads);
     }
 
     /** 03:59에 끝낸 것을 04:00 뒤에도 따라간다. */
@@ -480,7 +495,7 @@ class TourTwoAppsTest {
         assertEquals(List.of(FIRST, List.of("빵 사기")), List.of(calls, titles()));
     }
 
-    /** 남은 예시를 지운 앱의 읽기는 04:00에 멈춘다. 그 파일을 켠 앱은 읽지 않는다. */
+    /** 남은 예시를 지운 앱도 04:00 뒤까지 읽는다(S577). 그 파일을 켠 앱은 읽지 않는다. */
     @Test
     void E_TOUR_27_readsAfterTrash() throws Exception {
         touring();
@@ -492,11 +507,11 @@ class TourTwoAppsTest {
         clock.now = LocalDateTime.parse("2026-11-17T04:00");
         tick();
         tick();
-        assertEquals(2, reads);
+        assertEquals(3, reads);
         clock.now = LocalDateTime.parse("2026-11-16T10:00");
         Main.start(counting(), folder, clock, shell, false);
         tick();
-        assertEquals(2, reads);
+        assertEquals(3, reads);
     }
 
     /** 수정 창에서 연 물음은 수정 창과 함께 그대로 있다(S571). */
@@ -557,5 +572,67 @@ class TourTwoAppsTest {
     private void trashSamples() {
         Other a = new Other();
         Examples.samples(a.data).forEach(t -> a.app.change("삭제", () -> a.data.getBook().delete(t, DeleteScope.ONLY_THIS)));
+    }
+
+    /** 04:00을 넘긴 세 단추 창에서 처음부터 시작해도 1초 안에 따라간다(S577). */
+    @Test
+    void E_TOUR_34_startOverAfterFour() throws Exception {
+        touring();
+        clock.now = LocalDateTime.parse("2026-11-17T03:50");
+        Other asked = new Other();
+        tick();
+        clock.now = LocalDateTime.parse("2026-11-17T04:05");
+        tick();
+        tick();
+        assertTrue(asked.tour.startOver());
+        tick();
+        assertEquals(FIRST, calls);
+    }
+
+    /** 설정의 오류 창은 저장 실패 창과 같은 길로 띄운다(S579). */
+    @Test
+    void E_TOUR_36_settingsAlert() {
+        touring();
+        parts(root, SettingsScreen.class).get(0).alerting.accept(() -> { });
+        assertEquals(List.of("알리는 창"), calls);
+    }
+
+    /** 최소화된 채 남은 창을 닫으면 앱 창의 닫기처럼 트레이에 숨는다(S580). 트레이가 없으면 끝난다. */
+    @Test
+    void E_TOUR_37_closeMinimized() throws Exception {
+        for (boolean on : new boolean[] {true, false}) {
+            trayOn = on;
+            visible = true;
+            touring();
+            visible = false;
+            new Other().tour.startOver();
+            tick();
+            calls.clear();
+            minimizedClose.run();
+            minimizedClose.run();
+            assertEquals(on ? List.of("숨기기", "숨기기") : List.of("끝내기", "끝내기"), calls);
+            assertEquals(on, file().isTrayNoticeShown());
+            calls.clear();
+            tray.menu().get("열기").run();
+            assertEquals(List.of("앞으로"), calls);
+            Files.delete(folder.resolve(SqliteDataStore.FILE));
+        }
+    }
+
+    /** 트레이가 없어도 최소화된 앱은 다른 앱이 시작할 때 앞으로 나오지 않는다(S581). */
+    @Test
+    void E_TOUR_38_minimizedWithoutTray() throws Exception {
+        trayOn = false;
+        touring();
+        visible = false;
+        minimized = true;
+        Other a = new Other();
+        a.tour.startOver();
+        tick();
+        assertEquals("고르기 창 숨음", calls.get(calls.size() - 1));
+        new PetController(a.data, a.app).choose(PetKind.DOG, "", false);
+        calls.clear();
+        tick();
+        assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "타이머"), calls);
     }
 }

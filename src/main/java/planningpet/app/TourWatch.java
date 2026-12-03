@@ -19,9 +19,7 @@ final class TourWatch {
     private final Consumer<AppData> end;
     /** 처음부터 시작한 값. 아직이면 null이다. */
     private AppData latest;
-    /** 둘러보기가 끝났어도 한 번 더 읽는다. 04:00 바로 전에 다른 실행이 끝낸 것을 놓치지 않는다. */
-    private boolean look;
-    /** 이 앱 창에서 둘러본 적이 있다. 남은 예시를 지운 뒤에도 그날은 다른 앱의 세 단추 창이 처음부터 시작할 수 있다(S568). */
+    /** 이 앱 창에서 둘러본 적이 있다. 예시를 지우거나(S568) 04:00이 지나도(S577) 다른 앱의 세 단추 창이 처음부터 시작할 수 있다. */
     private boolean toured;
     private boolean done;
 
@@ -44,21 +42,18 @@ final class TourWatch {
             return;
         }
         toured |= Tour.on(data);
-        boolean on = toured && data.today().equals(data.getTourDay());
-        TourState now = on || look ? store.tour() : null;
+        TourState now = toured && data.getTourDay() != null ? store.tour() : null;
         if (now == null) { // 읽지 않거나 못 읽음
             return;
         }
-        boolean waits = shell.input() || shell.asking();
-        look = on || waits;
         if (!now.pets()) {
             app.startedOver();
-        } else if (!waits && !Objects.equals(now.tourDay(), data.getTourDay())) {
+        } else if (!shell.input() && !shell.asking() && !Objects.equals(now.tourDay(), data.getTourDay())) {
             app.peek(); // 예시만 지웠다.
         }
     }
 
-    /** 입력 창이나 저장 실패 창이 떠 있으면 닫힐 때까지 기다린다(S499, S526, S570). 다른 물음과 결과 창은 닫는다(S525, S527~S530). */
+    /** 입력 창이나 확인만 있는 오류 창이 떠 있으면 닫힐 때까지 기다린다(S499, S526, S570, S579). 다른 물음과 결과 창은 닫는다(S525, S527~S530). */
     private void leave() {
         if (done || shell.input()) {
             return;

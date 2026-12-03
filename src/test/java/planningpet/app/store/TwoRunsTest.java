@@ -1412,4 +1412,34 @@ class TwoRunsTest {
         assertEquals(List.of(Optional.empty(), 0, 2),
                 List.of(Optional.ofNullable(file.getLastOpenDay()), file.getStreak(), file.getBook().getTasks().size()));
     }
+
+    /** 예시를 고친 저장은 남은 일정과 겹쳐도 묻지 않는다(S578). 예시는 남지 않는다. 0.5초 전이든 뒤든 같다. */
+    @Test
+    void E_TOUR_35_editedSampleNotAsked() throws IOException {
+        for (boolean seen : new boolean[] {false, true}) {
+            startedOver();
+            a = new Run();
+            a.pets.choose(PetKind.CAT, "콩", true);
+            b = new Run();
+            b.app.setEnded(latest -> { });
+            assertTrue(b.tasks.add(task("빵 사기", d(16)).at("15:00").minutes(30).draft(), o -> true));
+            Task sample = b.data.getBook().getTasks().stream().filter(t -> t.getTitle().equals("자소서 초안")).findFirst().orElseThrow();
+            Task lecture = b.data.getBook().getTasks().stream().filter(t -> t.getSeriesId() != null).findFirst().orElseThrow();
+            a = new Run();
+            assertTrue(new TourController(a.data, a.app).startOver());
+            if (seen) {
+                b.app.startedOver();
+            }
+            List<String> asked = new ArrayList<>();
+            assertTrue(b.tasks.update(sample, TaskDraft.of(sample, d(16)), task("자소서 초안", d(16)).at("15:00").minutes(90).draft(),
+                    o -> asked.add(o.other().getTitle()), () -> null));
+            assertTrue(b.tasks.update(lecture, TaskDraft.of(lecture, d(16)), TaskDraft.of(lecture, d(16)),
+                    o -> asked.add(o.other().getTitle()), () -> {
+                        asked.add("범위");
+                        return null;
+                    }));
+            assertEquals(List.of(), asked);
+            assertEquals(List.of("가", "나", "빵 사기"), new Run().data.getBook().getTasks().stream().map(Task::getTitle).toList());
+        }
+    }
 }
