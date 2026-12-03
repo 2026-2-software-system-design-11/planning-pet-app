@@ -80,6 +80,8 @@ public final class TimeEditor extends LiveWindow {
     final LocalDate day;
     /** 실제 시각 글의 날. 시간표에 놓인 일은 그 날짜, 아니면 창을 연 날이다. "밤 4시"로 읽으면 저장 값은 그 다음 날이다(D-98). */
     private LocalDate base;
+    /** 실제 시각 글에 적는 날의 앞날. 다른 앱이 옮긴 날을 따라가면 base와 다르다. */
+    private LocalDate real;
     /** 저장을 눌러 빨간 글을 채운 적이 있는지. */
     private boolean checked;
     private final Task task;
@@ -105,6 +107,8 @@ public final class TimeEditor extends LiveWindow {
     private boolean held;
     /** 다른 앱이 바꾼 시작이나 걸리는 시간이 이 창에 보이는가. 이 창이 바꾸지 않았으면 겹침을 묻지 않는다(S355, S382). */
     private boolean followed;
+    /** 다른 앱이 옮긴 날에 놓인 시작을 따라가기 앞의 열 때의 값. "밤 4시"가 그 날을 없애면 시작을 보지 않은 것으로 본다(D-148). */
+    private TaskDraft unseen;
     /** 창을 닫는다. 띄우는 쪽(S5f)이 넣는다. */
     Runnable close = () -> { };
 
@@ -123,6 +127,7 @@ public final class TimeEditor extends LiveWindow {
         ((SpinnerListModel) start.getModel()).setList(Times.values(from));
         start.setValue(Times.value(from));
         base = placed ? task.getDate() : day;
+        real = base;
         realTime.setText(Times.real(base, from));
         minutes = Ui.minutes(task.getDurationMinutes());
         opened = stored(task);
@@ -133,7 +138,7 @@ public final class TimeEditor extends LiveWindow {
         typedMinutes.saveWith(save);
         // 값이 바뀌면 실제 시각 글을 고치고, 그만큼 칸 묶음 폭이 바뀌니 칸 아래 글을 그 폭으로 다시 접는다(05 시각 고치기 창 1번).
         start.addChangeListener(e -> {
-            realTime.setText(Times.real(base, Times.minuteOf(start.getValue())));
+            realTime.setText(Times.real(real, Times.minuteOf(start.getValue())));
             typedStart.refold();
         });
         error.setForeground(Theme.SUNDAY);
@@ -242,7 +247,7 @@ public final class TimeEditor extends LiveWindow {
 
     /**
      * 시작 시각과 걸리는 시간 칸만 따라간다. 날짜는 따라가지 않고 저장할 때 합친다(S356, S357). 빠진 시각은 보이지 않고, 기간을 켜거나 끈
-     * 일은 두 칸 모두 그대로다(D-146).
+     * 일은 두 칸 모두 그대로다(D-146). 놓인 날이 저장할 날과 다른 기간 할 일의 시작은 보지 않은 것으로 둔다(D-148).
      */
     @Override
     void follow() {
@@ -254,20 +259,33 @@ public final class TimeEditor extends LiveWindow {
         TaskDraft now = stored(live);
         TaskDraft mine = draft();
         boolean toggled = (now.dueDate() == null) != (was.dueDate() == null);
-        boolean startKept = toggled || TaskForm.typing(start) || now.startTime() == null || !mine.date().equals(was.date());
+        boolean startKept = toggled || TaskForm.typing(start) || now.startTime() == null || !mine.date().equals(was.date())
+                || live.period() && !live.getDate().equals(mine.date());
         TaskDraft to = mine.follow(noDue(was), noDue(now), startKept, toggled || TaskForm.typing(minutes));
         opened = draft(was.date(), was.dueDate(), to.startMinute(), to.durationMinutes()).seen(to.seen());
+        if (now.date().equals(was.date())) {
+            unseen = null;
+        } else if (unseen == null) {
+            unseen = was;
+        }
         if (opened.equals(was)) {
             return;
         }
         followed |= opened.moves(was) || was.durationMinutes() > opened.durationMinutes();
         if (!Objects.equals(opened.startMinute(), was.startMinute())) {
+            real = live.getDate();
             fill(opened.startMinute());
         }
         if (opened.durationMinutes() != was.durationMinutes()) {
             minutes.setValue(opened.durationMinutes());
         }
         relayout.run();
+    }
+
+    /** d의 저장이 견줄 열 때의 값. */
+    private TaskDraft base(TaskDraft d) {
+        return unseen == null || d.date().equals(opened.date()) ? opened
+                : draft(opened.date(), opened.dueDate(), unseen.startMinute(), opened.durationMinutes()).seen(unseen.seen());
     }
 
     private TaskDraft noDue(TaskDraft d) {
@@ -277,6 +295,7 @@ public final class TimeEditor extends LiveWindow {
     /** 다른 앱이 바꾼 날짜와 그 실제 시각을 보인다(S304, S357). "밤 4시"로 옮긴 날은 옮기기 전 날에서 다시 센다. */
     private void follow(LocalDate to) {
         base = to.minusDays(typedStart.days(start.getValue()));
+        real = base;
         realTime.setText(Times.real(base, Times.minuteOf(start.getValue())));
         askedDay.setText(Times.day(to));
         askedDay.setVisible(true);
@@ -287,6 +306,7 @@ public final class TimeEditor extends LiveWindow {
     private void show(TaskDraft merged, Task latest) {
         LocalDate shown = draft().date();
         held = true;
+        unseen = null;
         opened = stored(latest);
         fill(merged.startMinute());
         if ((int) minutes.getValue() != merged.durationMinutes()) {
@@ -318,17 +338,18 @@ public final class TimeEditor extends LiveWindow {
     public static TimeEditor of(Task task, LocalDate day, LocalDateTime now, TaskController tasks) {
         TimeEditor[] e = new TimeEditor[1];
         e[0] = new TimeEditor(task, day, now, (t, d) -> {
+            TaskDraft base = e[0].base(d);
             LocalDate[] canceled = new LocalDate[1]; // 취소한 물음의 날
-            boolean saved = tasks.update(t, e[0].opened, d, o -> {
-                LocalDate in = tasks.savedDay(t, e[0].opened, d);
-                boolean insert = e[0].followed && !d.moves(e[0].opened) || e[0].askOverlap.test(o);
+            boolean saved = tasks.update(t, base, d, o -> {
+                LocalDate in = tasks.savedDay(t, base, d);
+                boolean insert = e[0].followed && !d.moves(base) || e[0].askOverlap.test(o);
                 canceled[0] = insert ? null : in;
                 return insert;
             }, () -> e[0].askScope.apply(t));
             if (canceled[0] != null && (e[0].askedDay.isVisible() || !canceled[0].equals(d.date()))) {
                 e[0].follow(canceled[0]);
             }
-            TaskDraft merged = saved ? null : tasks.blocked(t, e[0].opened, d);
+            TaskDraft merged = saved ? null : tasks.blocked(t, base, d);
             Task live = merged == null ? null : tasks.stored(t);
             if (live != null) {
                 e[0].show(merged, live);
