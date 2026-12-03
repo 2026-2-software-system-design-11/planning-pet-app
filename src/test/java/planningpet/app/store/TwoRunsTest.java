@@ -1206,21 +1206,53 @@ class TwoRunsTest {
         assertEquals(List.of("3장 기타 18 null 120 "), plans());
     }
 
-    /** 덮지 않았거나 알리기로 정하지 않은 저장(06 4번). 차례로 다른 칸, 같은 값, 한쪽만, 제목 하나, 걸리는 시간 하나, 유형, 날짜, 메모. */
+    /** 시각이 아닌 한 칸이나 여러 칸(S420, S421, S544, S545, S425). */
+    @Test
+    void T_TWO_102_coveredColumns() throws IOException {
+        Tasks.Spec at = plan().at("14:00");
+        Object[][] ones = {{"TITLE", task("나", d(18)).at("14:00"), task("다", d(18)).at("14:00")},
+                {"CATEGORY", plan().at("14:00").category(Category.PROJECT), plan().at("14:00").category(Category.STUDY)},
+                {"DATE", task("가", d(19)).at("14:00"), task("가", d(20)).at("14:00")},
+                {"MINUTES", plan().at("14:00").minutes(90), plan().at("14:00").minutes(120)},
+                {"TITLE, CATEGORY, START, MINUTES", task("나", d(18)).category(Category.PROJECT).at("15:00").minutes(90),
+                        task("다", d(18)).category(Category.STUDY).at("16:00").minutes(120)}};
+        for (Object[] o : ones) {
+            List<String> told = covered(at, (Tasks.Spec) o[1], (Tasks.Spec) o[2]);
+            assertEquals(List.of("B 가 [" + o[0] + "]"), told.stream().map(s -> s.substring(0, s.indexOf(']') + 1)).toList());
+        }
+    }
+
+    /** 마감 하나(S433)와 둘 다 켠 기간(S546, S556). 시작일은 다를 때만 덮은 칸이다. */
+    @Test
+    void T_TWO_103_coveredPeriod() throws IOException {
+        Object[][] periods = {{"[DUE]", task("가", d(16)).period(d(16), d(22)), task("가", d(16)).period(d(16), d(24)), task("가", d(16)).period(d(16), d(26))},
+                {"[DATE]", task("가", d(16)).period(d(16), d(22)), task("가", d(17)).period(d(17), d(22)), task("가", d(18)).period(d(18), d(22))},
+                {"[DUE, MINUTES]", plan().at("14:00"), plan().period(d(18), d(22)).minutes(90), plan().period(d(18), d(25)).minutes(120)},
+                {"[DATE, DUE, MINUTES]", plan().at("14:00"), task("가", d(19)).period(d(19), d(22)).minutes(90),
+                        task("가", d(20)).period(d(20), d(25)).minutes(120)}};
+        for (Object[] p : periods) {
+            List<String> told = covered((Tasks.Spec) p[1], (Tasks.Spec) p[2], (Tasks.Spec) p[3]);
+            assertEquals(List.of("B 가 " + p[0]), told.stream().map(s -> s.substring(0, s.indexOf(']') + 1)).toList());
+        }
+        assertEquals(List.of("가 기타 20 null 120 ~25"), plans());
+    }
+
+    /** 덮지 않았거나 알리기로 정하지 않은 저장(06 4번). 차례로 다른 칸, 같은 값, 한쪽만, 메모. */
     @Test
     void E_TWO_19_notCovered() throws IOException {
         Tasks.Spec at = plan().at("14:00");
         Tasks.Spec three = plan().at("15:00");
         Tasks.Spec four = plan().at("16:00");
         Tasks.Spec[][] saves = {{three, plan().at("14:00").minutes(90)}, {three, plan().at("15:00")}, {at, four}, {three, at},
-                {task("나", d(18)).at("14:00"), task("다", d(18)).at("14:00")}, {plan().at("14:00").minutes(60), plan().at("14:00").minutes(90)},
-                {plan().at("15:00").category(Category.STUDY), plan().at("16:00").category(Category.EXERCISE)},
-                {task("가", d(19)).at("15:00"), task("가", d(20)).at("16:00")}, {plan().at("15:00").memo("A"), plan().at("16:00").memo("B")}};
+                {plan().at("15:00").memo("A"), plan().at("16:00").memo("B")}};
         for (Tasks.Spec[] s : saves) {
             assertEquals(List.of(), covered(at, s[0], s[1]), s[0].draft() + " " + s[1].draft());
         }
         assertEquals(List.of(), covered(at, three, plan().period(d(18), d(22)))); // 기간을 켜 없어진 시각
         assertEquals(List.of(), covered(at, plan().period(d(18), d(22)), four));
+        Tasks.Spec due = plan().period(d(18), d(22)); // 기간을 끈 쪽이 있다.
+        assertEquals(List.of(), covered(due, task("가", d(17)).period(d(17), d(24)), task("가", d(20))));
+        assertEquals(List.of(), covered(due, task("가", d(17)), task("가", d(20)).period(d(20), d(26))));
         Tasks.Spec night = plan().at("20:00").minutes(60); // 합친 값을 저장할 수 없음(#783)
         assertEquals(List.of(), covered(night, plan().at("21:00").minutes(420), plan().at("22:00").minutes(60)));
     }
