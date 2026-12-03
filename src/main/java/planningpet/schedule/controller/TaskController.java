@@ -168,6 +168,16 @@ public final class TaskController {
         return app.saveBook().blocked(task, opened, draft);
     }
 
+    /** 저장하지 않은 창의 시각이 새 기간 밖이라 다음에 보일 값에서 빠지는가(S572). blocked와 같은 값으로 본다. */
+    public boolean leavesTime(Task task, TaskDraft opened, TaskDraft draft) {
+        return app.saveBook().leavesTime(task, opened, draft);
+    }
+
+    /** 앞서 막힌 창에서 빠진 시각을 넣지 않은 채 저장했음을 알린다(S572). */
+    public void timeLeft() {
+        onTimeLeft.run();
+    }
+
     /** 그 일의 파일의 값. 막힌 창의 다음 저장이 견주고(06 4번) 삭제한 창이 지워졌는지 본다(S571). 지워졌으면 null이다. */
     public Task stored(Task task) {
         return app.saveBook().find(task.getId());

@@ -503,9 +503,26 @@ class BlockedSaveTest {
         w.save.doClick();
         assertEquals(List.of(d(20), d(19), "09:00", "마감일이 시작일보다 전이에요", List.of()), List.of(Ui.dateOf(w.form.date),
                 Ui.dateOf(w.form.due), w.form.start.getValue(), w.form.errorText(), closed));
+        assertEquals(0, left);
         Ui.setDate(w.form.due, d(22));
         w.save.doClick();
-        assertEquals(List.of("과제 20 null 360 20~22", List.of("닫음")), List.of(saved(), closed));
+        assertEquals(List.of("과제 20 null 360 20~22", List.of("닫음"), 1), List.of(saved(), closed, left));
+    }
+
+    /** 빠진 시각을 다시 정해 저장하면 알리지 않는다. */
+    @Test
+    void T_TWO_121_timeAgain() throws Exception {
+        TaskDialog w = periodOn();
+        new Run().save(task("과제", d(20)).period(d(20), d(22)).minutes(60));
+        Ui.setDate(w.form.due, d(19));
+        w.form.minutes.setValue(360);
+        w.save.doClick();
+        w.form.period.doClick(0);
+        Ui.setDate(w.form.date, d(21));
+        w.form.timed.doClick(0);
+        w.form.start.setValue("10:00");
+        w.save.doClick();
+        assertEquals(List.of("과제 21 10:00 360", List.of("닫음"), 0), List.of(saved(), closed, left));
     }
 
     /** 시작일을 놓을 날보다 전으로 바꾸면 놓을 날은 그대로다(S573). */
