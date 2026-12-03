@@ -139,6 +139,12 @@ public final class TaskBook {
                 : new Overlap(o.other(), o.minutes(), o.other().getDate().equals(draft.date()));
     }
 
+    /** 저장하지 않고 창에 보일 합친 값(06 4번, D-146). 저장할 수 있으면 null이다. 저장이 고치지 않는 지운 일과 끝낸 일(시각 고치기 창)도 null이다. */
+    public TaskDraft blocked(Task task, TaskDraft opened, TaskDraft draft) {
+        Task live = find(task.getId());
+        return live == null || draft.timeOnly() && live.isDone() ? null : draft.blocked(opened, TaskDraft.of(live, today.get()));
+    }
+
     /** 창의 저장이 들어갈 날(기간 할 일이면 놓일 날). 겹침 물음에서 취소한 창이 보일 날이다(06 3번, S304). */
     public LocalDate savedDay(Task task, TaskDraft opened, TaskDraft draft) {
         Task live = find(task.getId());

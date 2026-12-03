@@ -70,11 +70,32 @@ class TaskBookSaveTest {
                 placed.minutes(600)));
     }
 
-    /** #783: 합친 값을 저장할 수 없으면 창의 값이 모두 들어간다. */
+    /** D-146: 합친 값을 저장할 수 없으면 그 값, 저장할 수 있으면 빈 글. */
+    private static String blocked(Tasks.Spec opened, Tasks.Spec wrote, Tasks.Spec now) {
+        TaskBook book = new TaskBook(new ArrayList<>(List.of(now.task())), () -> 1, () -> d(16));
+        TaskDraft v = book.blocked(opened.task(), TaskDraft.of(opened.task(), d(16)), TaskDraft.of(wrote.task(), d(16)));
+        return v == null ? "" : v.title() + " " + v.date().getDayOfMonth() + " " + v.startTime() + " " + v.durationMinutes() + "분"
+                + (v.dueDate() == null ? "" : " ~" + v.dueDate().getDayOfMonth());
+    }
+
     @Test
-    void unstorableKeepsWindowValues() {
-        assertEquals("과제 18 22:00 60분", save(on(18).at("20:00").minutes(60), on(18).at("22:00").minutes(60),
-                task("과제 2장", d(18)).id("과제").at("20:00").minutes(480)));
-        assertEquals("과제 18 null 600분", save(on(18), on(18).minutes(600), on(18).at("23:00")));
+    void unstorableIsBlocked() {
+        Tasks.Spec night = on(18).at("20:00").minutes(60);
+        Tasks.Spec late = on(18).at("22:00").minutes(60);
+        assertEquals("과제 2장 18 22:00 480분", blocked(night, late, task("과제 2장", d(18)).id("과제").at("20:00").minutes(480)));
+        assertEquals("과제 18 23:00 600분", blocked(on(18), on(18).minutes(600), on(18).at("23:00")));
+        assertEquals("과제 20 null 30분 ~18", blocked(period(16, 16), on(16).period(d(16), d(18)), period(20, 20)));
+        assertEquals("", blocked(night, late, on(18).at("20:00").minutes(360)));
+        assertEquals("", blocked(night, late, task("다른 일", d(18)).at("20:00").minutes(480)));
+    }
+
+    /** 시각을 정해 둔 날이 기간 밖이 되는 것은 정하지 않아 전처럼 창의 값이 모두 들어간다. */
+    @Test
+    void placedOutsideKeepsWindowValues() {
+        Tasks.Spec placed = task("과제 2장", d(18)).id("과제").at("16:00").period(d(16), d(22));
+        for (Tasks.Spec wrote : List.of(on(16).period(d(16), d(17)), period(20, 20))) {
+            assertEquals("", blocked(period(16, 16), wrote, placed));
+            assertEquals("과제", save(period(16, 16), wrote, placed).split(" ")[0]);
+        }
     }
 }

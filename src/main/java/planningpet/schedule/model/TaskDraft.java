@@ -38,9 +38,26 @@ public record TaskDraft(Kind kind, String title, Category category, LocalDate da
 
     /**
      * 06 4번 칸마다 고르기(D-131). 이 창 값에서 창을 열 때의 값 opened와 같은 칸은 최신 값 latest로 바꾼 값이다. 시작 시각은 놓을 날과
-     * 함께 다니고, 그날이 합친 기간 밖이면 넣지 않는다(S298). 합친 값이 2번 검사에 걸리면 이 창 값 그대로다(정하지 않음, #783).
+     * 함께 다니고, 그날이 합친 기간 밖이면 넣지 않는다(S298). 합친 값이 2번 검사에 걸리면 이 창 값 그대로다(blocked).
      */
     TaskDraft onto(TaskDraft opened, TaskDraft latest) {
+        Merged m = merge(opened, latest);
+        return m.problems.isEmpty() ? m.value : this;
+    }
+
+    /** 저장하지 않고 창에 보일 합친 값(06 4번, D-146). 저장할 수 있거나 정하지 않은 것이면 null이다. */
+    TaskDraft blocked(TaskDraft opened, TaskDraft latest) {
+        Merged m = merge(opened, latest);
+        boolean sameDay = latest.placed == null && date.equals(opened.date) && date.equals(latest.date);
+        boolean open = m.problems.stream().anyMatch(p -> p.message().equals(m.value.placedProblem())
+                || m.value.dueDate != null && p.field().equals("시작 시각") && !sameDay);
+        return m.problems.isEmpty() || open ? null : m.value;
+    }
+
+    private record Merged(TaskDraft value, List<FieldError> problems) {
+    }
+
+    private Merged merge(TaskDraft opened, TaskDraft latest) {
         boolean day = !date.equals(opened.date);
         LocalDate first = timeOnly || !day ? latest.date : date;
         LocalDate due = timeOnly || Objects.equals(dueDate, opened.dueDate) ? latest.dueDate : dueDate;
@@ -64,7 +81,7 @@ public record TaskDraft(Kind kind, String title, Category category, LocalDate da
                 repeat, repeatEnd, put && time.nextDay, !timeOnly && put && due != null ? on : null, latest.today, editing, timeOnly);
         // 수정 창은 기간 할 일의 시각을 보지 않는다. 최신 값 그대로 둔 시각도 검사하지 않는다.
         boolean keeps = !timeOnly && due != null && time == latest;
-        return out.validate().stream().allMatch(e -> keeps && e.field().equals("시작 시각")) ? out : this;
+        return new Merged(out, out.validate().stream().filter(e -> !keeps || !e.field().equals("시작 시각")).toList());
     }
 
     private static <T> T pick(T mine, T opened, T latest) {
@@ -143,7 +160,13 @@ public record TaskDraft(Kind kind, String title, Category category, LocalDate da
             return "마감일이 시작일보다 전이에요";
         } else if (today != null && dueDate.isBefore(today)) {
             return "마감일이 오늘보다 전이에요";
-        } else if (placed != null && dueDate.isBefore(placed)) {
+        }
+        return placedProblem();
+    }
+
+    /** 시각을 정해 둔 날이 기간 밖이면 그 문장. */
+    private String placedProblem() {
+        if (placed != null && dueDate.isBefore(placed)) {
             return "마감일이 시각을 정해 둔 " + monthDay(placed) + "보다 전이에요";
         } else if (placed != null && date.isAfter(placed)) {
             return "시작일이 시각을 정해 둔 " + monthDay(placed) + "보다 후예요";
