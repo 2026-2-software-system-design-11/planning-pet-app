@@ -13,7 +13,7 @@ $obj(DailyProgress)
 사용자 -> TaskRows : 끝내지 않은 줄의 둥근 체크 누르기
 note right of TaskRows : 고정 일정도 같다.\n시간표 블록의 체크(TimetablePanel)도 같다
 TaskRows -> RewardController : complete(task)
-RewardController -> AppController : change(what, edit)
+RewardController -> AppController : make(what, edit)
 AppController -> RewardController : edit()
 RewardController -> Rewards : complete(task, today)
 alt 3a 오늘 보상을 받은 완료가 이미 20번이다

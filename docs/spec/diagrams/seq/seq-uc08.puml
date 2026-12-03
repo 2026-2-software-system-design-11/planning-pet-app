@@ -13,7 +13,7 @@ $obj(DailyProgress)
 사용자 -> TaskRows : 체크된 둥근 체크 누르기
 note right of TaskRows : 고정 일정도 같다.\n시간표 블록의 체크(TimetablePanel)도 같다
 TaskRows -> RewardController : uncomplete(task)
-RewardController -> AppController : change(what, edit)
+RewardController -> AppController : make(what, edit)
 AppController -> RewardController : edit()
 RewardController -> Level : of(exp)
 note right of Level : rewardPet 펫의 바뀌기 전 레벨
