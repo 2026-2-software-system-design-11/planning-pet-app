@@ -209,6 +209,14 @@ public final class TaskDialog {
         return saved;
     }
 
+    /** 다른 앱이 저장한 값을 건드리지 않은 칸에 보인다(S249). 지운 일이면 그대로다. */
+    void follow() {
+        Task live = tasks.latest(editing);
+        if (live != null) {
+            opened = form.follow(opened, TaskDraft.of(live, data.today()));
+        }
+    }
+
     /** 삭제 단추. S4a의 확인과 범위를 묻고 취소면 남는다. 지웠으면 닫고, 저장에 실패해 일정이 남았으면 창도 남는다(DELETE_FAIL_STAYS). */
     private void delete() {
         DeleteScope s = confirmDelete(editing, () -> tasks.latest(editing), confirm);
