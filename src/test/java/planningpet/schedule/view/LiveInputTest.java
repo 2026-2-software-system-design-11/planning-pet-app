@@ -23,6 +23,7 @@ import planningpet.common.view.Ui;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.Category;
 import planningpet.schedule.model.Covered;
+import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
@@ -159,5 +160,49 @@ class LiveInputTest {
             assertEquals(List.of("닫음"), closed);
             assertEquals(how < 2 ? 0 : how - 1, asked.size());
         }
+    }
+
+    /** 다른 앱이 기간을 켜거나 꺼도 자리를 건드리지 않았으면 새로 연 창과 같다. */
+    @Test
+    void T_LIVE_67_periodToggled() throws Exception {
+        Tasks.Spec plan = task("과제", d(18)).period(d(18), d(22));
+        TaskDialog w = open(at("14:00"));
+        other(plan);
+        w.follow();
+        assertEquals("과제 기타 18~22 없음 30 ", shown(w));
+        other(at("15:00"));
+        w.follow();
+        assertEquals("과제 기타 18 15:00 30 ", shown(w));
+        w.form.period.doClick(0);
+        w.form.period.doClick(0);
+        assertEquals("과제 기타 18 15:00 30 ", shown(w));
+        w.save.doClick();
+        assertEquals("과제 기타 18 15:00 30 ", saved());
+    }
+
+    /** 자리를 건드렸으면 기간을 켠 것과 걸리는 시간은 그대로이고, 저장하면 지금처럼 막힌다(S468). 막힌 창도 따라가지 않는다. */
+    @Test
+    void T_LIVE_68_blocked() throws Exception {
+        TaskDialog w = open(at("20:00").minutes(60));
+        w.form.start.setValue("22:00");
+        other(task("과제", d(18)).period(d(18), d(22)).minutes(480).memo("초안"));
+        w.follow();
+        assertEquals("과제 기타 18 22:00 60 초안", shown(w));
+        w.save.doClick();
+        assertEquals(List.of("다음 날 04:00까지 끝나야 해요", List.of()), List.of(w.form.error("시작 시각"), closed));
+        String blocked = shown(w);
+        other(task("과제", d(19)).period(d(19), d(23)).minutes(300).memo("나"));
+        w.follow();
+        assertEquals(blocked.replace("초안", "나"), shown(w));
+    }
+
+    /** 지운 일이면 그대로다. 지운 앱의 값은 없다. */
+    @Test
+    void T_LIVE_69_deleted() throws Exception {
+        TaskDialog w = open(at("14:00"));
+        Run a = new Run();
+        a.tasks.delete(a.task, DeleteScope.ONLY_THIS);
+        w.follow();
+        assertEquals("과제 기타 18 14:00 30 ", shown(w));
     }
 }
