@@ -15,7 +15,7 @@ alt 3a 취소
 else 기본 흐름
   사용자 -> AdoptDialog : 이름을 쓰고 "데려오기" 누르기
   AdoptDialog -> PetController : adopt(kind, name)
-  PetController -> AppController : change(what, edit)
+  PetController -> AppController : make(what, edit)
   AppController -> PetController : edit()
   note right of PetController : 경험치 0, 앉기 자세, 기본 목걸이인 펫을\n만들어 pets에 넣고 activeKind로.\n3b 이름을 비웠으면 고양이는 "나비",\n강아지는 "바둑이"
   PetController -> PetTalk : say(ADOPTED, ...)

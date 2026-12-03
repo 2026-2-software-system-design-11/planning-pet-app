@@ -24,7 +24,7 @@ end
 alt 1c 이미 고른 펫이다
   note right of PetController : 아무것도 바뀌지 않는다
 else 기본 흐름
-  PetController -> AppController : change(what, edit)
+  PetController -> AppController : make(what, edit)
   AppController -> PetController : edit()
   note right of PetController : activeKind를 그 펫으로
   PetController -> PetTalk : say(SELECTED, ...)

@@ -20,7 +20,7 @@ else 기본 흐름
   note right of PickDialog : 이름 칸의 Enter도 같다.\n3a "예시로 둘러보기"도 같다
   note right of PickDialog : 고른 카드의 종류와 이름 칸의 글을 읽는다
   PickDialog -> PetController : choose(kind, name, examples)
-  PetController -> AppController : change(what, edit)
+  PetController -> AppController : make(what, edit)
   AppController -> PetController : edit()
   note right of PetController : 경험치 0(레벨 1), 앉기 자세, 기본 목걸이인\n펫을 만들어 pets에 넣고 activeKind로.\n2a 이름을 비웠으면 고양이는 "나비",\n강아지는 "바둑이"
   opt 3a 예시로 둘러보기를 골랐다

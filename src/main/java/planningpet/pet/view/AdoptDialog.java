@@ -123,7 +123,7 @@ public final class AdoptDialog {
      * 다시 띄운다(고르기 창과 같은 꼴). 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
      */
     boolean answer(JOptionPane pane, PetController pets) {
-        return pane.getValue() == ok && !pets.adopt(kind, name.getText());
+        return pane.getValue() == ok && !pets.adopt(kind, name.getText()).changed();
     }
 
     /**
