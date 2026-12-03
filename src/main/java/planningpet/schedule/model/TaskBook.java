@@ -139,14 +139,20 @@ public final class TaskBook {
                 : new Overlap(o.other(), o.minutes(), o.other().getDate().equals(draft.date()));
     }
 
-    /** 창의 저장이 들어갈 날(기간 할 일이면 놓일 날). 겹침 물음에서 취소한 창이 보일 날이다(06 3번, S304). */
+    /** 저장하지 않고 창에 보일 합친 값(06 4번, D-146). 저장할 수 있으면 null이다. 저장이 고치지 않는 지운 일과 끝낸 일(시각 고치기 창)도 null이다. */
+    public TaskDraft blocked(Task task, TaskDraft opened, TaskDraft draft) {
+        Task live = find(task.getId());
+        return live == null || draft.timeOnly() && live.isDone() ? null : draft.blocked(opened, TaskDraft.of(live, today.get()));
+    }
+
+    /** 창의 저장이 들어갈 날(기간 할 일이면 놓일 날, 기간을 켠 창이면 첫날). 겹침 물음에서 취소한 창이 보일 날이다(06 3번, S304). */
     public LocalDate savedDay(Task task, TaskDraft opened, TaskDraft draft) {
         Task live = find(task.getId());
         if (live == null) {
             return draft.date();
         }
         TaskDraft merged = draft.onto(opened, TaskDraft.of(live, today.get()));
-        return merged.placed() != null ? merged.placed() : merged.date();
+        return merged.placed() != null && draft.dueDate() == null ? merged.placed() : merged.date();
     }
 
     /** 한 날의 겹침. 두 일정은 서로의 끝이 서로의 시작보다 늦을 때만 겹친다(18번과 같다). */
@@ -397,6 +403,12 @@ public final class TaskBook {
     /** 지운 일정 가운데 보상을 받았던 것. 바꿀 수 없는 목록이다. */
     public List<Task> getDeletedRewarded() {
         return Collections.unmodifiableList(deletedRewarded);
+    }
+
+    /** 받은 보상의 기록을 모두 지운다. 끝낸 일은 끝낸 채다(06 31번 처음부터 시작하기, D-153). */
+    public void forgetRewards() {
+        deletedRewarded.clear();
+        tasks.forEach(Task::forgetReward);
     }
 
     /**

@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.time.DayOfWeek;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.IntSupplier;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -44,6 +45,9 @@ public final class SettingsScreen extends JPanel {
     static final String FOLDER_HELP = "아래 경로를 복사해 파일 탐색기에서 열어 주세요.";
     /** 05 설정 7번 칸 아래 안내(잠정). */
     static final String MOTION_HINT = "켜면 메뉴와 단추의 움직임, 펫의 숨쉬기, 자동 배치 전 펫의 고민이 멈추고 바뀐 모습이 바로 보여요";
+    /** 예시 일정과 버전 카드의 부제. 둘러보는 중에는 TOUR_INFO다(S522). */
+    static final String INFO = "예시 일정 정리와 현재 설치된 버전을 확인해요";
+    static final String TOUR_INFO = "현재 설치된 버전을 확인해요";
     private final AppData data;
     private final Autostart os;
     final JCheckBox autostart = new JCheckBox("컴퓨터 켤 때 같이 실행");
@@ -55,13 +59,21 @@ public final class SettingsScreen extends JPanel {
     final JCheckBox listClickTime = new JCheckBox("줄을 한 번 누르면 시각 고치기 창 열기");
     final JButton sampleButton = new JButton("예시 지우기");
     final JLabel sampleCount = Ui.hint("");
+    /** "예시 일정" 줄의 이름표와 칸, 그 카드의 부제. */
+    final JLabel sampleLabel;
+    final JPanel sampleRow = Ui.flow(sampleButton, sampleCount);
+    final JLabel infoSubtitle;
     final JCheckBox reduceMotion = new JCheckBox("움직임 줄이기");
     public IntSupplier samples = () -> 0;
+    /** 둘러보는 중이면 "예시 일정" 줄이 없고 카드의 부제가 다르다(D-153). */
+    public BooleanSupplier touring = () -> false;
     public Runnable clearSamples = () -> { };
     public BooleanSupplier shown = () -> true;
     Opener opener = folder -> Desktop.getDesktop().open(folder.toFile());
-    BiConsumer<String, Object> alert = (title, message) -> AppIcon.dialog(new JOptionPane(message, JOptionPane.ERROR_MESSAGE,
-            JOptionPane.DEFAULT_OPTION, null, new Object[] {"확인"}, "확인"), this, title).setVisible(true);
+    /** 확인만 있는 오류 창을 띄우는 일. Main이 저장 실패 창과 같은 길을 넣는다(S579). */
+    public Consumer<Runnable> alerting = Runnable::run;
+    BiConsumer<String, Object> alert = (title, message) -> alerting.accept(() -> AppIcon.dialog(new JOptionPane(message,
+            JOptionPane.ERROR_MESSAGE, JOptionPane.DEFAULT_OPTION, null, new Object[] {"확인"}, "확인"), this, title).setVisible(true));
 
     interface Opener {
         void open(Path folder) throws IOException;
@@ -114,8 +126,9 @@ public final class SettingsScreen extends JPanel {
         stack.add(Box.createVerticalStrut(Theme.GAP));
 
         // 3. 예시 일정 및 앱 정보 카드
-        Section info = new Section("데이터 정리 및 앱 정보", "예시 일정 정리와 현재 설치된 버전을 확인해요");
-        info.row("예시 일정", Ui.flow(sampleButton, sampleCount), null);
+        Section info = new Section("데이터 정리 및 앱 정보", INFO);
+        infoSubtitle = info.subtitle;
+        sampleLabel = info.row("예시 일정", sampleRow, null);
         info.row("움직임", reduceMotion, Ui.hint(MOTION_HINT)); // 05 설정 7번(D-122)
         JLabel ver = new JLabel("v" + VERSION);
         ver.setFont(Theme.bold(14));
@@ -135,6 +148,7 @@ public final class SettingsScreen extends JPanel {
     private static final class Section {
         final Card card = new Card(new BorderLayout(0, 10));
         private final JPanel body = new JPanel(new GridBagLayout());
+        final JLabel subtitle;
         private int row;
 
         Section(String title, String subtitle) {
@@ -145,16 +159,16 @@ public final class SettingsScreen extends JPanel {
                     BorderFactory.createEmptyBorder(0, 0, 8, 0)));
             JLabel t = new JLabel(title);
             t.setFont(Theme.heavy(16));
-            JLabel s = new JLabel(subtitle);
-            s.setFont(Theme.font(12));
-            s.setForeground(Theme.INK_SUB);
+            this.subtitle = new JLabel(subtitle);
+            this.subtitle.setFont(Theme.font(12));
+            this.subtitle.setForeground(Theme.INK_SUB);
             head.add(t, BorderLayout.NORTH);
-            head.add(s, BorderLayout.SOUTH);
+            head.add(this.subtitle, BorderLayout.SOUTH);
             card.add(head, BorderLayout.NORTH);
             card.add(body, BorderLayout.CENTER);
         }
 
-        void row(String label, JComponent control, JComponent hint) {
+        JLabel row(String label, JComponent control, JComponent hint) {
             GridBagConstraints c = new GridBagConstraints();
             c.gridy = row++;
             c.gridx = 0;
@@ -178,6 +192,7 @@ public final class SettingsScreen extends JPanel {
                 hc.insets = new Insets(0, 2, 6, 0);
                 body.add(hint, hc);
             }
+            return l;
         }
     }
 
@@ -192,6 +207,10 @@ public final class SettingsScreen extends JPanel {
         sunday.setSelected(data.getWeekStart() == DayOfWeek.SUNDAY);
         int count = samples.getAsInt();
         sampleButton.setEnabled(count > 0);
+        boolean tour = touring.getAsBoolean();
+        sampleLabel.setVisible(!tour);
+        sampleRow.setVisible(!tour);
+        infoSubtitle.setText(tour ? TOUR_INFO : INFO);
         sampleCount.setText(count > 0 ? "예시 일정 " + count + "개가 남아 있어요" : "예시 일정이 없어요");
     }
 

@@ -243,4 +243,12 @@ class ShortNotesTest {
         assertEquals(List.of(PLACED, DELETED), texts());
         assertEquals(List.of(TIME + " 2"), heard);
     }
+
+    @Test
+    void T_SN_12_clear() {
+        notes.show(DELETED);
+        button(TIME);
+        notes.clear();
+        assertEquals(List.of(), texts());
+    }
 }

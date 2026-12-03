@@ -10,6 +10,7 @@ import java.awt.event.KeyEvent;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
@@ -61,6 +62,7 @@ public final class TaskDialog {
     static final boolean DELETE_FAIL_STAYS = true;
 
     private final AppData data;
+    private final Clock clock;
     private final TaskController tasks;
     /** 고치는 일정. 추가 창이면 null이다. 삭제의 저장에 실패하면 되돌린 일정으로 바뀐다. */
     private Task editing;
@@ -83,6 +85,7 @@ public final class TaskDialog {
     /** editing이 null이면 date로 여는 추가 창, 아니면 그 일정의 수정 창이다. clock은 앱 시계다. */
     public TaskDialog(AppData data, Clock clock, TaskController tasks, Task editing, LocalDate date) {
         this.data = data;
+        this.clock = clock;
         this.tasks = tasks;
         this.editing = editing;
         form = form(data, clock, editing, date);
@@ -175,8 +178,9 @@ public final class TaskDialog {
             return tasks.add(draft, ask);
         }
         LocalDate[] canceled = new LocalDate[1]; // 취소한 물음의 날
-        boolean saved = tasks.update(editing, opened, draft, o -> {
-            LocalDate day = tasks.savedDay(editing, opened, draft);
+        TaskDraft base = form.emptied() ? opened.at(LocalTime.MIN) : opened; // 비운 시각은 다른 앱이 놓은 시각도 뺀다(S562).
+        boolean saved = tasks.update(editing, base, draft, o -> {
+            LocalDate day = tasks.savedDay(editing, base, draft);
             boolean insert = ask.test(o);
             canceled[0] = insert ? null : day;
             return insert;
@@ -185,6 +189,13 @@ public final class TaskDialog {
         if (day != null && !day.equals(draft.date()) && draft.on(day).validate().isEmpty()) {
             opened = opened.on(day);
             form.follow(day);
+        }
+        TaskDraft merged = saved ? null : tasks.blocked(editing, base, draft);
+        Task live = merged == null ? null : tasks.stored(editing);
+        if (live != null) { // 다른 앱이 바꾼 칸과 합치면 저장할 수 없다(D-146). 다음 저장은 지금의 최신 값과 견준다.
+            editing = live;
+            opened = form(data, clock, editing, null).draft();
+            form.show(merged, editing);
         }
         return saved;
     }
@@ -196,8 +207,9 @@ public final class TaskDialog {
             return;
         }
         tasks.delete(editing, s);
-        // 저장에 실패하면 TaskBook.restore가 지운 일정을 같은 id의 새 객체로 되돌린다. 남는 창은 그 객체를 고친다.
-        Task back = data.getBook().getTasks().stream().filter(t -> t.getId().equals(editing.getId())).findFirst().orElse(null);
+        // 저장에 실패하면 TaskBook.restore가 지운 일정을 같은 id의 새 객체로 되돌린다. 남는 창은 그 객체를 고친다. 다른 앱이 처음부터 시작했으면
+        // 앱의 데이터는 지웠어도 앞의 값이라 파일의 값을 본다(S571).
+        Task back = tasks.stored(editing);
         if (!DELETE_FAIL_STAYS || back == null) {
             close.run();
         } else {

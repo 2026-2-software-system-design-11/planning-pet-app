@@ -8,6 +8,7 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
+import java.awt.Insets;
 import java.awt.RenderingHints;
 import java.util.Arrays;
 import java.util.List;
@@ -203,26 +204,43 @@ public final class ShopPanel extends Card {
         row.add(prev, BorderLayout.WEST);
         row.add(cards, BorderLayout.CENTER);
         row.add(next, BorderLayout.EAST);
-        JPanel c = new JPanel(new BorderLayout(0, 6));
+        JLabel guide = guide();
+        JPanel c = new JPanel(new BorderLayout(0, 6)) {
+            @Override
+            public void doLayout() {
+                guide.setSize(getWidth(), guide.getHeight()); // 새 폭의 줄 수로 높이를 재고 놓는다.
+                super.doLayout();
+            }
+        };
         c.add(top, BorderLayout.NORTH);
         c.add(row, BorderLayout.CENTER);
-        c.add(guide(), BorderLayout.SOUTH);
+        c.add(guide, BorderLayout.SOUTH);
         return c;
     }
 
-    /** 포인트 얻는 법(11, 안내 아이콘). 한 줄에 다 들어가지 않으면 "끝내면 경험치도..."를 둘째 줄로 내려 D-45 문장을 다 보인다. */
+    /**
+     * 포인트 얻는 법(11, 안내 아이콘). 한 줄에 다 들어가지 않으면 "끝내면 경험치도..."를, 첫 문장도 안 들어가면 "출석 +20P."부터 둘째 줄로
+     * 내려(D-155) D-45 문장을 다 보인다.
+     */
     private JLabel guide() {
         JLabel guide = new JLabel(POINT_GUIDE, Icons.icon(Icons.Kind.INFO, 14, Theme.ICON), SwingConstants.LEFT) {
             @Override
             public void setBounds(int x, int y, int w, int h) {
                 super.setBounds(x, y, w, h);
-                int need = getFontMetrics(getFont()).stringWidth(POINT_GUIDE) + 14 + 5;
                 int cut = POINT_GUIDE.indexOf(". ") + 1;
-                String text = w >= need ? POINT_GUIDE : "<html>" + Ui.esc(POINT_GUIDE.substring(0, cut)) + "<br>"
+                if (need(POINT_GUIDE.substring(0, cut)) > w) {
+                    cut = POINT_GUIDE.indexOf("까지), ") + 4;
+                }
+                String text = w >= need(POINT_GUIDE) ? POINT_GUIDE : "<html>" + Ui.esc(POINT_GUIDE.substring(0, cut)) + "<br>"
                         + Ui.esc(POINT_GUIDE.substring(cut + 1)) + "</html>";
                 if (!text.equals(getText())) {
                     setText(text);
                 }
+            }
+
+            /** 아이콘 뒤 한 줄에 line을 보이는 폭. */
+            private int need(String line) {
+                return getFontMetrics(getFont()).stringWidth(line) + 14 + 5;
             }
         };
         guide.setFont(Theme.regular(11));
@@ -239,16 +257,32 @@ public final class ShopPanel extends Card {
             public void doLayout() {
                 // 다섯 탭이 한 줄에 안 들어가면(최소 창) 다섯 모두 아이콘을 빼고 글자만 둔다.
                 for (Pill p : tabs) {
+                    p.pad(p.fullPad());
                     p.showIcon(true);
                 }
+                boolean icons = tabsWidth() <= getWidth();
+                for (Pill p : tabs) {
+                    p.showIcon(icons);
+                }
+                int over = icons ? 0 : 5 + tabsWidth() - getWidth();
+                ((FlowLayout) getLayout()).setHgap(over > 0 ? 3 : 5);
+                if (over > 0) {
+                    // 글자만으로도 안 들어가면 사이를 3으로 하고 양옆 여백의 합을 12까지 똑같이 줄인다(D-155).
+                    int cut = (Math.max(0, over - 2 * (TABS.size() + 1)) + TABS.size() - 1) / TABS.size();
+                    for (Pill p : tabs) {
+                        p.pad(Math.max(12, (p.fullPad() - cut) / 2 * 2));
+                    }
+                }
+                super.doLayout();
+            }
+
+            /** 다섯 탭의 알맞은 폭에 탭마다 사이 5를 더한 값. */
+            private int tabsWidth() {
                 int need = 0;
                 for (Pill p : tabs) {
                     need += p.getPreferredSize().width + 5;
                 }
-                for (Pill p : tabs) {
-                    p.showIcon(need <= getWidth());
-                }
-                super.doLayout();
+                return need;
             }
         };
         ButtonGroup group = new ButtonGroup();
@@ -361,7 +395,17 @@ public final class ShopPanel extends Card {
         sell.setFont(Theme.bold(12));
         sell.setBorder(BorderFactory.createEmptyBorder(5, 8, 7, 8));
         sell.addActionListener(e -> sellSelected());
-        JPanel buttons = new JPanel(new GridLayout(1, 2, 8, 0));
+        // 동작 단추는 가장 긴 글과 아이콘이 다 들고 취소가 남는 폭이다. 글이 바뀌어도 단추가 움직이지 않는다(D-155).
+        JPanel buttons = new JPanel(new GridLayout(1, 2, 8, 0)) {
+            @Override
+            public void doLayout() {
+                Insets in = action.getInsets();
+                int w = in.left + 16 + action.getIconTextGap() + action.getFontMetrics(action.getFont()).stringWidth("방에서 치우기")
+                        + in.right;
+                cancel.setBounds(0, 0, getWidth() - 8 - w, getHeight());
+                action.setBounds(getWidth() - w, 0, w, getHeight());
+            }
+        };
         buttons.add(cancel);
         buttons.add(action);
         lack.setFont(Theme.bold(12));

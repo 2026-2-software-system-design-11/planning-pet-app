@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
@@ -13,26 +14,33 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import planningpet.app.controller.AppController;
+import planningpet.app.controller.TourController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.DataStore;
 import planningpet.app.model.Examples;
+import planningpet.app.model.Filled;
 import planningpet.app.model.LoadResult;
 import planningpet.pet.controller.PetController;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
+import planningpet.pet.model.Pose;
 import planningpet.pet.model.Slot;
 import planningpet.pet.model.WearId;
 import planningpet.reward.controller.RewardController;
@@ -43,12 +51,14 @@ import planningpet.schedule.model.Covered;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Kind;
+import planningpet.schedule.model.Overlap;
 import planningpet.schedule.model.Placement;
 import planningpet.schedule.model.Placement.Gone;
 import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
 import planningpet.schedule.model.Tasks;
+import planningpet.settings.controller.SettingsController;
 import planningpet.shop.controller.ShopController;
 import planningpet.shop.model.BuyResult;
 import planningpet.shop.model.ItemId;
@@ -1036,12 +1046,53 @@ class TwoRunsTest {
     }
 
     @Test
-    void T_TWO_18_unstorableKeepsWindowValues() throws IOException {
+    void T_TWO_18_unstorableIsNotSaved() throws IOException {
+        Tasks.Spec night = plan().at("20:00").minutes(60);
+        Tasks.Spec wrote = plan().at("22:00").minutes(60);
+        for (boolean timeOnly : new boolean[] {false, true}) {
+            start(0, night.task());
+            window(a, night, task("보고서", d(18)).at("20:00").minutes(480));
+            assertFalse(b.tasks.update(b.task("가"), draft(night, timeOnly), draft(wrote, timeOnly), o -> fail(), () -> fail()));
+            TaskDraft shown = b.tasks.blocked(b.task("가"), draft(night, timeOnly), draft(wrote, timeOnly));
+            assertEquals(List.of(LocalTime.of(22, 0), 480), List.of(shown.startTime(), shown.durationMinutes()));
+            assertEquals(List.of("보고서 기타 18 20:00 480 "), plans());
+        }
+    }
+
+    @Test
+    void T_TWO_51_dueBeforeStartIsNotSaved() throws IOException {
+        start(0, plan().period(d(16), d(22)).task());
+        window(a, plan().period(d(16), d(22)), plan().period(d(20), d(22)));
+        assertFalse(window(b, plan().period(d(16), d(22)), plan().period(d(16), d(18))));
+        assertEquals(List.of("가 기타 20 null 30 ~22"), plans());
+    }
+
+    @Test
+    void T_TWO_52_unstorableWhileAsked() throws IOException {
+        Tasks.Spec night = plan().at("20:00").minutes(60);
+        Tasks.Spec study = task("스터디", d(18)).kind(Kind.FIXED).at("22:00").minutes(60);
+        start(0, night.task(), study.task());
+        List<String> asked = new ArrayList<>();
+        assertFalse(b.tasks.update(b.task("가"), draft(night, false), draft(plan().at("22:00").minutes(60), false), o -> {
+            asked.add(o.question());
+            Tasks.Spec moved = task("스터디", d(18)).kind(Kind.FIXED).at("22:30").minutes(60); // 겹침도 바뀐다.
+            assertTrue(save(a, a.task("스터디"), study, moved, false, EditScope.ONLY_THIS));
+            return window(a, night, plan().at("20:00").minutes(480));
+        }, () -> EditScope.ONLY_THIS));
+        assertEquals(1, asked.size());
+        assertFalse(b.tasks.update(b.task("가"), draft(night, false), draft(plan().at("22:00").minutes(60), false), o -> fail(), () -> fail()));
+        assertEquals("가 기타 18 20:00 480 ", plans().get(0));
+    }
+
+    /** 끝낸 일에는 시각 고치기 창이 넣지 않으므로 막지 않는다(T-TWO-17). */
+    @Test
+    void E_TWO_22_doneIsNotBlocked() throws IOException {
         Tasks.Spec night = plan().at("20:00").minutes(60);
         start(0, night.task());
-        window(a, night, task("보고서", d(18)).at("20:00").minutes(480));
-        window(b, night, plan().at("22:00").minutes(60));
-        assertEquals(List.of("가 기타 18 22:00 60 "), plans());
+        window(a, night, plan().at("20:00").minutes(480));
+        a.reward.complete(a.task("가"));
+        assertTrue(editor(b, night, plan().at("22:00").minutes(60)));
+        assertEquals(List.of("가 기타 18 20:00 480  끝"), plans());
     }
 
     /** A와 B가 at으로 연 수정 창에서 A가 one을, B가 two를 저장한다. 차례대로 덮은 칸마다 "칸 다른 앱의 제목 시작(다음 날) 길이 > 저장한 것"이다. */
@@ -1215,5 +1266,293 @@ class TwoRunsTest {
         a.reward.complete(a.task("가"));
         save(b, b.task("가"), copy(18), copy(18).at("20:00"), true, EditScope.THIS_AND_AFTER);
         assertEquals(List.of("가 기타 18 19:00 30  끝", "가 기타 19 20:00 30 ", "가 기타 20 20:00 30 "), plans());
+    }
+
+    /** 고양이 "나비"로 둘러보는 중. 새 할 일 "가"와 끝낸 "나", 강아지도 있다. A가 처음부터 시작하고 B는 아직 앞의 값이다. */
+    private int[] startedOver() throws IOException {
+        AppData first = Apps.data(NOW, todo("가"), todo("나"));
+        first.addPet(new PetState(PetKind.DOG, "보리"));
+        first.setPoints(200);
+        first.setTourDay(d(16));
+        start(first);
+        a.reward.complete(a.task("나"));
+        b = new Run();
+        int[] heard = new int[2];
+        b.data.onChange(() -> heard[0]++);
+        b.app.setEnded(latest -> heard[1]++);
+        assertTrue(new TourController(a.data, a.app).startOver());
+        return heard;
+    }
+
+    /** 펫이 없는 파일에 무엇을 눌러도 예외가 없고 새 펫, 포인트, 출석이 생기지 않는다. 화면에는 알리지 않고 ended를 한 번 부른다(D-153). */
+    @Test
+    void T_TOUR_7_nothingForNoPet() throws IOException {
+        List<Runnable> presses = List.of(() -> b.pets.select(PetKind.DOG), () -> b.pets.rename(PetKind.CAT, "콩"),
+                () -> b.pets.pose(PetKind.CAT, Pose.SING), () -> b.reward.attend(), () -> b.shop.buy(ItemId.CUSHION),
+                () -> b.pets.applyWear(PetKind.CAT, Map.of(), Map.of(Slot.HAT, WearId.CROWN)));
+        for (Runnable press : presses) {
+            int[] heard = startedOver();
+            List<Object> over = Filled.values(new Run().data);
+            press.run();
+            b.reward.attend();
+            assertEquals(over, Filled.values(new Run().data));
+            assertEquals(List.of(0, 1), List.of(heard[0], heard[1]));
+        }
+    }
+
+    /** 데려오기는 첫 펫을 만들지 않는다. 첫 펫은 고르기 창이 만든다. */
+    @Test
+    void T_TOUR_7_adoptForNoPet() throws IOException {
+        AppData first = Apps.data(NOW);
+        first.setTourDay(d(16));
+        start(first);
+        assertTrue(new TourController(a.data, a.app).startOver());
+        assertFalse(b.pets.adopt(PetKind.DOG, "보리"));
+        assertEquals(List.of(), new Run().data.getPets());
+    }
+
+    /** 끌어 놓기, 시각 빼기, 자동 배치, 되돌리기, 설정도 예외가 없고 ended를 한 번 부른다. before는 A가 처음부터 시작하기 전이다. */
+    @Test
+    void T_TOUR_7_scheduleForNoPet() throws IOException {
+        Placement[] plan = new Placement[1];
+        pressOver(() -> { }, () -> assertEquals("11/19 10:00~10:30에 놓았어요", drop("가")));
+        pressOver(() -> { }, () -> assertEquals("11/19 10:00~10:30에 놓았어요", drop("다")));
+        pressOver(() -> { }, () -> assertTrue(b.tasks.clearTime(b.task("다"), EditScope.ONLY_THIS)));
+        pressOver(() -> plan[0] = AutoPlacer.place(b.data.getBook(), d(16), b.data.now()),
+                () -> assertTrue(b.tasks.applyPlacement(plan[0]).saved()));
+        pressOver(() -> drop("가"), () -> b.tasks.undoPlace());
+        for (Consumer<SettingsController> press : List.<Consumer<SettingsController>>of(s -> s.setCalendarFixed(false),
+                s -> s.setListClickTime(false), s -> s.setReduceMotion(true), s -> s.setWeekStart(DayOfWeek.SUNDAY))) {
+            pressOver(() -> { }, () -> press.accept(new SettingsController(b.data, b.app, null)));
+        }
+    }
+
+    private String drop(String id) {
+        return b.tasks.placeAt(b.task(id), d(19), 600, o -> true, () -> EditScope.ONLY_THIS);
+    }
+
+    private void pressOver(Runnable before, Runnable press) throws IOException {
+        AppData first = Apps.data(NOW, todo("가"), task("다", d(16)).id("다").at("14:00").minutes(30).task());
+        first.setTourDay(d(16));
+        start(first);
+        before.run();
+        int[] heard = new int[2];
+        b.data.onChange(() -> heard[0]++);
+        b.app.setEnded(latest -> heard[1]++);
+        a = new Run();
+        assertTrue(new TourController(a.data, a.app).startOver());
+        press.run();
+        AppData file = new Run().data;
+        assertEquals(List.of(List.of(), 0, 0, 1), List.of(file.getPets(), file.getPoints(), heard[0], heard[1]));
+    }
+
+    /** 내 일정의 체크와 풀기는 남고 포인트는 0P다(S533, S535). */
+    @Test
+    void T_TOUR_7_checksStay() throws IOException {
+        startedOver();
+        b.reward.complete(b.task("가"));
+        assertEquals(List.of("가", "나"), done());
+        startedOver();
+        b.reward.uncomplete(b.task("나"));
+        assertEquals(List.of(), done());
+    }
+
+    /** 새로 읽은 끝낸 일. 포인트와 보상 기록은 없다. */
+    private List<String> done() {
+        AppData saved = new Run().data;
+        assertEquals(List.of(0, 0, List.of()),
+                List.of(saved.getPoints(), saved.getRewardCount(), saved.getBook().rewardHistory()));
+        return saved.getBook().getTasks().stream().filter(Task::isDone).map(Task::getId).toList();
+    }
+
+    /** 예시의 수정 창은 저장해도 남지 않고 내 일정의 수정 창은 남는다(S537, S499). 앱 창의 데이터는 앞의 모습 그대로다. */
+    @Test
+    void E_TOUR_9_editAfterStartOver() throws IOException {
+        for (boolean again : new boolean[] {false, true}) {
+            startedOver();
+            a = new Run();
+            a.pets.choose(PetKind.CAT, "콩", true);
+            b = new Run();
+            b.app.setEnded(latest -> { });
+            Task sample = b.data.getBook().getTasks().stream().filter(t -> t.getTitle().equals("자소서 초안")).findFirst().orElseThrow();
+            TaskDraft opened = TaskDraft.of(sample, d(16));
+            a = new Run();
+            assertTrue(new TourController(a.data, a.app).startOver());
+            if (again) {
+                b.app.startedOver();
+                a.pets.choose(PetKind.DOG, "보리", false);
+            }
+            for (int press = 0; press < 2; press++) {
+                assertTrue(b.tasks.update(sample, opened, task("내 자소서", d(16)).at("14:00").minutes(90).draft(), o -> true, () -> null));
+            }
+            assertTrue(b.tasks.update(b.task("가"), edited("가"), edited("고침"), o -> true, () -> null));
+            assertEquals(List.of("고침", "나"), new Run().data.getBook().getTasks().stream().map(Task::getTitle).toList());
+            assertEquals(List.of("콩", 23), List.of(b.data.activePet().getName(), b.data.getBook().getTasks().size()));
+        }
+    }
+
+    /** 입력 창의 저장은 없어진 예시와의 겹침을 묻지 않고 남은 일정과는 묻는다(S567). 0.5초 전이든 뒤든 같다. */
+    @Test
+    void E_TOUR_28_overlapWithGoneSample() throws IOException {
+        for (boolean seen : new boolean[] {false, true}) {
+            startedOver();
+            a = new Run();
+            a.pets.choose(PetKind.CAT, "콩", true);
+            b = new Run();
+            b.app.setEnded(latest -> { });
+            a = new Run();
+            assertTrue(new TourController(a.data, a.app).startOver());
+            a.tasks.add(task("남음", d(18)).at("14:00").minutes(30).draft(), o -> true);
+            if (seen) {
+                b.app.startedOver();
+            }
+            List<String> asked = new ArrayList<>();
+            Predicate<Overlap> ask = o -> asked.add(o.other().getTitle());
+            assertTrue(b.tasks.add(task("스터디", d(16)).at("14:00").minutes(60).draft(), ask));
+            assertTrue(b.tasks.update(b.task("가"), edited("가"), task("가", d(16)).at("15:00").minutes(60).draft(), ask, () -> null));
+            assertEquals(List.of(), asked);
+            assertTrue(b.tasks.add(task("회의", d(18)).at("14:00").minutes(30).draft(), ask));
+            assertEquals(List.of("남음"), asked);
+        }
+    }
+
+    /** 수정 창에서 연 삭제 물음에서 삭제를 누르면 내 일정이 지워진다(S571). */
+    @Test
+    void E_TOUR_30_deleteAfterStartOver() throws IOException {
+        startedOver();
+        b.app.startedOver();
+        b.tasks.delete(b.task("가"), DeleteScope.ONLY_THIS);
+        AppData file = new Run().data;
+        assertEquals(List.of(List.of(), List.of("나")),
+                List.of(file.getPets(), file.getBook().getTasks().stream().map(Task::getTitle).toList()));
+        assertEquals(List.of(), errors);
+    }
+
+    /** 저장하지 못한 연속 접속도 펫이 없는 파일에는 남기지 않는다(N-3). */
+    @Test
+    void E_TOUR_32_missedOverNoPet() throws Exception {
+        AppData first = Apps.data(NOW, todo("가"));
+        first.setTourDay(d(16));
+        start(first);
+        b.app.setEnded(latest -> { });
+        b.store.waitMillis = 50;
+        try (Connection held = DriverManager.getConnection("jdbc:sqlite:" + folder.resolve(SqliteDataStore.FILE))) {
+            held.createStatement().execute("BEGIN");
+            held.createStatement().executeQuery("SELECT points FROM app").next();
+            b.app.onWindowShown();
+        }
+        assertEquals(List.of("연속 접속 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
+        errors.clear();
+        a = new Run();
+        assertTrue(new TourController(a.data, a.app).startOver());
+        assertTrue(b.tasks.add(task("나", d(16)).draft(), o -> true));
+        AppData file = new Run().data;
+        assertEquals(List.of(Optional.empty(), 0, 2),
+                List.of(Optional.ofNullable(file.getLastOpenDay()), file.getStreak(), file.getBook().getTasks().size()));
+    }
+
+    /** 예시를 고친 저장은 남은 일정과 겹쳐도 묻지 않는다(S578). 예시는 남지 않는다. 0.5초 전이든 뒤든 같다. */
+    @Test
+    void E_TOUR_35_editedSampleNotAsked() throws IOException {
+        for (boolean seen : new boolean[] {false, true}) {
+            startedOver();
+            a = new Run();
+            a.pets.choose(PetKind.CAT, "콩", true);
+            b = new Run();
+            b.app.setEnded(latest -> { });
+            assertTrue(b.tasks.add(task("빵 사기", d(16)).at("15:00").minutes(30).draft(), o -> true));
+            Task sample = b.data.getBook().getTasks().stream().filter(t -> t.getTitle().equals("자소서 초안")).findFirst().orElseThrow();
+            Task lecture = b.data.getBook().getTasks().stream().filter(t -> t.getSeriesId() != null).findFirst().orElseThrow();
+            a = new Run();
+            assertTrue(new TourController(a.data, a.app).startOver());
+            if (seen) {
+                b.app.startedOver();
+            }
+            List<String> asked = new ArrayList<>();
+            assertTrue(b.tasks.update(sample, TaskDraft.of(sample, d(16)), task("자소서 초안", d(16)).at("15:00").minutes(90).draft(),
+                    o -> asked.add(o.other().getTitle()), () -> null));
+            assertTrue(b.tasks.update(lecture, TaskDraft.of(lecture, d(16)), TaskDraft.of(lecture, d(16)),
+                    o -> asked.add(o.other().getTitle()), () -> {
+                        asked.add("범위");
+                        return null;
+                    }));
+            assertEquals(List.of(), asked);
+            assertEquals(List.of("가", "나", "빵 사기"), new Run().data.getBook().getTasks().stream().map(Task::getTitle).toList());
+        }
+    }
+
+    /** 겹침을 묻는 사이에 없어진 반복 예시는 범위를 묻지 않는다(S578). */
+    @Test
+    void E_TOUR_40_goneWhileAsked() throws IOException {
+        startedOver();
+        a = new Run();
+        a.pets.choose(PetKind.CAT, "콩", true);
+        b = new Run();
+        b.app.setEnded(latest -> { });
+        assertTrue(b.tasks.add(task("빵 사기", d(17)).at("20:30").minutes(30).draft(), o -> true));
+        Task lecture = b.data.getBook().getTasks().stream().filter(t -> t.getTitle().equals("운영체제")).findFirst().orElseThrow();
+        a = new Run();
+        List<String> asked = new ArrayList<>();
+        assertTrue(b.tasks.update(lecture, TaskDraft.of(lecture, d(17)), task("운영체제", d(17)).kind(Kind.FIXED).at("20:30").minutes(75).draft(),
+                o -> asked.add(o.other().getTitle()) && new TourController(a.data, a.app).startOver(), () -> {
+                    asked.add("범위");
+                    return null;
+                }));
+        assertEquals(List.of("빵 사기"), asked);
+        assertEquals(List.of("가", "나", "빵 사기"), new Run().data.getBook().getTasks().stream().map(Task::getTitle).toList());
+    }
+
+    /** 다른 앱이 막히는 값으로 고치고 처음부터 시작한 예시의 저장은 되살리지 않고 참이다(S537). */
+    @Test
+    void E_TOUR_43_blockedSampleIsGone() throws IOException {
+        startedOver();
+        a = new Run();
+        a.pets.choose(PetKind.CAT, "콩", true);
+        b = new Run();
+        b.app.setEnded(latest -> { });
+        Task sample = b.data.getBook().getTasks().stream().filter(t -> t.getTitle().equals("자소서 초안")).findFirst().orElseThrow();
+        TaskDraft opened = TaskDraft.of(sample, d(16));
+        a = new Run();
+        assertTrue(a.tasks.update(sample, opened, task("자소서 초안", d(16)).at("20:00").minutes(480).draft(), o -> true, () -> null));
+        b.app.refresh();
+        TaskDraft wrote = task("자소서 초안", d(16)).at("22:00").minutes(90).draft();
+        assertEquals(480, b.tasks.blocked(sample, opened, wrote).durationMinutes());
+        assertTrue(new TourController(a.data, a.app).startOver());
+        assertTrue(b.tasks.update(sample, opened, wrote, o -> true, () -> null));
+        assertEquals(List.of("가", "나"), new Run().data.getBook().getTasks().stream().map(Task::getTitle).toList());
+    }
+
+    /** 다른 앱이 처음부터 시작한 뒤의 막힘과 보일 값은 파일의 값이다(06 4번, D-146). */
+    @Test
+    void E_TOUR_44_blockedByFile() throws IOException {
+        Tasks.Spec night = plan().at("20:00").minutes(60);
+        touring(night);
+        assertTrue(window(a, night, plan().at("20:00").minutes(480)));
+        assertTrue(new TourController(a.data, a.app).startOver());
+        TaskDraft wrote = draft(plan().at("22:00").minutes(60), false);
+        assertFalse(b.tasks.update(b.task("가"), draft(night, false), wrote, o -> fail(), () -> fail()));
+        TaskDraft shown = b.tasks.blocked(b.task("가"), draft(night, false), wrote);
+        assertEquals(List.of(LocalTime.of(22, 0), 480), List.of(shown.startTime(), shown.durationMinutes()));
+        assertEquals(List.of("가 기타 18 20:00 480 "), plans());
+    }
+
+    @Test
+    void E_TOUR_45_notBlockedByFile() throws IOException {
+        Tasks.Spec night = plan().at("20:00").minutes(60);
+        Tasks.Spec longer = plan().at("20:00").minutes(480);
+        touring(night);
+        assertTrue(window(a, night, longer));
+        b.app.refresh();
+        assertTrue(window(a, longer, night));
+        assertTrue(new TourController(a.data, a.app).startOver());
+        assertTrue(window(b, night, plan().at("22:00").minutes(60)));
+        assertEquals(List.of("가 기타 18 22:00 60 "), plans());
+    }
+
+    private void touring(Tasks.Spec first) throws IOException {
+        AppData data = Apps.data(NOW, first.task());
+        data.setTourDay(d(16));
+        start(data);
+        b.app.setEnded(latest -> { });
     }
 }

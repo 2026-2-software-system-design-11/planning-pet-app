@@ -23,6 +23,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import planningpet.app.model.AppData;
 import planningpet.app.model.SampleLook;
+import planningpet.app.model.TourState;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.Pose;
@@ -52,7 +53,8 @@ final class Rows {
         Schema.TABLES.forEach(t -> out.put(t.name(), new LinkedHashMap<>()));
         put(out, "app", d.getPoints(), text(d.getRewardCountDay()), d.getRewardCount(), text(d.getAttendanceDay()),
                 text(d.getLastOpenDay()), d.getStreak(), text(d.getActiveKind()), bit(d.isTrayNoticeShown()),
-                bit(d.isCalendarFixed()), bit(d.isListClickTime()), text(d.getWeekStart()), d.getNextSeq(), bit(d.isReduceMotion()));
+                bit(d.isCalendarFixed()), bit(d.isListClickTime()), text(d.getWeekStart()), d.getNextSeq(), bit(d.isReduceMotion()),
+                text(d.getTourDay()));
         d.getBook().getTasks().forEach(t -> task(out, t, false));
         d.getBook().getDeletedRewarded().forEach(t -> task(out, t, true));
         List<PetState> pets = d.getPets();
@@ -196,6 +198,7 @@ final class Rows {
             d.setWeekStart(DayOfWeek.valueOf(r.getString("week_start")));
             d.setNextSeq(r.getLong("next_seq"));
             d.setReduceMotion(r.getInt("reduce_motion") == 1);
+            d.setTourDay(date(r, "tour_day"));
         });
         Map<String, Map<Slot, WearId>> wear = new LinkedHashMap<>();
         each(db, "wear", r -> wear.computeIfAbsent(r.getString("pet_kind"), k -> new EnumMap<>(Slot.class))
@@ -232,6 +235,15 @@ final class Rows {
         });
         d.setSamples(ids, looks);
         return d;
+    }
+
+    /** 펫이 있는지와 둘러보기를 시작한 날만 읽는다(D-153). */
+    static TourState tour(Connection db) throws SQLException {
+        boolean[] pets = new boolean[1];
+        LocalDate[] day = new LocalDate[1];
+        each(db, "pet LIMIT 1", r -> pets[0] = true);
+        each(db, "app", r -> day[0] = date(r, "tour_day"));
+        return new TourState(pets[0], day[0]);
     }
 
     private static Task task(ResultSet r) throws SQLException {

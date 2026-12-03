@@ -297,7 +297,7 @@ class PickDialogTest {
         assertEquals(List.of(0, 6, false, new Dimension(516, 66), 516, d.panel.getComponent(11), buttons), List.of(border.getHgap(),
                 border.getVgap(), choose.isOpaque(), choose.getPreferredSize(), choose.getMaximumSize().width, choose.getParent(),
                 border.getLayoutComponent(BorderLayout.CENTER)));
-        assertEquals(List.of("예시는 나중에 '예시 지우기'로 한 번에 지울 수 있어요", SwingConstants.CENTER, new Insets(0, 6, 0, 6)),
+        assertEquals(List.of("예시는 나중에 '둘러보기 끝내기'로 한 번에 지울 수 있어요", SwingConstants.CENTER, new Insets(0, 6, 0, 6)),
                 List.of(later.getText(), later.getHorizontalAlignment(), later.getInsets()));
         FlowLayout flow = (FlowLayout) buttons.getLayout();
         assertEquals(List.of(FlowLayout.CENTER, 10, 0, false, List.of(d.examples, d.start)), List.of(flow.getAlignment(),
