@@ -408,23 +408,26 @@ public final class TaskController {
         TaskBook book = data.getBook();
         boolean[] fits = {AutoPlacer.fits(p, book, data.now())};
         if (fits[0]) {
-            boolean saved = app.change(AUTO_PLACE, () -> {
+            Change<TaskDiff> made = app.make(AUTO_PLACE, () -> {
                 fits[0] = AutoPlacer.fits(p, book, data.now());
-                if (fits[0]) {
-                    p.placed().forEach(x -> book.placeAt(book.find(x.task().getId()), x.day(),
-                            x.start().getHour() * 60 + x.start().getMinute(), EditScope.ONLY_THIS));
-                }
+                return !fits[0] ? null : TaskDiff.of(book, () -> p.placed().forEach(x -> book.placeAt(book.find(x.task().getId()), x.day(),
+                        x.start().getHour() * 60 + x.start().getMinute(), EditScope.ONLY_THIS)));
             });
-            if (!saved || fits[0]) {
-                return new Applied(saved, null, Set.of());
+            if (made.failed() || fits[0]) {
+                return new Applied(made, null, Set.of());
             }
         }
         LocalDateTime now = data.now();
         Placement next = AutoPlacer.place(book, p.weekStart(), now);
-        return next.count() > 0 ? new Applied(false, next, Set.of()) : new Applied(false, null, AutoPlacer.gone(p, book, now));
+        return next.count() > 0 ? new Applied(Change.none(), next, Set.of())
+                : new Applied(Change.none(), null, AutoPlacer.gone(p, book, now));
     }
 
-    /** 적용의 결과: 저장했는가, 같은 창에 다시 보일 안(없으면 null), 놓을 일이 없어 닫는 까닭. */
-    public record Applied(boolean saved, Placement next, Set<Placement.Gone> gone) {
+    /** 적용의 결과: 저장 실패와 놓은 일(06 22번), 같은 창에 다시 보일 안(없으면 null), 놓을 일이 없어 닫는 까닭. */
+    public record Applied(Change<TaskDiff> made, Placement next, Set<Placement.Gone> gone) {
+        /** 놓아서 저장했는가. */
+        public boolean saved() {
+            return made.changed();
+        }
     }
 }

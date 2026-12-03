@@ -23,9 +23,11 @@ import planningpet.app.model.MemoryStore;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.controller.TaskSave;
+import planningpet.schedule.model.AutoPlacer;
 import planningpet.schedule.model.Covered;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
+import planningpet.schedule.model.Placement;
 import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDiff;
@@ -202,5 +204,22 @@ class TaskResultTest {
         AppData kept = Apps.data(NOW);
         Examples.fill(kept);
         assertEquals(new Change<>(true, null), failing(kept).tasks.clearSamples(q -> true));
+    }
+
+    /** 자동 배치는 놓은 일의 앞과 뒤이고, 저장 실패와 최신 값으로 놓을 수 없음을 가른다. */
+    @Test
+    void T_SAVE_22_applyPlacement() throws IOException {
+        AppData first = Apps.data(NOW, task("가", d(16)).task());
+        new SqliteDataStore(folder, Apps.clock(NOW)).save(first);
+        a = read();
+        b = read();
+        Placement plan = AutoPlacer.place(b.data.getBook(), d(16), b.data.now());
+        TaskController.Applied done = a.tasks.applyPlacement(AutoPlacer.place(a.data.getBook(), d(16), a.data.now()));
+        assertEquals(List.of("가"), done.made().value().edited().stream().filter(e -> !e.before().timed() && e.after().timed())
+                .map(e -> e.after().getId()).toList());
+        TaskController.Applied again = b.tasks.applyPlacement(plan);
+        assertEquals(List.of(false, Change.none()), List.of(again.saved(), again.made()));
+        Run full = failing(Apps.data(NOW, task("가", d(16)).task()));
+        assertEquals(new Change<>(true, null), full.tasks.applyPlacement(AutoPlacer.place(full.data.getBook(), d(16), full.data.now())).made());
     }
 }
