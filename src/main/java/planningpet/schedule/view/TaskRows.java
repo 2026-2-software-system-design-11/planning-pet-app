@@ -100,6 +100,8 @@ public final class TaskRows extends JPanel implements Scrollable {
     /** 다른 앱의 저장으로 바뀌었지만 마우스가 나갈 때까지 제자리에 두는 줄과 감추는 줄(S246). */
     private final Set<Task> pinned = new HashSet<>();
     private final Set<Task> hidden = new HashSet<>();
+    /** 이 앱에서 지금 고치는 일. 붙잡지 않는다. */
+    private Task mine;
     /** D-94: 지난번에 그린 묶음(due, timed, untimed, period)과 그 날. 머무는 줄을 체크하기 전 자리에 두는 데 쓴다. */
     private Map<String, List<Task>> shown = Map.of();
     private LocalDate shownDay;
@@ -124,9 +126,9 @@ public final class TaskRows extends JPanel implements Scrollable {
     public TaskRows(AppData data, RewardController reward, Consumer<Task> onEdit, Consumer<Task> onDelete, TimeOpener onTime) {
         this.data = data;
         this.reward = reward;
-        this.onEdit = onEdit;
-        this.onDelete = onDelete;
-        this.onTime = onTime;
+        this.onEdit = t -> own(t, () -> onEdit.accept(t));
+        this.onDelete = t -> own(t, () -> onDelete.accept(t));
+        this.onTime = (t, day, at) -> own(t, () -> onTime.open(t, day, at));
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
         settleTimer.setRepeats(false);
         doneHead.putClientProperty(RoundButtonUI.NAV, Boolean.TRUE);
@@ -152,13 +154,13 @@ public final class TaskRows extends JPanel implements Scrollable {
     /** 다른 실행의 값을 읽었다. 거기서 끝낸 줄도 제자리에서 회색이 되고 1.5초 뒤 내려간다(S245). 목록이 보이지 않으면 바로 내려간다. */
     public void read() {
         List<Task> done = open.stream().filter(Task::isDone).toList();
-        boolean moved = !drawn.equals(lay(next.get()));
+        boolean moved = !others(drawn).equals(others(lay(next.get())));
         if (!done.isEmpty() && Press.shown(this)) {
             lingering.addAll(done);
             settleTimer.restart();
         }
         if (moved && held()) {
-            rows().forEach(pinned::add);
+            rows().filter(t -> t != mine && (!lingering.contains(t) || done.contains(t))).forEach(pinned::add);
             hidden.clear();
             hidden.addAll(data.getBook().getTasks());
             rows().forEach(hidden::remove);
@@ -167,7 +169,7 @@ public final class TaskRows extends JPanel implements Scrollable {
 
     /** 마우스가 목록 밖으로 나갔으면 붙잡은 줄을 놓는다. 앱 창이 0.5초마다 부른다. */
     public void follow() {
-        if (!held() && !(pinned.isEmpty() && hidden.isEmpty())) {
+        if (!held() && holding()) {
             resort.run();
         }
     }
@@ -177,8 +179,28 @@ public final class TaskRows extends JPanel implements Scrollable {
         return drawn.values().stream().flatMap(List::stream);
     }
 
+    private boolean holding() {
+        return !pinned.isEmpty() || !hidden.isEmpty();
+    }
+
     private boolean held() {
         return mouse.get() != null;
+    }
+
+    /** 이 앱에서 t를 고친다. 그 줄은 바로 옮겨 간다(S246). */
+    private void own(Task t, Runnable act) {
+        mine = t;
+        pinned.remove(t);
+        try {
+            act.run();
+        } finally {
+            mine = null;
+        }
+    }
+
+    /** 고치는 일을 뺀 묶음들. */
+    private List<List<Task>> others(Map<String, List<Task>> groups) {
+        return groups.values().stream().map(l -> l.stream().filter(t -> t != mine).toList()).toList();
     }
 
     /** 날과 거르기가 view인 묶음. 마우스가 목록 위면 붙잡은 줄은 지난번에 그린 자리이고, 아니면 모두 놓는다. */
@@ -193,12 +215,17 @@ public final class TaskRows extends JPanel implements Scrollable {
         return drawn;
     }
 
+    /** 붙잡은 줄과, 붙잡는 동안 이 앱에서 체크해 머무는 줄(D-88)은 지난번에 그린 자리다. */
     private Map<String, List<Task>> lay(Map<String, List<Task>> fresh) {
+        Set<Task> stay = new HashSet<>(pinned);
+        if (holding()) {
+            rows().filter(lingering::contains).forEach(stay::add);
+        }
         Map<String, List<Task>> out = new LinkedHashMap<>();
-        fresh.forEach((name, l) -> out.put(name, new ArrayList<>(l.stream().filter(t -> !pinned.contains(t) && !hidden.contains(t)).toList())));
+        fresh.forEach((name, l) -> out.put(name, new ArrayList<>(l.stream().filter(t -> !stay.contains(t) && !hidden.contains(t)).toList())));
         drawn.forEach((name, before) -> {
             for (int i = 0; i < before.size(); i++) {
-                if (pinned.contains(before.get(i))) {
+                if (stay.contains(before.get(i))) {
                     place(before, i, out.get(name));
                 }
             }
@@ -616,7 +643,7 @@ public final class TaskRows extends JPanel implements Scrollable {
         box.getAccessibleContext().setAccessibleName((t.isDone() ? "끝냄 취소: " : "끝냄: ") + t.getTitle());
         // UC-07, UC-08: 끝내지 않은 일은 끝내고 끝낸 일은 체크를 푼다(프로토타입 TaskController.check의 갈래).
         // D-88: 홈 목록에서 체크하면 제자리에 머물고 마지막 체크에서 1.5초 뒤 묶음으로 내려간다. 풀면 바로 제자리다.
-        box.addActionListener(e -> {
+        box.addActionListener(e -> own(t, () -> {
             if (t.isDone()) {
                 lingering.remove(t);
                 reward.uncomplete(t);
@@ -629,7 +656,7 @@ public final class TaskRows extends JPanel implements Scrollable {
                 }
                 reward.complete(t);
             }
-        });
+        }));
         LocalDate today = data.today();
         // D-69: 일정관리 목록의 지난 반복 사본은 흐린 제목과 걸리는 시간이다.
         boolean dim = withDate && t.pastCopy(today);

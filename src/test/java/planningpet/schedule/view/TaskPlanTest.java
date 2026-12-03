@@ -19,6 +19,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.AbstractButton;
@@ -48,9 +49,11 @@ import planningpet.pet.model.PetState;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.model.Category;
 import planningpet.schedule.model.DeleteScope;
+import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskBook;
+import planningpet.schedule.model.Tasks;
 
 /** 홈 그날 목록 showPlan. 번호는 docs/porting/task-rows.md S3w 2절. */
 class TaskPlanTest {
@@ -99,6 +102,7 @@ class TaskPlanTest {
             public void save(AppData d) { }
         }, e -> { });
         TaskRows rows = new TaskRows(data, new RewardController(data, app), t -> { }, t -> { }, (t, d, at) -> { });
+        app.setRead(rows::read);
         data.onChange(() -> rows.resort.run());
         rows.putClientProperty(AppData.class, data);
         pick(rows, list);
@@ -392,6 +396,35 @@ class TaskPlanTest {
         pick(rows, day(17));
         pick(rows, day(16));
         assertEquals("A 09:00~09:30 0,0 480x39, [시각 없는 할 일] 0,39 75x33, C 시각 정하기 0,72 480x39", kids(rows));
+    }
+
+    /** T-LIVE-18: 붙잡은 동안 이 앱에서 누른 줄은 앞처럼 움직이고 다른 앱이 바꾼 줄은 그대로다. */
+    @Test
+    void tLive18OwnRowsMove() {
+        TaskRows rows = abc(false);
+        TaskBook book = ((AppData) rows.getClientProperty(AppData.class)).getBook();
+        rows.mouse = () -> new Point(5, 5);
+        otherSaves(rows, () -> {
+            book.add(Tasks.task("D", day(16)).draft());
+            book.update(book.getTasks().get(1), Tasks.task("B", day(16)).at("08:00").minutes(30).draft(), EditScope.ONLY_THIS);
+        });
+        assertEquals(ABC.replace("B 시각 정하기", "B 08:00~08:30"), kids(rows));
+        box(rows, "B").doClick();
+        assertEquals(List.of("A", "시각 없는 할 일", "B", "C"), titles(rows));
+        rows.settle();
+        assertEquals(List.of("A", "시각 없는 할 일", "C", "끝낸 일 1개", "B"), titles(rows));
+        book.add(Tasks.task("E", day(16)).draft());
+        rows.resort.run();
+        assertEquals(List.of("A", "시각 없는 할 일", "C", "E", "끝낸 일 1개", "B"), titles(rows));
+        rows.mouse = () -> null;
+        rows.follow();
+        assertEquals(List.of("A", "시각 없는 할 일", "D", "E", "C", "끝낸 일 1개", "B"), titles(rows));
+    }
+
+    /** 목록의 글을 위에서부터. 줄은 제목이다. */
+    private static List<String> titles(TaskRows rows) {
+        return Arrays.stream(kids(rows).split(", ")).map(s -> s.replaceAll("[\\[\\]<>]", "")
+                .replaceAll(" (시각 정하기|[0-9]+:|[0-9]+,).*", "")).toList();
     }
 
     @Test
