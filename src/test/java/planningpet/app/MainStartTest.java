@@ -96,6 +96,7 @@ import planningpet.schedule.view.TaskRows;
 import planningpet.schedule.view.TimeEditor;
 import planningpet.schedule.view.TimetablePanel;
 import planningpet.settings.view.SettingsScreen;
+import planningpet.shop.view.ShopPanel;
 import planningpet.stats.model.Rate;
 import planningpet.stats.view.StatsScreen;
 
@@ -902,6 +903,8 @@ class MainStartTest {
         List<String> all = new ArrayList<>(four);
         all.addAll(four);
         all.addAll(List.of("결과 창", "캐릭터 창 false", "캐릭터 창 true", "데려오기 창 강아지 데려오기"));
+        parts(root, ShopPanel.class).get(0).hold.accept(() -> window("구매 확인 창"));
+        all.add("구매 확인 창");
         assertEquals(all, stopped);
         assertFalse(notes.held());
         assertEquals(1, pane.getLayeredPane().getComponentCount());

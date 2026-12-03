@@ -5,9 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.Rectangle;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.IntStream;
 import javax.swing.JButton;
 import javax.swing.JRootPane;
 import javax.swing.SwingUtilities;
@@ -169,6 +171,20 @@ class ShortNotesTest {
         assertEquals(List.of(TIME), texts());
         after(0.001);
         assertEquals(List.of(), texts());
+    }
+
+    @Test
+    void T_SN_10_paintsOnlyTheNote() {
+        int[] before = Snap.pixels(Snap.paint(root));
+        notes.show(DELETED);
+        Snap.layOut(root, 1000, 680);
+        int[] after = Snap.pixels(Snap.paint(root));
+        Rectangle box = notes.notes.get(0).getBounds();
+        int width = root.getWidth() + 4;
+        long changed = IntStream.range(0, before.length).filter(i -> before[i] != after[i]).count();
+        long inside = IntStream.range(0, before.length).filter(i -> before[i] != after[i] && box.contains(i % width, i / width)).count();
+        assertTrue(changed > box.width * 10);
+        assertEquals(changed, inside);
     }
 
     @Test

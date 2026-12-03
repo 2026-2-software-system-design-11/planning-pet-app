@@ -324,6 +324,7 @@ public final class Main {
         room.motion(window.motion());
         room.openCharacter = () -> openCharacter.accept(true);
         room.showAdopt = (d, pane) -> notes.hold(() -> shell.adopt(d, pane));
+        room.hold(notes::hold);
         window.watch(room::refresh);
         window.addScreen("나의 방", "나만의 공간을 꾸미고, 반려동물과 함께 시간을 보내요!", room, room.headRight());
         // 통계(docs/porting/stats-screen.md S9k). 머리 오른쪽은 기간 단추 줄(D-47)이고, 통계 화면일 때 창 바탕에 자는 고양이를 그린다.
