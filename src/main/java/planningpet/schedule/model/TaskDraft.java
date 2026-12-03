@@ -38,9 +38,23 @@ public record TaskDraft(Kind kind, String title, Category category, LocalDate da
 
     /**
      * 06 4번 칸마다 고르기(D-131). 이 창 값에서 창을 열 때의 값 opened와 같은 칸은 최신 값 latest로 바꾼 값이다. 시작 시각은 놓을 날과
-     * 함께 다니고, 그날이 합친 기간 밖이면 넣지 않는다(S298). 합친 값이 2번 검사에 걸리면 이 창 값 그대로다(정하지 않음, #783).
+     * 함께 다니고, 그날이 합친 기간 밖이면 넣지 않는다(S298). 합친 값이 2번 검사에 걸리면 이 창 값 그대로다(blocked).
      */
     TaskDraft onto(TaskDraft opened, TaskDraft latest) {
+        Merged m = merge(opened, latest);
+        return m.problems.isEmpty() ? m.value : this;
+    }
+
+    /** 저장하지 않고 창에 보일 합친 값(06 4번, D-146). 저장할 수 있으면 null이다. */
+    TaskDraft blocked(TaskDraft opened, TaskDraft latest) {
+        Merged m = merge(opened, latest);
+        return m.problems.isEmpty() ? null : m.value;
+    }
+
+    private record Merged(TaskDraft value, List<FieldError> problems) {
+    }
+
+    private Merged merge(TaskDraft opened, TaskDraft latest) {
         boolean day = !date.equals(opened.date);
         LocalDate first = timeOnly || !day ? latest.date : date;
         LocalDate due = timeOnly || Objects.equals(dueDate, opened.dueDate) ? latest.dueDate : dueDate;
@@ -52,7 +66,8 @@ public record TaskDraft(Kind kind, String title, Category category, LocalDate da
         }
         LocalDate kept = latest.placed != null ? latest.placed : latest.date;
         // 시각 고치기 창에는 날짜 칸이 없어, 옮긴 날이 아니면 기간 할 일일 때만 창의 날이다.
-        LocalDate on = time == latest ? kept : timeOnly && !day && opened.dueDate == null && due == null ? first : date;
+        LocalDate on = time == latest ? kept : timeOnly && !day && opened.dueDate == null && due == null ? first
+                : due != null && placed != null ? placed : date;
         if (due != null && time.startTime != null && (on.isBefore(first) || on.isAfter(due))) {
             time = latest.dueDate == null ? null : latest;
             on = kept;
@@ -64,7 +79,7 @@ public record TaskDraft(Kind kind, String title, Category category, LocalDate da
                 repeat, repeatEnd, put && time.nextDay, !timeOnly && put && due != null ? on : null, latest.today, editing, timeOnly);
         // 수정 창은 기간 할 일의 시각을 보지 않는다. 최신 값 그대로 둔 시각도 검사하지 않는다.
         boolean keeps = !timeOnly && due != null && time == latest;
-        return out.validate().stream().allMatch(e -> keeps && e.field().equals("시작 시각")) ? out : this;
+        return new Merged(out, out.validate().stream().filter(e -> !keeps || !e.field().equals("시작 시각")).toList());
     }
 
     private static <T> T pick(T mine, T opened, T latest) {

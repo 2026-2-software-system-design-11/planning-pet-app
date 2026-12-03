@@ -50,6 +50,8 @@ alt 4a 입력값이 잘못되었다
   note right of TaskDialog : UC-03의 5a와 같다
 else 통과했다
   TaskController -> AppController : refresh()
+  TaskController -> TaskBook : blocked(task, opened, draft)
+  note right of TaskDialog : 합친 값을 저장할 수 없으면 여기서 끝난다.\n창이 남아 합친 값과 빨간 글을 보인다(D-146)
   TaskController -> TaskBook : overlap(task, opened, draft)
   opt 겹친다(06 3번)
     TaskController -> TaskDialog : ask(overlap)

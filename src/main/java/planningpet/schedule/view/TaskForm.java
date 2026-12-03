@@ -127,9 +127,11 @@ final class TaskForm {
     /** 반복 사본을 고치는 중(기간 칸은 꺼진 채 비활성, D-65). */
     private final boolean copy;
     /** 수정하는 기간 할 일에 시각을 정해 둔 날. 마감은 이 날보다 전일 수 없다(D-99). 아니면 null. */
-    private final LocalDate placed;
+    private LocalDate placed;
     /** 마감이 지나도 끝내지 못한 기간 할 일을 고치는 중. 받지 않는 일이라 날짜와 마감을 바꾸지 않는다(D-99). lockIfPastDue가 정한다. */
     private boolean pastDue;
+    /** 기간을 켠 채 흐리게 보이는 시작 시각도 값이면 그 시각을 놓을 날(D-146, S468, S474). 기간을 끄면 null이다. */
+    private LocalDate held;
     /** 수정하는 일정. 추가 창이면 null. */
     private final Task stored;
     /** 끝낸 일을 고치는 중. 마감을 오늘 전으로 두어도 막지 않는다(D-99). */
@@ -349,6 +351,7 @@ final class TaskForm {
         } else if (timedBeforePeriod != null) {
             timed.setSelected(timedBeforePeriod);
             timedBeforePeriod = null;
+            held = null;
         }
         if (isFixed) {
             timed.setSelected(true);
@@ -480,17 +483,47 @@ final class TaskForm {
             }
             how = Repeat.weekly(picked.toArray(DayOfWeek[]::new));
         }
-        Integer s = startTime();
+        Integer s = held != null ? (Integer) Times.minuteOf(start.getValue()) : startTime();
         return new TaskDraft(fixed.isSelected() ? Kind.FIXED : Kind.TASK, title.getText(),
                 Category.values()[category.getSelectedIndex()], Ui.dateOf(date), period.isSelected() ? Ui.dateOf(due) : null,
                 s == null ? null : LocalTime.of(s % Task.DAY / 60, s % 60), (int) minutes.getValue(), memo.getText(), how,
-                how == null ? null : Ui.dateOf(repeatEnd), s != null && s >= Task.DAY, placed, today(), editing);
+                how == null ? null : Ui.dateOf(repeatEnd), s != null && s >= Task.DAY, held != null ? held : placed,
+                today(), editing);
     }
 
     /** 다른 앱이 바꾼 날짜를 보인다(S304). 시작 시각은 새 날짜를 따라가지 않는다. */
     void follow(LocalDate day) {
         startTouched |= timed.isSelected();
         Ui.setDate(date, day);
+    }
+
+    /** 다른 앱이 바꾼 칸과 합친 값을 보인다(D-146). 저장해 둔 값처럼 시작 시각과 마감은 날짜를 따라가지 않는다. */
+    void show(TaskDraft d, Task latest) {
+        syncing = true;
+        placed = latest.period() && latest.timed() ? latest.getDate() : null;
+        boolean stays = placed != null && placed.equals(d.placed()) && d.startMinute() == latest.startMinute();
+        held = d.startTime() == null || stays ? null : d.placed();
+        title.setText(d.title());
+        category.setSelectedItem(d.category().label());
+        Ui.setDate(date, d.date());
+        period.setSelected(d.dueDate() != null);
+        if (d.dueDate() != null) {
+            dueTouched = true;
+            Ui.setDate(due, d.dueDate());
+        }
+        timedBeforePeriod = held != null ? Boolean.TRUE : null;
+        timed.setSelected(d.dueDate() == null && d.startTime() != null);
+        startTouched = d.startTime() != null;
+        if (startTouched) {
+            ((SpinnerListModel) start.getModel()).setList(Times.values(d.startMinute()));
+            start.setValue(Times.value(d.startMinute()));
+        }
+        if ((int) minutes.getValue() != d.durationMinutes()) {
+            minutes.setValue(d.durationMinutes());
+        }
+        memo.setText(d.memo());
+        syncing = false;
+        sync();
     }
 
     /**
