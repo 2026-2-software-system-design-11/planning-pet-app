@@ -517,13 +517,40 @@ class BlockedSaveTest {
         assertEquals(List.of("과제 18 null 480 18~22", List.of("닫음")), List.of(saved(), closed));
     }
 
-    /** 기간을 켠 채 바꾼 시작일은 기간을 꺼도 남는다(S576). */
+    /** 기간을 켠 채 바꾼 시작일은 기간을 꺼도 남는다(S576). 그대로 켜면 놓을 날은 그대로다(S584). */
     @Test
     void tTwo76OffKeepsChanged() throws Exception {
         TaskDialog w = periodOn(18, task("과제", d(17)).period(d(17), d(22)));
         Ui.setDate(w.form.date, d(16));
-        w.form.period.doClick(0);
-        assertEquals(d(16), Ui.dateOf(w.form.date));
+        for (int i = 0; i < 2; i++) {
+            w.form.period.doClick(0);
+            assertEquals(d(16), Ui.dateOf(w.form.date));
+            w.form.period.doClick(0);
+        }
+        shorter("과제 18 22:00 360 16~22", w, d(16));
+    }
+
+    /** 마감을 놓을 날보다 전으로 바꾸면 막는다(S582). */
+    @Test
+    void tTwo77DueBeforePlace() throws Exception {
+        TaskDialog w = periodOn(18, task("과제", d(17)).period(d(17), d(22)));
+        Ui.setDate(w.form.due, d(17));
+        w.form.minutes.setValue(360);
+        w.save.doClick();
+        assertEquals(List.of("마감일이 시각을 정해 둔 11/18(수)보다 전이에요", List.of(), "과제 17 null 480 17~22"),
+                List.of(w.form.errorText(), closed, saved()));
+        Ui.setDate(w.form.due, d(18));
+        w.save.doClick();
+        assertEquals(List.of("과제 18 22:00 360 17~18", List.of("닫음")), List.of(saved(), closed));
+    }
+
+    /** 기간을 끈 사이 고친 날짜는 전날이어도 놓을 날이다(S583). */
+    @Test
+    void tTwo78OffDateEarlier() throws Exception {
+        TaskDialog w = offOn(f -> Ui.setDate(f.date, d(17)));
+        w.form.minutes.setValue(360);
+        w.save.doClick();
+        assertEquals(List.of("과제 17 22:00 360 17~22", List.of("닫음")), List.of(saved(), closed));
     }
 
     @Test
