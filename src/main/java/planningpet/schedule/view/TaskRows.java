@@ -59,12 +59,14 @@ import planningpet.common.view.Press;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.reward.controller.RewardController;
+import planningpet.schedule.controller.TaskSave;
 import planningpet.schedule.model.DayPlan;
 import planningpet.schedule.model.DialogEvents.By;
 import planningpet.schedule.model.DialogEvents.From;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.ListEvents;
 import planningpet.schedule.model.ListPlace;
+import planningpet.schedule.model.PlaceEvents;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.WeekRow;
 
@@ -78,9 +80,9 @@ public final class TaskRows extends JPanel implements Scrollable {
     /** 그날 일정이 하나도 없을 때의 글(D-33). */
     private static final String NO_PLAN = "아직 일정이 없어요. 작은 계획을 추가해 보세요.";
 
-    /** D-99: 줄을 시간표에 놓으면 할 일, 놓은 날, 손을 놓은 자리의 앱 하루의 분을 받아 놓은 자리 옆 글을 돌려준다(없으면 null). */
+    /** D-99: 줄을 시간표에 놓으면 할 일, 놓은 날, 손을 놓은 자리의 앱 하루의 분을 받아 결과를 돌려준다. 놓은 자리 옆 글이 들어 있다(없으면 null). */
     public interface Placer {
-        String place(Task t, LocalDate day, int minute);
+        TaskSave place(Task t, LocalDate day, int minute);
     }
 
     private final AppData data;
@@ -842,6 +844,8 @@ public final class TaskRows extends JPanel implements Scrollable {
         MouseAdapter drag = new MouseAdapter() {
             private Point from;
             private boolean on;
+            /** 끌기를 시작한 때. 사용 기록에 쓴다. */
+            private long began;
             /** D-99: 끄는 동안 마우스가 시간표 끝에 머물면 굴린다. inView는 보이는 칸 좌표의 마우스 자리다. */
             private Point inView;
             private Component held;
@@ -853,6 +857,7 @@ public final class TaskRows extends JPanel implements Scrollable {
             private final AWTEventListener esc = ev -> {
                 if (ev.getID() == KeyEvent.KEY_PRESSED && ((KeyEvent) ev).getKeyCode() == KeyEvent.VK_ESCAPE) {
                     stop();
+                    ended(t, PlaceEvents.Outcome.ESCAPED, seconds());
                     DragReturn.start(parts[0], SwingUtilities.convertPoint(held, last, parts[0]), dropOn.boxSize(t));
                 }
             };
@@ -861,6 +866,7 @@ public final class TaskRows extends JPanel implements Scrollable {
             private final Timer watch = new Timer(500, ev -> {
                 if (deleted.test(t)) {
                     stop();
+                    ended(t, PlaceEvents.Outcome.GONE, seconds());
                     JRootPane root = SwingUtilities.getRootPane(dropOn);
                     if (root != null) {
                         Point at = SwingUtilities.convertPoint(dropOn.getParent(), inView, root.getLayeredPane());
@@ -870,6 +876,10 @@ public final class TaskRows extends JPanel implements Scrollable {
                     catchUp.run();
                 }
             });
+
+            private long seconds() {
+                return (System.nanoTime() - began) / 1_000_000_000L;
+            }
 
             private void stop() {
                 on = false;
@@ -900,6 +910,7 @@ public final class TaskRows extends JPanel implements Scrollable {
                 }
                 if (!on) {
                     on = true;
+                    began = System.nanoTime();
                     Press.of(parts[0]).cut(); // 끌기 모습(D-99)이 줄의 눌림을 이어받는다
                     lifted = t;
                     TaskRows.this.repaint();
@@ -926,15 +937,19 @@ public final class TaskRows extends JPanel implements Scrollable {
                 Point p = onTable(e);
                 TimetablePanel.Spot spot = p == null ? null : dropOn.spotAt(p);
                 stop();
+                long seconds = seconds(); // 놓은 뒤에 묻는 동안은 세지 않는다.
                 Point back = SwingUtilities.convertPoint(e.getComponent(), e.getPoint(), parts[0]);
                 if (spot == null) {
+                    ended(t, PlaceEvents.Outcome.OUTSIDE, seconds);
                     // 시간표 밖에 놓으면 바뀌는 것 없이 상자가 목록의 그 줄 자리로 돌아간다.
                     DragReturn.start(parts[0], back, dropOn.boxSize(t));
                     return;
                 }
                 // 놓을 수 없는 날이면 되돌리기 없는 까닭 글이다(07 placeAt은 글만 돌려준다, docs/porting/drag.md C2f).
                 // 놓기가 최신 값을 읽으므로 놓은 뒤에 본다(D-137). 그 일이 놓이지 않았으면(S344) 블록이 없다.
-                String text = place.place(t, spot.day(), spot.minute());
+                TaskSave made = place.place(t, spot.day(), spot.minute());
+                String text = made == null ? null : made.text();
+                ended(t, made == null ? null : made.drop(), seconds);
                 Task live = data.getBook().find(t.getId());
                 Runnable u = dropOn.blocked(live != null ? live : t, spot.day()) == null ? () -> dropOn.note.say(undo.get()) : null;
                 dropOn.dropped(text, u, live != null && live.timed() && !live.isDone() ? live : null, p);
@@ -951,6 +966,13 @@ public final class TaskRows extends JPanel implements Scrollable {
             c.setCursor(DragCursors.OPEN);
             c.addMouseListener(drag);
             c.addMouseMotionListener(drag);
+        }
+    }
+
+    /** 끌기가 끝난 것을 사용 기록에 남긴다(docs/data/events-d.md). outcome을 모르면 남기지 않는다. */
+    private void ended(Task t, PlaceEvents.Outcome outcome, long seconds) {
+        if (outcome != null) {
+            data.usage().record(() -> PlaceEvents.ended(data, t, outcome, seconds));
         }
     }
 

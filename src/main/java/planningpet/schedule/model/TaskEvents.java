@@ -95,7 +95,7 @@ public final class TaskEvents {
                 .with("is_sample", data.getSampleIds().contains(t.getId()));
     }
 
-    private static List<FormField> changed(Task a, Task b) {
+    static List<FormField> changed(Task a, Task b) {
         List<FormField> out = new ArrayList<>();
         put(out, FormField.TITLE, a.getTitle(), b.getTitle());
         put(out, FormField.CATEGORY, a.getCategory(), b.getCategory());
