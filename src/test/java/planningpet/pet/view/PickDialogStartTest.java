@@ -47,7 +47,7 @@ class PickDialogStartTest {
 
     PickDialogStartTest() {
         pick.close = () -> calls.add("닫기");
-        pick.onStart(new PetController(data, app), data, () -> calls.add("고름"));
+        pick.onStart(new PetController(data, app), data, joined -> calls.add("고름"));
     }
 
     private List<String> pets() {

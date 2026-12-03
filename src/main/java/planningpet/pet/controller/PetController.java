@@ -42,12 +42,15 @@ public final class PetController {
     /**
      * UC-17. 첫 펫을 넣고 고른다. 최신 값에 펫이 이미 있으면 아무것도 하지 않는다(06 22번, D-130). examples면 예시로 둘러보기이고 같은 change 안에서 오늘과 이번 주에
      * 맞춘 예시 일정과 시작한 날(D-153)을 넣어 저장에 실패하면 함께 되돌아간다(D-74, 06 31번). 말하지 않는다(첫 말은 15번 FIRST_RUN).
+     * 펫을 만들어 저장했으면 참이다.
      */
-    public void choose(PetKind kind, String name, boolean examples) {
-        app.change("반려동물 고르기", () -> {
+    public boolean choose(PetKind kind, String name, boolean examples) {
+        boolean[] made = new boolean[1];
+        boolean saved = app.change("반려동물 고르기", () -> {
             if (!data.getPets().isEmpty()) {
                 return;
             }
+            made[0] = true;
             data.addPet(new PetState(kind, nameOf(kind, name)));
             data.setActiveKind(kind);
             if (examples) {
@@ -55,6 +58,7 @@ public final class PetController {
                 data.setTourDay(data.today());
             }
         });
+        return saved && made[0];
     }
 
     /**

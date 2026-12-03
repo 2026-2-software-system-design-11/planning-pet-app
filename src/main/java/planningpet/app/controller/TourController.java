@@ -27,7 +27,7 @@ public final class TourController {
      */
     public void end(ToIntBiFunction<String, String> ask, Runnable clearSamples) {
         app.refresh();
-        if (!Tour.on(data)) {
+        if (app.over() || !Tour.on(data)) {
             return;
         }
         int answer = ask.applyAsInt(Tour.question(data), Tour.keep(data));
