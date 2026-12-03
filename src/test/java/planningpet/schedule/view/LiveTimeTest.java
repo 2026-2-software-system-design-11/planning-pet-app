@@ -217,4 +217,80 @@ class LiveTimeTest {
         w.follow();
         assertEquals("14:00 30", shown(w));
     }
+
+    /** 다른 앱이 기간을 켜거나 껐으면 두 칸 모두 그대로다. 쳐 넣는 중이어도 걸리는 시간만 홀로 바뀌지 않는다. */
+    @Test
+    void T_LIVE_120_toggled() throws Exception {
+        Tasks.Spec[][] changes = {{at("14:00"), plan().minutes(480)}, {plan().at("14:00"), at("15:00").minutes(480)}};
+        for (Tasks.Spec[] c : changes) {
+            for (String typed : new String[] {"14:00", "13:00"}) {
+                TimeEditor w = open(c[0]);
+                field(w.start).setText(typed);
+                other(c[1]);
+                w.follow();
+                assertEquals(List.of("14:00 30", typed), List.of(shown(w), field(w.start).getText()));
+            }
+        }
+    }
+
+    /** 막혀서 합친 값을 보인 창은 따라가지 않는다(D-146). */
+    @Test
+    void T_LIVE_116_blocked() throws Exception {
+        TimeEditor w = open(at("20:00").minutes(60));
+        w.start.setValue("23:00");
+        other(at("20:00").minutes(480));
+        w.save.doClick();
+        assertEquals(List.of("23:00 480", TaskDraft.END_PROBLEM, List.of()), List.of(shown(w), w.error.getText(), closed));
+        other(at("21:00").minutes(90));
+        w.follow();
+        assertEquals("23:00 480", shown(w));
+    }
+
+    /** 띄운 동안만 0.5초마다 따라간다. 누르고 있거나 저장이 묻는 동안은 읽지 않고 다음에 읽는다. */
+    @Test
+    void T_LIVE_117_whileShown() throws Exception {
+        TimeEditor w = open(at("14:00"), study());
+        AtomicBoolean busy = new AtomicBoolean(true);
+        w.askOverlap = o -> {
+            other(at("14:00").minutes(90));
+            tick(w);
+            assertEquals("15:45 60", shown(w));
+            return false;
+        };
+        w.during(busy::get, () -> {
+            assertEquals(List.of(500, true), List.of(w.live.getDelay(), w.live.isRunning()));
+            other(at("14:00").minutes(60));
+            tick(w);
+            assertEquals("14:00 30", shown(w));
+            busy.set(false);
+            tick(w);
+            assertEquals("14:00 60", shown(w));
+            w.start.setValue("15:45");
+            w.save.doClick();
+            tick(w);
+            assertEquals("15:45 90", shown(w));
+        });
+        assertEquals(false, w.live.isRunning());
+    }
+
+    /** 반복 사본의 시각 빼기 범위를 묻는 동안은 읽지 않는다. */
+    @Test
+    void T_LIVE_118_askClear() throws Exception {
+        TimeEditor w = open(at("14:00").series("s", Repeat.DAILY));
+        w.askClear = t -> {
+            other(at("15:00"));
+            tick(w);
+            assertEquals("14:00 30", shown(w));
+            return null;
+        };
+        w.during(() -> false, () -> {
+            w.clear.doClick();
+            tick(w);
+            assertEquals("15:00 30", shown(w));
+        });
+    }
+
+    private static void tick(TimeEditor w) {
+        w.live.getActionListeners()[0].actionPerformed(null);
+    }
 }
