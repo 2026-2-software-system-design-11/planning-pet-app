@@ -203,26 +203,43 @@ public final class ShopPanel extends Card {
         row.add(prev, BorderLayout.WEST);
         row.add(cards, BorderLayout.CENTER);
         row.add(next, BorderLayout.EAST);
-        JPanel c = new JPanel(new BorderLayout(0, 6));
+        JLabel guide = guide();
+        JPanel c = new JPanel(new BorderLayout(0, 6)) {
+            @Override
+            public void doLayout() {
+                guide.setSize(getWidth(), guide.getHeight()); // 새 폭의 줄 수로 높이를 재고 놓는다.
+                super.doLayout();
+            }
+        };
         c.add(top, BorderLayout.NORTH);
         c.add(row, BorderLayout.CENTER);
-        c.add(guide(), BorderLayout.SOUTH);
+        c.add(guide, BorderLayout.SOUTH);
         return c;
     }
 
-    /** 포인트 얻는 법(11, 안내 아이콘). 한 줄에 다 들어가지 않으면 "끝내면 경험치도..."를 둘째 줄로 내려 D-45 문장을 다 보인다. */
+    /**
+     * 포인트 얻는 법(11, 안내 아이콘). 한 줄에 다 들어가지 않으면 "끝내면 경험치도..."를, 첫 문장도 안 들어가면 "출석 +20P."부터 둘째 줄로
+     * 내려(D-155) D-45 문장을 다 보인다.
+     */
     private JLabel guide() {
         JLabel guide = new JLabel(POINT_GUIDE, Icons.icon(Icons.Kind.INFO, 14, Theme.ICON), SwingConstants.LEFT) {
             @Override
             public void setBounds(int x, int y, int w, int h) {
                 super.setBounds(x, y, w, h);
-                int need = getFontMetrics(getFont()).stringWidth(POINT_GUIDE) + 14 + 5;
                 int cut = POINT_GUIDE.indexOf(". ") + 1;
-                String text = w >= need ? POINT_GUIDE : "<html>" + Ui.esc(POINT_GUIDE.substring(0, cut)) + "<br>"
+                if (need(POINT_GUIDE.substring(0, cut)) > w) {
+                    cut = POINT_GUIDE.indexOf("까지), ") + 4;
+                }
+                String text = w >= need(POINT_GUIDE) ? POINT_GUIDE : "<html>" + Ui.esc(POINT_GUIDE.substring(0, cut)) + "<br>"
                         + Ui.esc(POINT_GUIDE.substring(cut + 1)) + "</html>";
                 if (!text.equals(getText())) {
                     setText(text);
                 }
+            }
+
+            /** 아이콘 뒤 한 줄에 line을 보이는 폭. */
+            private int need(String line) {
+                return getFontMetrics(getFont()).stringWidth(line) + 14 + 5;
             }
         };
         guide.setFont(Theme.regular(11));

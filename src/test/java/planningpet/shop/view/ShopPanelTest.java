@@ -595,6 +595,31 @@ class ShopPanelTest {
         assertEquals(text, guide.getText());
     }
 
+    /** D-155: 첫 문장이 한 줄에 안 들어가면 "(하루 20번까지)," 뒤에서 나눈다. 두 줄이 다 보인다. 744, 760은 창 안 984, 1000의 상점 칸 폭이다. */
+    @Test
+    void E_SHOP_27_smallestShowsWholeGuide() {
+        JLabel guide = guide();
+        java.awt.FontMetrics fm = guide.getFontMetrics(guide.getFont());
+        String late = "<html>포인트 얻는 법: 할 일과 고정 일정 끝내기 +10P(하루 20번까지), 출석 +20P.<br>끝내면 경험치도 10 올라요</html>";
+        String early = "<html>포인트 얻는 법: 할 일과 고정 일정 끝내기 +10P(하루 20번까지),<br>출석 +20P. 끝내면 경험치도 10 올라요</html>";
+        int sentence = fm.stringWidth("포인트 얻는 법: 할 일과 고정 일정 끝내기 +10P(하루 20번까지), 출석 +20P.") + 19;
+        guide.setBounds(0, 0, sentence, 30);
+        assertEquals(late, guide.getText());
+        guide.setBounds(0, 0, sentence - 1, 30);
+        assertEquals(early, guide.getText());
+        for (int w : new int[] {1200, 744, 760, 880, 1200, 744}) {
+            Snap.layOut(shop, w, 236);
+            assertEquals(w == 1200 ? guide.getToolTipText() : w == 880 ? late : early, guide.getText());
+            int lines = 0;
+            for (String line : guide.getText().replaceAll("</?html>", "").split("<br>")) {
+                assertTrue(fm.stringWidth(line) + 19 <= guide.getWidth(), line);
+                lines++;
+            }
+            assertTrue(guide.getHeight() >= lines * fm.getHeight(), w + ": " + guide.getHeight());
+            assertEquals(236 - 12, guide.getY() + guide.getHeight() + guide.getParent().getY());
+        }
+    }
+
     @Test
     void T_SHOP_6_actionPlacesAndRemoves() {
         data.setOwnedItems(Set.of(ItemId.CUSHION));
