@@ -473,6 +473,7 @@ public final class Main {
         MainScreen home = new MainScreen(data, app, new HomeController(data, app), reward);
         // 펫이 보이는 곳(홈 카드, 캐릭터 창, 일정관리, 나의 방)은 앱의 움직임 시계로 숨쉰다(design-system.md 11절, #721).
         home.motion(window.motion());
+        home.onGone = () -> notes.show("다른 창에서 지운 할 일이에요");
         app.setRead(() -> {
             mood.read();
             home.read();

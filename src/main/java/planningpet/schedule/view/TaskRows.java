@@ -106,6 +106,8 @@ public final class TaskRows extends JPanel implements Scrollable {
     private final Set<Task> hidden = new HashSet<>();
     /** 머무는 일 가운데 다른 앱에서 끝낸 일. */
     private final Set<Task> theirs = new HashSet<>();
+    /** 다른 앱이 지운 일을 체크했다(S259). 홈이 짧은 글을 띄운다. */
+    public Runnable gone = () -> { };
     /** 이 앱에서 지금 고치는 일. 붙잡지 않는다. */
     private Task mine;
     /** D-94: 지난번에 그린 묶음(due, timed, untimed, period)과 그 날. 머무는 줄을 체크하기 전 자리에 두는 데 쓴다. */
@@ -164,14 +166,14 @@ public final class TaskRows extends JPanel implements Scrollable {
     /** 다른 실행의 값을 읽었다. 거기서 끝낸 줄도 제자리에서 회색이 되고 1.5초 뒤 내려간다(S245). 목록이 보이지 않으면 바로 내려간다. */
     public void read() {
         List<Task> done = open.stream().filter(Task::isDone).toList();
-        boolean moved = !others(drawn).equals(others(lay(next.get())));
+        boolean moved = mine != null && !alive(mine) || !others(drawn).equals(others(lay(next.get())));
         if (!done.isEmpty() && Press.shown(this)) {
             lingering.addAll(done);
             theirs.addAll(done);
             settleTimer.restart();
         }
         if (moved && held()) {
-            rows().filter(t -> t != mine && (!lingering.contains(t) || theirs.contains(t))).forEach(pinned::add);
+            rows().filter(t -> !alive(t) || t != mine && (!lingering.contains(t) || theirs.contains(t))).forEach(pinned::add);
             hidden.clear();
             hidden.addAll(data.getBook().getTasks());
             rows().forEach(hidden::remove);
@@ -215,6 +217,11 @@ public final class TaskRows extends JPanel implements Scrollable {
         } finally {
             mine = null;
         }
+    }
+
+    /** 지워지지 않았는가. */
+    private boolean alive(Task t) {
+        return data.getBook().find(t.getId()) != null;
     }
 
     /** 고치는 일을 뺀 묶음들. */
@@ -621,12 +628,13 @@ public final class TaskRows extends JPanel implements Scrollable {
         }
         // 마우스를 올린 줄은 DAY 바탕이다(디자인 시스템 10절 홈, docs/porting/task-rows.md S3z).
         boolean[] over = {false};
+        boolean deleted = pinned.contains(t) && !alive(t);
         JPanel row = new JPanel(new BorderLayout(6, 0)) {
             @Override
             public void paint(Graphics graphics) {
-                // D-99: 끄는 동안 그 줄은 흐리게 남는다.
+                // D-99: 끄는 동안 그 줄은 흐리게 남는다. 다른 앱이 지운 줄도 흐리다(S246).
                 Graphics2D g = (Graphics2D) graphics.create();
-                g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, lifted == t ? 0.4f : 1f));
+                g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, lifted == t || deleted ? 0.4f : 1f));
                 super.paint(g);
                 g.dispose();
             }
@@ -674,6 +682,9 @@ public final class TaskRows extends JPanel implements Scrollable {
                     }
                 }
                 reward.complete(t);
+            }
+            if (!alive(t)) {
+                gone.run();
             }
         }));
         LocalDate today = data.today();
