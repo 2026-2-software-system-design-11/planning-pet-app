@@ -2,6 +2,7 @@ package planningpet.common.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JButton;
@@ -123,6 +124,27 @@ class ShortNotesTest {
         button(DELETED);
         notes.show(DELETED);
         assertEquals(List.of(DELETED, DELETED, DELETED), texts());
+    }
+
+    @Test
+    void T_SN_6_mouse() {
+        notes.show(DELETED);
+        notes.show(PLACED);
+        button(TIME);
+        after(3);
+        ShortNotes.Note under = notes.notes.get(0);
+        Input.mouse(under, MouseEvent.MOUSE_ENTERED);
+        Input.mouse(notes.notes.get(2).button, MouseEvent.MOUSE_ENTERED);
+        after(12);
+        assertEquals(List.of(DELETED, TIME), texts());
+        Input.mouse(under, MouseEvent.MOUSE_EXITED);
+        Input.mouse(notes.notes.get(1).button, MouseEvent.MOUSE_EXITED);
+        after(4.999);
+        assertEquals(List.of(DELETED, TIME), texts());
+        after(0.001);
+        assertEquals(List.of(TIME), texts());
+        after(5);
+        assertEquals(List.of(), texts());
     }
 
     @Test

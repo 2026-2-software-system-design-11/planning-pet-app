@@ -2,8 +2,12 @@ package planningpet.common.view;
 
 import java.awt.BorderLayout;
 import java.awt.Dimension;
+import java.awt.Frame;
+import java.awt.Window;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.LongSupplier;
@@ -12,6 +16,7 @@ import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JLayeredPane;
 import javax.swing.JRootPane;
+import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
 /** 앱 창 맨 아래 가운데의 짧은 글들(06 36번, D-147). 이벤트 스레드에서만 쓴다. */
@@ -84,7 +89,7 @@ public final class ShortNotes {
     /** 지난 시간을 세고 다 된 글을 없앤다. */
     void tick() {
         long now = nanos.getAsLong();
-        notes.forEach(n -> n.left -= now - last);
+        notes.forEach(n -> n.spend(now - last));
         last = now;
         List.copyOf(notes).stream().filter(n -> n.left <= 0).forEach(this::remove);
     }
@@ -111,11 +116,12 @@ public final class ShortNotes {
     }
 
     /** 글 하나. */
-    static final class Note extends Card {
+    final class Note extends Card {
         final JLabel text;
         final JButton button = new JButton();
         private final long full;
         private long left;
+        private boolean hover;
 
         Note(String message, long full) {
             super(new BorderLayout(8, 0), Theme.BUBBLE_RADIUS);
@@ -125,6 +131,44 @@ public final class ShortNotes {
             text.setFont(Theme.font(12));
             setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 6));
             add(text, BorderLayout.CENTER);
+            MouseAdapter mouse = new MouseAdapter() {
+                @Override
+                public void mouseEntered(MouseEvent e) {
+                    tick();
+                    hover = true;
+                }
+
+                @Override
+                public void mouseExited(MouseEvent e) {
+                    // 단추 위로 간 것이면 아직 글 위다. 창이 없으면 마우스의 자리를 묻지 않는다.
+                    if (!isShowing() || getMousePosition(true) == null) {
+                        leave();
+                    }
+                }
+            };
+            addMouseListener(mouse);
+            button.addMouseListener(mouse);
+        }
+
+        private void leave() {
+            tick();
+            hover = false;
+            left = full;
+        }
+
+        private void spend(long gone) {
+            if (hover && away()) {
+                hover = false;
+                left = full;
+            }
+            left -= hover ? 0 : gone;
+        }
+
+        /** 나간 사건 없이 마우스가 떠났는지: 창을 숨기거나 최소화했거나 글이 마우스 밑에서 옮겨졌다. */
+        private boolean away() {
+            Window w = SwingUtilities.getWindowAncestor(this);
+            return w != null && (!w.isShowing() || w instanceof Frame f && (f.getExtendedState() & Frame.ICONIFIED) != 0
+                    || getMousePosition(true) == null);
         }
     }
 }
