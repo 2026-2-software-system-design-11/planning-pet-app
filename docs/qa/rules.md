@@ -1,6 +1,6 @@
 # 사용성 자동 규칙
 
-`prototype/qa.sh`가 `QaRules`로 만든다. 손으로 고치지 않는다. 규칙과 까닭은 [blind/README.md](blind/README.md) 7절에 있다.
+`prototype/qa.sh`가 `QaRules`로 만들었다. 프로토타입은 지웠고(D-154) 도구는 태그 `prototype-final`에서 본다. 규칙과 까닭은 [blind/README.md](blind/README.md) 7절에 있다.
 
 ## 어긋남
 

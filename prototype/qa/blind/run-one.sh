@@ -23,5 +23,5 @@ run() {
     fi
     rm -rf "$WORK"
 }
-run a qa/blind/predict-a.md "$IMAGES/screen-[0-9][0-9].png"
-run b qa/blind/predict.md "$IMAGES/*.png"
+run a ../docs/qa/blind/prompts/predict-a.md "$IMAGES/screen-[0-9][0-9].png"
+run b ../docs/qa/blind/prompts/predict.md "$IMAGES/*.png"

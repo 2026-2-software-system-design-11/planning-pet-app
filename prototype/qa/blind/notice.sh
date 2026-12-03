@@ -5,7 +5,7 @@ set -e
 n=$1
 OUT="out-blind/p$n-${2:-a}"
 KEY="${3:-out-blind/key.md}"
-python3 - "$KEY" "$OUT/answer.md" qa/blind/notice.md > "$OUT/notice-prompt.md" <<'PY'
+python3 - "$KEY" "$OUT/answer.md" ../docs/qa/blind/prompts/notice.md > "$OUT/notice-prompt.md" <<'PY'
 import sys
 key = open(sys.argv[1], encoding="utf-8").read().split("\n", 3)[3]
 answer = open(sys.argv[2], encoding="utf-8").read()
