@@ -103,7 +103,7 @@ public final class MainScreen extends JPanel {
     public Runnable openCharacter = () -> { };
     public Function<TaskDraft, TaskSave> onQuickAdd = d -> new TaskSave(TaskSave.How.CANCELED, TaskDiff.NONE, null);
     public BiConsumer<Task, DialogEvents.By> onEdit = (t, by) -> { };
-    public Consumer<Task> onDelete = t -> { };
+    public BiConsumer<Task, DialogEvents.By> onDelete = (t, by) -> { };
     /** 다른 앱이 지운 줄을 체크했다(S259). */
     public Runnable onGone = () -> { };
     public TaskRows.TimeOpener onTime = (t, day, at, by) -> { };
@@ -113,7 +113,7 @@ public final class MainScreen extends JPanel {
         this.data = data;
         calendar = new CalendarPanel(data, home, app);
         app.setQuickTyped(() -> !quick.getText().isBlank());
-        rows = new TaskRows(data, reward, (t, by) -> onEdit.accept(t, by), t -> onDelete.accept(t), (t, day, at, by) -> onTime.open(t, day, at, by));
+        rows = new TaskRows(data, reward, (t, by) -> onEdit.accept(t, by), (t, by) -> onDelete.accept(t, by), (t, day, at, by) -> onTime.open(t, day, at, by));
         rows.filter = () -> filter;
         rows.resort = this::refresh;
         rows.gone = () -> onGone.run();

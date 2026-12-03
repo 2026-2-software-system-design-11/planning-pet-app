@@ -215,7 +215,7 @@ public final class TaskDialog extends LiveWindow {
             boolean insert = followed && !draft.moves(base) || ask.test(o);
             canceled[0] = insert ? null : day;
             return insert;
-        }, scope).done();
+        }, scope, new TaskEvents.Way(TaskEvents.Via.DIALOG, ref, by)).done();
         if (saved && lost && Objects.equals(draft.startTime(), shown)) {
             tasks.timeLeft();
         }
@@ -282,7 +282,7 @@ public final class TaskDialog extends LiveWindow {
         if (s == null) {
             return;
         }
-        tasks.delete(editing, s);
+        tasks.delete(editing, s, new TaskEvents.Way(TaskEvents.Via.DIALOG, ref, by));
         // 저장에 실패하면 TaskBook.restore가 지운 일정을 같은 id의 새 객체로 되돌린다. 남는 창은 그 객체를 고친다. 다른 앱이 처음부터 시작했으면
         // 앱의 데이터는 지웠어도 앞의 값이라 파일의 값을 본다(S571).
         Task back = tasks.stored(editing);

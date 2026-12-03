@@ -28,6 +28,7 @@ import planningpet.schedule.model.TaskBook;
 import planningpet.schedule.model.TaskDiff;
 import planningpet.schedule.model.TaskDraft;
 import planningpet.schedule.model.TaskEvents;
+import planningpet.usage.model.Event;
 
 /** 일정 controller(07). 일정 입력 창의 넣기, 고치기, 지우기를 받아 TaskBook을 바꾸고 22번 change로 감싼다(docs/porting/task-dialog.md S4d, S4e). */
 public final class TaskController {
@@ -136,6 +137,12 @@ public final class TaskController {
      */
     public TaskSave update(Task task, TaskDraft opened, TaskDraft draft, Predicate<Overlap> ask,
             Supplier<EditScope> chooseScope) {
+        return update(task, opened, draft, ask, chooseScope, new TaskEvents.Way(TaskEvents.Via.DIALOG));
+    }
+
+    /** way는 고친 길이고 기록만 한다. */
+    public TaskSave update(Task task, TaskDraft opened, TaskDraft draft, Predicate<Overlap> ask,
+            Supplier<EditScope> chooseScope, TaskEvents.Way way) {
         if (!draft.validate().isEmpty()) {
             return TaskSave.of(How.INVALID);
         }
@@ -173,7 +180,7 @@ public final class TaskController {
                         left[0] = book.leavesTime(task, opened, draft);
                         made[0] = new TaskSave(How.SAVED, TaskDiff.of(book, () -> covered[0] = book.save(task, opened, draft, scope)));
                     }
-                });
+                }, () -> updated(way, scope, made[0].diff(), task.getId()));
         if (saved == How.SAVED && covered[0] != null) {
             onCovered.accept(covered[0]);
         }
@@ -204,7 +211,7 @@ public final class TaskController {
     }
 
     /** 답한 겹침 overlap이 변경 안의 최신 값 now에서도 같거나 없으면 edit를 저장한다. 달라졌으면 저장하지 않고 ask에 다시 묻는다(S304). */
-    private How change(String what, Overlap overlap, Predicate<Overlap> ask, Supplier<Overlap> now, Runnable edit) {
+    private How change(String what, Overlap overlap, Predicate<Overlap> ask, Supplier<Overlap> now, Runnable edit, Runnable onSaved) {
         String asked = question(overlap);
         while (true) {
             Overlap[] other = new Overlap[1];
@@ -216,7 +223,11 @@ public final class TaskController {
                 } else {
                     other[0] = o; // 묻는 사이 자리가 또 달라졌다.
                 }
-            });
+            }, () -> {
+                if (other[0] == null) {
+                    onSaved.run();
+                }
+            }, () -> { });
             if (other[0] == null || !saved) {
                 return saved ? How.SAVED : How.NOT_SAVED;
             }
@@ -232,6 +243,13 @@ public final class TaskController {
         return data.getBook().savedDay(task, opened, draft);
     }
 
+    /** 저장한 고침을 기록한다. 바뀐 것이 없으면 남기지 않는다. */
+    private void updated(TaskEvents.Way way, EditScope scope, TaskDiff diff, String id) {
+        if (!diff.isEmpty()) {
+            data.usage().record(() -> TaskEvents.updated(data, way, scope, diff, id));
+        }
+    }
+
     private static String question(Overlap o) {
         return o == null ? null : o.question();
     }
@@ -241,16 +259,31 @@ public final class TaskController {
      * 실패하면 창이 남는다(O1). 펫은 말하지 않는다(프로토타입 clearTime).
      */
     public Change<TaskDiff> clearTime(Task task, EditScope scope) {
+        return clearTime(task, scope, new TaskEvents.Way(TaskEvents.Via.CLEAR_TIME));
+    }
+
+    /** way는 뺀 길이고 기록만 한다. */
+    public Change<TaskDiff> clearTime(Task task, EditScope scope, TaskEvents.Way way) {
         TaskBook book = data.getBook();
-        return app.make(UPDATE, () -> TaskDiff.of(book, () -> book.clearTime(task, scope)).orNull());
+        return app.make(UPDATE, () -> TaskDiff.of(book, () -> book.clearTime(task, scope)).orNull(),
+                diff -> updated(way, scope, diff, task.getId()));
     }
 
     /** UC-06, 06 5번. 확인과 범위는 부르는 쪽이 먼저 묻는다(seq-uc06). 저장에 실패하면 change가 되돌리고 알린다. 펫은 말하지 않는다. */
     public Change<TaskDiff> delete(Task task, DeleteScope scope) {
+        return delete(task, scope, new TaskEvents.Way(TaskEvents.Via.DIALOG));
+    }
+
+    /** way는 지운 길이고 기록만 한다. */
+    public Change<TaskDiff> delete(Task task, DeleteScope scope, TaskEvents.Way way) {
         TaskBook book = data.getBook();
         return app.make(DELETE, () -> {
             Task live = book.find(task.getId()); // 다른 실행이 되살린 일은 새 객체다(D-130).
             return TaskDiff.of(book, () -> book.delete(live != null ? live : task, scope)).orNull();
+        }, diff -> {
+            if (!diff.removed().isEmpty()) {
+                data.usage().record(() -> TaskEvents.deleted(data, way, scope, diff.removed(), task.getId()));
+            }
         });
     }
 
@@ -290,7 +323,7 @@ public final class TaskController {
                     said[0] = placed == null ? null : md(placed.getDate()) + " " + book.timeText(placed) + "에 놓았어요";
                 });
             }
-        });
+        }, () -> updated(new TaskEvents.Way(TaskEvents.Via.DRAG), scope, diff[0], held.getId()));
         if (how != How.SAVED) {
             return TaskSave.of(how);
         }
@@ -332,7 +365,8 @@ public final class TaskController {
     public TaskSave undoPlace() {
         TaskBook book = data.getBook();
         String[] text = new String[1];
-        Change<TaskDiff> made = app.make(UNDO_PLACE, () -> TaskDiff.of(book, () -> text[0] = book.undoPlace()));
+        Change<TaskDiff> made = app.make(UNDO_PLACE, () -> TaskDiff.of(book, () -> text[0] = book.undoPlace()),
+                diff -> updated(new TaskEvents.Way(TaskEvents.Via.UNDO), null, diff, null));
         return made.failed() ? TaskSave.of(How.NOT_SAVED) : new TaskSave(How.SAVED, made.value(), text[0]);
     }
 
@@ -358,7 +392,8 @@ public final class TaskController {
         String[] text = new String[1];
         TaskDiff[] diff = new TaskDiff[1];
         How how = change(UNDO_PLACE, overlap, ask, () -> book.coveredOverlap(c),
-                () -> diff[0] = TaskDiff.of(book, () -> text[0] = book.undoCovered(c)));
+                () -> diff[0] = TaskDiff.of(book, () -> text[0] = book.undoCovered(c)),
+                () -> updated(new TaskEvents.Way(TaskEvents.Via.COVERED), null, diff[0], null));
         return how == How.SAVED ? new TaskSave(how, diff[0], text[0]) : TaskSave.of(how);
     }
 
@@ -372,6 +407,11 @@ public final class TaskController {
      * sampleLooks, 둘러보기를 시작한 날(D-153)을 비운 뒤 펫이 SAMPLES_CLEARED를 말한다. 남은 예시가 없으면 아무것도 바꾸지 않는다. 받은 보상은 그대로다(D-19). 결과는 지운 수와 고쳐서 남은 예시의 수다(06 22번).
      */
     public Change<Cleared> clearSamples(Predicate<String> confirm) {
+        return clearSamples(confirm, null);
+    }
+
+    /** place는 누른 자리이고 기록만 한다. */
+    public Change<Cleared> clearSamples(Predicate<String> confirm, SamplePlace place) {
         List<Task> list = Examples.samples(data);
         if (list.isEmpty()) {
             return Change.none();
@@ -392,13 +432,17 @@ public final class TaskController {
             data.setTourDay(null);
             app.say(talk.say(Situation.SAMPLES_CLEARED), null);
             return new Cleared(left.size(), edited);
-        });
+        }, made -> data.usage().record(() -> Event.of("samples_cleared").with("place", place).with("deleted_count", made.deleted())
+                .with("kept_edited", made.kept())));
     }
 
     private int editedSamples() {
         return (int) data.getBook().getTasks().stream()
                 .filter(t -> data.getSampleIds().contains(t.getId()) && Examples.edited(data, t)).count();
     }
+
+    /** 예시를 지운 자리. 둘러보기 끝내기 창의 "예시만 지우고 계속하기"는 null이다. */
+    public enum SamplePlace { HOME, SETTINGS }
 
     /** 예시 지우기의 결과: 지운 수와 고쳐서 남은 예시의 수. */
     public record Cleared(int deleted, int kept) {
@@ -410,6 +454,11 @@ public final class TaskController {
      * 돌려준다(D-139). 저장에 실패해 되돌렸으면 안도 없다(O2). 펫은 말하지 않는다.
      */
     public Applied applyPlacement(Placement p) {
+        return applyPlacement(p, new TaskEvents.Way(TaskEvents.Via.AUTO_PLACE));
+    }
+
+    /** way는 적용한 길이고 기록만 한다. */
+    public Applied applyPlacement(Placement p, TaskEvents.Way way) {
         app.refresh();
         TaskBook book = data.getBook();
         boolean[] fits = {AutoPlacer.fits(p, book, data.now())};
@@ -418,7 +467,8 @@ public final class TaskController {
                 fits[0] = AutoPlacer.fits(p, book, data.now());
                 return !fits[0] ? null : TaskDiff.of(book, () -> p.placed().forEach(x -> book.placeAt(book.find(x.task().getId()), x.day(),
                         x.start().getHour() * 60 + x.start().getMinute(), EditScope.ONLY_THIS)));
-            });
+            }, diff -> diff.edited().forEach(x -> updated(way, EditScope.ONLY_THIS,
+                    new TaskDiff(List.of(), List.of(), List.of(x)), x.after().getId())));
             if (made.failed() || fits[0]) {
                 return new Applied(made, null, Set.of());
             }
