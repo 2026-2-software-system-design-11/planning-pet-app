@@ -41,6 +41,7 @@ import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.DialogEvents.By;
 import planningpet.schedule.model.DialogEvents.Outcome;
+import planningpet.schedule.model.DialogEvents.Place;
 import planningpet.schedule.model.DialogEvents;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.FieldError;
@@ -110,6 +111,7 @@ public final class TaskDialog extends LiveWindow {
         scope = () -> chooseScope(parent, this.editing);
         confirm = pane -> chooseDelete(parent, pane);
         form.saveWith(save);
+        form.hear((field, r) -> data.usage().record(() -> DialogEvents.typed(Place.TASK_DIALOG, field, r)));
         // D-43: 오른쪽 아래에 취소, 저장 차례이고 삭제는 수정 창의 왼쪽 아래다.
         panel.add(form.panel, BorderLayout.CENTER);
         JPanel buttons = new JPanel(new BorderLayout());
@@ -193,7 +195,7 @@ public final class TaskDialog extends LiveWindow {
         TaskDraft draft = form.draft();
         List<FieldError> problems = draft.validate();
         form.showErrors(problems);
-        seen(problems);
+        seen(problems, false);
         if (!problems.isEmpty()) {
             return false;
         }
@@ -224,13 +226,15 @@ public final class TaskDialog extends LiveWindow {
             editing = live;
             opened = form(data, clock, editing, null).draft().seen(opened.dueDate() == null ? null : opened.seen());
             form.show(merged, editing);
-            seen(form.draft().validate());
+            seen(form.draft().validate(), true);
         }
         return saved;
     }
 
-    private void seen(List<FieldError> problems) {
+    /** 저장을 눌러 뜬 빨간 글을 사용 기록에 남긴다. merged는 다른 앱의 값과 합친 뒤인가. */
+    private void seen(List<FieldError> problems, boolean merged) {
         problems.forEach(e -> errorFields.add(e.id().field));
+        errors(data, Place.TASK_DIALOG, problems, merged);
     }
 
     /** 떠 있던 동안을 사용 기록에 남긴다. by는 창을 연 길이다. */
