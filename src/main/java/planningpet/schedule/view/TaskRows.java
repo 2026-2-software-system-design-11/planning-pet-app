@@ -46,7 +46,9 @@ import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JLayeredPane;
 import javax.swing.JPanel;
+import javax.swing.JRootPane;
 import javax.swing.Scrollable;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
@@ -126,6 +128,14 @@ public final class TaskRows extends JPanel implements Scrollable {
     Task lifted;
     /** 끄는 동안 시간표를 굴리는 타이머(30ms마다). 끌지 않으면 null. 검사가 읽는다. */
     Timer rolling;
+    /** 끄는 동안 0.5초마다 다른 앱이 그 일을 지웠는지 보는 타이머(S248). 끌지 않으면 null. 검사가 읽는다. */
+    Timer watching;
+    /** 다른 앱이 그 일을 지웠는가. 화면은 바꾸지 않는다. 일정관리가 넣는다. */
+    Predicate<Task> deleted = t -> false;
+    /** 다른 앱의 저장을 화면에 보인다. 일정관리가 넣는다. */
+    Runnable catchUp = () -> { };
+    /** 끌던 일이 지워졌을 때 마우스 옆에 보이는 글. 시간표 밖에서도 보이게 창의 떠 있는 층에 둔다. */
+    final DropNote lost = new DropNote();
 
     /**
      * 둥근 체크는 reward의 complete와 uncomplete를 부르고, 연필, 휴지통, 시각 알약은 누르면 onEdit, onDelete, onTime에 알린다. 그것이
@@ -818,8 +828,24 @@ public final class TaskRows extends JPanel implements Scrollable {
                 }
             };
 
+            /** 다른 앱이 지웠으면 끌기를 끝내고 글을 보인다(S248). 돌아갈 줄이 없어 돌아가는 상자도 없다. */
+            private final Timer watch = new Timer(500, ev -> {
+                if (deleted.test(t)) {
+                    stop();
+                    JRootPane root = SwingUtilities.getRootPane(dropOn);
+                    if (root != null) {
+                        Point at = SwingUtilities.convertPoint(dropOn.getParent(), inView, root.getLayeredPane());
+                        root.getLayeredPane().add(lost, JLayeredPane.POPUP_LAYER);
+                        lost.open("다른 창에서 지운 할 일이에요", null, at.x + 12, at.y + 12, at.x - 12, null);
+                    }
+                    catchUp.run();
+                }
+            });
+
             private void stop() {
                 on = false;
+                watching = null;
+                watch.stop();
                 from = null;
                 lifted = null;
                 rolling = null;
@@ -853,6 +879,9 @@ public final class TaskRows extends JPanel implements Scrollable {
                     held = e.getComponent();
                     rolling = roll;
                     roll.start();
+                    lost.close();
+                    watching = watch;
+                    watch.start();
                 }
                 inView = SwingUtilities.convertPoint(e.getComponent(), e.getPoint(), dropOn.getParent());
                 last = e.getPoint();

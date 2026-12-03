@@ -22,6 +22,7 @@ import planningpet.pet.model.Situation;
 import planningpet.schedule.model.Reminder;
 import planningpet.schedule.model.ReminderKey;
 import planningpet.schedule.model.Reminders;
+import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskBook;
 
 /** 앱 하나의 controller. 도메인 controller의 변경을 저장과 함께 감싼다(06 22번, 07). */
@@ -142,6 +143,12 @@ public final class AppController {
     /** 저장하기 전의 물음을 최신 값으로 한다(06 3번, D-131). 달라졌으면 말풍선의 수를 다시 세고 데이터 변경 알림을 보낸다. */
     public void refresh() {
         refresh(store::refresh);
+    }
+
+    /** 다른 실행이 그 일을 지웠는가. 사본에 읽어 데이터와 화면은 바꾸지 않는다. 잠겨 있으면 거짓이다(S248). */
+    public boolean deleted(Task task) {
+        AppData latest = data.copy();
+        return store.refreshNow(latest) && latest.getBook().find(task.getId()) == null;
     }
 
     /** 떠 있는 창이 되풀이해 부르는 refresh. 다른 실행의 잠금을 기다리지 않아 화면이 굳지 않는다(D-145). */
