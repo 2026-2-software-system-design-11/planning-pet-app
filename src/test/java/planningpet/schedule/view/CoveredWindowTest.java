@@ -19,7 +19,9 @@ import planningpet.app.store.SqliteDataStore;
 import planningpet.common.view.ThemeOn;
 import planningpet.common.view.Ui;
 import planningpet.schedule.controller.TaskController;
+import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Task;
+import planningpet.schedule.model.TaskDraft;
 import planningpet.schedule.model.Tasks;
 
 /** B가 연 창의 저장이 A가 그 사이 바꾼 칸을 덮으면 알리는 칸(06 4번, D-148). 앱의 오늘은 11월 16일이다. */
@@ -36,6 +38,11 @@ class CoveredWindowTest {
         final AppData data = store.load().data();
         final TaskController tasks = new TaskController(data, new AppController(data, store, e -> { }));
         final Task task = data.getBook().getTasks().get(0);
+
+        /** A가 열 때의 값에서 wrote로 저장한다. */
+        void save(Tasks.Spec wrote) {
+            tasks.update(task, TaskDraft.of(task, d(16)), TaskDraft.of(wrote.task(), d(16)), o -> true, () -> EditScope.ONLY_THIS);
+        }
     }
 
     private void start(Tasks.Spec first) throws Exception {
@@ -94,6 +101,49 @@ class CoveredWindowTest {
         w.form.memo.setText("초안");
         w.save.doClick();
         assertEquals("보고서 15:00 90", b.task.getTitle() + " " + b.task.getStartTime() + " " + b.task.getDurationMinutes());
+        assertEquals(List.of(), told);
+    }
+
+    /** A가 기간을 켜고 480분으로 저장했고 B의 22:00은 막혔다(S468). placed면 A가 11-18 10:00에 놓기도 했다(S476). */
+    private TaskDialog blocked(boolean placed) throws Exception {
+        start(task("과제", d(18)).at("20:00").minutes(60));
+        TaskDialog w = dialog();
+        new Run().save(task("과제", d(18)).period(d(18), d(22)).minutes(480));
+        if (placed) {
+            new Run().save(task("과제", d(18)).period(d(18), d(22)).minutes(480).at("10:00"));
+        }
+        w.form.start.setValue("22:00");
+        w.save.doClick();
+        assertEquals(List.of("다음 날 04:00까지 끝나야 해요", List.of()), List.of(w.form.error("시작 시각"), told));
+        return w;
+    }
+
+    /** 막혔다가 줄여 저장해 A가 놓은 시각을 덮는다(S553). A가 놓지 않았으면 덮은 칸이 없다. */
+    @Test
+    void tTwo96ShorterAfterBlock() throws Exception {
+        for (boolean placed : new boolean[] {true, false}) {
+            TaskDialog w = blocked(placed);
+            w.form.minutes.setValue(360);
+            w.save.doClick();
+            assertEquals("22:00 360 true", b.task.getStartTime() + " " + b.task.getDurationMinutes() + " " + b.task.period());
+            assertEquals(placed ? List.of("[START]") : List.of(), told);
+        }
+    }
+
+    /** 놓여 있던 시각은 막힌 뒤에도 B가 안다. A는 걸리는 시간만 바꿨다. */
+    @Test
+    void seenStaysAfterBlock() throws Exception {
+        start(task("과제", d(18)).period(d(16), d(22)).at("10:00"));
+        TaskDialog w = dialog();
+        new Run().save(task("과제", d(18)).period(d(16), d(22)).at("10:00").minutes(480));
+        w.form.period.doClick(0);
+        w.form.timed.doClick(0);
+        w.form.start.setValue("22:00");
+        w.save.doClick();
+        assertEquals("다음 날 04:00까지 끝나야 해요", w.form.error("시작 시각"));
+        w.form.start.setValue("11:00");
+        w.save.doClick();
+        assertEquals("11:00 480 false", b.task.getStartTime() + " " + b.task.getDurationMinutes() + " " + b.task.period());
         assertEquals(List.of(), told);
     }
 }

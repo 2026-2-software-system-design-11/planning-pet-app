@@ -1179,6 +1179,11 @@ class TwoRunsTest {
                 covered(at, task("나", d(18)).at("14:00").minutes(90), task("다", d(18)).at("14:00").minutes(120)));
         assertEquals(List.of("B 가 [START] 나 15:00 60 > 나 16:00 120"),
                 covered(at, task("나", d(18)).at("15:00").minutes(60), plan().at("16:00").minutes(120)));
+        // 기간을 끄거나 켜며 시각도 정했다.
+        assertEquals(List.of("B 가 [START] 가 15:00 30 > 가 16:00 30"),
+                covered(plan().period(d(18), d(22)), plan().at("15:00"), plan().at("16:00")));
+        assertEquals(List.of("B 가 [START] 가 15:00 30 > 가 16:00 30"),
+                covered(plan().at("14:00"), plan().at("15:00").period(d(18), d(22)), plan().at("16:00")));
     }
 
     /** 덮지 않았거나 알리기로 정하지 않은 저장(06 4번). 차례로 다른 칸, 같은 값, 한쪽만, 제목 하나, 걸리는 시간 하나, 시각을 뺀 둘, 유형, 날짜, 메모. */
@@ -1194,10 +1199,8 @@ class TwoRunsTest {
         for (Tasks.Spec[] s : saves) {
             assertEquals(List.of(), covered(at, s[0], s[1]), s[0].draft() + " " + s[1].draft());
         }
-        Tasks.Spec period = plan().period(d(18), d(22)); // 기간 할 일로 바꾼 쪽이 있으면 재지 않는다.
-        assertEquals(List.of(), covered(period, three, four));
-        assertEquals(List.of(), covered(at, plan().at("15:00").period(d(18), d(22)), four));
-        assertEquals(List.of(), covered(at, three, plan().at("16:00").period(d(18), d(22))));
+        assertEquals(List.of(), covered(at, three, plan().period(d(18), d(22)))); // 기간을 켜 없어진 시각
+        assertEquals(List.of(), covered(at, plan().period(d(18), d(22)), four));
         Tasks.Spec night = plan().at("20:00").minutes(60); // 합친 값을 저장할 수 없음(#783)
         assertEquals(List.of(), covered(night, plan().at("21:00").minutes(420), plan().at("22:00").minutes(60)));
     }
