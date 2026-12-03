@@ -466,6 +466,9 @@ public final class Main {
         home.samples = () -> !Tour.on(data) && !Examples.samples(data).isEmpty(); // 둘러보는 중에는 둘러보기 끝내기가 있다(D-153)
         window.watch(home::refresh);
         window.addScreen("홈", "오늘도 계획을 세우고, 조금씩 성장해요!", home);
+        // 여러 줄 짧은 글은 홈에서만 달력 카드 쪽이다. 화면을 옮기면 다시 놓는다(06 36번).
+        notes.beside(() -> window.current().equals("홈") ? home.calendarEdge(window.root()) : null);
+        window.watch(notes::place);
         // 캐릭터 창(D-58)의 화면은 데이터 변경에 스스로 다시 그린다(docs/porting/character.md S8e). 홈 펫 카드는 상태 탭으로 열고
         // (D-59, D-80), 나의 방(S7)의 장신구 칸과 "{이름} 꾸미기"는 같은 여는 함수에 꾸미기 탭(true)을 넘긴다(D-83, D-93).
         CharacterDialog character = new CharacterDialog(data, new PetController(data, app));

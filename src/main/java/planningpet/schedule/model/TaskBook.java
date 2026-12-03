@@ -149,6 +149,12 @@ public final class TaskBook {
         return live == null || draft.timeOnly() && live.isDone() ? null : draft.blocked(opened, TaskDraft.of(live, today.get()));
     }
 
+    /** 저장하면 창이 넣은 시각이 새 기간 밖이라 들어가지 않는가(S298, S561, S572). 저장이 고치지 않는 일이면 거짓이다. */
+    public boolean leavesTime(Task task, TaskDraft opened, TaskDraft draft) {
+        Task live = find(task.getId());
+        return live != null && !(draft.timeOnly() && live.isDone()) && draft.leavesTime(opened, TaskDraft.of(live, today.get()));
+    }
+
     /** 창의 저장이 들어갈 날(기간 할 일이면 놓일 날, 기간을 켠 창이면 첫날). 겹침 물음에서 취소한 창이 보일 날이다(06 3번, S304). */
     public LocalDate savedDay(Task task, TaskDraft opened, TaskDraft draft) {
         Task live = find(task.getId());
