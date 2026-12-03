@@ -18,6 +18,7 @@ import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -928,7 +929,7 @@ class TwoRunsTest {
         assertEquals(List.of("가 09:00", "나2 11:00", "다 12:00"), timed());
     }
 
-    /** A가 "가", "나", "다"에 차례로 한 것(지움, 끝냄, 시각) 뒤에 B가 적용해 닫힌 까닭. 저장이 없다. */
+    /** A가 "가", "나", "다"에 차례로 한 것(지움, 끝냄, 시각, 날짜, 둘이면 시각을 정하고 끝냄) 뒤에 B가 적용해 닫힌 까닭. 저장이 없다. */
     private Set<Gone> gone(String did) throws IOException {
         Placement p = plan3();
         for (int i = 0; i < 3; i++) {
@@ -937,8 +938,14 @@ class TwoRunsTest {
             switch (did.charAt(i)) {
                 case '지' -> a.tasks.delete(a.task(id), DeleteScope.ONLY_THIS);
                 case '끝' -> a.reward.complete(a.task(id));
-                default -> assertTrue(save(a, a.task(id), task(id, d(18)).minutes(minutes), task(id, d(18)).minutes(minutes).at("2" + i + ":00"), true,
-                        EditScope.ONLY_THIS));
+                case '날' -> assertTrue(save(a, a.task(id), task(id, d(18)).minutes(minutes), task(id, d(25)).minutes(minutes), false, EditScope.ONLY_THIS));
+                default -> {
+                    assertTrue(save(a, a.task(id), task(id, d(18)).minutes(minutes), task(id, d(18)).minutes(minutes).at("2" + i + ":00"), true,
+                            EditScope.ONLY_THIS));
+                    if (did.charAt(i) == '둘') {
+                        a.reward.complete(a.task(id));
+                    }
+                }
             }
         }
         List<String> before = timed();
@@ -951,6 +958,30 @@ class TwoRunsTest {
     void T_TWO_39_nothingLeft() throws IOException {
         assertEquals(List.of(Set.of(Gone.DELETED), Set.of(Gone.DONE), Set.of(Gone.TIMED), Set.of(Gone.DELETED, Gone.DONE, Gone.TIMED),
                 Set.of(Gone.DELETED, Gone.DONE)), List.of(gone("지지지"), gone("끝끝끝"), gone("시시시"), gone("지끝시"), gone("지끝끝")));
+    }
+
+    /** 앱 둘이 실제로 바꾼 까닭의 글(D-150). 일의 차례가 바뀌어도 글의 차례는 같다. */
+    @Test
+    void T_TWO_92_goneText() throws IOException {
+        Map<String, String> want = new LinkedHashMap<>();
+        want.put("지지지", "지워서");
+        want.put("끝끝끝", "끝내서");
+        want.put("둘둘둘", "끝내서");
+        want.put("시시시", "시각을 정해서");
+        want.put("날날날", "날짜를 바꿔서");
+        want.put("끝지끝", "지우거나 끝내서");
+        want.put("시지시", "지우거나 시각을 정해서");
+        want.put("날지지", "지우거나 날짜를 바꿔서");
+        want.put("시시끝", "끝내거나 시각을 정해서");
+        want.put("날끝날", "끝내거나 날짜를 바꿔서");
+        want.put("날시시", "시각을 정하거나 날짜를 바꿔서");
+        List.of("지끝시", "지끝날", "지시날", "끝시날").forEach(did -> want.put(did, "바뀌어"));
+        Map<String, String> got = new LinkedHashMap<>();
+        for (String did : want.keySet()) {
+            got.put(did, AutoPlacer.goneText(gone(did)));
+        }
+        want.replaceAll((did, why) -> "다른 창에서 " + why + " 놓을 할 일이 없어요");
+        assertEquals(want, got);
     }
 
     /** 기간을 이 주 뒤로 옮긴 까닭(S376). 놓지 못한 일도 센다. */

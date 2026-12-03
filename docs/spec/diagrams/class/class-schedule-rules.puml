@@ -39,6 +39,7 @@ package planningpet.schedule.model {
     {static} + place(book : TaskBook, weekStart : LocalDate, now : LocalDateTime) : Placement
     {static} + fits(p : Placement, book : TaskBook, now : LocalDateTime) : boolean
     {static} + gone(p : Placement, book : TaskBook, now : LocalDateTime) : Set<Gone>
+    {static} + goneText(gone : Set<Gone>) : String
     {static} + reason(task : Task, book : TaskBook, weekStart : LocalDate, now : LocalDateTime) : String
   }
   class TimetableLayout {

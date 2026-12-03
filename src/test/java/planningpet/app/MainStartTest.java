@@ -37,12 +37,16 @@ import java.util.HashSet;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import javax.swing.AbstractButton;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JLayeredPane;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JRootPane;
@@ -91,6 +95,7 @@ import planningpet.pet.view.PickDialog;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.Category;
+import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
@@ -134,6 +139,8 @@ class MainStartTest {
     private TimeEditor time;
     /** 띄우라고 받은 자동 배치 결과 창. */
     private AutoPlaceDialog autoPlace;
+    /** 자동 배치 결과 창이 떠 있는 동안 하는 일. */
+    private Runnable inPlan = () -> { };
     /** 삭제 확인 창에서 고른 단추의 번호. -1은 닫기다. */
     private int answer = -1;
     /** 잠금을 기다리지 않고 읽을 때 다른 실행이 바꾸어 둔 것. */
@@ -253,6 +260,7 @@ class MainStartTest {
         public void autoPlace(AutoPlaceDialog a) {
             autoPlace = a;
             window("결과 창");
+            inPlan.run();
         }
 
         public void saveFailed(String text) { calls.add(text); }
@@ -1105,6 +1113,76 @@ class MainStartTest {
         assertEquals(List.of("11월 23일 09:00", "결과 창", "결과 창", "저장", "09:00", "09:00", 480),
                 List.of(next.split("부터")[0], calls.get(6), calls.get(7), calls.get(8), a.getStartTime().toString(), b.getStartTime().toString(),
                         schedule.topMinute()));
+    }
+
+    /** 11-18 13:57에 have를 놓는 결과 창을 열고 떠 있는 동안 during을 한다. 닫힌 뒤 보이는 짧은 글이다. 떠 있는 동안에는 글이 없다. */
+    private List<String> afterPlan(boolean failing, BiConsumer<AppData, Apps.Moving> during, Task... have) {
+        Apps.Moving moving = new Apps.Moving("2026-11-18T13:57");
+        AppData data = Apps.data(moving, have);
+        Main.start(store(LoadResult.loaded(data), failing), folder, moving, shell, false);
+        JRootPane pane = new JRootPane();
+        pane.setContentPane(root);
+        notes.on(pane);
+        inPlan = () -> {
+            during.accept(data, moving);
+            assertEquals(1, pane.getLayeredPane().getComponentCount());
+        };
+        ScheduleScreen schedule = parts(root, ScheduleScreen.class).get(0);
+        schedule.openAutoPlace.accept(schedule.weekStart());
+        assertFalse(notes.held());
+        return Arrays.stream(pane.getLayeredPane().getComponentsInLayer(JLayeredPane.PALETTE_LAYER))
+                .flatMap(n -> parts(n, JComponent.class).stream()).map(c -> c instanceof JLabel l ? l.getText() : c instanceof JButton ? "단추" : null)
+                .filter(Objects::nonNull).toList();
+    }
+
+    private void apply() {
+        button(autoPlace.content(), "적용").doClick();
+    }
+
+    /** 06 T-AUTO-31: 놓을 일이 없어 닫히면 닫힌 뒤 까닭을 단추 없는 짧은 글로 보인다(D-150). 날이 바뀐 것은 앱 하나여도 같다(S343, S378). */
+    @Test
+    void tAuto31GoneNote() {
+        Supplier<Task[]> two = () -> new Task[] {task("통계 과제", d(18)).id("통계").task(), task("자소서 초안", d(18)).id("자소").seq(2).task()};
+        List<List<String>> got = new ArrayList<>();
+        for (String at : List.of("2026-11-18T13:57", "2026-11-19T04:01")) {
+            got.add(afterPlan(false, (data, moving) -> {
+                moving.now = LocalDateTime.parse(at);
+                data.getBook().delete(data.getBook().find("통계"), DeleteScope.ONLY_THIS);
+                if (moving.now.getDayOfMonth() == 18) {
+                    data.getBook().find("자소").finish(d(18), 0, 0, null);
+                }
+                apply();
+            }, two.get()));
+        }
+        got.add(afterPlan(false, (data, moving) -> {
+            moving.now = LocalDateTime.parse("2026-11-19T04:01");
+            apply();
+        }, two.get()));
+        String day = "날이 바뀌어 놓을 할 일이 없어요";
+        assertEquals(List.of(List.of("다른 창에서 지우거나 끝내서 놓을 할 일이 없어요"), List.of(day), List.of(day)), got);
+    }
+
+    /** 06 T-AUTO-32: 놓거나 취소하거나 새 표를 보이거나 저장하지 못한 때는 앞 판과 같이 글이 없다(D-150). */
+    @Test
+    void tAuto32NoNote() {
+        Supplier<Task[]> two = () -> new Task[] {task("통계 과제", d(18)).id("통계").task(), task("자소서 초안", d(18)).id("자소").seq(2).task()};
+        BiConsumer<AppData, Apps.Moving> placed = (data, moving) -> {
+            apply();
+            assertTrue(data.getBook().find("통계").timed());
+        };
+        BiConsumer<AppData, Apps.Moving> cancelled = (data, moving) -> {
+            List.copyOf(data.getBook().getTasks()).forEach(t -> data.getBook().delete(t, DeleteScope.ONLY_THIS));
+            button(autoPlace.content(), "취소").doClick();
+        };
+        BiConsumer<AppData, Apps.Moving> again = (data, moving) -> {
+            data.getBook().delete(data.getBook().find("통계"), DeleteScope.ONLY_THIS);
+            apply();
+            assertFalse(button(autoPlace.content(), "적용").isEnabled());
+            button(autoPlace.content(), "취소").doClick();
+        };
+        assertEquals(List.of(List.of(), List.of(), List.of(), List.of()), List.of(afterPlan(false, placed, two.get()),
+                afterPlan(false, cancelled, two.get()), afterPlan(false, again, two.get()), afterPlan(true, (data, moving) -> apply(), two.get())));
+        assertEquals("할 일 자동 배치 저장에 실패해서 바꾸기 전으로 돌렸어요.", calls.get(calls.size() - 1));
     }
 
     /**
