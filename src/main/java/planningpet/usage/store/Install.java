@@ -1,11 +1,20 @@
 package planningpet.usage.store;
 
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
 import java.util.HexFormat;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import planningpet.usage.model.Ref;
@@ -15,11 +24,59 @@ record Install(String id, String salt, State state) {
     /** 이 실행이 만들었는가, 있던 것인가, 파일에 두지 못해 이 실행만의 값인가. */
     enum State { CREATED, KEPT, MEMORY }
 
+    static final String FILE = "install.json";
+    private static final Pattern SHAPE = Pattern.compile("\\{\"format\":1,\"install_id\":\"([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\","
+            + "\"salt\":\"([0-9a-f]{64})\"}\\s*");
+
     /** 아직 파일에 두지 않은 새 값. */
     static Install fresh() {
         byte[] salt = new byte[32];
         new SecureRandom().nextBytes(salt);
         return new Install(UUID.randomUUID().toString(), HexFormat.of().formatHex(salt), State.MEMORY);
+    }
+
+    /** folder의 값. 없으면 이 값을 둔다. 폴더에 쓸 수 없으면 IOException이고 나중에 다시 부른다. */
+    Install open(Path folder, String runId) throws IOException {
+        Path file = folder.resolve(FILE);
+        if (Files.exists(file)) {
+            return read(file);
+        }
+        Path tmp = folder.resolve(FILE + "." + runId + ".tmp");
+        try {
+            write(tmp, StandardOpenOption.CREATE);
+            return link(file, tmp);
+        } finally {
+            Files.deleteIfExists(tmp);
+        }
+    }
+
+    private Install link(Path file, Path tmp) throws IOException {
+        try {
+            Files.createLink(file, tmp);
+            return new Install(id, salt, State.CREATED);
+        } catch (FileAlreadyExistsException e) {
+            return read(file);
+        }
+    }
+
+    /** 파일의 값. 읽을 수 없거나 꼴에 맞지 않으면 이 값이다. */
+    private Install read(Path file) {
+        try {
+            Matcher m = SHAPE.matcher(Files.readString(file, StandardCharsets.ISO_8859_1));
+            return m.matches() ? new Install(m.group(1), m.group(2), State.KEPT) : new Install(id, salt, State.MEMORY);
+        } catch (IOException e) {
+            return new Install(id, salt, State.MEMORY);
+        }
+    }
+
+    private void write(Path file, StandardOpenOption how) throws IOException {
+        try (FileChannel ch = FileChannel.open(file, how, StandardOpenOption.WRITE)) {
+            ByteBuffer text = StandardCharsets.UTF_8.encode("{\"format\":1,\"install_id\":\"" + id + "\",\"salt\":\"" + salt + "\"}\n");
+            while (text.hasRemaining()) {
+                ch.write(text);
+            }
+            ch.force(true);
+        }
     }
 
     /** 이 설치 안에서만 같은 가명. 소금값 없이 id를 다시 셈할 수 없다. */
