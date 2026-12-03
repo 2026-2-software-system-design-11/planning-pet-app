@@ -81,6 +81,34 @@ class UsageTest {
         assertEquals(2, log.all("app_error").size());
     }
 
+    /** 저장의 변경 안에서 부른 record는 버리고 알린다. 다른 스레드와 변경이 끝난 뒤는 그대로 적는다. 변경의 오류는 그대로 나간다. */
+    @Test
+    void recordsInsideAnEditAreDropped() throws Exception {
+        MemoryUsageLog log = new MemoryUsageLog();
+        Usage usage = new Usage(CLOCK, log);
+        usage.inEdit(() -> {
+            usage.inEdit(() -> { });
+            usage.record(() -> fail("부르지 않는다"));
+            Thread other = new Thread(() -> usage.record(() -> Event.of("other")));
+            other.start();
+            assertDoesNotThrow(() -> other.join());
+        });
+        usage.record(() -> Event.of("after"));
+        assertEquals(List.of("app_error", "other", "after"), log.names());
+        assertEquals("java.lang.IllegalStateException", log.only("app_error").get("error_class"));
+        assertThrows(ArithmeticException.class, () -> usage.inEdit(() -> {
+            throw new ArithmeticException();
+        }));
+        usage.record(() -> Event.of("last"));
+        assertEquals(4, log.names().size());
+        List<String> ran = new ArrayList<>();
+        Usage.NONE.inEdit(() -> ran.add("변경"));
+        assertEquals(List.of("변경"), ran);
+        AppData data = new AppData(CLOCK);
+        MemoryUsageLog.on(data, CLOCK);
+        assertThrows(AssertionError.class, () -> data.usage().inEdit(() -> data.usage().record(() -> Event.of("x"))));
+    }
+
     @Test
     void testsSeeTheError() {
         List<Throwable> seen = new ArrayList<>();
