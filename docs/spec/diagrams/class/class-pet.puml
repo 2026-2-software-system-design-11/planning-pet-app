@@ -20,6 +20,7 @@ package planningpet.pet.controller {
     + step(delta : int) : void
     + rename(kind : PetKind, name : String) : void
     + pose(kind : PetKind, pose : Pose) : void
+    + latest() : void
     + applyWear(kind : PetKind, worn : Map<Slot, WearId>, chosen : Map<Slot, WearId>) : boolean
   }
 }

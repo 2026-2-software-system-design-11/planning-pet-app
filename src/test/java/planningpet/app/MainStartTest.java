@@ -135,6 +135,9 @@ class MainStartTest {
     private Runnable quitKey;
     /** 띄우라고 받은 캐릭터 창. */
     private CharacterDialog character;
+    /** 캐릭터 창이 떠 있는 동안 다른 앱의 저장을 보는가와 누르고 있는가. */
+    private String watching;
+    private boolean busy;
     /** 띄우라고 받은 일정 입력 창. */
     private TaskDialog task;
     /** 띄우라고 받은 시각 고치기 창. */
@@ -220,7 +223,7 @@ class MainStartTest {
 
         public boolean busy() {
             busyAsked++;
-            return false;
+            return busy;
         }
 
         public void closeAsks() { }
@@ -235,6 +238,7 @@ class MainStartTest {
 
         public void character(CharacterDialog c, boolean dress) {
             character = c;
+            watching = c.watching() + " " + c.busy.getAsBoolean();
             window("캐릭터 창 " + dress);
         }
 
@@ -633,6 +637,15 @@ class MainStartTest {
         Input.mouse(card, MouseEvent.MOUSE_PRESSED);
         Input.mouse(card, MouseEvent.MOUSE_RELEASED);
         assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "앞으로", "저장", "타이머", "캐릭터 창 false"), calls);
+    }
+
+    /** 06 T-LIVE-84: 캐릭터 창이 떠 있는 동안만 다른 앱의 저장을 보고, 누르고 있는지 안다(D-157). */
+    @Test
+    void tLive84CharacterWatches() {
+        Main.start(store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, false);
+        busy = true;
+        parts(root, MainScreen.class).get(0).openCharacter.run();
+        assertEquals("true true false", watching + " " + character.watching());
     }
 
     /** 데이터가 바뀌면 캐릭터 창 안도 다시 그린다(docs/porting/character.md S8h E-CDLG-6). */
