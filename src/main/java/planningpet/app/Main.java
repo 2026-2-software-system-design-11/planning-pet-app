@@ -159,6 +159,9 @@ public final class Main {
         /** 마우스 단추를 누르고 있거나(끌기를 포함) 메뉴나 펼친 목록이 떠 있는가(D-157). */
         boolean busy();
 
+        /** 마우스를 마지막으로 쓴 뒤의 초. 쓴 적이 없거나 모르면 null이다. */
+        default Long idleSeconds() { return null; }
+
         /** asking의 창을 모두 고르지 않은 채 닫는다. */
         void closeAsks();
 
@@ -359,6 +362,7 @@ public final class Main {
 
         public boolean input() { return inputs > 0; }
         public boolean asking() { return !asks().isEmpty(); }
+        public Long idleSeconds() { return busy.idleSeconds(); }
         public boolean busy() { return busy.now(); }
         public void closeAsks() { asks().forEach(Window::dispose); }
         public boolean active() { return KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow() != null; }
@@ -541,7 +545,7 @@ public final class Main {
         });
         home.openAdd = (day, from) -> add.accept(DefaultDates.forAdd(Screen.MAIN, day, null, data.today()), from);
         // 빠른 추가는 같은 add로 넣는다. 겹침 물음은 입력 창과 같지만 시각이 없어 불리지 않는다(docs/porting/quick-add.md C4a).
-        home.onQuickAdd = d -> tasks.add(d, o -> TaskDialog.askOverlap(data, null, home, o)).done();
+        home.onQuickAdd = d -> tasks.add(d, o -> TaskDialog.askOverlap(data, null, home, o));
         // 다른 앱의 저장을 덮었으면 창이 닫힌 뒤 짧은 글과 되돌리기를 보인다(D-148).
         CoveredNotes covered = new CoveredNotes(tasks, notes, o -> TaskDialog.askOverlap(data, null, window.root(), o));
         window.watch(covered::refresh);
@@ -632,6 +636,7 @@ public final class Main {
         window.onTourEnd = () -> tour.end(shell::endTour, () -> tasks.clearSamples(question -> true));
         window.watch(settings::refresh);
         window.addScreen("설정", "플래닝펫을 내게 맞게 바꿔요.", settings);
+        window.idle = shell::idleSeconds;
         window.onQuickFocus = home::focusQuickAdd;
         window.onNewTask = () -> {
             if (window.current().equals("일정관리")) {

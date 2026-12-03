@@ -15,6 +15,8 @@ import planningpet.app.model.MemoryStore;
 import planningpet.common.view.ThemeOn;
 import planningpet.home.controller.HomeController;
 import planningpet.reward.controller.RewardController;
+import planningpet.schedule.controller.TaskSave;
+import planningpet.schedule.model.TaskDiff;
 import planningpet.usage.MemoryUsageLog;
 
 /** 빠른 추가 칸에 쓰던 글이 끝난 것의 사용 기록(docs/data/events-c.md). */
@@ -43,10 +45,10 @@ class QuickComposeTest {
     @Test
     void submitted() throws Exception {
         type("빵 사기");
-        home.onQuickAdd = d -> false;
+        home.onQuickAdd = d -> new TaskSave(TaskSave.How.NOT_SAVED, TaskDiff.NONE, null);
         SwingUtilities.invokeAndWait(() -> home.quickButton.doClick(0));
         assertEquals(List.of(), got());
-        home.onQuickAdd = d -> true;
+        home.onQuickAdd = d -> new TaskSave(TaskSave.How.SAVED, TaskDiff.NONE, null);
         SwingUtilities.invokeAndWait(() -> home.quickButton.doClick(0));
         SwingUtilities.invokeAndWait(() -> { });
         assertEquals(List.of(ended("submitted", 4)), got());
