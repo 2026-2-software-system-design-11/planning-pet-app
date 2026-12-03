@@ -15,13 +15,16 @@ import planningpet.schedule.model.Covered.Column;
 /** 덮은 칸의 되돌리기(06 4번, D-148). 저장한 값 그대로인 칸만 다른 앱의 값으로 돌린다. */
 final class CoveredUndo {
     final Covered covered;
+    /** 시각 고치기 창이 옮긴 날은 시작 시각과 함께 다닌다(S426). */
+    private final boolean withDay;
     /** 저장할 때 이미 끝낸 일인가(S547). */
     private final boolean wasDone;
     private final Map<Column, Object> saved;
 
     /** 저장한 바로 뒤에 만든다. */
-    CoveredUndo(Covered covered, Task task) {
+    CoveredUndo(Covered covered, boolean timeOnly, Task task) {
         this.covered = covered;
+        withDay = timeOnly && !covered.other().date().equals(covered.mine().date());
         wasDone = task.isDone();
         saved = values(task);
     }
@@ -60,7 +63,7 @@ final class CoveredUndo {
             return new Plan(null, kept(changedTo(TaskDraft.of(t, book.today()))));
         }
         Task next = t.copy();
-        back(next, back);
+        back(next, back, book);
         if (!TaskDraft.of(next, book.today()).validate().isEmpty()) {
             return new Plan(null, null);
         }
@@ -81,7 +84,7 @@ final class CoveredUndo {
         return said ? now + Words.ro(now) + " 바꿔서" : "바꿔서";
     }
 
-    private void back(Task t, Set<Column> columns) {
+    private void back(Task t, Set<Column> columns, TaskBook book) {
         TaskDraft to = covered.other();
         for (Column c : columns) {
             switch (c) {
@@ -89,7 +92,7 @@ final class CoveredUndo {
                 case CATEGORY -> t.setCategory(to.category());
                 case DATE -> date(t, to.date());
                 case DUE -> t.setDueDate(to.dueDate());
-                case START -> t.setStart(to.startTime(), to.nextDay());
+                case START -> start(t, to, book);
                 case MINUTES -> t.setDurationMinutes(to.durationMinutes());
             }
         }
@@ -106,6 +109,21 @@ final class CoveredUndo {
         }
     }
 
+    /** 기간 할 일의 놓인 날은 시각과 함께 다닌다. 그날이 지금 기간 밖이면 놓인 날은 두고, 놓여 있지 않으면 넣지 않는다. */
+    private void start(Task t, TaskDraft to, TaskBook book) {
+        LocalDate day = to.placed() != null ? to.placed() : to.date();
+        boolean out = t.period() && (day.isBefore(t.getStartDay()) || day.isAfter(t.getDueDate()));
+        if (to.startTime() != null && out && !t.timed()) {
+            return;
+        }
+        t.setStart(to.startTime(), to.nextDay());
+        if (t.period() && !t.timed()) {
+            t.setDate(book.untimedDay(t));
+        } else if (t.period() ? !out : withDay) {
+            t.setDate(day);
+        }
+    }
+
     private Map<Column, Object> values(Task t) {
         Map<Column, Object> out = new EnumMap<>(Column.class);
         covered.columns().forEach(c -> out.put(c, value(c, t)));
@@ -118,7 +136,7 @@ final class CoveredUndo {
             case CATEGORY -> t.getCategory();
             case DATE -> List.of(t.period(), t.period() ? t.getStartDay() : t.getDate());
             case DUE -> t.getDueDate();
-            case START -> Arrays.asList(t.getStartTime(), t.isNextDay());
+            case START -> Arrays.asList(t.getStartTime(), t.isNextDay(), t.timed() && (withDay || t.period()) ? t.getDate() : null);
             case MINUTES -> t.getDurationMinutes();
         };
     }

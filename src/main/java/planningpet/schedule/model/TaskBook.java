@@ -199,7 +199,7 @@ public final class TaskBook {
         }
         update(draft.timeOnly() && (live == null || live.isDone()) ? now.copy() : live, merged, scope);
         Covered c = merged != draft ? Covered.of(now.getId(), opened, draft, latest, TaskDraft.of(now, today.get())) : null;
-        covering = c == null ? null : new CoveredUndo(c, now);
+        covering = c == null ? null : new CoveredUndo(c, draft.timeOnly(), now);
         return c;
     }
 

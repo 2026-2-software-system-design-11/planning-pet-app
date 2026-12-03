@@ -25,6 +25,7 @@ import planningpet.schedule.model.Category;
 import planningpet.schedule.model.Covered;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
+import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
 import planningpet.schedule.model.Tasks;
@@ -55,8 +56,12 @@ class CoveredUndoTest {
         }
 
         /** "가"를 연 창에서 opened를 wrote로 바꿔 저장한다. */
+        boolean save(Tasks.Spec opened, Tasks.Spec wrote, boolean timeOnly, EditScope scope) {
+            return tasks.update(task("가"), draft(opened, timeOnly), draft(wrote, timeOnly), o -> true, () -> scope);
+        }
+
         boolean save(Tasks.Spec opened, Tasks.Spec wrote) {
-            return tasks.update(task("가"), draft(opened), draft(wrote), o -> true, () -> EditScope.ONLY_THIS);
+            return save(opened, wrote, false, EditScope.ONLY_THIS);
         }
 
         void done() {
@@ -68,8 +73,10 @@ class CoveredUndoTest {
         }
     }
 
-    private static TaskDraft draft(Tasks.Spec spec) {
-        return TaskDraft.of(spec.task(), d(16));
+    private static TaskDraft draft(Tasks.Spec spec, boolean timeOnly) {
+        TaskDraft v = TaskDraft.of(spec.task(), d(16));
+        return !timeOnly ? v : new TaskDraft(v.kind(), v.title(), v.category(), v.date(), null, v.startTime(), v.durationMinutes(),
+                v.memo(), null, null, v.nextDay(), null, null, true, true);
     }
 
     /** 창을 함께 연 할 일. 11-18, 30분. */
@@ -148,6 +155,33 @@ class CoveredUndoTest {
     void T_TWO_109_many() throws IOException {
         cover(at("14:00"), task("2장", d(18)).at("15:00").minutes(90), task("3장", d(18)).at("16:00").minutes(120).memo("초안"));
         undone(null, "2장 기타 18 15:00 90 초안");
+    }
+
+    /** 시각 고치기 창, 이후 반복 모두, 놓인 기간 할 일(S426, S428, S553). 시각 고치기 창이 옮긴 날은 시각과 함께 돌아온다. */
+    @Test
+    void T_TWO_110_windows() throws IOException {
+        start(at("14:00"));
+        assertTrue(a.save(at("14:00"), task("가", d(20)).at("15:00"))
+                && b.save(at("14:00"), task("가", d(19)).at("04:00"), true, EditScope.ONLY_THIS));
+        assertEquals(List.of("가 기타 19 04:00 30"), plans());
+        assertNull(undo());
+        assertEquals(List.of("가 기타 20 15:00 30"), plans());
+        Tasks.Spec first = at("19:00").series("S", Repeat.DAILY);
+        start(first, task("나", d(19)).seq(2).at("19:00").series("S", Repeat.DAILY));
+        assertTrue(a.save(first, at("20:00")) && b.save(first, at("21:00"), false, EditScope.THIS_AND_AFTER));
+        assertNull(undo());
+        assertEquals(List.of("가 기타 18 20:00 30", "가 기타 19 21:00 30"), plans());
+        start(period(16, 22));
+        a.tasks.placeAt(a.task("가"), d(18), 600, o -> true, () -> null);
+        assertTrue(b.save(period(16, 22), task("가", d(19)).at("22:00"), true, EditScope.ONLY_THIS));
+        assertEquals(List.of("가 기타 19 22:00 30 16~22"), plans());
+        assertNull(undo());
+        assertEquals(List.of("가 기타 18 10:00 30 16~22"), plans());
+        start(at("14:00")); // 옮기지 않은 날은 시각과 함께 다니지 않는다.
+        assertTrue(a.save(at("14:00"), at("15:00")) && b.save(at("14:00"), at("16:00"), true, EditScope.ONLY_THIS));
+        assertTrue(a.save(at("16:00"), task("가", d(20)).at("16:00")));
+        assertNull(undo());
+        assertEquals(List.of("가 기타 20 15:00 30"), plans());
     }
 
     /** 다른 앱이 또 바꾸거나 끝내거나 지우면 그대로이고 까닭을 알린다(S416, S418, S419). 다른 앱의 변경으로는 단추가 없어지지 않는다. */
