@@ -9,16 +9,16 @@ $obj(PetTalk)
 alt 기본 흐름
   사용자 -> PetScreen : 나의 방 펫 패널의 펫 탭 누르기
   note right of PetScreen : 1d 방 왼쪽 위 펫 칩도 같다.\n캐릭터 창은 뜨지 않는다
-  PetScreen -> PetController : select(kind)
+  PetScreen -> PetController : select(kind, via)
 else 1b 캐릭터 창의 펫 탭
   사용자 -> CharacterDialog : 캐릭터 창의 펫 탭 누르기
   note right of CharacterDialog : 입혀 본 장신구가 저장된 것과 다르면\n먼저 묻는다(UC-22 6b). 취소면 바꾸지 않는다.\n1a 화살표도 같다
-  CharacterDialog -> PetController : select(kind)
+  CharacterDialog -> PetController : select(kind, via)
 else 1a 캐릭터 창의 화살표
   사용자 -> CharacterDialog : 큰 펫 양옆 화살표 누르기
   note right of CharacterDialog : 펫이 하나면 두 화살표가 흐리다
   CharacterDialog -> PetController : step(delta)
-  PetController -> PetController : select(kind)
+  PetController -> PetController : select(kind, via)
   note right of PetController : pets 순서에서 앞(-1)이나 다음(+1) 펫.\n끝에서 처음으로 돈다
 end
 alt 1c 이미 고른 펫이다
