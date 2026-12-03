@@ -1,13 +1,19 @@
 package planningpet.usage.store;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 import java.util.stream.LongStream;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -18,11 +24,40 @@ import planningpet.usage.model.Event;
 /** 쓰는 스레드(D-160, 06 37번). */
 class FileUsageLogTest {
     private static final RunInfo INFO = new RunInfo("1.0.4", "macos", "installer", false);
+    private static final FileUsageLog.Limits QUICK = new FileUsageLog.Limits(20, 10_000);
     @TempDir
     Path data;
+    private final FakeDisk disk = new FakeDisk();
 
-    private FileUsageLog open() {
-        return FileUsageLog.open(data, Clock.systemUTC(), INFO);
+    /** 볼 때마다 10초가 지난 시계. 남은 자리, 실패할 쓰기의 수를 둔다. */
+    static final class FakeDisk extends RunFile.Disk {
+        final AtomicInteger fails = new AtomicInteger();
+        volatile long usable = RunFile.ROOM;
+        private long nanos;
+
+        @Override
+        void write(FileChannel ch, ByteBuffer text) throws IOException {
+            if (fails.getAndUpdate(n -> Math.max(0, n - 1)) > 0) {
+                super.write(ch, text.slice(0, text.limit() / 2));
+                throw new IOException("쓰기 실패");
+            }
+            super.write(ch, text);
+        }
+
+        @Override
+        long usable(Path folder) {
+            return usable;
+        }
+
+        @Override
+        long nanos() {
+            nanos += 10_000_000_000L;
+            return nanos;
+        }
+    }
+
+    private FileUsageLog open(FileUsageLog.Limits limits) {
+        return FileUsageLog.open(data, Clock.systemUTC(), INFO, limits, disk);
     }
 
     private static void add(FileUsageLog log, String name) {
@@ -39,13 +74,28 @@ class FileUsageLogTest {
         return UsageFile.read(files().stream().findFirst().orElseThrow(IOException::new));
     }
 
+    private boolean wrote(Predicate<UsageFile> what) {
+        try {
+            return what.test(read());
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    private static void until(BooleanSupplier done) throws InterruptedException {
+        for (int i = 0; i < 2_000 && !done.getAsBoolean(); i++) {
+            Thread.sleep(5);
+        }
+        assertTrue(done.getAsBoolean());
+    }
+
     private static List<Long> oneTo(long n) {
         return LongStream.rangeClosed(1, n).boxed().toList();
     }
 
     @Test
     void T_USE_5_numberedInOrder() throws IOException {
-        FileUsageLog log = open();
+        FileUsageLog log = open(QUICK);
         List.of("a", "b", "c").forEach(n -> add(log, n));
         log.close();
         log.close();
@@ -53,5 +103,18 @@ class FileUsageLogTest {
         UsageFile f = read();
         assertEquals(List.of(oneTo(3), List.of("a", "b", "c")), List.of(f.seqs(), f.events().stream().map(e -> e.get("e")).toList()));
         assertEquals(List.of(3L, 0L, 0L), List.of(f.end().get("last"), f.end().get("lost"), f.end().get("write_failures")));
+    }
+
+    /** 쓰다 끊기면 들고 있다가 이어 쓴다. */
+    @Test
+    void failedWritesAreKept() throws Exception {
+        disk.fails.set(3);
+        FileUsageLog log = open(QUICK);
+        add(log, "a");
+        add(log, "b");
+        until(() -> disk.fails.get() == 0);
+        log.close();
+        UsageFile f = read();
+        assertEquals(List.of(oneTo(2), 3L), List.of(f.seqs(), f.end().get("write_failures")));
     }
 }
