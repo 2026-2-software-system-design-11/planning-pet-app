@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
@@ -1035,12 +1036,49 @@ class TwoRunsTest {
     }
 
     @Test
-    void T_TWO_18_unstorableKeepsWindowValues() throws IOException {
+    void T_TWO_18_unstorableIsNotSaved() throws IOException {
+        Tasks.Spec night = plan().at("20:00").minutes(60);
+        Tasks.Spec wrote = plan().at("22:00").minutes(60);
+        for (boolean timeOnly : new boolean[] {false, true}) {
+            start(0, night.task());
+            window(a, night, task("보고서", d(18)).at("20:00").minutes(480));
+            assertFalse(b.tasks.update(b.task("가"), draft(night, timeOnly), draft(wrote, timeOnly), o -> fail(), () -> fail()));
+            TaskDraft shown = b.tasks.blocked(b.task("가"), draft(night, timeOnly), draft(wrote, timeOnly));
+            assertEquals(List.of(LocalTime.of(22, 0), 480), List.of(shown.startTime(), shown.durationMinutes()));
+            assertEquals(List.of("보고서 기타 18 20:00 480 "), plans());
+        }
+    }
+
+    @Test
+    void T_TWO_49_dueBeforeStartIsNotSaved() throws IOException {
+        start(0, plan().period(d(16), d(22)).task());
+        window(a, plan().period(d(16), d(22)), plan().period(d(20), d(22)));
+        assertFalse(window(b, plan().period(d(16), d(22)), plan().period(d(16), d(18))));
+        assertEquals(List.of("가 기타 20 null 30 ~22"), plans());
+    }
+
+    @Test
+    void T_TWO_50_unstorableWhileAsked() throws IOException {
+        Tasks.Spec night = plan().at("20:00").minutes(60);
+        start(0, night.task(), task("스터디", d(18)).kind(Kind.FIXED).at("22:00").minutes(60).task());
+        List<String> asked = new ArrayList<>();
+        assertFalse(b.tasks.update(b.task("가"), draft(night, false), draft(plan().at("22:00").minutes(60), false), o -> {
+            asked.add(o.question());
+            return window(a, night, plan().at("20:00").minutes(480));
+        }, () -> EditScope.ONLY_THIS));
+        assertEquals(1, asked.size());
+        assertEquals("가 기타 18 20:00 480 ", plans().get(0));
+    }
+
+    /** 끝낸 일에는 시각 고치기 창이 넣지 않으므로 막지 않는다(T-TWO-17). */
+    @Test
+    void E_TWO_20_doneIsNotBlocked() throws IOException {
         Tasks.Spec night = plan().at("20:00").minutes(60);
         start(0, night.task());
-        window(a, night, task("보고서", d(18)).at("20:00").minutes(480));
-        window(b, night, plan().at("22:00").minutes(60));
-        assertEquals(List.of("가 기타 18 22:00 60 "), plans());
+        window(a, night, plan().at("20:00").minutes(480));
+        a.reward.complete(a.task("가"));
+        assertTrue(editor(b, night, plan().at("22:00").minutes(60)));
+        assertEquals(List.of("가 기타 18 20:00 480  끝"), plans());
     }
 
     /** 매일 19:00인 사본 셋. id는 "가", "가19", "가20"이다. */
