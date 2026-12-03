@@ -23,6 +23,8 @@ public class Pill extends JToggleButton {
     /** 첫 줄 글자 옆의 작은 글("고양이"). null이면 없다(D-81). */
     private String small;
     private boolean smallBelow;
+    /** 두 줄 알약을 6 낮게 둔다(낮은 펫 패널의 펫 탭, D-155). */
+    private boolean dense;
     private final int size;
     /** 좁은 자리에서 아이콘이나 그림을 빼고 글자만 보인다(그림은 나의 방 펫 칩, docs/porting/room.md S7i O3). */
     private boolean showIcon = true;
@@ -99,6 +101,14 @@ public class Pill extends JToggleButton {
         }
     }
 
+    public void dense(boolean on) {
+        if (dense != on) {
+            dense = on;
+            revalidate();
+            repaint();
+        }
+    }
+
     private Font smallFont() {
         return Theme.font(Math.max(10, size - 3));
     }
@@ -154,7 +164,7 @@ public class Pill extends JToggleButton {
         if (second != null) {
             text = Math.max(text, secondLine());
         }
-        int h = second != null ? size * 3 + 10 : size + 18;
+        int h = second != null ? size * 3 + (dense ? 4 : 10) : size + 18;
         int gap = mark() > 0 ? 8 : 0;
         return new Dimension(text + mark() + gap + pad, Math.max(h, picture != null ? size * 2 + 14 : 0));
     }

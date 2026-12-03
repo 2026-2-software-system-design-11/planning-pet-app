@@ -147,7 +147,7 @@ class PetTalkTest {
     @Test
     void E_TALK_13_otherDateNextMonthPeriod() {
         at("11-30", period("가", 30, 33), period("나", 30, 35));
-        assertEquals("12월 1일은 할 일이 없어. 기간 할 일 2개가 있어.", new PetTalk(data).say(OTHER_DATE, d(31)));
+        assertEquals("12월 1일에 하기로 한 일은 없어. 기간 할 일 2개가 있어.", new PetTalk(data).say(OTHER_DATE, d(31)));
     }
 
     @Test
@@ -166,22 +166,22 @@ class PetTalkTest {
     @Test
     void T_TALK_4_longTitleDue() {
         at("11-18", period("2026 하반기 공채 자기소개서 1번 문항", 18, 20));
-        assertEquals("오늘은 할 일이 없어. '2026 하반기 공채 자기…' 마감이 모레(20일)야, D-2.", say(BRIEFING));
+        assertEquals("오늘 하기로 한 일은 없어. '2026 하반기 공채 자기…' 마감이 모레(20일)야, D-2.", say(BRIEFING));
     }
 
     @Test
     void T_TALK_14_periodNotCounted() {
         at("11-17", period("E사 지원서", 16, 22), period("F사 서류", 16, 18), task("과제", 16));
-        assertEquals("오늘은 할 일이 없어. 어제 못 끝낸 일 1개는 달력에 남아 있어. 'F사 서류' 마감이 내일(18일)이야, D-1.",
+        assertEquals("오늘 하기로 한 일은 없어. 어제 못 끝낸 일 1개는 달력에 남아 있어. 'F사 서류' 마감이 내일(18일)이야, D-1.",
                 say(BRIEFING));
     }
 
     @Test
     void T_TALK_15_missedPlanOnce() {
         at("11-18", planned("E사 지원서", 16, 22, 17, 9));
-        assertEquals("오늘은 할 일이 없어. 어제 하기로 한 'E사 지원서'를 못 했어. 마감은 22일이야.", say(BRIEFING));
+        assertEquals("오늘 하기로 한 일은 없어. 어제 하기로 한 'E사 지원서'를 못 했어. 마감은 22일이야.", say(BRIEFING));
         at("11-19", data.getBook().getTasks().get(0));
-        assertEquals("오늘은 할 일이 없어. 'E사 지원서' 마감이 3일 뒤(22일)야, D-3.", say(BRIEFING));
+        assertEquals("오늘 하기로 한 일은 없어. 'E사 지원서' 마감이 3일 뒤(22일)야, D-3.", say(BRIEFING));
     }
 
     @Test
@@ -200,7 +200,7 @@ class PetTalkTest {
     @Test
     void T_TALK_19_periodOnly() {
         at("11-18", period("E사 지원서", 16, 22));
-        assertEquals("오늘은 할 일이 없어. E사 지원서는 22일까지야, 4일 남았어.", say(BRIEFING));
+        assertEquals("오늘 하기로 한 일은 없어. E사 지원서는 22일까지야, 4일 남았어.", say(BRIEFING));
     }
 
     @Test
@@ -222,27 +222,27 @@ class PetTalkTest {
     @Test
     void T_TALK_26_periodOnlyDay() {
         at("11-18", period("E사 지원서", 18, 22));
-        assertEquals("11월 19일은 할 일이 없어. 기간 할 일 1개가 있어.", new PetTalk(data).say(OTHER_DATE, d(19)));
-        assertEquals("오늘은 할 일이 없어. E사 지원서는 22일까지야, 4일 남았어.", say(USUAL));
+        assertEquals("11월 19일에 하기로 한 일은 없어. 기간 할 일 1개가 있어.", new PetTalk(data).say(OTHER_DATE, d(19)));
+        assertEquals("오늘 하기로 한 일은 없어. E사 지원서는 22일까지야, 4일 남았어.", say(USUAL));
     }
 
     @Test
     void T_TALK_27_toldNotDue() {
         at("11-21", planned("E사 지원서", 16, 22, 20, 9), period("F사 서류", 16, 23));
-        assertEquals("오늘은 할 일이 없어. 어제 하기로 한 'E사 지원서'를 못 했어. 마감은 22일이야. 'F사 서류' 마감이 모레(23일)야, D-2.",
+        assertEquals("오늘 하기로 한 일은 없어. 어제 하기로 한 'E사 지원서'를 못 했어. 마감은 22일이야. 'F사 서류' 마감이 모레(23일)야, D-2.",
                 say(BRIEFING));
     }
 
     @Test
     void E_TALK_2_dueInThreeDays() {
         at("11-18", period("E사 지원서", 16, 21));
-        assertEquals("오늘은 할 일이 없어. 'E사 지원서' 마감이 3일 뒤(21일)야, D-3.", say(BRIEFING));
+        assertEquals("오늘 하기로 한 일은 없어. 'E사 지원서' 마감이 3일 뒤(21일)야, D-3.", say(BRIEFING));
     }
 
     @Test
     void E_TALK_3_nearestDueFirst() {
         at("11-18", period("가", 16, 21), period("나", 16, 20), period("다", 16, 20));
-        assertEquals("오늘은 할 일이 없어. '나' 마감이 모레(20일)야, D-2.", say(BRIEFING));
+        assertEquals("오늘 하기로 한 일은 없어. '나' 마감이 모레(20일)야, D-2.", say(BRIEFING));
     }
 
     @Test
@@ -260,7 +260,7 @@ class PetTalkTest {
     @Test
     void E_TALK_6_dueNextMonth() {
         at("11-29", period("가", 29, 31));
-        assertEquals("오늘은 할 일이 없어. '가' 마감이 모레(1일)야, D-2.", say(BRIEFING));
+        assertEquals("오늘 하기로 한 일은 없어. '가' 마감이 모레(1일)야, D-2.", say(BRIEFING));
     }
 
     @Test
@@ -291,15 +291,68 @@ class PetTalkTest {
     @Test
     void E_TALK_11_earliestMissedPlan() {
         at("11-18", planned("가", 16, 25, 17, 14), planned("나", 16, 25, 17, 9));
-        assertEquals("오늘은 할 일이 없어. 어제 하기로 한 '나'를 못 했어. 마감은 25일이야. 가는 25일까지야, 7일 남았어.", say(BRIEFING));
+        assertEquals("오늘 하기로 한 일은 없어. 어제 하기로 한 '나'를 못 했어. 마감은 25일이야. 가는 25일까지야, 7일 남았어.", say(BRIEFING));
     }
 
     @Test
     void E_TALK_14_josaOfFullTitle() {
         String title = "2026 하반기 공채 자기소개서 1번 문항";
         at("11-18", planned(title, 16, 22, 17, 9), task(title, 19));
-        assertEquals("오늘은 할 일이 없어. 어제 하기로 한 '2026 하반기 공채 자기…'을 못 했어. 마감은 22일이야. 내일 '2026 하반기 공채 자기…'이 있어.",
+        assertEquals("오늘 하기로 한 일은 없어. 어제 하기로 한 '2026 하반기 공채 자기…'을 못 했어. 마감은 22일이야. 내일 '2026 하반기 공채 자기…'이 있어.",
                 say(BRIEFING));
+    }
+
+    @Test
+    void E_TALK_40_twoPeriods() {
+        at("11-18", period("F사 서류", 16, 25), period("E사 지원서", 16, 22));
+        assertEquals("오늘 하기로 한 일은 없어. E사 지원서는 22일까지야, 4일 남았어.", say(USUAL));
+        assertEquals("이제 경험치는 내가 받을게! 오늘 하기로 한 일은 없어. E사 지원서는 22일까지야, 4일 남았어.", say(SELECTED));
+        assertEquals("11월 19일에 하기로 한 일은 없어. 기간 할 일 2개가 있어.", new PetTalk(data).say(OTHER_DATE, d(19)));
+    }
+
+    @Test
+    void E_TALK_41_firstAndLastDay() {
+        at("11-18", period("E사 지원서", 20, 22));
+        assertEquals("오늘은 할 일이 없어.", say(USUAL));
+        assertEquals(List.of("11월 19일은 할 일이 없어.", "11월 20일에 하기로 한 일은 없어. 기간 할 일 1개가 있어.",
+                "11월 21일에 하기로 한 일은 없어. 기간 할 일 1개가 있어.", "11월 22일 할 일은 1개야.", "11월 23일은 할 일이 없어."),
+                List.of(19, 20, 21, 22, 23).stream().map(n -> new PetTalk(data).say(OTHER_DATE, d(n))).toList());
+    }
+
+    @Test
+    void E_TALK_42_dayChangesAtFour() {
+        at("11-20T03:59", period("E사 지원서", 20, 25));
+        assertEquals("오늘은 할 일이 없어.", say(USUAL));
+        at("11-20T04:00", period("E사 지원서", 20, 25));
+        assertEquals("오늘 하기로 한 일은 없어. E사 지원서는 25일까지야, 5일 남았어.", say(USUAL));
+        at("11-25T03:59", period("E사 지원서", 20, 25));
+        assertEquals("오늘 하기로 한 일은 없어. E사 지원서는 25일까지야, 1일 남았어.", say(USUAL));
+        at("11-25T04:00", period("E사 지원서", 20, 25));
+        assertEquals("오늘 할 일 1개 남았어.", say(USUAL));
+    }
+
+    @Test
+    void E_TALK_43_plannedPeriodsOnly() {
+        at("11-18", planned("E사 지원서", 16, 22, 18, 15), planned("F사 서류", 16, 25, 19, 9));
+        assertEquals("오늘 할 일 1개 남았어.", say(USUAL));
+        assertEquals(List.of("11월 19일 할 일은 1개야.", "11월 20일은 할 일이 없어."),
+                List.of(new PetTalk(data).say(OTHER_DATE, d(19)), new PetTalk(data).say(OTHER_DATE, d(20))));
+    }
+
+    @Test
+    void E_TALK_44_briefingWithTomorrow() {
+        at("11-18", period("F사 서류", 16, 25), task("통계 퀴즈", 19));
+        assertEquals("오늘 하기로 한 일은 없어. 내일 '통계 퀴즈'가 있어.", say(BRIEFING));
+        at("11-18", period("E사 지원서", 16, 21), period("F사 서류", 16, 25), task("통계 퀴즈", 19));
+        assertEquals("오늘 하기로 한 일은 없어. 'E사 지원서' 마감이 3일 뒤(21일)야, D-3. 내일 '통계 퀴즈'가 있어.", say(BRIEFING));
+    }
+
+    @Test
+    void E_TALK_45_briefingBeforePeriod() {
+        at("11-18", period("E사 지원서", 19, 22));
+        assertEquals("오늘은 할 일이 없어. 아래 칸에 하나 적어 볼까?", say(BRIEFING));
+        at("11-18", period("E사 지원서", 19, 21), task("통계 퀴즈", 19));
+        assertEquals("오늘은 할 일이 없어. 'E사 지원서' 마감이 3일 뒤(21일)야, D-3. 내일 '통계 퀴즈'가 있어.", say(BRIEFING));
     }
 
     @Test

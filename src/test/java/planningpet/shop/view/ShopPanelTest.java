@@ -256,7 +256,7 @@ class ShopPanelTest {
             assertEquals(w[1], shop.tabs[0].getWidth());
         }
         JPanel row = (JPanel) shop.tabs[0].getParent();
-        int plain = 5;
+        int plain = 0;
         for (String t : ShopPanel.TABS) {
             plain += new Pill(t, null, 12).getPreferredSize().width + 5;
         }
