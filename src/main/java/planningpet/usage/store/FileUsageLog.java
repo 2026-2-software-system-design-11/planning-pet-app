@@ -29,6 +29,8 @@ public final class FileUsageLog implements UsageLog, AutoCloseable {
     private long seq;
     private long lost;
     private boolean closing;
+    /** 폴더나 이 실행의 파일이 한도에 닿았다. 이미 든 것까지만 쓴다. */
+    private boolean full;
     /** 쓰는 스레드만 쓴다. */
     private long failures;
 
@@ -50,14 +52,14 @@ public final class FileUsageLog implements UsageLog, AutoCloseable {
         this.file = file;
     }
 
-    /** 부른 차례가 순번이고 파일의 차례다. 들고 있는 것이 넘치면 새로 온 것을 버리고 세며, 그 순번은 파일에서 빈다. */
+    /** 부른 차례가 순번이고 파일의 차례다. 들고 있는 것이나 크기가 한도에 닿으면 새로 온 것을 버리고 세며, 그 순번은 파일에서 빈다. */
     @Override
     public synchronized void add(ZonedDateTime at, Event event) {
         if (closing) {
             return;
         }
         seq++;
-        if (waiting.size() >= limits.held) {
+        if (full || waiting.size() >= limits.held) {
             lost++;
             return;
         }
@@ -83,11 +85,14 @@ public final class FileUsageLog implements UsageLog, AutoCloseable {
         try (file) {
             boolean failed = !write(List.of());
             boolean unforced = false;
+            RunPacker packer = file.packer();
             while (true) {
                 List<RunFile.Entry> batch;
                 boolean last;
                 synchronized (this) {
-                    await(failed, unforced);
+                    if (failed || packer == null) {
+                        await(failed, unforced);
+                    }
                     batch = waiting.stream().limit(BATCH).toList();
                     last = closing;
                 }
@@ -102,9 +107,12 @@ public final class FileUsageLog implements UsageLog, AutoCloseable {
                     return;
                 }
                 boolean hidden = batch.stream().anyMatch(e -> e.event().name().equals(HIDDEN));
-                if (!failed && unforced && (hidden || batch.isEmpty())) {
+                if (!failed && unforced && (hidden || batch.isEmpty() && packer == null)) {
                     force();
                     unforced = false;
+                }
+                if (!failed && batch.isEmpty() && packer != null && !pack(packer)) {
+                    packer = null;
                 }
             }
         } catch (InterruptedException | IOException e) {
@@ -133,6 +141,9 @@ public final class FileUsageLog implements UsageLog, AutoCloseable {
             if (!file.write(batch)) {
                 return false;
             }
+            if (file.full()) {
+                stop();
+            }
         } catch (IOException | RuntimeException e) {
             failures++;
             return false;
@@ -141,6 +152,33 @@ public final class FileUsageLog implements UsageLog, AutoCloseable {
             batch.forEach(e -> waiting.remove());
         }
         return true;
+    }
+
+    /** 끝난 실행 하나를 줄인다. 더 없으면 폴더의 크기를 보고 거짓이다. 닫으면 멈춘다. 어떤 오류도 쓰는 스레드를 멈추지 않는다. */
+    private boolean pack(RunPacker packer) {
+        try {
+            if (packer.next(this::closing)) {
+                return true;
+            }
+            if (!closing() && file.folderFull()) {
+                stop();
+            }
+        } catch (RuntimeException | Error e) {
+            return false;
+        }
+        return false;
+    }
+
+    synchronized long lost() {
+        return lost;
+    }
+
+    private synchronized boolean closing() {
+        return closing;
+    }
+
+    private synchronized void stop() {
+        full = true;
     }
 
     private void force() {
