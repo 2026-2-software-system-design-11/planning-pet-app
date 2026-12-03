@@ -415,6 +415,7 @@ public final class Main {
         // 처음부터 시작했다(D-153). 지금 사건이 끝난 뒤 앱 창을 버리고 첫 화면으로 간다. 값은 듣는 곳이 없는 사본으로 넘긴다.
         app.setEnded(() -> SwingUtilities.invokeLater(() -> {
             tray.stop();
+            notes.clear();
             shell.closeMain();
             back(data.copy(), app, store, folder, clock, shell);
         }));
