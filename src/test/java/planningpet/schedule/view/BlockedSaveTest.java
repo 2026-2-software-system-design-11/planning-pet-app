@@ -19,8 +19,10 @@ import planningpet.app.model.Apps;
 import planningpet.app.store.SqliteDataStore;
 import planningpet.common.view.ThemeOn;
 import planningpet.common.view.Ui;
+import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.EditScope;
+import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
 import planningpet.schedule.model.Tasks;
@@ -37,7 +39,8 @@ class BlockedSaveTest {
     private final class Run {
         final SqliteDataStore store = new SqliteDataStore(folder, Apps.clock(NOW));
         final AppData data = store.load().data();
-        final TaskController tasks = new TaskController(data, new AppController(data, store, e -> { }));
+        final AppController app = new AppController(data, store, e -> { });
+        final TaskController tasks = new TaskController(data, app);
         final Task task = data.getBook().getTasks().get(0);
 
         /** 다른 앱이 열 때의 값에서 wrote로 저장한다. */
@@ -217,6 +220,37 @@ class BlockedSaveTest {
                 w.form.start.getValue(), w.form.start.isEnabled(), w.form.timed.isEnabled(), w.form.error("시작 시각"), closed));
         assertEquals("과제 18 null 480 18~22", saved());
         shorter("과제 18 22:00 360 18~22", w, d(18));
+    }
+
+    /** 겹침을 취소해도 시작일 칸은 기간의 첫날이다. */
+    @Test
+    void tTwo58CancelKeepsFirstDay() throws Exception {
+        TaskDialog w = periodOn(18, task("과제", d(17)).period(d(17), d(22)));
+        new Run().tasks.add(task("스터디", d(18)).kind(Kind.FIXED).at("22:00").minutes(60).draft(), o -> true);
+        w.form.minutes.setValue(360);
+        w.ask = o -> false;
+        w.save.doClick();
+        assertEquals(List.of(d(17), "22:00", "과제 17 null 480 17~22", List.of()), List.of(Ui.dateOf(w.form.date),
+                w.form.start.getValue(), saved(), closed));
+        w.ask = o -> true;
+        shorter("과제 18 22:00 360 17~22", w, d(17));
+    }
+
+    /** 다른 앱이 완료를 풀면 앱의 오늘을 다시 본다. */
+    @Test
+    void tTwo59Undone() throws Exception {
+        start(task("과제", d(16)).period(d(16), d(22)).done(d(16)));
+        TaskDialog w = dialog();
+        Run a = new Run();
+        new RewardController(a.data, a.app).uncomplete(a.task);
+        Ui.setDate(w.form.date, d(10));
+        Ui.setDate(w.form.due, d(14));
+        w.save.doClick();
+        assertEquals(List.of(d(10), d(14), "마감일이 오늘보다 전이에요", List.of()), List.of(Ui.dateOf(w.form.date),
+                Ui.dateOf(w.form.due), w.form.errorText(), closed));
+        Ui.setDate(w.form.due, d(18));
+        w.save.doClick();
+        assertEquals(List.of("과제 10 null 30 10~18", List.of("닫음")), List.of(saved(), closed));
     }
 
     @Test

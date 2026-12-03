@@ -135,7 +135,7 @@ final class TaskForm {
     /** 수정하는 일정. 추가 창이면 null. */
     private final Task stored;
     /** 끝낸 일을 고치는 중. 마감을 오늘 전으로 두어도 막지 않는다(D-99). */
-    private final boolean doneTask;
+    private boolean doneTask;
     /** sync 안에서 칸 값을 바꿀 때 다시 sync하지 않는다. */
     private boolean syncing;
     private int row;
@@ -503,6 +503,7 @@ final class TaskForm {
         placed = latest.period() && latest.timed() ? latest.getDate() : null;
         boolean stays = placed != null && placed.equals(d.placed()) && d.startMinute() == latest.startMinute();
         held = d.startTime() == null || stays ? null : d.placed();
+        doneTask = latest.isDone();
         title.setText(d.title());
         category.setSelectedItem(d.category().label());
         Ui.setDate(date, d.date());
