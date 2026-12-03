@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javax.swing.JFormattedTextField;
 import javax.swing.JSpinner;
 import org.junit.jupiter.api.Test;
@@ -204,5 +205,50 @@ class LiveInputTest {
         a.tasks.delete(a.task, DeleteScope.ONLY_THIS);
         w.follow();
         assertEquals("과제 기타 18 14:00 30 ", shown(w));
+    }
+
+    /** 띄운 동안만 0.5초마다 따라간다. 누르고 있거나 목록을 펼쳤거나 저장, 삭제가 묻는 동안은 읽지 않고 다음에 읽는다. */
+    @Test
+    void T_LIVE_70_whileShown() throws Exception {
+        TaskDialog w = open(at("14:00"), study());
+        AtomicBoolean busy = new AtomicBoolean(true);
+        w.ask = o -> {
+            tick(w);
+            assertEquals("과제 기타 18 15:45 30 ", shown(w));
+            return false;
+        };
+        w.confirm = pane -> {
+            tick(w);
+            assertEquals("보고서 기타 18 15:45 30 초안", shown(w));
+            return 1;
+        };
+        w.during(busy::get, () -> {
+            assertEquals(List.of(500, true), List.of(w.live.getDelay(), w.live.isRunning()));
+            other(task("보고서", d(18)).id("과제").at("14:00").memo("초안"));
+            tick(w);
+            assertEquals("과제 기타 18 14:00 30 ", shown(w));
+            busy.set(false);
+            w.form.start.setValue("15:45");
+            w.save.doClick();
+            tick(w);
+            assertEquals("보고서 기타 18 15:45 30 초안", shown(w));
+            other(task("보고서", d(18)).id("과제").at("14:00").memo("메모"));
+            w.delete.doClick();
+            tick(w);
+            assertEquals("보고서 기타 18 15:45 30 메모", shown(w));
+        });
+        assertEquals(false, w.live.isRunning());
+    }
+
+    private static void tick(TaskDialog w) {
+        w.live.getActionListeners()[0].actionPerformed(null);
+    }
+
+    /** 추가 창은 따라갈 값이 없어 읽지 않는다. */
+    @Test
+    void T_LIVE_71_addWindow() throws Exception {
+        open(at("14:00"));
+        TaskDialog w = new TaskDialog(b.data, Apps.clock(NOW), b.tasks, null, d(18));
+        w.during(() -> false, () -> assertEquals(null, w.live));
     }
 }
