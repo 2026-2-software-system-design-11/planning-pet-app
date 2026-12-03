@@ -1336,6 +1336,18 @@ class TwoRunsTest {
         }
     }
 
+    /** 수정 창에서 연 삭제 물음에서 삭제를 누르면 내 일정이 지워진다(S571). */
+    @Test
+    void E_TOUR_30_deleteAfterStartOver() throws IOException {
+        startedOver();
+        b.app.startedOver();
+        b.tasks.delete(b.task("가"), DeleteScope.ONLY_THIS);
+        AppData file = new Run().data;
+        assertEquals(List.of(List.of(), List.of("나")),
+                List.of(file.getPets(), file.getBook().getTasks().stream().map(Task::getTitle).toList()));
+        assertEquals(List.of(), errors);
+    }
+
     /** 저장하지 못한 연속 접속도 펫이 없는 파일에는 남기지 않는다(N-3). */
     @Test
     void E_TOUR_32_missedOverNoPet() throws Exception {
