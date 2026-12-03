@@ -270,4 +270,15 @@ class PillTest {
         assertEquals(0, above);
         assertTrue(below > 0);
     }
+
+    /** D-155: 낮은 두 줄 알약은 높이만 6 작다. 한 줄 알약은 그대로다. */
+    @Test
+    void ePill11Dense() {
+        Pill two = new Pill("나비", null, 13).second("Lv. 3");
+        Pill one = new Pill("나비", null, 13);
+        Dimension was = two.getPreferredSize();
+        two.dense(true);
+        one.dense(true);
+        assertEquals(List.of(new Dimension(was.width, 43), 31), List.of(two.getPreferredSize(), one.getPreferredSize().height));
+    }
 }

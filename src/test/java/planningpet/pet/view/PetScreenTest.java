@@ -544,4 +544,38 @@ class PetScreenTest {
             }
         }
     }
+
+    /** D-155: 가장 작은 창에서 펫이 하나든 둘이든 장신구 네 칸(작은 쪽 40 이상), 상태 세 줄, 정보 두 줄, 단추가 겹치지 않고 다 보인다. */
+    @Test
+    void ePanel16LowPanelShowsAll() {
+        for (int pets = 1; pets <= 2; pets++) {
+            for (int[] size : new int[][] {{744, 511}, {760, 529}, {880, 596}, {744, 511}}) {
+                for (int tab : new int[] {1, 0, 2}) {
+                    screen.infoTabs[tab].doClick();
+                    Snap.layOut(screen, size[0], size[1]);
+                    String id = pets + " " + Arrays.toString(size) + " " + tab;
+                    Component row = screen.infoTabs[0].getParent();
+                    Component body = screen.tabBody;
+                    assertEquals(43, screen.petTabs.getHeight(), id);
+                    assertEquals(List.of(9, 43 + 9 + 7), List.of(screen.petTabs.getY(), screen.whoCard.getParent().getY()), id);
+                    assertEquals(row.getPreferredSize().height, row.getHeight(), id);
+                    assertEquals(screen.dressButton.getPreferredSize().height, screen.dressButton.getHeight(), id);
+                    assertTrue(screen.dressButton.getY() >= body.getY() + body.getHeight() && row.getY() + row.getHeight() <= body.getY(), id);
+                    for (Component slot : screen.slots.getComponents()) {
+                        assertTrue(tab != 1 || Math.min(slot.getWidth(), slot.getHeight()) >= 40, id + slot.getBounds());
+                    }
+                    for (JComponent text : List.of(screen.stateText, screen.infoText)) {
+                        assertTrue(!text.isVisible() || text.getHeight() >= text.getPreferredSize().height, id + text.getBounds());
+                    }
+                    Rectangle end = SwingUtilities.convertRectangle(screen.dressButton.getParent(), screen.dressButton.getBounds(), screen.side);
+                    assertEquals(screen.side.getHeight() - 11, end.y + end.height, id);
+                }
+            }
+            Snap.layOut(screen, 880, 597);
+            assertEquals(List.of(49, 12, new Insets(12, 12, 14, 12)), List.of(screen.petTabs.getHeight(), screen.petTabs.getY(), screen.side.getInsets()));
+            if (pets == 1) {
+                addDog("바둑이", 0);
+            }
+        }
+    }
 }

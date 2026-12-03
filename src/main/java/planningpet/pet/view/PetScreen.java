@@ -68,7 +68,10 @@ public final class PetScreen extends JPanel {
     final ShopPanel shop;
     /** 방 카드(여백 5, 5, 7, 5)와 펫 패널 카드(여백 12, 12, 14, 12). */
     final Card roomCard;
-    final Card side = new Card(new BorderLayout(0, 10), Theme.CARD_RADIUS);
+    private final BorderLayout sideRows = new BorderLayout();
+    private final BorderLayout bodyRows = new BorderLayout();
+    private final BorderLayout lowerRows = new BorderLayout();
+    final Card side = new Card(sideRows, Theme.CARD_RADIUS);
     final JPanel middle;
     /** 화면 머리 오른쪽 카드의 값(D-47, D-52). */
     final StatCard.Value pointStat = new StatCard.Value();
@@ -148,7 +151,6 @@ public final class PetScreen extends JPanel {
         };
         roomCard.setBorder(BorderFactory.createEmptyBorder(5, 5, 7, 5));
         roomCard.add(room);
-        side.setBorder(BorderFactory.createEmptyBorder(12, 12, 14, 12));
         side.add(petTabs, BorderLayout.NORTH);
         side.add(petBody(), BorderLayout.CENTER);
         middle = new JPanel(null) {
@@ -241,7 +243,7 @@ public final class PetScreen extends JPanel {
         who.add(portrait, BorderLayout.WEST);
         who.add(infoWrap, BorderLayout.CENTER);
         whoCard.add(who);
-        JPanel body = new JPanel(new BorderLayout(0, 10));
+        JPanel body = new JPanel(bodyRows);
         body.add(whoCard, BorderLayout.NORTH);
         body.add(lower(), BorderLayout.CENTER);
         return body;
@@ -277,6 +279,11 @@ public final class PetScreen extends JPanel {
     }
 
     private void arrange() {
+        side.setBorder(low ? BorderFactory.createEmptyBorder(9, 12, 11, 12) : BorderFactory.createEmptyBorder(12, 12, 14, 12));
+        sideRows.setVgap(low ? 7 : 10);
+        bodyRows.setVgap(low ? 8 : 10);
+        lowerRows.setVgap(low ? 6 : 8);
+        dense();
         whoCard.setBorder(low ? BorderFactory.createEmptyBorder(4, 10, 6, 12) : BorderFactory.createEmptyBorder(6, 8, 10, 12));
         level.setFont(Theme.heavy(low ? 17 : 26));
         info.removeAll();
@@ -303,7 +310,14 @@ public final class PetScreen extends JPanel {
             }
         }
         info.invalidate();
-        whoCard.repaint();
+        side.repaint();
+    }
+
+    /** 낮은 배치에서는 펫 탭도 낮다. */
+    private void dense() {
+        for (Component k : petTabs.getComponents()) {
+            ((Pill) k).dense(low);
+        }
     }
 
     /** 흰 카드 아래: 상태, 꾸미기, 정보 탭과 그 내용. */
@@ -338,7 +352,7 @@ public final class PetScreen extends JPanel {
         dressButton.setIcon(Icons.icon(Icons.Kind.GAMEPAD, 16, Theme.ICON));
         dressButton.setBorder(BorderFactory.createEmptyBorder(6, 10, 8, 10));
         dressButton.addActionListener(e -> openCharacter.run());
-        JPanel lower = new JPanel(new BorderLayout(0, 8));
+        JPanel lower = new JPanel(lowerRows);
         lower.add(tabRow, BorderLayout.NORTH);
         lower.add(tabBody, BorderLayout.CENTER);
         lower.add(dressButton, BorderLayout.SOUTH);
@@ -465,6 +479,7 @@ public final class PetScreen extends JPanel {
         if (data.getPets().size() < 2) {
             chips.add(adopt);
         }
+        dense();
         chips.revalidate();
         petTabs.revalidate();
         PetState p = data.activePet();
