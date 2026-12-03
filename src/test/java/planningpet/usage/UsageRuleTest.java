@@ -19,6 +19,9 @@ import org.junit.jupiter.api.Test;
 class UsageRuleTest {
     /** Event.code로 글을 적는 파일. 코드가 정한 글(클래스 이름과 자리)만 넘긴다. 늘리면 무엇을 넘기는지 여기에 적는다. RunEvents는 Java의 os.version, os.arch, java.version, user.language다. */
     private static final Set<String> CODE = Set.of("Usage.java", "RunEvents.java");
+    /** 이벤트를 만들지 않고 이름만 견주는 파일. FileUsageLog는 창을 숨기면 바로 쓴다. 늘리면 왜 견주는지 여기에 적는다. */
+    private static final Set<String> READS = Set.of("window_hidden FileUsageLog.java");
+    private static final Pattern TITLE = Pattern.compile("\n## ([a-z0-9_]+)\n");
     private static final Pattern EVENT = Pattern.compile("Event\\.of\\(\"([a-z0-9_]+)\"\\)");
     private static final Pattern PROP = Pattern.compile("\\.(?:with|code)\\(\\s*\"([a-z0-9_]+)\"");
 
@@ -75,5 +78,32 @@ class UsageRuleTest {
             }
         });
         assertEquals(Set.of(), missing);
+    }
+
+    /** 이벤트 이름 하나는 한 클래스가 만들고 한 갈래 문서에 있다. 이름을 넘겨 만드는 함수가 있어 이름의 글이 든 파일을 센다. */
+    @Test
+    void eachEventIsMadeInOnePlace() throws IOException {
+        Map<String, Set<String>> titled = new TreeMap<>();
+        Map<String, Set<String>> made = new TreeMap<>();
+        Set<String> wrong = new TreeSet<>();
+        read("docs/data", ".md").forEach((p, text) -> {
+            Matcher m = TITLE.matcher(text);
+            while (m.find()) {
+                if (!titled.computeIfAbsent(m.group(1), k -> new TreeSet<>()).add(p.getFileName().toString())) {
+                    wrong.add(m.group(1) + " 두 절 " + p.getFileName());
+                }
+            }
+        });
+        read("src/main/java", ".java").forEach((p, source) -> titled.keySet().stream()
+                .filter(e -> source.contains('"' + e + '"') && !READS.contains(e + " " + p.getFileName()))
+                .forEach(e -> made.computeIfAbsent(e, k -> new TreeSet<>()).add(p.toString())));
+        titled.forEach((e, files) -> {
+            Set<String> classes = made.getOrDefault(e, Set.of());
+            if (files.size() != 1 || classes.size() != 1) {
+                wrong.add(e + " " + files + " " + classes);
+            }
+        });
+        assertEquals(Set.of(), wrong);
+        assertEquals(true, titled.size() > 70, titled.size() + "개");
     }
 }
