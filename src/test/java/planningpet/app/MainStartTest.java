@@ -1113,6 +1113,20 @@ class MainStartTest {
         assertEquals("리포트 true", calls.get(calls.size() - 1));
     }
 
+    /** 켠 앱에서 연 시각 고치기 창도 0.5초 타이머로 다른 앱의 저장을 따라간다(S249). 누르는 중인지 먼저 묻는다. */
+    @Test
+    void T_LIVE_119_timeFollows() {
+        AppData data = saved(task("보고서", d(16)).at("14:00").task());
+        MainScreen home = home(data);
+        other = () -> data.getBook().update(data.getBook().getTasks().get(0), task("보고서", d(16)).at("15:00").draft(), EditScope.ONLY_THIS);
+        inWindow = w -> {
+            JTextField start = parts(w, JTextField.class).stream().filter(f -> f.getText().equals("14:00")).findFirst().orElseThrow();
+            calls.add(PaneText.changed(start) + " " + (busyAsked > 0));
+        };
+        button(home, "14:00~14:30").doClick(0);
+        assertEquals("15:00 true", calls.get(calls.size() - 1));
+    }
+
     /** 여러 칸의 글은 칸마다 한 줄이고, 이 앱이 그 칸을 또 저장하면 없어진다(S277, S417). */
     @Test
     void T_TWO_129_linesGoWhenSavedAgain() throws Exception {
