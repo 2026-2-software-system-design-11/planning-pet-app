@@ -1,0 +1,99 @@
+package planningpet.schedule.view;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.fail;
+import static planningpet.schedule.model.Tasks.d;
+import static planningpet.schedule.model.Tasks.task;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+import planningpet.app.controller.AppController;
+import planningpet.app.model.AppData;
+import planningpet.app.model.Apps;
+import planningpet.app.store.SqliteDataStore;
+import planningpet.common.view.ThemeOn;
+import planningpet.common.view.Ui;
+import planningpet.schedule.controller.TaskController;
+import planningpet.schedule.model.EditScope;
+import planningpet.schedule.model.Task;
+import planningpet.schedule.model.TaskDraft;
+import planningpet.schedule.model.Tasks;
+
+/** 한 파일을 읽은 두 앱. B의 창이 열린 사이 A가 다른 칸을 바꿔, 합친 값을 저장할 수 없다(06 4번, D-146). */
+@ExtendWith(ThemeOn.class)
+class BlockedSaveTest {
+    private static final String NOW = "2026-11-16T10:00";
+    @TempDir
+    Path folder;
+    private final List<String> closed = new ArrayList<>();
+    private Run b;
+
+    private final class Run {
+        final SqliteDataStore store = new SqliteDataStore(folder, Apps.clock(NOW));
+        final AppData data = store.load().data();
+        final TaskController tasks = new TaskController(data, new AppController(data, store, e -> { }));
+        final Task task = data.getBook().getTasks().get(0);
+
+        /** 다른 앱이 열 때의 값에서 wrote로 저장한다. */
+        void save(Tasks.Spec wrote) {
+            tasks.update(task, TaskDraft.of(task, d(16)), TaskDraft.of(wrote.task(), d(16)), o -> true, () -> EditScope.ONLY_THIS);
+        }
+    }
+
+    private void start(Tasks.Spec first) throws Exception {
+        new SqliteDataStore(folder, Apps.clock(NOW)).save(Apps.data(NOW, first.task()));
+        b = new Run();
+    }
+
+    private static Tasks.Spec night(String title) {
+        return task(title, d(18)).id("과제").at("20:00").minutes(60);
+    }
+
+    private TaskDialog dialog() {
+        TaskDialog w = new TaskDialog(b.data, Apps.clock(NOW), b.tasks, b.task, d(18));
+        w.close = () -> closed.add("닫음");
+        w.ask = o -> fail();
+        return w;
+    }
+
+    private String saved() {
+        Task t = new Run().task;
+        return t.getTitle() + " " + t.getDate().getDayOfMonth() + " " + t.getStartTime() + " " + t.getDurationMinutes()
+                + (t.period() ? " " + t.getStartDay().getDayOfMonth() + "~" + t.getDueDate().getDayOfMonth() : "");
+    }
+
+    @Test
+    void tTwo18Window() throws Exception {
+        start(night("과제"));
+        TaskDialog w = dialog();
+        new Run().save(night("보고서").memo("초안").minutes(480));
+        w.form.start.setValue("22:00");
+        w.save.doClick();
+        assertEquals(List.of("보고서", "22:00", 480, "초안", "다음 날 04:00까지 끝나야 해요", List.of()), List.of(w.form.title.getText(),
+                w.form.start.getValue(), w.form.minutes.getValue(), w.form.memo.getText(), w.form.error("시작 시각"), closed));
+        assertEquals("보고서 18 20:00 480", saved());
+        w.form.minutes.setValue(60);
+        assertEquals("", w.form.error("시작 시각"));
+        w.save.doClick();
+        assertEquals(List.of("보고서 18 22:00 60", List.of("닫음")), List.of(saved(), closed));
+    }
+
+    @Test
+    void tTwo49Window() throws Exception {
+        start(task("과제", d(16)).period(d(16), d(22)));
+        TaskDialog w = dialog();
+        new Run().save(task("과제", d(20)).period(d(20), d(22)));
+        Ui.setDate(w.form.due, d(18));
+        w.save.doClick();
+        assertEquals(List.of(d(20), d(18), "마감일이 시작일보다 전이에요", List.of()), List.of(Ui.dateOf(w.form.date), Ui.dateOf(w.form.due),
+                w.form.error("마감"), closed));
+        assertEquals("과제 20 null 30 20~22", saved());
+        Ui.setDate(w.form.due, d(21));
+        w.save.doClick();
+        assertEquals(List.of("과제 20 null 30 20~21", List.of("닫음")), List.of(saved(), closed));
+    }
+}
