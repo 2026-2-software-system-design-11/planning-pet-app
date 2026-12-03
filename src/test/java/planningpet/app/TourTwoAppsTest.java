@@ -741,6 +741,22 @@ class TourTwoAppsTest {
         assertEquals(List.of("시각 없는 할 일", "끝냄: 나"), list());
     }
 
+    /** T-LIVE-122: "마감 임박"에서 다른 앱이 마감을 늦춘 붙잡은 줄도 시각을 정할 수 있다(D-140). */
+    @Test
+    void T_LIVE_122_timeOfLaterDue() throws Exception {
+        Other a = with(task("나", d(14)).period(d(14), d(17)).task());
+        SwingUtilities.invokeAndWait(() -> parts(root, JToggleButton.class).stream().filter(b -> b.getText().startsWith("마감 임박"))
+                .findFirst().orElseThrow().doClick());
+        rows().mouse = () -> new Point(5, 5);
+        a.app.change("고침", () -> a.data.getBook().update(a.data.getBook().getTasks().get(0),
+                task("나", d(14)).period(d(14), d(30)).draft(), EditScope.ONLY_THIS));
+        tick();
+        assertEquals(List.of("끝냄: 나"), list());
+        AbstractButton time = parts(rows(), AbstractButton.class).stream().filter(b -> "시각 정하기".equals(b.getText())).findFirst()
+                .orElseThrow();
+        assertTrue(time.isEnabled(), time.getToolTipText());
+    }
+
     private void check(int i) throws Exception {
         SwingUtilities.invokeAndWait(() -> parts(rows().getComponent(i), JCheckBox.class).get(0).doClick());
     }

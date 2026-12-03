@@ -371,7 +371,7 @@ public final class TaskRows extends JPanel implements Scrollable {
         LocalDate today = data.today();
         hold("마감 임박", soon(tasks), () -> soon(data.getBook().dueSoon())).get("soon").forEach(t -> {
             if (!tasks.contains(t)) { // 붙잡은 줄
-                add(row(t, time(t), null, t.getDate()));
+                add(row(t, time(t), null, t.period() ? t.listDay(today) : t.getDate()));
                 return;
             }
             String text = data.getBook().dayText(t, plan.date());
