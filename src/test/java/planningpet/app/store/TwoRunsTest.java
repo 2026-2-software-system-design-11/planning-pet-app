@@ -39,6 +39,7 @@ import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.AutoPlacer;
 import planningpet.schedule.model.Category;
+import planningpet.schedule.model.Covered;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Kind;
@@ -1020,6 +1021,33 @@ class TwoRunsTest {
         window(a, night, task("보고서", d(18)).at("20:00").minutes(480));
         window(b, night, plan().at("22:00").minutes(60));
         assertEquals(List.of("가 기타 18 22:00 60 "), plans());
+    }
+
+    /** A와 B가 at으로 연 수정 창에서 A가 one을, B가 two를 저장한다. 차례대로 덮은 칸마다 "칸 다른 앱의 제목 시작(다음 날) 길이 > 저장한 것"이다. */
+    private List<String> covered(Tasks.Spec at, Tasks.Spec one, Tasks.Spec two) throws IOException {
+        start(0, at.task());
+        List<String> out = new ArrayList<>();
+        a.tasks.setOnCovered(c -> out.add("A " + text(c)));
+        b.tasks.setOnCovered(c -> out.add("B " + text(c)));
+        window(a, at, one);
+        window(b, at, two);
+        return out;
+    }
+
+    private static String text(Covered c) {
+        return c.id() + " " + c.columns() + " " + text(c.other()) + " > " + text(c.mine());
+    }
+
+    private static String text(TaskDraft t) {
+        return t.title() + " " + t.startTime() + (t.nextDay() ? "(다음 날) " : " ") + t.durationMinutes();
+    }
+
+    @Test
+    void T_TWO_49_coveredStart() throws IOException {
+        assertEquals(List.of("B 가 [START] 가 15:00 30 > 가 16:00 30"), covered(plan().at("14:00"), plan().at("15:00"), plan().at("16:00")));
+        assertEquals(List.of("가 기타 18 16:00 30 "), plans());
+        assertEquals(List.of("B 가 [START] 가 00:30(다음 날) 30 > 가 16:00 30"),
+                covered(plan().at("14:00"), plan().at("00:30").nextDay(), plan().at("16:00")));
     }
 
     /** 매일 19:00인 사본 셋. id는 "가", "가19", "가20"이다. */
