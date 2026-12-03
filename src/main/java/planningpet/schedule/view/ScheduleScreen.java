@@ -52,6 +52,7 @@ import planningpet.reward.controller.RewardController;
 import planningpet.reward.model.Level;
 import planningpet.schedule.model.AutoPlacer;
 import planningpet.schedule.model.DefaultDates;
+import planningpet.schedule.model.DialogEvents.By;
 import planningpet.schedule.model.DialogEvents.From;
 import planningpet.schedule.model.Screen;
 import planningpet.schedule.model.Task;
@@ -99,7 +100,7 @@ public final class ScheduleScreen extends JPanel {
     /** 지난번에 그릴 때 되돌릴 놓기가 있었는가(D-138). */
     private boolean undoable;
     /** 목록 줄의 연필, 휴지통, 시계 단추와 시간표 블록의 두 번 누르기, 메뉴. 창은 S4와 S5f가 넣는다. */
-    public Consumer<Task> onEdit = t -> { };
+    public BiConsumer<Task, By> onEdit = (t, by) -> { };
     public Consumer<Task> onDelete = t -> { };
     public TaskRows.TimeOpener onTime = (t, day, at) -> { };
     /**
@@ -140,8 +141,9 @@ public final class ScheduleScreen extends JPanel {
         setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 12));
         day = data.today();
         start = thisWeekStart();
-        table = new TimetablePanel(data, reward, t -> onEdit.accept(t), t -> onDelete.accept(t));
-        untimed = new TaskRows(data, reward, t -> onEdit.accept(t), t -> onDelete.accept(t), (t, day, at) -> onTime.open(t, day, at));
+        table = new TimetablePanel(data, reward, (t, by) -> onEdit.accept(t, by), t -> onDelete.accept(t));
+        untimed = new TaskRows(data, reward, (t, by) -> onEdit.accept(t, by), t -> onDelete.accept(t),
+                (t, day, at) -> onTime.open(t, day, at));
         untimed.dropOn = table;
         untimed.place = (t, day, minute) -> onPlace.place(t, day, minute);
         untimed.undo = () -> onUndo.get();

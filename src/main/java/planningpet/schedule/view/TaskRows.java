@@ -27,7 +27,6 @@ import java.awt.font.FontRenderContext;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -62,6 +61,8 @@ import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.model.DayPlan;
+import planningpet.schedule.model.DialogEvents.By;
+import planningpet.schedule.model.DialogEvents.From;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.ListEvents;
 import planningpet.schedule.model.ListPlace;
@@ -85,7 +86,7 @@ public final class TaskRows extends JPanel implements Scrollable {
 
     private final AppData data;
     private final RewardController reward;
-    private final Consumer<Task> onEdit;
+    private final BiConsumer<Task, By> onEdit;
     private final Consumer<Task> onDelete;
     private final TimeOpener onTime;
     /** "끝낸 일 {수}개" 묶음 제목. 묶음이 없으면 목록에 없다. */
@@ -143,10 +144,10 @@ public final class TaskRows extends JPanel implements Scrollable {
      * 둥근 체크는 reward의 complete와 uncomplete를 부르고, 연필, 휴지통, 시각 알약은 누르면 onEdit, onDelete, onTime에 알린다. 그것이
      * 여는 일정 입력 창(S4), 삭제 확인, 시각 고치기 창(S5)은 그 단위가 잇는다(docs/porting/task-rows.md S3v).
      */
-    public TaskRows(AppData data, RewardController reward, Consumer<Task> onEdit, Consumer<Task> onDelete, TimeOpener onTime) {
+    public TaskRows(AppData data, RewardController reward, BiConsumer<Task, By> onEdit, Consumer<Task> onDelete, TimeOpener onTime) {
         this.data = data;
         this.reward = reward;
-        this.onEdit = t -> own(t, () -> onEdit.accept(t));
+        this.onEdit = (t, by) -> own(t, () -> onEdit.accept(t, by));
         this.onDelete = t -> own(t, () -> onDelete.accept(t));
         this.onTime = (t, day, at) -> own(t, () -> onTime.open(t, day, at));
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
@@ -729,7 +730,8 @@ public final class TaskRows extends JPanel implements Scrollable {
         minutes.setPreferredSize(new Dimension(Math.max(34, minutes.getPreferredSize().width), 20));
         int iconButton = withDate ? 26 : 28;
         CircleButton pencil = new CircleButton(Icons.Kind.PENCIL, iconButton, "수정", true);
-        pencil.addActionListener(e -> onEdit.accept(t));
+        ListPlace place = withDate ? ListPlace.SCHEDULE_LIST : ListPlace.HOME;
+        pencil.addActionListener(e -> onEdit.accept(t, new By(From.PENCIL, place)));
         CircleButton trash = new CircleButton(Icons.Kind.TRASH, iconButton, "삭제", true);
         trash.addActionListener(e -> onDelete.accept(t));
         // D-94, D-102: 끝낸 줄은 시각을 정하지 않는다. 홈의 지난 날 목록에서 기간 할 일의 시각은 정하지 않는다. 일정관리 목록의 지난 날
@@ -778,7 +780,6 @@ public final class TaskRows extends JPanel implements Scrollable {
             @Override
             public void mousePressed(MouseEvent e) {
                 if (e.isPopupTrigger()) {
-                    ListPlace place = withDate ? ListPlace.SCHEDULE_LIST : ListPlace.HOME;
                     TaskMenu.of(data, place, onEdit, onDelete, t).show(e.getComponent(), e.getX(), e.getY());
                 }
             }
@@ -797,7 +798,7 @@ public final class TaskRows extends JPanel implements Scrollable {
                         when.doClick(0);
                     }
                 } else if (e.getClickCount() == 2) {
-                    onEdit.accept(t);
+                    onEdit.accept(t, new By(From.DOUBLE_CLICK, place));
                 }
             }
         };

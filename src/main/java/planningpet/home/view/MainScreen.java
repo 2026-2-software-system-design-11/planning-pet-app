@@ -39,6 +39,7 @@ import planningpet.home.model.HomeEvents;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.model.DayPlan;
 import planningpet.schedule.model.DefaultDates;
+import planningpet.schedule.model.DialogEvents.By;
 import planningpet.schedule.model.DialogEvents.From;
 import planningpet.schedule.model.FieldError;
 import planningpet.schedule.model.Parsed;
@@ -93,7 +94,7 @@ public final class MainScreen extends JPanel {
     public Runnable clearSamples = () -> { };
     public Runnable openCharacter = () -> { };
     public Predicate<TaskDraft> onQuickAdd = d -> false;
-    public Consumer<Task> onEdit = t -> { };
+    public BiConsumer<Task, By> onEdit = (t, by) -> { };
     public Consumer<Task> onDelete = t -> { };
     /** 다른 앱이 지운 줄을 체크했다(S259). */
     public Runnable onGone = () -> { };
@@ -103,7 +104,7 @@ public final class MainScreen extends JPanel {
         super(null);
         this.data = data;
         calendar = new CalendarPanel(data, home, app);
-        rows = new TaskRows(data, reward, t -> onEdit.accept(t), t -> onDelete.accept(t), (t, day, at) -> onTime.open(t, day, at));
+        rows = new TaskRows(data, reward, (t, by) -> onEdit.accept(t, by), t -> onDelete.accept(t), (t, day, at) -> onTime.open(t, day, at));
         rows.resort = this::refresh;
         rows.gone = () -> onGone.run();
         rows.mouse = () -> rows.isShowing() ? rows.getMousePosition(true) : null;

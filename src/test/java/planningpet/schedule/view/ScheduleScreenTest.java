@@ -76,7 +76,7 @@ class ScheduleScreenTest {
         app = new AppController(data, new MemoryStore(), e -> { });
         reward = new RewardController(data, app);
         screen = new ScheduleScreen(data, app, reward, clock);
-        screen.onEdit = t -> heard.add("수정 " + t.getTitle());
+        screen.onEdit = (t, by) -> heard.add("수정 " + t.getTitle());
         screen.onDelete = t -> heard.add("삭제 " + t.getTitle());
         screen.onTime = (t, day, at) -> heard.add("시각 " + t.getTitle() + " " + day);
         screen.openAdd = (day, from) -> heard.add("추가 " + day);

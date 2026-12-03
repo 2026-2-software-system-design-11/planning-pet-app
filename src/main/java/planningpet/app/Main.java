@@ -506,7 +506,7 @@ public final class Main {
         CoveredNotes covered = new CoveredNotes(tasks, notes, o -> TaskDialog.askOverlap(window.root(), o));
         window.watch(covered::refresh);
         // 떠 있는 동안 건드리지 않은 칸이 다른 앱의 저장을 따라간다(D-157).
-        home.onEdit = t -> covered.open(() -> {
+        home.onEdit = (t, by) -> covered.open(() -> {
             TaskDialog edit = new TaskDialog(data, clock, tasks, t, t.getDate());
             edit.during(shell::busy, () -> shell.task(edit));
         });

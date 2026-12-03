@@ -37,7 +37,7 @@ class ListEventsTest {
     @Test
     void menuOpened() {
         Task done = Tasks.task("수업", DAY).kind(Kind.FIXED).at("09:00").done(DAY).task();
-        JPopupMenu menu = TaskMenu.of(data, ListPlace.TIMETABLE, t -> { }, t -> { }, done);
+        JPopupMenu menu = TaskMenu.of(data, ListPlace.TIMETABLE, (t, by) -> { }, t -> { }, done);
         assertEquals(List.of(), log.names());
         PopupMenuEvent e = new PopupMenuEvent(menu);
         menu.getPopupMenuListeners()[0].popupMenuWillBecomeVisible(e);
@@ -86,7 +86,7 @@ class ListEventsTest {
 
     private TaskRows rows() {
         RewardController reward = new RewardController(data, new AppController(data, new MemoryStore(), e -> { }));
-        TaskRows rows = new TaskRows(data, reward, t -> { }, t -> { }, (t, day, at) -> { });
+        TaskRows rows = new TaskRows(data, reward, (t, by) -> { }, t -> { }, (t, day, at) -> { });
         rows.resort = () -> rows.showPlan(data.getBook().dayPlan(DAY));
         rows.resort.run();
         return rows;
