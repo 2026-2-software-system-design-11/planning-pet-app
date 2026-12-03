@@ -4,6 +4,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import planningpet.app.model.AppData;
+import planningpet.common.model.Words;
 
 /** 상점(06 20번): 아이템과 가격, 분류, 사기, 되팔기, 찾기, 방 꾸미기 만족도. 포인트와 아이템은 펫 둘이 함께 쓴다(D-48). */
 public final class Shop {
@@ -59,6 +60,23 @@ public final class Shop {
         data.setOwnedItems(without(data.getOwnedItems(), item));
         data.setPlacedItems(without(data.getPlacedItems(), item));
         return price;
+    }
+
+    /** 구매 확인 창을 띄울 때의 값 opened와 지금 값을 견줘 다른 앱이 포인트를 줄인 까닭의 짧은 글(D-149). 줄지 않았으면 null이다. */
+    public static String spentText(AppData opened, AppData now) {
+        int lost = opened.getPoints() - now.getPoints();
+        if (lost <= 0) {
+            return null;
+        }
+        List<ItemId> bought = now.getOwnedItems().stream().filter(i -> !opened.getOwnedItems().contains(i)).toList();
+        boolean one = now.getOwnedItems().containsAll(opened.getOwnedItems());
+        String why = "포인트가 바뀌어";
+        if (one && !bought.isEmpty() && bought.size() <= 2 && lost == bought.stream().mapToInt(Shop::price).sum()) {
+            String first = bought.get(0).label();
+            String last = bought.get(bought.size() - 1).label();
+            why = (bought.size() == 2 ? first + Words.josa(first, "과", "와") + " " : "") + last + Words.josa(last, "을", "를") + " 사서";
+        }
+        return "다른 창에서 " + why + " 지금 " + now.getPoints() + "P예요";
     }
 
     private static Set<ItemId> without(Set<ItemId> items, ItemId item) {

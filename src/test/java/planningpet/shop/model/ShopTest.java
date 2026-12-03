@@ -1,6 +1,7 @@
 package planningpet.shop.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static planningpet.shop.model.ItemId.BONE;
 import static planningpet.shop.model.ItemId.CUSHION;
 import static planningpet.shop.model.ItemId.RUG;
 import static planningpet.shop.model.ItemId.SOFA;
@@ -8,9 +9,11 @@ import static planningpet.shop.model.ItemId.YARN_BALL;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import planningpet.app.model.AppData;
 import planningpet.pet.model.PetKind;
@@ -92,6 +95,46 @@ class ShopTest {
     void T_SHOP_12_cannotSellWhatIsNotOwned() {
         data.setPoints(150);
         assertEquals("-1, 150P", shop.sell(SOFA) + ", " + data.getPoints() + "P");
+    }
+
+    /** 구매 확인 창을 띄운 뒤 다른 앱이 other를 했을 때의 글. 처음에 포인트 points이고 화분을 가졌다. */
+    private static String spent(int points, Consumer<Other> other) {
+        Other o = new Other(new AppData(Clock.systemDefaultZone()));
+        o.data.setOwnedItems(Set.of(ItemId.PLANT));
+        o.data.setPoints(points);
+        AppData opened = o.data.copy();
+        other.accept(o);
+        return Shop.spentText(opened, o.data);
+    }
+
+    private record Other(AppData data) {
+        void buy(ItemId... items) {
+            List.of(items).forEach(new Shop(data)::buy);
+        }
+    }
+
+    /** 산 차례로 적고 조사는 이름의 받침을 따른다(S260, S454). */
+    @Test
+    void T_SHOP_13_spentByBuying() {
+        assertEquals(List.of("러그를 사서 지금 20P", "털실 공을 사서 지금 10P", "쿠션과 뼈다귀를 사서 지금 60P", "뼈다귀와 쿠션을 사서 지금 60P"),
+                List.of(spent(120, o -> o.buy(RUG)), spent(50, o -> o.buy(YARN_BALL)), spent(150, o -> o.buy(CUSHION, BONE)),
+                        spent(150, o -> o.buy(BONE, CUSHION))).stream().map(s -> s.replaceAll("^다른 창에서 |예요$", "")).toList());
+    }
+
+    /** 까닭이 여럿이면 포인트가 바뀌었다고만 한다(S260). 셋을 산 때와 사고 되판 때도 같다. */
+    @Test
+    void T_SHOP_14_spentByMany() {
+        assertEquals(List.of("다른 창에서 포인트가 바뀌어 지금 140P예요", "다른 창에서 포인트가 바뀌어 지금 300P예요"),
+                List.of(spent(320, o -> o.buy(RUG, BONE, YARN_BALL)), spent(320, o -> {
+                    o.buy(RUG);
+                    new Shop(o.data).sell(ItemId.PLANT);
+                })));
+    }
+
+    /** 줄지 않았으면 글이 없다. */
+    @Test
+    void T_SHOP_15_notSpent() {
+        assertEquals(Arrays.asList(null, null), Arrays.asList(spent(120, o -> { }), spent(120, o -> new Shop(o.data).sell(ItemId.PLANT))));
     }
 
     @Test
