@@ -196,8 +196,8 @@ public final class AutoPlaceDialog {
             // 프로토타입과 일부러 다름(E-APD-8): 저장에 실패해 되돌린 일은 시각이 없어 내리기와 진하게 보이기를 건너뛰고 닫는다(O2, 05, 06이
             // 정하지 않음, 페르소나 투표 전 잠정).
             TaskController.Applied done = tasks.applyPlacement(p);
-            if (done.saved()) {
-                shown.accept(p.placed().stream().map(x -> data.getBook().find(x.task().getId())).toList());
+            if (done.saved()) { // 다른 앱이 처음부터 시작했으면 앱의 데이터는 앞의 값이라 놓은 일에 시각이 없다(D-153).
+                shown.accept(p.placed().stream().map(x -> data.getBook().find(x.task().getId())).filter(Task::timed).toList());
             }
             return done;
         });
