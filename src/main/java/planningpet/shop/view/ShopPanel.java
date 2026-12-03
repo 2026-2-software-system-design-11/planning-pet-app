@@ -8,6 +8,7 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
+import java.awt.Insets;
 import java.awt.RenderingHints;
 import java.util.Arrays;
 import java.util.List;
@@ -394,7 +395,17 @@ public final class ShopPanel extends Card {
         sell.setFont(Theme.bold(12));
         sell.setBorder(BorderFactory.createEmptyBorder(5, 8, 7, 8));
         sell.addActionListener(e -> sellSelected());
-        JPanel buttons = new JPanel(new GridLayout(1, 2, 8, 0));
+        // 동작 단추는 가장 긴 글과 아이콘이 다 들고 취소가 남는 폭이다. 글이 바뀌어도 단추가 움직이지 않는다(D-155).
+        JPanel buttons = new JPanel(new GridLayout(1, 2, 8, 0)) {
+            @Override
+            public void doLayout() {
+                Insets in = action.getInsets();
+                int w = in.left + 16 + action.getIconTextGap() + action.getFontMetrics(action.getFont()).stringWidth("방에서 치우기")
+                        + in.right;
+                cancel.setBounds(0, 0, getWidth() - 8 - w, getHeight());
+                action.setBounds(getWidth() - w, 0, w, getHeight());
+            }
+        };
         buttons.add(cancel);
         buttons.add(action);
         lack.setFont(Theme.bold(12));

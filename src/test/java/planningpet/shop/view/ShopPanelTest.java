@@ -18,11 +18,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import javax.swing.Icon;
+import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -618,6 +620,29 @@ class ShopPanelTest {
             assertTrue(guide.getHeight() >= lines * fm.getHeight(), w + ": " + guide.getHeight());
             assertEquals(236 - 12, guide.getY() + guide.getHeight() + guide.getParent().getY());
         }
+    }
+
+    /** D-155: 동작 단추는 "방에서 치우기"가 줄지 않는 폭이고 취소가 남는 폭이다. 단추 글이 바뀌어도 같은 폭이다. */
+    @Test
+    void E_PREV_9_actionShowsWholeText() {
+        data.setOwnedItems(Set.of(ItemId.CUSHION, ItemId.PLANT));
+        data.setPlacedItems(Set.of(ItemId.CUSHION));
+        List<String> texts = new ArrayList<>();
+        for (ItemId item : List.of(ItemId.CUSHION, ItemId.PLANT, ItemId.SOFA)) {
+            shop.select(item);
+            Snap.layOut(shop.previewCard, 206, 214);
+            texts.add(shop.action.getText());
+            assertEquals(List.of(186, 72, 106), List.of(shop.action.getParent().getWidth(), shop.cancel.getWidth(), shop.action.getWidth()));
+            assertEquals(List.of(0, 80), List.of(shop.cancel.getX(), shop.action.getX()));
+            for (JButton b : List.of(shop.cancel, shop.action)) {
+                Rectangle in = SwingUtilities.calculateInnerArea(b, null);
+                String shown = SwingUtilities.layoutCompoundLabel(b, b.getFontMetrics(b.getFont()), b.getText(), b.getIcon(),
+                        b.getVerticalAlignment(), b.getHorizontalAlignment(), b.getVerticalTextPosition(),
+                        b.getHorizontalTextPosition(), in, new Rectangle(), new Rectangle(), b.getIconTextGap());
+                assertEquals(b.getText(), shown);
+            }
+        }
+        assertEquals(List.of("방에서 치우기", "방에 놓기", "구매하기"), texts);
     }
 
     @Test
