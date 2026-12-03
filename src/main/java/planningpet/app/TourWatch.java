@@ -16,17 +16,20 @@ final class TourWatch {
     private final Main.Shell shell;
     /** 앱 창을 버리고 최신 값으로 이어 갈 일. 한 번만 부른다. */
     private final Consumer<AppData> end;
+    /** 읽은 뒤 홈이 할 일. */
+    private final Runnable follow;
     /** 처음부터 시작한 값. 아직이면 null이다. */
     private AppData latest;
     /** 이 앱 창에서 둘러본 적이 있다. 예시를 지우거나(S568) 04:00이 지나도(S577) 다른 앱의 세 단추 창이 처음부터 시작할 수 있다. */
     private boolean toured;
     private boolean done;
 
-    TourWatch(AppData data, AppController app, DataStore store, Main.Shell shell, Consumer<AppData> end) {
+    TourWatch(AppData data, AppController app, DataStore store, Main.Shell shell, Runnable follow, Consumer<AppData> end) {
         this.data = data;
         this.app = app;
         this.store = store;
         this.shell = shell;
+        this.follow = follow;
         this.end = end;
         toured = Tour.on(data);
         app.setEnded(next -> {
@@ -46,6 +49,7 @@ final class TourWatch {
             app.startedOver();
         } else if (!shell.input() && !shell.asking() && !shell.busy()) {
             app.peek(); // 잠겨 있으면 다음 tick에 읽는다.
+            follow.run();
         }
     }
 

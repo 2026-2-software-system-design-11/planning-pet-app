@@ -11,6 +11,7 @@ import static planningpet.schedule.model.Tasks.task;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Point;
 import java.awt.event.MouseEvent;
 import java.io.IOException;
 import java.lang.reflect.Proxy;
@@ -25,7 +26,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
+import javax.swing.AbstractButton;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JRootPane;
@@ -47,6 +50,7 @@ import planningpet.app.model.TourState;
 import planningpet.app.store.ErrorLog;
 import planningpet.app.store.SqliteDataStore;
 import planningpet.app.view.Tray;
+import planningpet.common.view.Motion;
 import planningpet.common.view.Press;
 import planningpet.common.view.RoundField;
 import planningpet.common.view.ShortNotes;
@@ -64,6 +68,7 @@ import planningpet.pet.view.PickDialog;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DeleteScope;
+import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.view.AutoPlaceDialog;
 import planningpet.schedule.view.ScheduleScreen;
@@ -91,6 +96,8 @@ class TourTwoAppsTest {
     private boolean input;
     private boolean asking;
     private boolean busy;
+    /** 움직임 시계의 시각. */
+    private long nanos;
     private boolean visible = true;
     private boolean trayOn = true;
     /** 최소화된 빈 창이 남아 있는가와 그것을 닫을 때의 일. */
@@ -569,6 +576,58 @@ class TourTwoAppsTest {
         assertTrue(screens().get(1).startsWith("나비 Lv. 7"));
         assertNull(PetMood.face(PetKind.CAT, false));
         assertEquals(-1, PetMood.flash(PetKind.CAT));
+    }
+
+    /** B의 홈 목록을 위에서부터. 줄은 체크의 이름이다. */
+    private List<String> list() {
+        return Arrays.stream(rows().getComponents()).map(c -> c instanceof JLabel l ? l.getText() : c instanceof JButton b ? b.getText()
+                : parts(c, JCheckBox.class).get(0).getAccessibleContext().getAccessibleName()).toList();
+    }
+
+    private TaskRows rows() {
+        return parts(root, TaskRows.class).get(0);
+    }
+
+    /** 다른 앱에서 끝낸 줄은 제자리에서 회색이 되고 1.5초 뒤 "끝낸 일"로 간다(S245). 홈이 보이지 않으면 머물지 않는다. */
+    @Test
+    void T_LIVE_16_lingers() throws Exception {
+        Other a = two("가", "나", "다");
+        RewardController reward = new RewardController(a.data, a.app);
+        Press.use(new Motion(() -> nanos, true), c -> true);
+        reward.complete(a.data.getBook().getTasks().get(0));
+        tick();
+        assertEquals(List.of("시각 없는 할 일", "끝냄 취소: 가", "끝냄: 나", "끝냄: 다"), list());
+        assertEquals("남은 할 일 2건", screens().get(0));
+        SwingUtilities.invokeAndWait(rows()::settle);
+        assertEquals(List.of("시각 없는 할 일", "끝냄: 나", "끝냄: 다", "끝낸 일 1개", "끝냄 취소: 가"), list());
+        Press.use(new Motion(() -> nanos, true), c -> false);
+        reward.complete(a.data.getBook().getTasks().get(1));
+        tick();
+        assertEquals(List.of("시각 없는 할 일", "끝냄: 다", "끝낸 일 2개", "끝냄 취소: 가", "끝냄 취소: 나"), list());
+    }
+
+    /** 마우스가 목록 위에 있는 동안 줄의 자리는 그대로이고 회색과 시각과 수는 바뀐다. 나가면 줄이 바뀐다(S246). */
+    @Test
+    void T_LIVE_17_heldUnderMouse() throws Exception {
+        Other a = two("가", "나", "다", "라");
+        TaskController tasks = new TaskController(a.data, a.app);
+        List<Task> all = List.copyOf(a.data.getBook().getTasks());
+        Press.use(new Motion(() -> nanos, true), c -> true);
+        rows().mouse = () -> new Point(5, 5);
+        tasks.add(task("회의", d(16)).at("15:00").draft(), o -> true);
+        new RewardController(a.data, a.app).complete(all.get(0));
+        a.app.change("고침", () -> a.data.getBook().update(all.get(1), task("나", d(16)).at("09:00").draft(), EditScope.ONLY_THIS));
+        a.app.change("고침", () -> a.data.getBook().update(all.get(2), task("다", d(17)).draft(), EditScope.ONLY_THIS));
+        tick();
+        assertEquals(List.of("시각 없는 할 일", "끝냄 취소: 가", "끝냄: 나", "끝냄: 다", "끝냄: 라"), list());
+        assertEquals("남은 할 일 3건", screens().get(0));
+        assertTrue(parts(rows(), AbstractButton.class).stream().anyMatch(b -> "09:00~09:30".equals(b.getText())));
+        SwingUtilities.invokeAndWait(rows()::settle);
+        tick();
+        assertEquals(List.of("시각 없는 할 일", "끝냄 취소: 가", "끝냄: 나", "끝냄: 다", "끝냄: 라"), list());
+        rows().mouse = () -> null;
+        tick();
+        assertEquals(List.of("끝냄: 나", "끝냄: 회의", "시각 없는 할 일", "끝냄: 라", "끝낸 일 1개", "끝냄 취소: 가"), list());
     }
 
     /** 보이는 짧은 글. */
