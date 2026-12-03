@@ -84,6 +84,8 @@ public final class PetController {
             String line = talk.say(Situation.ADOPTED, pet);
             app.say(line, null);
             app.sayInRoom(line);
+            app.spoke(PetEvents.Spoken.ADOPTED, PetEvents.Balloon.HOME);
+            app.spoke(PetEvents.Spoken.ADOPTED, PetEvents.Balloon.ROOM);
             return kind;
         }, made -> data.usage().record(() -> PetEvents.adopted(made, name)));
     }
@@ -104,6 +106,7 @@ public final class PetController {
             PetKind from = data.activePet().getKind();
             data.setActiveKind(kind);
             app.say(talk.say(Situation.SELECTED), data.today());
+            app.spoke(PetEvents.Spoken.SELECTED, PetEvents.Balloon.HOME);
             return from == kind ? null : from;
         }, from -> data.usage().record(() -> PetEvents.selected(kind, via)));
     }
@@ -136,6 +139,7 @@ public final class PetController {
             }
             if (data.getActiveKind() == kind) {
                 app.say(talk.say(Situation.RENAMED, pet), null);
+                app.spoke(PetEvents.Spoken.RENAMED, PetEvents.Balloon.HOME);
             }
             return from.equals(pet.getName()) ? null : from;
         }, from -> data.usage().record(() -> PetEvents.renamed(kind, name)));

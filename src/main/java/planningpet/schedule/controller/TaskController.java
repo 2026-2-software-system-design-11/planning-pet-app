@@ -14,6 +14,7 @@ import planningpet.app.controller.AppController;
 import planningpet.app.controller.Change;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Examples;
+import planningpet.pet.model.PetEvents;
 import planningpet.pet.model.PetTalk;
 import planningpet.pet.model.Situation;
 import planningpet.schedule.controller.TaskSave.How;
@@ -119,6 +120,7 @@ public final class TaskController {
             } else {
                 app.sayAtHome(line, day);
             }
+            app.spoke(weekly ? PetEvents.Spoken.WEEKLY_ADDED : PetEvents.Spoken.ADDED, PetEvents.Balloon.HOME);
             if (day == null) { // 오늘 넣은 말은 오늘 목록을 따라 바뀐다(다시 세기 1).
                 app.getBubble().tellsAdded(first);
             }
@@ -431,6 +433,7 @@ public final class TaskController {
             data.setSamples(Set.of(), Map.of());
             data.setTourDay(null);
             app.say(talk.say(Situation.SAMPLES_CLEARED), null);
+            app.spoke(PetEvents.Spoken.SAMPLES_CLEARED, PetEvents.Balloon.HOME);
             return new Cleared(left.size(), edited);
         }, made -> data.usage().record(() -> Event.of("samples_cleared").with("place", place).with("deleted_count", made.deleted())
                 .with("kept_edited", made.kept())));
