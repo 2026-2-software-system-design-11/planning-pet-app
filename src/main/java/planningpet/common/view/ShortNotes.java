@@ -11,6 +11,7 @@ import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -32,6 +33,7 @@ public final class ShortNotes {
     private JLayeredPane pane = new JLayeredPane();
     /** 시간을 마지막으로 센 때. */
     private long last;
+    private int holds;
 
     /** nanos는 나노초 시계다. */
     public ShortNotes(LongSupplier nanos) {
@@ -89,7 +91,7 @@ public final class ShortNotes {
     /** 지난 시간을 세고 다 된 글을 없앤다. */
     void tick() {
         long now = nanos.getAsLong();
-        notes.forEach(n -> n.spend(now - last));
+        notes.forEach(n -> n.spend(held() ? 0 : now - last));
         last = now;
         List.copyOf(notes).stream().filter(n -> n.left <= 0).forEach(this::remove);
     }
@@ -101,6 +103,31 @@ public final class ShortNotes {
         if (notes.isEmpty()) {
             timer.stop();
         }
+    }
+
+    /** 창을 띄우는 dialog가 끝날 때까지 모든 글의 시간을 멈춘다. */
+    public void hold(Runnable dialog) {
+        hold(() -> {
+            dialog.run();
+            return null;
+        });
+    }
+
+    /** 창을 띄우고 답을 돌려주는 dialog가 끝날 때까지 모든 글의 시간을 멈춘다. */
+    public <T> T hold(Supplier<T> dialog) {
+        tick();
+        holds++;
+        try {
+            return dialog.get();
+        } finally {
+            tick();
+            holds--;
+        }
+    }
+
+    /** 시간이 멈춰 있는지. */
+    public boolean held() {
+        return holds > 0;
     }
 
     /** 첫 글을 창 맨 아래에서 GAP 위 가운데에, 다음 글을 바로 위에 놓는다. */

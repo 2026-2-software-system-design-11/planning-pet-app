@@ -1,6 +1,9 @@
 package planningpet.common.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
@@ -144,6 +147,27 @@ class ShortNotesTest {
         after(0.001);
         assertEquals(List.of(TIME), texts());
         after(5);
+        assertEquals(List.of(), texts());
+    }
+
+    @Test
+    void T_SN_8_hold() {
+        button(TIME);
+        after(3);
+        notes.hold(() -> {
+            after(10);
+            assertEquals("답", notes.hold(() -> "답"));
+            assertTrue(notes.held());
+            after(10);
+        });
+        assertFalse(notes.held());
+        assertThrows(IllegalStateException.class, () -> notes.hold((Runnable) () -> {
+            after(20);
+            throw new IllegalStateException();
+        }));
+        after(6.999);
+        assertEquals(List.of(TIME), texts());
+        after(0.001);
         assertEquals(List.of(), texts());
     }
 
