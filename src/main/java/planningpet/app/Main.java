@@ -13,6 +13,7 @@ import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
@@ -356,27 +357,35 @@ public final class Main {
         Motion motion = Motion.swing(data.isReduceMotion());
         Press.use(motion);
         PickDialog pick = new PickDialog();
-        Consumer<Boolean> start = hidden -> {
+        BiConsumer<Boolean, Boolean> start = (hidden, joined) -> {
             picked.run();
-            open(data, app, store, folder, clock, shell, hidden, motion, typed);
+            ShortNotes notes = open(data, app, store, folder, clock, shell, hidden, motion, typed);
+            if (joined) {
+                joined(data, notes);
+            }
         };
-        pick.onStart(new PetController(data, app), data, () -> start.accept(false));
+        pick.onStart(new PetController(data, app), data, joined -> start.accept(false, joined));
         shell.watch(() -> {
             TourState now = store.tour();
             if (now != null && now.pets() && !shell.asking()) {
                 boolean hidden = !shell.visible();
                 app.peek();
-                pick.closeIfPicked(data, () -> start.accept(hidden));
+                pick.closeIfPicked(data, () -> start.accept(hidden, true));
             }
         });
         shell.pick(pick, shown, () -> shell.exit(0));
     }
 
+    /** 다른 실행이 시작한 펫의 종류를 짧은 글로 알린다(S270). */
+    private static void joined(AppData data, ShortNotes notes) {
+        notes.show("다른 창에서 " + data.getPets().get(0).getKind().label() + "로 시작했어요");
+    }
+
     /**
      * 메인 창과 30초 타이머. 차례는 프로토타입 create와 main과 같다. 화면의 refresh는 Theme.clear보다 먼저 건다(home.md S3ac,
-     * settings.md S10b). 설정은 이 컴퓨터의 운영체제 등록을 읽는다. 트레이를 먼저 달아야 창 닫기가 트레이 지원을 안다.
+     * settings.md S10b). 설정은 이 컴퓨터의 운영체제 등록을 읽는다. 트레이를 먼저 달아야 창 닫기가 트레이 지원을 안다. 앱 창의 짧은 글을 돌려준다.
      */
-    private static void open(AppData data, AppController app, DataStore store, Path folder, Clock clock, Shell shell, boolean autostart,
+    private static ShortNotes open(AppData data, AppController app, DataStore store, Path folder, Clock clock, Shell shell, boolean autostart,
             Motion motion, String typed) {
         data.onError(new ErrorLog(folder, clock, SettingsScreen.VERSION)::record); // 오류를 낸 화면만 옛 값이다(D-128)
         AppWindow window = new AppWindow(data, app, motion); // 움직임 시계는 앱에 하나(D-122)
@@ -499,7 +508,7 @@ public final class Main {
             if (latest.getPets().isEmpty()) {
                 back(latest, next, shown, home.typed(), store, folder, clock, shell);
             } else {
-                open(latest, next, store, folder, clock, shell, !shown, Motion.swing(latest.isReduceMotion()), home.typed());
+                joined(latest, open(latest, next, store, folder, clock, shell, !shown, Motion.swing(latest.isReduceMotion()), home.typed()));
             }
         });
         app.setQuit(() -> shell.exit(0)); // 끝내기는 오류가 아니다(docs/porting/tray.md).
@@ -516,6 +525,7 @@ public final class Main {
         shell.signal(app::onWindowShown); // 고르기 창일 때의 신호는 15번을 부르지 않는다(E-ONE-5).
         shell.timer(tray);
         shell.watch(watch::tick);
+        return notes;
     }
 
     /** 데이터 폴더. --data-dir 뒤에 경로가 없으면 IllegalArgumentException. 모르는 인자는 무시한다. */
