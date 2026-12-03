@@ -68,6 +68,16 @@ public final class TaskController {
         return data.getBook().find(task.getId());
     }
 
+    /** 떠 있는 자동 배치 결과 창이 보는 안. at에 만든 안 p의 줄이 최신 값과 맞거나 놓을 일이 없으면 null, 어긋나면 다시 계산한 안이다(S263). */
+    public Placement latest(Placement p, LocalDateTime at) {
+        app.peek();
+        if (AutoPlacer.fits(p, data.getBook(), at)) {
+            return null;
+        }
+        Placement next = AutoPlacer.place(data.getBook(), p.weekStart(), data.now());
+        return next.count() > 0 ? next : null;
+    }
+
     public void setFromHome(BooleanSupplier fromHome) { this.fromHome = fromHome; }
     public void setOnCovered(Consumer<Covered> onCovered) { this.onCovered = onCovered; }
     public void setOnTimeLeft(Runnable onTimeLeft) { this.onTimeLeft = onTimeLeft; }

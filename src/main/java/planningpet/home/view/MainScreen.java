@@ -92,6 +92,8 @@ public final class MainScreen extends JPanel {
     public Predicate<TaskDraft> onQuickAdd = d -> false;
     public Consumer<Task> onEdit = t -> { };
     public Consumer<Task> onDelete = t -> { };
+    /** 다른 앱이 지운 줄을 체크했다(S259). */
+    public Runnable onGone = () -> { };
     public TaskRows.TimeOpener onTime = (t, day, at) -> { };
 
     public MainScreen(AppData data, AppController app, HomeController home, RewardController reward) {
@@ -100,6 +102,7 @@ public final class MainScreen extends JPanel {
         calendar = new CalendarPanel(data, home, app);
         rows = new TaskRows(data, reward, t -> onEdit.accept(t), t -> onDelete.accept(t), (t, day, at) -> onTime.open(t, day, at));
         rows.resort = this::refresh;
+        rows.gone = () -> onGone.run();
         rows.mouse = () -> rows.isShowing() ? rows.getMousePosition(true) : null;
         pet = new PetCard(data, app.getBubble(), () -> openCharacter.run());
 

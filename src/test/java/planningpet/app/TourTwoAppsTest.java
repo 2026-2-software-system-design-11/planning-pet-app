@@ -630,6 +630,71 @@ class TourTwoAppsTest {
         assertEquals(List.of("끝냄: 나", "끝냄: 회의", "시각 없는 할 일", "끝냄: 라", "끝낸 일 1개", "끝냄 취소: 가"), list());
     }
 
+    /** 마우스를 목록 위에 둔 채 10초 움직이지 않으면 줄이 바뀌고, 그 뒤에는 바로 바뀐다. 다시 움직이면 다시 붙잡는다(S282). */
+    @Test
+    void T_LIVE_20_idleTenSeconds() throws Exception {
+        Other a = two("가");
+        TaskController tasks = new TaskController(a.data, a.app);
+        Press.use(new Motion(() -> nanos, true), c -> true);
+        rows().mouse = () -> new Point(5, 5);
+        tick();
+        tasks.add(task("나", d(16)).draft(), o -> true);
+        nanos = 9_900_000_000L;
+        tick();
+        rows().mouse = () -> new Point(6, 5);
+        tick();
+        nanos = 19_800_000_000L;
+        tick();
+        assertEquals(List.of("시각 없는 할 일", "끝냄: 가"), list());
+        nanos = 19_900_000_000L;
+        tick();
+        assertEquals(List.of("시각 없는 할 일", "끝냄: 가", "끝냄: 나"), list());
+        tasks.add(task("다", d(16)).draft(), o -> true);
+        tick();
+        assertEquals(List.of("시각 없는 할 일", "끝냄: 가", "끝냄: 나", "끝냄: 다"), list());
+        rows().mouse = () -> new Point(7, 5);
+        tasks.add(task("라", d(16)).draft(), o -> true);
+        tick();
+        assertEquals(4, list().size());
+    }
+
+    /** 마우스가 목록 위일 때 다른 앱이 지운 줄은 흐린 채 제자리이고, 체크하면 지워진 채이고 짧은 글이다(S259). 읽기 전에 체크해도 같다. */
+    @Test
+    void T_LIVE_21_deletedRow() throws Exception {
+        Other a = two("가", "나", "다");
+        TaskController tasks = new TaskController(a.data, a.app);
+        rows().mouse = () -> new Point(5, 5);
+        List<String> before = List.of("시각 없는 할 일", "끝냄: 가", "끝냄: 나", "끝냄: 다");
+        assertEquals(255, alpha(2));
+        tasks.delete(a.data.getBook().getTasks().get(1), DeleteScope.ONLY_THIS);
+        tick();
+        assertEquals(before, list());
+        assertTrue(alpha(2) < 255);
+        assertEquals(255, alpha(3));
+        check(2);
+        assertEquals(before, list());
+        assertEquals(List.of("다른 창에서 지운 할 일이에요"), notes());
+        tasks.delete(a.data.getBook().getTasks().get(1), DeleteScope.ONLY_THIS); // "다"
+        check(3);
+        assertEquals(before, list());
+        assertTrue(alpha(3) < 255);
+        assertEquals(100, file().getPoints());
+        rows().mouse = () -> null;
+        tick();
+        assertEquals(1, titles().size());
+    }
+
+    private void check(int i) throws Exception {
+        SwingUtilities.invokeAndWait(() -> parts(rows().getComponent(i), JCheckBox.class).get(0).doClick());
+    }
+
+    /** B의 홈 목록 i째 줄을 그렸을 때 가장 진한 점의 불투명한 정도. */
+    private int alpha(int i) {
+        JComponent row = (JComponent) rows().getComponent(i);
+        Snap.layOut(row, 480, 39);
+        return Arrays.stream(Snap.pixels(Snap.paint(row))).map(p -> p >>> 24).max().orElseThrow();
+    }
+
     /** 보이는 짧은 글. */
     private List<String> notes() {
         return parts(pane.getLayeredPane(), JLabel.class).stream().map(JLabel::getText).toList();

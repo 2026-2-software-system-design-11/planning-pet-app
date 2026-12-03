@@ -28,6 +28,7 @@ package planningpet.schedule.controller {
     + delete(task : Task, scope : DeleteScope) : void
     + latest(task : Task) : Task
     + applyPlacement(p : Placement) : Applied
+    + latest(p : Placement, at : LocalDateTime) : Placement
     + clearSamples(confirm : Predicate<String>) : int
   }
 }

@@ -1101,7 +1101,7 @@ class MainStartTest {
 
     /** 켠 앱에서 연 수정 창이 떠 있는 동안 0.5초 타이머로 다른 앱의 저장을 따라간다(S249). 누르는 중인지 먼저 묻는다. */
     @Test
-    void T_LIVE_72_editFollows() {
+    void T_LIVE_82_editFollows() {
         AppData data = saved(task("보고서", d(16)).task());
         MainScreen home = home(data);
         other = () -> data.getBook().update(data.getBook().getTasks().get(0), task("리포트", d(16)).draft(), EditScope.ONLY_THIS);
@@ -1272,6 +1272,15 @@ class MainStartTest {
         return Arrays.stream(pane.getLayeredPane().getComponentsInLayer(JLayeredPane.PALETTE_LAYER))
                 .flatMap(n -> parts(n, JComponent.class).stream()).map(c -> c instanceof JLabel l ? l.getText() : c instanceof JButton ? "단추" : null)
                 .filter(Objects::nonNull).toList();
+    }
+
+    /** 06 T-LIVE-47: 결과 창이 떠 있는 동안만 다른 앱의 저장을 본다(D-157). */
+    @Test
+    void tLive47WatchesWhileOpen() {
+        List<Boolean> seen = new ArrayList<>();
+        afterPlan(false, (data, moving) -> seen.add(autoPlace.watching()), task("통계 과제", d(18)).task());
+        seen.add(autoPlace.watching());
+        assertEquals(List.of(true, false), seen);
     }
 
     private void apply() {

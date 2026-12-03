@@ -32,6 +32,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -45,7 +46,9 @@ import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JLayeredPane;
 import javax.swing.JPanel;
+import javax.swing.JRootPane;
 import javax.swing.Scrollable;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
@@ -93,6 +96,9 @@ public final class TaskRows extends JPanel implements Scrollable {
     private final Set<Task> open = new HashSet<>();
     /** 목록 위의 마우스 자리. 밖이면 null이다. 홈이 넣고 없으면 줄을 붙잡지 않는다(S246). */
     public Supplier<Point> mouse = () -> null;
+    /** 지난번에 본 마우스 자리와 그 자리로 온 시각. */
+    private Point at;
+    private long movedAt;
     /** 지난번에 그린 묶음과 그 날과 거르기, 같은 것을 지금 값으로 다시 묶는 일. */
     private Map<String, List<Task>> drawn = Map.of();
     private String view = "";
@@ -102,6 +108,8 @@ public final class TaskRows extends JPanel implements Scrollable {
     private final Set<Task> hidden = new HashSet<>();
     /** 머무는 일 가운데 다른 앱에서 끝낸 일. */
     private final Set<Task> theirs = new HashSet<>();
+    /** 다른 앱이 지운 일을 체크했다(S259). 홈이 짧은 글을 띄운다. */
+    public Runnable gone = () -> { };
     /** 이 앱에서 지금 고치는 일. 붙잡지 않는다. */
     private Task mine;
     /** D-94: 지난번에 그린 묶음(due, timed, untimed, period)과 그 날. 머무는 줄을 체크하기 전 자리에 두는 데 쓴다. */
@@ -120,6 +128,14 @@ public final class TaskRows extends JPanel implements Scrollable {
     Task lifted;
     /** 끄는 동안 시간표를 굴리는 타이머(30ms마다). 끌지 않으면 null. 검사가 읽는다. */
     Timer rolling;
+    /** 끄는 동안 0.5초마다 다른 앱이 그 일을 지웠는지 보는 타이머(S248). 끌지 않으면 null. 검사가 읽는다. */
+    Timer watching;
+    /** 다른 앱이 그 일을 지웠는가. 화면은 바꾸지 않는다. 일정관리가 넣는다. */
+    Predicate<Task> deleted = t -> false;
+    /** 다른 앱의 저장을 화면에 보인다. 일정관리가 넣는다. */
+    Runnable catchUp = () -> { };
+    /** 끌던 일이 지워졌을 때 마우스 옆에 보이는 글. 시간표 밖에서도 보이게 창의 떠 있는 층에 둔다. */
+    final DropNote lost = new DropNote();
 
     /**
      * 둥근 체크는 reward의 complete와 uncomplete를 부르고, 연필, 휴지통, 시각 알약은 누르면 onEdit, onDelete, onTime에 알린다. 그것이
@@ -160,21 +176,21 @@ public final class TaskRows extends JPanel implements Scrollable {
     /** 다른 실행의 값을 읽었다. 거기서 끝낸 줄도 제자리에서 회색이 되고 1.5초 뒤 내려간다(S245). 목록이 보이지 않으면 바로 내려간다. */
     public void read() {
         List<Task> done = open.stream().filter(Task::isDone).toList();
-        boolean moved = !others(drawn).equals(others(lay(next.get())));
+        boolean moved = mine != null && !alive(mine) || !others(drawn).equals(others(lay(next.get())));
         if (!done.isEmpty() && Press.shown(this)) {
             lingering.addAll(done);
             theirs.addAll(done);
             settleTimer.restart();
         }
         if (moved && held() && rows().findAny().isPresent()) {
-            rows().filter(t -> t != mine && (!lingering.contains(t) || theirs.contains(t))).forEach(pinned::add);
+            rows().filter(t -> !alive(t) || t != mine && (!lingering.contains(t) || theirs.contains(t))).forEach(pinned::add);
             hidden.clear();
             hidden.addAll(data.getBook().getTasks());
             rows().forEach(hidden::remove);
         }
     }
 
-    /** 마우스가 목록 밖으로 나갔으면 붙잡은 줄을 놓는다. 앱 창이 0.5초마다 부른다. */
+    /** 마우스가 목록 밖으로 나갔거나 10초 그대로면 붙잡은 줄을 놓는다. 앱 창이 0.5초마다 부른다. */
     public void follow() {
         if (!held() && holding()) {
             resort.run();
@@ -190,8 +206,15 @@ public final class TaskRows extends JPanel implements Scrollable {
         return !pinned.isEmpty() || !hidden.isEmpty();
     }
 
+    /** 마우스가 목록 위에 있고 10초 안에 움직였는가(S246, S282). */
     private boolean held() {
-        return mouse.get() != null;
+        Point p = mouse.get();
+        long now = Press.motion().now();
+        if (!Objects.equals(p, at)) {
+            at = p;
+            movedAt = now;
+        }
+        return p != null && now - movedAt < 10_000_000_000L;
     }
 
     /** 이 앱에서 t를 고친다. 그 줄은 바로 옮겨 간다(S246). */
@@ -208,6 +231,11 @@ public final class TaskRows extends JPanel implements Scrollable {
                 pinned.add(t); // 창을 열었다 취소했다.
             }
         }
+    }
+
+    /** 지워지지 않았는가. */
+    private boolean alive(Task t) {
+        return data.getBook().find(t.getId()) != null;
     }
 
     /** 고치는 일을 뺀 묶음들. */
@@ -614,12 +642,13 @@ public final class TaskRows extends JPanel implements Scrollable {
         }
         // 마우스를 올린 줄은 DAY 바탕이다(디자인 시스템 10절 홈, docs/porting/task-rows.md S3z).
         boolean[] over = {false};
+        boolean deleted = pinned.contains(t) && !alive(t);
         JPanel row = new JPanel(new BorderLayout(6, 0)) {
             @Override
             public void paint(Graphics graphics) {
-                // D-99: 끄는 동안 그 줄은 흐리게 남는다.
+                // D-99: 끄는 동안 그 줄은 흐리게 남는다. 다른 앱이 지운 줄도 흐리다(S246).
                 Graphics2D g = (Graphics2D) graphics.create();
-                g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, lifted == t ? 0.4f : 1f));
+                g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, lifted == t || deleted ? 0.4f : 1f));
                 super.paint(g);
                 g.dispose();
             }
@@ -667,6 +696,9 @@ public final class TaskRows extends JPanel implements Scrollable {
                     }
                 }
                 reward.complete(t);
+            }
+            if (!alive(t)) {
+                gone.run();
             }
         }));
         LocalDate today = data.today();
@@ -796,8 +828,24 @@ public final class TaskRows extends JPanel implements Scrollable {
                 }
             };
 
+            /** 다른 앱이 지웠으면 끌기를 끝내고 글을 보인다(S248). 돌아갈 줄이 없어 돌아가는 상자도 없다. */
+            private final Timer watch = new Timer(500, ev -> {
+                if (deleted.test(t)) {
+                    stop();
+                    JRootPane root = SwingUtilities.getRootPane(dropOn);
+                    if (root != null) {
+                        Point at = SwingUtilities.convertPoint(dropOn.getParent(), inView, root.getLayeredPane());
+                        root.getLayeredPane().add(lost, JLayeredPane.POPUP_LAYER);
+                        lost.open("다른 창에서 지운 할 일이에요", null, at.x + 12, at.y + 12, at.x - 12, null);
+                    }
+                    catchUp.run();
+                }
+            });
+
             private void stop() {
                 on = false;
+                watching = null;
+                watch.stop();
                 from = null;
                 lifted = null;
                 rolling = null;
@@ -831,6 +879,9 @@ public final class TaskRows extends JPanel implements Scrollable {
                     held = e.getComponent();
                     rolling = roll;
                     roll.start();
+                    lost.close();
+                    watching = watch;
+                    watch.start();
                 }
                 inView = SwingUtilities.convertPoint(e.getComponent(), e.getPoint(), dropOn.getParent());
                 last = e.getPoint();

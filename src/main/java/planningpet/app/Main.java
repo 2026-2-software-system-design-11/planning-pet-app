@@ -474,6 +474,7 @@ public final class Main {
         MainScreen home = new MainScreen(data, app, new HomeController(data, app), reward);
         // 펫이 보이는 곳(홈 카드, 캐릭터 창, 일정관리, 나의 방)은 앱의 움직임 시계로 숨쉰다(design-system.md 11절, #721).
         home.motion(window.motion());
+        home.onGone = () -> notes.show("다른 창에서 지운 할 일이에요");
         app.setRead(() -> {
             mood.read();
             home.read();
@@ -535,7 +536,7 @@ public final class Main {
             AutoPlaceDialog plan = AutoPlaceDialog.of(data, start, LocalDateTime.now(clock), tasks, schedule::showPlaced);
             schedule.think(() -> {
                 if (!app.over()) { // 고민하는 사이 첫 화면이 되었으면 띄우지 않는다(D-153).
-                    notes.hold(() -> shell.autoPlace(plan));
+                    notes.hold(() -> plan.during(() -> shell.autoPlace(plan))); // 떠 있는 동안 다른 앱을 따라간다(D-157).
                     String why = AutoPlacer.goneText(plan.gone()); // 놓을 일이 없어 닫은 까닭(D-150)
                     if (why != null) {
                         notes.show(why);

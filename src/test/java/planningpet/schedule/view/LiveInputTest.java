@@ -183,7 +183,7 @@ class LiveInputTest {
 
     /** 기간을 켠 창에는 놓인 시각이 보이지 않는다. 따라간 뒤 기간을 끄면 다른 앱이 놓은 시각은 남는다(S303). 시각을 새로 정하면 덮은 글이 있다. */
     @Test
-    void T_LIVE_73_placedStays() throws Exception {
+    void T_LIVE_83_placedStays() throws Exception {
         for (boolean first : new boolean[] {true, false}) {
             for (boolean time : new boolean[] {false, true}) {
                 TaskDialog w = open(first ? task("과제", d(18)).period(d(18), d(22)) : at("14:00"));
@@ -230,7 +230,7 @@ class LiveInputTest {
 
     /** 띄운 동안만 0.5초마다 따라간다. 누르고 있거나 목록을 펼쳤거나 저장, 삭제가 묻는 동안은 읽지 않고 다음에 읽는다. */
     @Test
-    void T_LIVE_70_whileShown() throws Exception {
+    void T_LIVE_80_whileShown() throws Exception {
         TaskDialog w = open(at("14:00"), study());
         AtomicBoolean busy = new AtomicBoolean(true);
         w.ask = o -> {
@@ -267,7 +267,7 @@ class LiveInputTest {
 
     /** 추가 창은 따라갈 값이 없어 읽지 않는다. */
     @Test
-    void T_LIVE_71_addWindow() throws Exception {
+    void T_LIVE_81_addWindow() throws Exception {
         open(at("14:00"));
         TaskDialog w = new TaskDialog(b.data, Apps.clock(NOW), b.tasks, null, d(18));
         w.during(() -> false, () -> assertEquals(null, w.live));
