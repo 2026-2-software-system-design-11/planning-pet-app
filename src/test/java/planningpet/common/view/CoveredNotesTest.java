@@ -6,6 +6,7 @@ import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
 import java.io.IOException;
+import java.lang.reflect.Proxy;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.Apps;
+import planningpet.app.model.DataStore;
 import planningpet.app.store.SqliteDataStore;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
@@ -30,9 +32,11 @@ import planningpet.schedule.view.CoveredNotes;
 class CoveredNotesTest {
     private static final String NOW = "2026-11-16T10:00";
     private static final String FIFTEEN = "다른 창에서 15:00으로 바꾼 것을 16:00으로 바꿨어요";
+    private static final String LEFT = "다른 창에서 기간을 바꿔 시각을 넣지 않았어요";
     @TempDir
     Path folder;
     private final List<String> errors = new ArrayList<>();
+    private boolean failing;
     private long now = 7_000_000_000L;
     private final ShortNotes notes = new ShortNotes(() -> now);
     private CoveredNotes covered;
@@ -42,7 +46,7 @@ class CoveredNotesTest {
     private final class Run {
         final SqliteDataStore store = new SqliteDataStore(folder, Apps.clock(NOW));
         final planningpet.app.model.AppData data = store.load().data();
-        final AppController app = new AppController(data, store, errors::add);
+        final AppController app = new AppController(data, failing(store), errors::add);
         final TaskController tasks = new TaskController(data, app);
 
         Task task(String id) {
@@ -53,6 +57,16 @@ class CoveredNotesTest {
             Task t = opened.task();
             tasks.update(task(t.getId()), TaskDraft.of(t, d(16)), TaskDraft.of(wrote.task(), d(16)), o -> true, () -> EditScope.ONLY_THIS);
         }
+    }
+
+    /** failing이면 저장이 실패하는 to. */
+    private DataStore failing(DataStore to) {
+        return (DataStore) Proxy.newProxyInstance(DataStore.class.getClassLoader(), new Class<?>[] {DataStore.class}, (p, method, args) -> {
+            if (failing && method.getName().equals("change")) {
+                throw new IOException();
+            }
+            return method.invoke(to, args);
+        });
     }
 
     private void start(Tasks.Spec... specs) throws IOException {
@@ -159,6 +173,57 @@ class CoveredNotesTest {
         after(2.999);
         assertEquals(1, texts().size());
         after(0.001);
+        assertEquals(List.of(), texts());
+    }
+
+    /** 이 앱이 덮은 칸을 또 바꾸거나 끝내거나 지우면 그 글만 없어진다(S417). 다른 칸을 바꾸거나 다른 앱이 바꾸면 남는다. */
+    @Test
+    void T_TWO_125_goneByThisApp() throws IOException {
+        for (int how = 0; how < 3; how++) {
+            coverStart();
+            cover(task("나", d(18)).seq(2).at("20:00"), task("나", d(18)).seq(2).at("21:00"), task("나", d(18)).seq(2).at("22:00"));
+            assertEquals(2, texts().size());
+            b.save(at("16:00"), at("16:00").minutes(45));
+            a.app.refresh();
+            a.save(at("16:00").minutes(45), at("17:00").minutes(45));
+            b.app.refresh();
+            assertEquals(2, texts().size());
+            switch (how) {
+                case 0 -> b.save(at("17:00").minutes(45), at("18:00").minutes(45));
+                case 1 -> new RewardController(b.data, b.app).complete(b.task("가"));
+                default -> b.tasks.delete(b.task("가"), DeleteScope.ONLY_THIS);
+            }
+            assertEquals(List.of(List.of("다른 창에서 21:00으로 바꾼 것을 22:00으로 바꿨어요")), texts());
+        }
+    }
+
+    /** 되돌리기가 저장에 실패하면 저장 실패 창만 보이고 글이 없다. */
+    @Test
+    void T_TWO_126_undoFails() throws IOException {
+        coverStart();
+        failing = true;
+        press();
+        failing = false;
+        assertEquals(List.of("되돌리기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
+        assertEquals(List.of(), texts());
+        assertEquals(List.of("가 16:00 30", "나 20:00 30"), file());
+    }
+
+    /** 새 기간 밖이라 시각을 넣지 않았으면 5초 글이고, 다른 칸도 덮었으면 그 글 위에 쌓인다(S298, S561). */
+    @Test
+    void T_TWO_127_timeLeft() throws IOException {
+        Tasks.Spec plan = task("가", d(18));
+        start(plan);
+        cover(plan, task("가", d(20)).period(d(20), d(22)).minutes(90), at("16:00").minutes(120));
+        assertEquals(List.of(List.of("다른 창에서 90분으로 바꾼 것을 120분으로 바꿨어요"), List.of(LEFT)), texts());
+        assertEquals(List.of("가 null 120"), file());
+        after(4.999);
+        assertEquals(2, texts().size());
+        after(0.001);
+        assertEquals(1, texts().size());
+        press();
+        assertEquals(List.of("가 null 90"), file());
+        covered.open(() -> { });
         assertEquals(List.of(), texts());
     }
 }
