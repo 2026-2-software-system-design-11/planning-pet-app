@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.awt.Component;
-import java.awt.Container;
 import java.awt.HeadlessException;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -13,12 +12,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
-import java.util.stream.Collectors;
 import java.util.stream.IntStream;
-import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.Timer;
 import org.junit.jupiter.api.Test;
+import planningpet.common.view.PaneText;
 import planningpet.pet.model.PetKind;
 import planningpet.schedule.model.Category;
 import planningpet.schedule.model.DeleteScope;
@@ -88,12 +86,6 @@ class TaskDialogAskTest {
         assertEquals(asked("'과제'는 반복 일정이에요.", scopes, "취소"), shown(TaskDialog.deletePane(task("과제", true))));
     }
 
-    /** 창이 보이는 글. */
-    private static String text(Container in) {
-        return Arrays.stream(in.getComponents()).map(c -> c instanceof JLabel l && l.getText() != null ? l.getText()
-                : c instanceof Container k ? text(k) : "").collect(Collectors.joining());
-    }
-
     /** opened의 삭제 창이 떠 있을 때 최신 값이 차례로 now이면 그때마다의 글. 단추는 같은 부품이다. */
     private static List<String> texts(Task opened, Task... now) {
         JOptionPane pane = TaskDialog.deletePane(opened);
@@ -103,7 +95,7 @@ class TaskDialogAskTest {
         List<String> out = new ArrayList<>();
         for (Task t : now) {
             tick.run();
-            out.add(text(pane));
+            out.add(PaneText.text(pane));
             assertSame(buttons, pane.getComponent(pane.getComponentCount() - 1));
         }
         assertEquals("취소", pane.getInitialValue());
