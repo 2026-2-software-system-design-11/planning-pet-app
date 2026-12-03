@@ -8,12 +8,14 @@ import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.zip.GZIPOutputStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import planningpet.usage.UsageFile;
 import planningpet.usage.store.PastRuns.End;
 
 /** 앞 실행의 끝(07 사용 기록, 06 37번). 다른 프로세스의 잠금은 UsageKillTest가 본다. */
@@ -68,6 +70,8 @@ class PastRunsTest {
         for (var e : all.entrySet()) {
             file("08", "past", e.getKey());
             assertEquals(new PastRuns("past", e.getValue(), "1.0.4", 0), look(), e.getKey());
+            String end = e.getValue().name().toLowerCase(Locale.ROOT);
+            assertEquals(end, UsageFile.read(folder.resolve("run-20261204T080000Z-past.jsonl")).outcome(), e.getKey());
         }
     }
 

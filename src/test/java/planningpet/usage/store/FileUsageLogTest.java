@@ -235,6 +235,7 @@ class FileUsageLogTest {
         UsageFile f = read();
         assertEquals(List.of(1L, 2L, 3L, 6L, 7L, 8L), f.seqs());
         assertEquals(List.of(8L, 2L, 0L), List.of(f.end().get("last"), f.end().get("lost"), f.end().get("write_failures")));
+        assertEquals(List.of(List.of(4L, 5L), "closed"), List.of(f.missing(), f.outcome()));
         Object retry = reports(f).get(0).get("retry");
         assertTrue((long) retry >= 2, "다시 해 본 수 " + retry);
         assertEquals(List.of(report("recovered", 1, 5, 2, retry, 0), report("close", 6, 7, 0, 0L, 0)), reports(f));

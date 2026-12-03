@@ -83,6 +83,7 @@ class UsageKillTest {
             assertEquals(LongStream.rangeClosed(1, last).boxed().toList(), f.seqs());
             assertEquals(List.of(1, "held"), List.of(f.heads().size(), f.heads().get(0).get("lock")));
             assertNull(f.end());
+            assertEquals("unclean", f.outcome());
             assertFalse(live(file));
             assertEquals(List.of("unclean", 0L), next());
             Files.deleteIfExists(file);
