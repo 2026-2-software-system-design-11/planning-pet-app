@@ -20,6 +20,9 @@ package planningpet.app {
 }
 package planningpet.app.view {
   class AppWindow
+  class Busy {
+    + now() : boolean
+  }
   class Tray
   class UnreadableDialog {
     {static} + show(parent : Component, reason : Reason, file : Path) : void
@@ -159,6 +162,7 @@ DayWatcher ..> AppData
 DayWatcher --> "1" AppController
 TourController --> "1" AppController
 Main ..> TourWatch
+Main ..> Busy
 TourWatch --> "1" AppController
 TourWatch ..> DataStore
 DataStore ..> TourState

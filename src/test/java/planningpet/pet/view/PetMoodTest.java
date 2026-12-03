@@ -61,7 +61,7 @@ class PetMoodTest {
     void briefingWorriesThreeSecondsAndTalks() {
         AppData data = Apps.data("2026-11-18T12:00", task("빨래", d(17)).task());
         PetMood m = mood(data);
-        data.setLastOpenDay(d(18));
+        bubble.setBriefedDay(d(18));
         bubble.say("오늘은 할 일이 없어.");
         data.changed();
         assertEquals(PetFace.WORRY, m.pick(PetKind.CAT, true));
@@ -78,10 +78,9 @@ class PetMoodTest {
         AppData data = Apps.data("2026-11-18T12:00", task("빨래", d(17)).task());
         PetMood m = mood(data);
         data.setLastOpenDay(d(18));
-        bubble.setCountedDay(d(18));
         data.changed();
         assertNull(m.pick(PetKind.CAT, false));
-        data.setLastOpenDay(d(19));
+        bubble.setBriefedDay(d(18));
         data.changed();
         assertEquals(PetFace.WORRY, m.pick(PetKind.CAT, false));
     }
@@ -118,6 +117,30 @@ class PetMoodTest {
     void E_BRF_8_reopenedBriefingWorries() {
         missedOpen().onWindowShown();
         assertEquals(PetFace.WORRY, PetMood.face(PetKind.CAT, false));
+    }
+
+    /** T-LIVE-14: 다른 앱이 먼저 연 것을 읽고 3초가 지나 열어도 이 앱의 브리핑부터 3초 걱정한다. 그날 다시 열면 걱정하지 않는다. */
+    @Test
+    void T_LIVE_14_ownBriefingAfterRead() {
+        AppData data = Apps.data("2026-11-18T12:00", task("빨래", d(17)).task());
+        data.setLastOpenDay(d(17));
+        AppController app = new AppController(data, new DataStore() {
+            public LoadResult load() { return LoadResult.firstRun(); }
+            public void save(AppData d) { }
+            public boolean refreshNow(AppData d) {
+                d.setLastOpenDay(d(18));
+                return true;
+            }
+        }, e -> { });
+        PetMood.use(new PetMood(data, app.getBubble(), new Motion(() -> now[0], false)));
+        app.peek();
+        assertNull(PetMood.face(PetKind.CAT, false));
+        now[0] = 3_200_000_000L;
+        app.onWindowShown();
+        assertEquals(PetFace.WORRY, PetMood.face(PetKind.CAT, false));
+        now[0] = 6_300_000_000L;
+        app.onWindowShown();
+        assertNull(PetMood.face(PetKind.CAT, false));
     }
 
     /** T-FACE-9: 단계가 오르면 1초 동안 옛 단계 그림이 커지며 반짝이고 끝에서 새 단계다. 움직임 줄이기이면 없다. */
@@ -189,7 +212,7 @@ class PetMoodTest {
     void reducedRedrawsWhenTalkEnds() {
         AppData data = Apps.data("2026-11-18T12:00");
         PetMood m = new PetMood(data, bubble, new Motion(() -> now[0], true));
-        data.setLastOpenDay(d(18));
+        bubble.setBriefedDay(d(18));
         bubble.say("오늘 할 일 1개 남았어.");
         data.changed();
         assertFalse(m.worryEnd.isRunning());
