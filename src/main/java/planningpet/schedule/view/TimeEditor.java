@@ -81,8 +81,10 @@ public final class TimeEditor {
     /** 저장을 눌러 빨간 글을 채운 적이 있는지. */
     private boolean checked;
     private final Task task;
+    /** 창을 연 앱의 오늘. */
+    private final LocalDate today;
     /** 창을 열 때의 값. 시간표에 없는 일은 시각 없음이고 마감이 있으면 기간 할 일이다(D-131). */
-    private final TaskDraft opened;
+    private TaskDraft opened;
     /**
      * 저장 함수. 할 일과 창 값을 받아 창을 닫아도 되면 참이다. 겹침이나 범위 물음에서 취소하면 거짓이다. S5f가 TaskController.update를
      * 넣고, 저장에 실패하면 거짓을 돌려 창을 남긴다(O1, 05, 06이 정하지 않음, 페르소나 투표 전 잠정).
@@ -106,7 +108,8 @@ public final class TimeEditor {
         this.onSave = onSave;
         this.onClear = onClear;
         // D-67: 정한 날에 못 끝낸 기간 할 일은 시각 없는 할 일처럼 연다.
-        boolean placed = task.onTimetable(AppDay.of(now));
+        today = AppDay.of(now);
+        boolean placed = task.onTimetable(today);
         int from = placed ? task.startMinute() : DefaultDates.defaultStart(day, now);
         // 프로토타입과 일부러 다름(E-TED-13): 5분 단위가 아닌 저장 값도 목록 제자리에 끼워 그 값으로 연다.
         ((SpinnerListModel) start.getModel()).setList(Times.values(from));
@@ -114,7 +117,7 @@ public final class TimeEditor {
         base = placed ? task.getDate() : day;
         realTime.setText(Times.real(base, from));
         minutes = Ui.minutes(task.getDurationMinutes());
-        opened = draft(task.period() ? day : task.getDate(), task.getDueDate(), placed ? from : null);
+        opened = stored();
         typedMinutes = new TypedField(minutes, Typed::minutes, m -> m, () -> relayout.run());
         typedStart = new TypedField(start, x -> Typed.start(x, base, task.period() ? task.getDueDate() : null), Times::value,
                 () -> relayout.run());
@@ -186,12 +189,18 @@ public final class TimeEditor {
     TaskDraft draft() {
         int s = Times.minuteOf(start.getValue());
         int days = typedStart.days(start.getValue());
-        return draft(days > 0 ? base.plusDays(days) : opened.date(), null, s);
+        return draft(days > 0 ? base.plusDays(days) : opened.date(), null, s, (int) minutes.getValue());
     }
 
-    private TaskDraft draft(LocalDate date, LocalDate due, Integer s) {
+    /** 그 일의 지금 값. 시간표에 없으면 시각 없음이다. */
+    private TaskDraft stored() {
+        return draft(task.period() ? day : task.getDate(), task.getDueDate(), task.onTimetable(today) ? task.startMinute() : null,
+                task.getDurationMinutes());
+    }
+
+    private TaskDraft draft(LocalDate date, LocalDate due, Integer s, int length) {
         return new TaskDraft(task.getKind(), task.getTitle(), task.getCategory(), date, due,
-                s == null ? null : LocalTime.of(s % Task.DAY / 60, s % 60), (int) minutes.getValue(), task.getMemo(), null,
+                s == null ? null : LocalTime.of(s % Task.DAY / 60, s % 60), length, task.getMemo(), null,
                 null, s != null && s >= Task.DAY, null, null, true, true);
     }
 
@@ -227,6 +236,23 @@ public final class TimeEditor {
         relayout.run();
     }
 
+    /** 다른 앱이 바꾼 값과 합쳐 저장할 수 없는 값과 빨간 글을 보인다(D-146). 다음 저장은 지금의 최신 값과 견준다. */
+    private void show(TaskDraft merged) {
+        LocalDate shown = draft().date();
+        opened = stored();
+        ((SpinnerListModel) start.getModel()).setList(Times.values(merged.startMinute()));
+        start.setValue(Times.value(merged.startMinute()));
+        if ((int) minutes.getValue() != merged.durationMinutes()) {
+            minutes.setValue(merged.durationMinutes());
+        }
+        if (!merged.date().equals(shown)) {
+            follow(merged.date());
+        }
+        checked = true;
+        recheck();
+        relayout.run();
+    }
+
     /** 시각 빼기 단추. 반복 사본이 아니면 묻지 않고 ONLY_THIS다. 범위 물음에서 취소하면 아무것도 하지 않고 창이 남는다(D-72). */
     private void clear() {
         EditScope scope = task.getSeriesId() == null ? EditScope.ONLY_THIS : askClear.apply(task);
@@ -251,6 +277,10 @@ public final class TimeEditor {
             }, () -> e[0].askScope.apply(t));
             if (canceled[0] != null && (e[0].askedDay.isVisible() || !canceled[0].equals(d.date()))) {
                 e[0].follow(canceled[0]);
+            }
+            TaskDraft merged = saved ? null : tasks.blocked(t, e[0].opened, d);
+            if (merged != null) {
+                e[0].show(merged);
             }
             return saved;
         }, tasks::clearTime);
