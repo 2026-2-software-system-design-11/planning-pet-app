@@ -85,15 +85,36 @@ final class PlaceUndo {
         if (days.size() == 1 && late) {
             return "끝이 다음 날 04:00을 넘어 되돌리지 않았어요";
         }
-        if (days.size() == 1 && other) {
-            Task t = book.find(days.get(0).id);
-            Spot after = days.get(0).after;
-            String at = t.timed() ? Task.hhmm(t.startMinute()) + (t.isNextDay() ? "(다음 날)" : "") : "";
-            return !t.timed() || t.getStartTime().equals(after.start()) && t.isNextDay() == after.nextDay() ? null
-                    : "그 사이 다른 창에서 " + at + Words.josa(at, "으로", "로") + " 바꿔서 되돌리지 않았어요";
+        if (!back) {
+            return others(book);
         }
         String left = done ? own || other ? "바꾸거나 끝낸 날은" : "끝낸 날은" : own ? "바꾼 날은" : other ? "다른 창에서 바꾼 날은" : null;
-        return back && left != null ? left + " 그대로 두고 되돌렸어요" : null;
+        return left == null ? null : left + " 그대로 두고 되돌렸어요";
+    }
+
+    /** 하나뿐인 날에 다른 앱이 한 일을 알리는 글(S258, S369부터 S372). 정하지 않은 때는 null. */
+    private String others(TaskBook book) {
+        String one = days.size() == 1 ? otherDid(days.get(0), book.find(days.get(0).id)) : null;
+        return one == null ? null : "그 사이 다른 창에서 " + one + " 되돌리지 않았어요";
+    }
+
+    /** 다른 앱이 그 날에 한 일. 이 앱이 한 일과 글을 정하지 않은 일은 null. */
+    private static String otherDid(Day d, Task t) {
+        if (t == null) {
+            return d.mine != null ? "지워서" : null;
+        }
+        Spot now = Spot.of(t);
+        if (t.isDone()) {
+            return now.equals(d.after) ? "끝내서" : null;
+        }
+        if (now.equals(d.mine) || !t.timed()) {
+            return null;
+        }
+        String at = Task.hhmm(t.startMinute()) + (t.isNextDay() ? "(다음 날)" : "");
+        if (now.equals(new Spot(now.date(), d.after.start(), d.after.nextDay()))) {
+            at = now.date().getMonthValue() + "월 " + now.date().getDayOfMonth() + "일";
+        }
+        return at + Words.ro(at) + " 바꿔서";
     }
 
     /** 지금 돌릴 날이 있는가. */
