@@ -22,6 +22,9 @@ package planningpet.app.view {
     {static} + show(parent : Component, reason : Reason, file : Path) : void
     {static} + pane(reason : Reason, file : Path) : JOptionPane
   }
+  class TourDialog {
+    {static} + choose(parent : Component, question : String, keep : String) : int
+  }
   class LockDialog {
     {static} + show(parent : Component, failure : IOException, file : Path) : void
     {static} + pane(failure : IOException, file : Path) : JOptionPane
@@ -48,6 +51,7 @@ package planningpet.app.controller {
     + tick(now : LocalDateTime) : void
   }
   class TourController {
+    + end(ask : ToIntBiFunction<String, String>, clearSamples : Runnable) : void
     + startOver() : boolean
   }
 }
@@ -122,6 +126,8 @@ package planningpet.app.model {
   }
   class Tour {
     {static} + on(data : AppData) : boolean
+    {static} + question(data : AppData) : String
+    {static} + keep(data : AppData) : String
     {static} + startOver(data : AppData) : boolean
   }
 }
