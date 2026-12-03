@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.BorderLayout;
 import java.awt.Graphics2D;
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
@@ -216,8 +217,7 @@ class ShortNotesTest {
         Snap.layOut(root, 1000, 680);
         ShortNotes.Note note = notes.notes.get(0);
         assertEquals(List.of(27, 27), notes.notes.stream().map(ShortNotes.Note::getHeight).toList());
-        assertEquals(notes.notes.get(1).text.getY() + notes.notes.get(1).text.getHeight() / 2,
-                note.text.getY() + note.text.getHeight() / 2);
+        assertEquals(middle(notes.notes.get(1)), middle(note));
         Rectangle card = new Rectangle(1, 1, note.getWidth() - 2, note.getHeight() - 4);
         List<Runnable> states = List.of(() -> { }, () -> note.button.getModel().setRollover(true), () -> {
             note.button.getModel().setArmed(true);
@@ -236,6 +236,11 @@ class ShortNotesTest {
             assertTrue(inked.size() > 100);
             assertTrue(inked.stream().allMatch(i -> card.contains(i % img.getWidth() - 10, i / img.getWidth() - 10)));
         }
+    }
+
+    /** 첫 줄 글의 가운데 높이. */
+    private static int middle(ShortNotes.Note n) {
+        return SwingUtilities.convertPoint(n.text, 0, n.text.getHeight() / 2, n).y;
     }
 
     @Test
@@ -372,5 +377,39 @@ class ShortNotesTest {
             Snap.layOut(want, n.getWidth(), n.getHeight());
             assertArrayEquals(Snap.pixels(Snap.paint(want)), Snap.pixels(Snap.paint(n)));
         }
+    }
+
+    private static final List<String> THREE = List.of("제목: 통계 과제 2장을 통계 과제 3장으로", "시작 시각: 15:00을 16:00으로",
+            "걸리는 시간: 90분을 120분으로");
+
+    private ShortNotes.Note lines(List<String> lines) {
+        notes.show(lines, "되돌리기", () -> heard.add(lines.size() + "줄"));
+        return notes.notes.get(notes.notes.size() - 1);
+    }
+
+    /** 줄마다 라벨 하나이고 왼쪽 위부터 차례다. 단추는 오른쪽에 하나다. */
+    @Test
+    void T_SN_18_lines() {
+        ShortNotes.Note note = lines(THREE);
+        lines(THREE.subList(1, 3));
+        Snap.layOut(root, 1000, 680);
+        texts();
+        int line = note.text.getPreferredSize().height;
+        assertEquals(List.of(3 * line + 12, 2 * line + 12), notes.notes.stream().map(ShortNotes.Note::getHeight).toList());
+        assertEquals(THREE, note.labels.stream().map(JLabel::getText).toList());
+        for (int i = 0; i < 3; i++) {
+            JLabel l = note.labels.get(i);
+            assertEquals(new Point(10, 6 + i * line), SwingUtilities.convertPoint(l, 0, 0, note));
+            assertEquals(Theme.font(12), l.getFont());
+        }
+        JButton b = note.button;
+        assertEquals(note.getWidth() - 6, b.getX() + b.getWidth());
+        assertEquals(10 + note.labels.get(0).getPreferredSize().width + 8, b.getX());
+        after(9.999);
+        b.doClick(0);
+        assertEquals(List.of("3줄"), heard);
+        assertEquals(1, notes.notes.size());
+        after(0.001);
+        assertEquals(List.of(), texts());
     }
 }

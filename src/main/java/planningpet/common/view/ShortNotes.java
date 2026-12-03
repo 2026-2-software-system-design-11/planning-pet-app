@@ -3,6 +3,7 @@ package planningpet.common.view;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.Frame;
+import java.awt.GridLayout;
 import java.awt.Window;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
@@ -16,6 +17,7 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JLayeredPane;
+import javax.swing.JPanel;
 import javax.swing.JRootPane;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
@@ -69,22 +71,29 @@ public final class ShortNotes {
     private void show(String text, long full) {
         tick();
         for (Note n : notes) {
-            if (n.full != BUTTON && n.text.getText().equals(text)) {
+            if (n.full != BUTTON && n.lines.equals(List.of(text))) {
                 n.left = n.full; // 같은 글은 하나다(S440).
                 return;
             }
         }
-        add(new Note(text, full));
+        add(new Note(List.of(text), full));
     }
 
     /** 글 오른쪽에 단추를 두고 10초 보인다. 누르면 글이 없어진 뒤 act를 한 번 부른다. 누르기 전에 그 글만 없애는 손잡이를 돌려준다(S417). */
     public Runnable show(String text, String button, Runnable act) {
-        Note note = new Note(text, BUTTON);
+        return show(List.of(text), button, act);
+    }
+
+    /** 위와 같고 글이 여러 줄이다. 줄마다 라벨 하나다. */
+    public Runnable show(List<String> lines, String button, Runnable act) {
+        Note note = new Note(lines, BUTTON);
         note.button.putClientProperty("html.disable", Boolean.TRUE);
         note.button.setText(button);
         note.button.putClientProperty(RoundButtonUI.NAV, Boolean.TRUE);
-        // 위아래 여백을 상자와 단추로 나눠 단추 없는 한 줄과 같은 높이다(S492).
-        note.setBorder(BorderFactory.createEmptyBorder(2, 10, 2, 6));
+        if (lines.size() == 1) {
+            // 위아래 여백을 상자와 단추로 나눠 단추 없는 한 줄과 같은 높이다(S492).
+            note.setBorder(BorderFactory.createEmptyBorder(2, 10, 2, 6));
+        }
         note.button.setBorder(BorderFactory.createEmptyBorder(4, 12, 4, 12));
         note.button.setFont(Theme.bold(12));
         note.button.setForeground(Theme.TASK_TEXT);
@@ -168,23 +177,27 @@ public final class ShortNotes {
 
     /** 글 하나. */
     final class Note extends Card {
+        final List<String> lines;
+        final List<JLabel> labels;
+        /** 첫 줄. */
         final JLabel text;
         final JButton button = new JButton();
         private final long full;
         private long left;
         private boolean hover;
 
-        Note(String message, long full) {
+        Note(List<String> lines, long full) {
             super(new BorderLayout(8, 0), Theme.BUBBLE_RADIUS);
             this.full = full;
             left = full;
-            text = new JLabel();
-            // 제목이 <html>로 시작해도 적힌 글자를 그린다. 글보다 먼저 넣어야 듣는다.
-            text.putClientProperty("html.disable", Boolean.TRUE);
-            text.setText(message);
-            text.setFont(Theme.font(12));
+            this.lines = List.copyOf(lines);
+            labels = lines.stream().map(Note::label).toList();
+            text = labels.get(0);
+            JPanel rows = new JPanel(new GridLayout(0, 1));
+            rows.setOpaque(false);
+            labels.forEach(rows::add);
             setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 6));
-            add(text, BorderLayout.CENTER);
+            add(rows, BorderLayout.CENTER);
             MouseAdapter mouse = new MouseAdapter() {
                 @Override
                 public void mouseEntered(MouseEvent e) {
@@ -202,6 +215,15 @@ public final class ShortNotes {
             };
             addMouseListener(mouse);
             button.addMouseListener(mouse);
+        }
+
+        private static JLabel label(String line) {
+            JLabel l = new JLabel();
+            // 제목이 <html>로 시작해도 적힌 글자를 그린다. 글보다 먼저 넣어야 듣는다.
+            l.putClientProperty("html.disable", Boolean.TRUE);
+            l.setText(line);
+            l.setFont(Theme.font(12));
+            return l;
         }
 
         private void leave() {
