@@ -137,7 +137,7 @@ public final class Ui {
      * 바꾼다. 입력 창 오류 글(D-100)이 쓴다. 폭은 라벨 글꼴로 잰다. 폭 안이면 글 그대로다. Swing HTML은 글자색의 알파를 버리므로, 접은
      * 글은 라벨 글자색을 흰 바탕에 섞은 불투명 색으로 적어 흐린 글(INK_DIM)도 흐리게 보인다(docs/porting/task-dialog.md S4i).
      */
-    public static String wrap(String text, JLabel label, int room) {
+    public static String wrap(String text, JComponent label, int room) {
         FontMetrics fm = label.getFontMetrics(label.getFont());
         if (fm.stringWidth(text) <= room) {
             return text;
