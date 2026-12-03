@@ -269,9 +269,8 @@ class BlockedSaveTest {
         assertEquals(List.of("과제 19 04:00 60 19~22", List.of("닫음")), List.of(saved(), closed));
     }
 
-    /** 다른 앱이 놓은 자리와 같은 자리면 시작 시각의 오류를 세지 않는다. */
-    @Test
-    void tTwo61SamePlace() throws Exception {
+    /** 다른 앱이 11-18 22:00에 놓고 480분으로 늘렸고 B는 day로 22:00을 저장한다. */
+    private TaskDialog longPlaced(int day) throws Exception {
         start(night("과제"));
         TaskDialog w = dialog();
         new Run().save(task("과제", d(18)).period(d(18), d(22)).minutes(60));
@@ -280,8 +279,18 @@ class BlockedSaveTest {
         TaskDialog longer = new TaskDialog(a.data, Apps.clock(NOW), a.tasks, a.task, d(18));
         longer.form.minutes.setValue(480);
         longer.save.doClick();
+        Ui.setDate(w.form.date, d(day));
         w.form.start.setValue("22:00");
         w.save.doClick();
+        return w;
+    }
+
+    /** 다른 앱이 놓은 자리와 같은 자리면 시작 시각의 오류를 세지 않는다. 다른 날이면 막는다. */
+    @Test
+    void tTwo61SamePlace() throws Exception {
+        assertEquals("다음 날 04:00까지 끝나야 해요", longPlaced(19).form.errorText());
+        assertEquals(List.of("과제 18 22:00 480 18~22", List.of()), List.of(saved(), closed));
+        longPlaced(18);
         assertEquals(List.of("과제 18 22:00 480 18~22", List.of("닫음")), List.of(saved(), closed));
     }
 
