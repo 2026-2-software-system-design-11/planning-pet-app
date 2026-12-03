@@ -12,10 +12,12 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import planningpet.app.controller.AppController;
+import planningpet.app.controller.Change;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Examples;
 import planningpet.pet.model.PetTalk;
 import planningpet.pet.model.Situation;
+import planningpet.schedule.controller.TaskSave.How;
 import planningpet.schedule.model.AutoPlacer;
 import planningpet.schedule.model.Covered;
 import planningpet.schedule.model.DeleteScope;
@@ -24,6 +26,7 @@ import planningpet.schedule.model.Overlap;
 import planningpet.schedule.model.Placement;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskBook;
+import planningpet.schedule.model.TaskDiff;
 import planningpet.schedule.model.TaskDraft;
 
 /** 일정 controller(07). 일정 입력 창의 넣기, 고치기, 지우기를 받아 TaskBook을 바꾸고 22번 change로 감싼다(docs/porting/task-dialog.md S4d, S4e). */
@@ -85,22 +88,22 @@ public final class TaskController {
     /**
      * UC-03, 06 3번. 검사(2번)를 통과하지 않으면 묻지도 바꾸지도 않는다. 겹치면 ask에 묻고(D-87) 넣기가 아니면 바꾸지 않는다. 넣으면
      * 펫이 요일 반복이면 WEEKLY_ADDED, 아니면 첫 사본의 ADDED를 말한다(06 16번). 홈이 아닌 화면에서 넣은 ADDED는 홈 말풍선에만
-     * 다시 쓴 말로 남긴다(D-94). 넣었으면 참이고, 저장에 실패해 되돌렸으면 거짓이다
-     * (06 22번 출력). 창은 거짓이면 닫지 않는다(T-SAVE-3).
+     * 다시 쓴 말로 남긴다(D-94). 저장하지 않았으면 창을 닫지 않는다(T-SAVE-3). 바뀐 것은 날짜 순의 사본이다.
      */
-    public boolean add(TaskDraft draft, Predicate<Overlap> ask) {
+    public TaskSave add(TaskDraft draft, Predicate<Overlap> ask) {
         if (!draft.validate().isEmpty()) {
-            return false;
+            return TaskSave.of(How.INVALID);
         }
         if (data.getTourDay() != null) { // 다른 실행이 방금 처음부터 시작했을 수 있다(S567).
             app.refresh();
         }
         Overlap overlap = app.saveBook().overlap(draft, null);
         if (overlap != null && !ask.test(overlap)) {
-            return false;
+            return TaskSave.of(How.CANCELED);
         }
-        return app.change(ADD, () -> {
-            Task first = data.getBook().add(draft).get(0);
+        Change<TaskDiff> made = app.make(ADD, () -> {
+            TaskDiff diff = TaskDiff.of(data.getBook(), () -> data.getBook().add(draft));
+            Task first = data.getBook().find(diff.added().get(0).getId());
             boolean weekly = draft.repeat() != null && !draft.repeat().daily();
             // 06 16번 다시 세기 1: 오늘 넣은 ADDED만 오늘 목록을 따라 센다. 기간 할 일, 다른 날, 요일 반복의 말은 수가 없다.
             LocalDate day = !weekly && !first.period() && first.getDate().equals(data.today()) ? first.getDate() : null;
@@ -113,64 +116,66 @@ public final class TaskController {
             if (day == null) { // 오늘 넣은 말은 오늘 목록을 따라 바뀐다(다시 세기 1).
                 app.getBubble().tellsAdded(first);
             }
+            return diff;
         });
+        return made.failed() ? TaskSave.of(How.NOT_SAVED) : new TaskSave(How.SAVED, made.value());
     }
 
     /**
      * UC-05, 06 4번. 검사(2번)를 통과하지 않으면 묻지도 바꾸지도 않는다. 자기 자신은 빼고 겹침을 재어(T-OVL-4) 겹치면 ask에 묻고,
      * 그 다음 반복 사본일 때만 chooseScope에 범위를 묻는다(seq-uc05, D-42). 넣기가 아니거나 범위가 null(취소)이면 바꾸지 않는다.
-     * 반복 사본이 아니면 ONLY_THIS다. 고쳤으면 참이고, 저장에 실패해 되돌렸으면 거짓이다(06 22번 출력). 펫은 말하지 않는다(프로토타입 save).
+     * 반복 사본이 아니면 ONLY_THIS다. 저장하지 않은 까닭은 TaskSave다. 펫은 말하지 않는다(프로토타입 save).
      * 겹침은 최신 값에서 저장될 자리로 잰다(S304). opened는 창을 열 때의 값이다(D-131). 다른 실행이 지운 일이면 수정 창의 저장은 되살린다(06 22번).
-     * 다른 실행이 처음부터 시작했으면 예시는 되살리지 않고 참이다(D-153).
-     * 다른 실행이 바꾼 칸과 합친 값을 저장할 수 없으면 묻지 않고 거짓이다(blocked, D-146).
+     * 다른 실행이 처음부터 시작했으면 예시는 되살리지 않고 OVER다(D-153).
+     * 다른 실행이 바꾼 칸과 합친 값을 저장할 수 없으면 묻지 않고 BLOCKED다(D-146).
      */
-    public boolean update(Task task, TaskDraft opened, TaskDraft draft, Predicate<Overlap> ask,
+    public TaskSave update(Task task, TaskDraft opened, TaskDraft draft, Predicate<Overlap> ask,
             Supplier<EditScope> chooseScope) {
         if (!draft.validate().isEmpty()) {
-            return false;
+            return TaskSave.of(How.INVALID);
         }
         boolean sample = data.getSampleIds().contains(task.getId());
         app.refresh();
         if (sample && app.over()) { // 남지 않을 저장이라 묻지 않는다(S578).
-            return true;
+            return TaskSave.of(How.OVER);
         }
         if (blocked(task, opened, draft) != null) {
-            return false;
+            return TaskSave.of(How.BLOCKED);
         }
         TaskBook book = data.getBook();
         Overlap overlap = app.saveBook().overlap(task, opened, draft);
         if (overlap != null && !ask.test(overlap)) {
-            return false;
+            return TaskSave.of(How.CANCELED);
         }
         if (sample && overlap != null) {
             app.refresh();
             if (app.over()) { // 겹침을 묻는 사이에 없어졌다.
-                return true;
+                return TaskSave.of(How.OVER);
             }
         }
         EditScope scope = task.getSeriesId() == null ? EditScope.ONLY_THIS : chooseScope.get();
         if (scope == null) {
-            return false;
+            return TaskSave.of(How.CANCELED);
         }
         Covered[] covered = new Covered[1];
-        boolean[] written = new boolean[1];
+        TaskSave[] made = new TaskSave[1];
         boolean[] left = new boolean[1];
-        boolean saved = change(UPDATE, overlap, ask, () -> sample && app.over() || book.blocked(task, opened, draft) != null ? null : book.overlap(task, opened, draft),
+        How saved = change(UPDATE, overlap, ask, () -> sample && app.over() || book.blocked(task, opened, draft) != null ? null : book.overlap(task, opened, draft),
                 () -> {
-                    boolean gone = sample && app.over(); // 다른 실행이 처음부터 시작해 없어진 예시는 쓰지 않고 참이다.
-                    written[0] = gone || book.blocked(task, opened, draft) == null; // 묻는 사이 합친 값을 저장할 수 없게 되었으면 쓰지 않는다.
-                    if (written[0] && !gone) {
+                    made[0] = sample && app.over() ? TaskSave.of(How.OVER) // 다른 실행이 처음부터 시작해 없어진 예시는 쓰지 않는다.
+                            : book.blocked(task, opened, draft) != null ? TaskSave.of(How.BLOCKED) : null; // 묻는 사이 저장할 수 없게 되었다.
+                    if (made[0] == null) {
                         left[0] = book.leavesTime(task, opened, draft);
-                        covered[0] = book.save(task, opened, draft, scope);
+                        made[0] = new TaskSave(How.SAVED, TaskDiff.of(book, () -> covered[0] = book.save(task, opened, draft, scope)));
                     }
                 });
-        if (saved && covered[0] != null) {
+        if (saved == How.SAVED && covered[0] != null) {
             onCovered.accept(covered[0]);
         }
-        if (saved && left[0]) {
+        if (saved == How.SAVED && left[0]) {
             onTimeLeft.run();
         }
-        return saved && written[0];
+        return saved == How.SAVED ? made[0] : TaskSave.of(saved);
     }
 
     /** update가 저장하지 않았을 때 창에 보일 합친 값(06 4번, D-146). 다른 까닭이면 null이다. 파일의 값으로 보고 change 밖에서 부른다. */
@@ -194,7 +199,7 @@ public final class TaskController {
     }
 
     /** 답한 겹침 overlap이 변경 안의 최신 값 now에서도 같거나 없으면 edit를 저장한다. 달라졌으면 저장하지 않고 ask에 다시 묻는다(S304). */
-    private boolean change(String what, Overlap overlap, Predicate<Overlap> ask, Supplier<Overlap> now, Runnable edit) {
+    private How change(String what, Overlap overlap, Predicate<Overlap> ask, Supplier<Overlap> now, Runnable edit) {
         String asked = question(overlap);
         while (true) {
             Overlap[] other = new Overlap[1];
@@ -208,10 +213,10 @@ public final class TaskController {
                 }
             });
             if (other[0] == null || !saved) {
-                return saved;
+                return saved ? How.SAVED : How.NOT_SAVED;
             }
             if (!ask.test(other[0])) {
-                return false;
+                return How.CANCELED;
             }
             asked = question(other[0]);
         }
@@ -227,18 +232,20 @@ public final class TaskController {
     }
 
     /**
-     * UC-05, 06 4번 시각 빼기(D-72). 범위는 시각 고치기 창이 먼저 묻는다(seq-uc05). 고정 일정은 TaskBook이 바꾸지 않는다. 뺐으면 참이고,
-     * 저장에 실패해 되돌렸으면 거짓이라 창이 남는다(O1). 펫은 말하지 않는다(프로토타입 clearTime).
+     * UC-05, 06 4번 시각 빼기(D-72). 범위는 시각 고치기 창이 먼저 묻는다(seq-uc05). 고정 일정은 TaskBook이 바꾸지 않는다. 저장에
+     * 실패하면 창이 남는다(O1). 펫은 말하지 않는다(프로토타입 clearTime).
      */
-    public boolean clearTime(Task task, EditScope scope) {
-        return app.change(UPDATE, () -> data.getBook().clearTime(task, scope));
+    public Change<TaskDiff> clearTime(Task task, EditScope scope) {
+        TaskBook book = data.getBook();
+        return app.make(UPDATE, () -> TaskDiff.of(book, () -> book.clearTime(task, scope)).orNull());
     }
 
     /** UC-06, 06 5번. 확인과 범위는 부르는 쪽이 먼저 묻는다(seq-uc06). 저장에 실패하면 change가 되돌리고 알린다. 펫은 말하지 않는다. */
-    public void delete(Task task, DeleteScope scope) {
-        app.change(DELETE, () -> {
-            Task live = data.getBook().find(task.getId()); // 다른 실행이 되살린 일은 새 객체다(D-130).
-            data.getBook().delete(live != null ? live : task, scope);
+    public Change<TaskDiff> delete(Task task, DeleteScope scope) {
+        TaskBook book = data.getBook();
+        return app.make(DELETE, () -> {
+            Task live = book.find(task.getId()); // 다른 실행이 되살린 일은 새 객체다(D-130).
+            return TaskDiff.of(book, () -> book.delete(live != null ? live : task, scope)).orNull();
         });
     }
 
@@ -262,7 +269,7 @@ public final class TaskController {
         }
         EditScope scope = at[0].task().getSeriesId() == null ? EditScope.ONLY_THIS : chooseScope.get();
         String[] said = new String[1];
-        if (scope == null || !change(PLACE, overlap, ask, () -> (at[0] = drop(held, day, minute)).overlap(), () -> {
+        if (scope == null || How.SAVED != change(PLACE, overlap, ask, () -> (at[0] = drop(held, day, minute)).overlap(), () -> {
             if (at[0].can()) {
                 book.keep(at[0].task(), scope);
                 Task placed = book.placeAt(at[0].task(), day, at[0].start(), scope);
@@ -329,7 +336,7 @@ public final class TaskController {
             return null;
         }
         String[] text = new String[1];
-        return change(UNDO_PLACE, overlap, ask, () -> book.coveredOverlap(c), () -> text[0] = book.undoCovered(c)) ? text[0] : null;
+        return change(UNDO_PLACE, overlap, ask, () -> book.coveredOverlap(c), () -> text[0] = book.undoCovered(c)) == How.SAVED ? text[0] : null;
     }
 
     private static String md(LocalDate d) {

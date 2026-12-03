@@ -1028,7 +1028,7 @@ class TourTwoAppsTest {
     void E_TOUR_48_applyAfterStartOver() throws Exception {
         touring();
         Other a = new Other();
-        assertTrue(new TaskController(a.data, a.app).add(task("빵 사기", d(24)).draft(), o -> true));
+        assertTrue(new TaskController(a.data, a.app).add(task("빵 사기", d(24)).draft(), o -> true).done());
         quick().setText("통계 과제"); // B가 "빵 사기"를 읽는다.
         quick().postActionEvent();
         parts(root, ScheduleScreen.class).get(0).openAutoPlace.accept(d(23));

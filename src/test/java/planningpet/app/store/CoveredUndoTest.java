@@ -65,7 +65,7 @@ class CoveredUndoTest {
 
         /** "가"를 연 창에서 opened를 wrote로 바꿔 저장한다. */
         boolean save(Tasks.Spec opened, Tasks.Spec wrote, boolean timeOnly, EditScope scope) {
-            return tasks.update(task("가"), draft(opened, timeOnly), draft(wrote, timeOnly), o -> true, () -> scope);
+            return tasks.update(task("가"), draft(opened, timeOnly), draft(wrote, timeOnly), o -> true, () -> scope).done();
         }
 
         boolean save(Tasks.Spec opened, Tasks.Spec wrote) {
@@ -77,7 +77,7 @@ class CoveredUndoTest {
         }
 
         void add(Tasks.Spec spec) {
-            assertTrue(tasks.add(spec.draft(), o -> true));
+            assertTrue(tasks.add(spec.draft(), o -> true).done());
         }
     }
 
@@ -213,7 +213,7 @@ class CoveredUndoTest {
         start(ten);
         a.tasks.clearTime(a.task("가"), EditScope.ONLY_THIS);
         TaskDraft late = draft(task("가", d(19)).period(d(16), d(22)).at("22:00"), false); // 막혔던 창의 값
-        assertTrue(b.tasks.update(b.task("가"), draft(period(16, 22), false).seen(600), late, o -> true, () -> EditScope.ONLY_THIS));
+        assertTrue(b.tasks.update(b.task("가"), draft(period(16, 22), false).seen(600), late, o -> true, () -> EditScope.ONLY_THIS).done());
         assertEquals(List.of("가 기타 19 22:00 30 16~22"), plans());
         assertTrue(a.save(period(16, 22), period(18, 22))); // 뺀 시각은 첫날이 바뀌어도 뺀다.
         assertNull(undo());
@@ -315,7 +315,7 @@ class CoveredUndoTest {
             assertTrue(a.save(at("14:00").minutes(60), at("15:00").minutes(60)) && b.save(at("14:00").minutes(60), at("16:00").minutes(60)));
             if (moved) {
                 assertTrue(a.tasks.update(a.task("스터디2"), draft(task("스터디2", d(18)).kind(Kind.FIXED).at("12:00"), false),
-                        draft(task("스터디2", d(18)).kind(Kind.FIXED).at("15:30"), false), o -> true, () -> EditScope.ONLY_THIS));
+                        draft(task("스터디2", d(18)).kind(Kind.FIXED).at("15:30"), false), o -> true, () -> EditScope.ONLY_THIS).done());
             } else {
                 a.add(study);
             }
@@ -424,7 +424,7 @@ class CoveredUndoTest {
             assertTrue(a.save(at("14:00"), at("15:00")) && b.save(at("14:00"), at("16:00")));
             Task held = b.task("가");
             a.tasks.delete(a.task("가"), DeleteScope.ONLY_THIS);
-            assertTrue(b.tasks.update(held, draft(at("16:00"), false), draft(at(to).memo("초안"), false), o -> true, () -> EditScope.ONLY_THIS));
+            assertTrue(b.tasks.update(held, draft(at("16:00"), false), draft(at(to).memo("초안"), false), o -> true, () -> EditScope.ONLY_THIS).done());
             assertEquals(to.equals("16:00"), b.tasks.canUndoCovered(c));
             assertNull(undo());
             assertEquals(List.of("가 기타 18 " + (to.equals("16:00") ? "15:00" : to) + " 30 초안"), plans());
