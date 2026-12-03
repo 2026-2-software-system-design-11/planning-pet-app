@@ -150,6 +150,41 @@ class LiveTimeTest {
         }
     }
 
+    /** 다른 앱이 옮긴 날은 보이지 않으므로 이 창의 저장이 그 날을 없애면 덮은 글이 있다(D-148). 그 날에 들어가는 저장은 글이 없다. */
+    @Test
+    void T_LIVE_131_unseenDay() throws Exception {
+        TimeEditor w = open(plan().at("14:00"));
+        other(task("과제", d(20)).period(d(18), d(22)).at("10:00").minutes(60));
+        w.follow();
+        assertEquals("14:00 60", shown(w));
+        w.start.setValue("11:00");
+        w.save.doClick();
+        assertEquals("18~22 18 11:00 60", saved());
+        assertEquals(List.of("다른 창에서 10:00으로 바꾼 것을 11:00으로 바꿨어요"), covered.get(0).lines());
+        for (boolean night : new boolean[] {true, false}) {
+            w = open(at("14:00"));
+            other(task("과제", d(20)).at("10:00"));
+            w.follow();
+            field(w.start).setText(night ? "밤 4시" : "16:00");
+            field(w.start).commitEdit();
+            w.save.doClick();
+            assertEquals(List.of(night ? "19 04:00 30" : "20 16:00 30", night ? 1 : 0), List.of(saved(), covered.size()));
+        }
+    }
+
+    /** 다른 날의 새벽을 따라가면 저장할 날의 실제 날을 적는다(D-77). */
+    @Test
+    void T_LIVE_132_realDay() throws Exception {
+        TimeEditor w = open(at("14:00"));
+        other(task("과제", d(19)).at("01:30").nextDay());
+        w.follow();
+        assertEquals("(금 01:30)", w.realTime.getText());
+        w.start.setValue("02:00(다음 날)");
+        assertEquals("(금 02:00)", w.realTime.getText());
+        w.save.doClick();
+        assertEquals("19 02:00 30", saved());
+    }
+
     /** 쳐 넣는 중인 칸은 그대로이고 다른 칸은 바뀐다. "밤 4시"로 읽은 시작은 옮길 날과 함께 그대로다(D-98). */
     @Test
     void T_LIVE_113_typing() throws Exception {
