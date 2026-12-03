@@ -6,6 +6,9 @@ import java.awt.Dialog;
 import java.awt.Frame;
 import java.awt.Rectangle;
 import java.awt.Window;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.awt.event.WindowListener;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -19,6 +22,7 @@ import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
+import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import planningpet.app.controller.AppController;
@@ -112,7 +116,7 @@ public final class Main {
         /** 메인 창을 만들고 그 위에 짧은 글(D-147)을 둔다. 띄우는 일은 front다. 닫기 버튼은 closing을 부른다(06 25번). */
         void main(JComponent root, ShortNotes notes, Runnable closing);
 
-        /** 메인 창을 없앤다(D-153). 크기와 자리는 다음 메인 창이 이어 쓴다(S507). 트레이 아이콘은 그대로다. */
+        /** 메인 창을 없앤다(D-153). 최소화되어 있으면 빈 창을 남겨 펼칠 때 지금 창을 띄운다(S569). 크기와 자리는 다음 메인 창이 이어 쓴다(S507). 트레이 아이콘은 그대로다. */
         void closeMain();
 
         /** 메인 창을 숨긴다. */
@@ -130,7 +134,7 @@ public final class Main {
         /** 0.5초마다 tick을 부른다. 앞서 부르던 것은 그만 부른다(D-153). */
         void watch(Runnable tick);
 
-        /** 일정 입력 창이나 시각 고치기 창이 떠 있는가. */
+        /** 일정 입력 창, 시각 고치기 창, 저장 실패 창이 떠 있는가. */
         boolean input();
 
         /** 그 밖의 막는 창(물음 창, 결과 창, 캐릭터 창)이 떠 있는가. 고르기 창은 아니다. */
@@ -139,7 +143,7 @@ public final class Main {
         /** asking의 창을 모두 고르지 않은 채 닫는다. */
         void closeAsks();
 
-        /** 지금 창이 보이는가. 트레이에 숨었으면 거짓이다. */
+        /** 지금 창이 보이는가. 트레이에 숨었거나 최소화되어 있으면 거짓이다. */
         boolean visible();
 
         /** 캐릭터 창을 앱 창 위에 띄운다. dress면 꾸미기 탭으로 연다(D-58, D-93). */
@@ -191,7 +195,9 @@ public final class Main {
         private Runnable tick = () -> { };
         /** tick이 막는 창을 띄워도 타이머는 멎지 않게 뒤로 넘긴다. */
         private final Timer watch = new Timer(WATCH_MS, e -> SwingUtilities.invokeLater(() -> tick.run()));
-        /** 떠 있는 입력 창의 수. */
+        /** 최소화된 채 비운 메인 창. 없으면 null이다(S569). */
+        private JFrame folded;
+        /** 떠 있는 입력 창과 저장 실패 창의 수. */
         private int inputs;
         /** 없앤 메인 창의 크기와 자리. 처음이면 null이다. */
         private Rectangle bounds;
@@ -223,10 +229,49 @@ public final class Main {
         public void closeMain() {
             bounds = front.getBounds();
             state = front instanceof Frame f ? f.getExtendedState() & ~Frame.ICONIFIED : Frame.NORMAL;
-            front.dispose();
+            if (front instanceof JFrame f && f.isVisible() && iconified()) {
+                fold(f);
+            } else {
+                front.dispose();
+            }
         }
 
-        public void hide() { front.setVisible(false); }
+        private boolean iconified() {
+            return front instanceof Frame f && (f.getExtendedState() & Frame.ICONIFIED) != 0;
+        }
+
+        /** 펼치면 두 번째 실행의 신호처럼 지금 창을 띄우고, 닫으면 지금 창을 닫는다. 펼칠 때 앞의 홈이 보이지 않게 비운다. */
+        private void fold(JFrame f) {
+            folded = f;
+            f.getLayeredPane().removeAll();
+            f.setContentPane(new JPanel());
+            for (WindowListener l : f.getWindowListeners()) {
+                f.removeWindowListener(l);
+            }
+            f.addWindowListener(new WindowAdapter() {
+                @Override
+                public void windowDeiconified(WindowEvent e) {
+                    signalled();
+                }
+
+                @Override
+                public void windowClosing(WindowEvent e) {
+                    front.dispatchEvent(new WindowEvent(front, WindowEvent.WINDOW_CLOSING));
+                }
+            });
+        }
+
+        private void unfold() {
+            if (folded != null) {
+                folded.dispose();
+                folded = null;
+            }
+        }
+
+        public void hide() {
+            unfold();
+            front.setVisible(false);
+        }
 
         public void quitKey(Runnable quit) {
             if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_QUIT_HANDLER)) {
@@ -245,6 +290,7 @@ public final class Main {
 
         /** 내려 둔 창도 펴서 보이고 앞으로 가져온다. */
         public void front() {
+            unfold();
             if (front instanceof Frame f) {
                 f.setExtendedState(f.getExtendedState() & ~Frame.ICONIFIED);
             }
@@ -262,10 +308,10 @@ public final class Main {
             watch.start();
         }
 
-        private void input(JDialog dialog) {
+        private void input(Runnable show) {
             inputs++;
             try {
-                dialog.setVisible(true);
+                show.run();
             } finally {
                 inputs--;
             }
@@ -274,7 +320,7 @@ public final class Main {
         public boolean input() { return inputs > 0; }
         public boolean asking() { return !asks().isEmpty(); }
         public void closeAsks() { asks().forEach(Window::dispose); }
-        public boolean visible() { return front.isVisible(); }
+        public boolean visible() { return front.isVisible() && !iconified(); }
 
         private List<Window> asks() {
             return Arrays.stream(Window.getWindows())
@@ -283,13 +329,13 @@ public final class Main {
 
         public void character(CharacterDialog character, boolean dress) { character.open(front, dress); }
         public void adopt(AdoptDialog adopt, JOptionPane pane) { adopt.show(root, pane); }
-        public void task(TaskDialog task) { input(task.dialog(root)); }
+        public void task(TaskDialog task) { input(() -> task.dialog(root).setVisible(true)); }
         public int confirmDelete(JOptionPane pane) { return TaskDialog.chooseDelete(root, pane); }
         public boolean confirmSamples(String question) { return TaskDialog.confirmSamples(root, question); }
         public int endTour(String question, String keep) { return TourDialog.choose(root, question, keep); }
-        public void time(TimeEditor time, Component anchor) { input(time.dialog(root, anchor)); }
+        public void time(TimeEditor time, Component anchor) { input(() -> time.dialog(root, anchor).setVisible(true)); }
         public void autoPlace(AutoPlaceDialog autoPlace) { autoPlace.dialog(root).setVisible(true); }
-        public void saveFailed(String text) { AppWindow.saveFailed(text); }
+        public void saveFailed(String text) { input(() -> AppWindow.saveFailed(text)); }
         public void exit(int code) { System.exit(code); }
     }
 
@@ -367,7 +413,7 @@ public final class Main {
         pick.onStart(new PetController(data, app), data, joined -> start.accept(false, joined));
         shell.watch(() -> {
             TourState now = store.tour();
-            if (now != null && now.pets() && !shell.asking()) {
+            if (now != null && now.pets() && !shell.input() && !shell.asking()) {
                 boolean hidden = !shell.visible();
                 app.peek();
                 pick.closeIfPicked(data, () -> start.accept(hidden, true));

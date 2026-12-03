@@ -337,6 +337,10 @@ class TourTwoAppsTest {
         tick();
         assertEquals(List.of(), calls);
         asking = false;
+        input = true; // 저장 실패 창은 확인을 누를 때까지 남는다(S570).
+        tick();
+        assertEquals(List.of(), calls);
+        input = false;
         tick();
         assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "앞으로", "타이머"), calls);
         Other a = new Other();
