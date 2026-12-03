@@ -527,7 +527,7 @@ class BlockedSaveTest {
 
     /** 이 창이 넣지 않은 시각이 빠지면 알리지 않는다. */
     @Test
-    void T_TWO_134_otherTime() throws Exception {
+    void T_TWO_133_otherTime() throws Exception {
         start(task("과제", d(18)).period(d(18), d(22)).minutes(60));
         TaskDialog w = dialog();
         new Run().save(task("과제", d(23)).at("10:00").minutes(60));
@@ -541,7 +541,7 @@ class BlockedSaveTest {
 
     /** 시각이 빠진 창의 저장이 또 막히면 아직 알리지 않고, 저장한 때 한 번 알린다. */
     @Test
-    void T_TWO_133_blockedTwice() throws Exception {
+    void T_TWO_132_blockedTwice() throws Exception {
         TaskDialog w = periodOn();
         new Run().save(task("과제", d(20)).period(d(20), d(22)).minutes(60));
         Ui.setDate(w.form.due, d(19));

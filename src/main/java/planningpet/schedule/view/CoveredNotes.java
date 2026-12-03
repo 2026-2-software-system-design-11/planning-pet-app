@@ -3,22 +3,27 @@ package planningpet.schedule.view;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 import planningpet.common.view.ShortNotes;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.Covered;
+import planningpet.schedule.model.Overlap;
 
 /** 다른 앱의 저장을 덮은 창이 닫힌 뒤의 짧은 글과 되돌리기(D-148, 06 4번). 앱 창에 하나다. */
 public final class CoveredNotes {
     private final TaskController tasks;
     private final ShortNotes notes;
+    private final Predicate<Overlap> ask;
     /** 보인 글과 그 글을 없애는 손잡이. */
     private final Map<Covered, Runnable> shown = new IdentityHashMap<>();
     private Covered covered;
     private boolean timeLeft;
 
-    public CoveredNotes(TaskController tasks, ShortNotes notes) {
+    /** ask는 되돌리면 새로 겹치는 일이 있을 때의 겹침 물음이다(S554). 떠 있는 동안 남은 글의 시간을 멈춘다. */
+    public CoveredNotes(TaskController tasks, ShortNotes notes, Predicate<Overlap> ask) {
         this.tasks = tasks;
         this.notes = notes;
+        this.ask = ask;
         tasks.setOnCovered(c -> covered = c);
         tasks.setOnTimeLeft(() -> timeLeft = true);
     }
@@ -38,7 +43,11 @@ public final class CoveredNotes {
     }
 
     private void undo(Covered c) {
-        String text = tasks.undoCovered(c, o -> true);
+        String text = tasks.undoCovered(c, o -> {
+            boolean[] yes = new boolean[1];
+            notes.hold(() -> yes[0] = ask.test(o));
+            return yes[0];
+        });
         if (text != null) {
             notes.brief(text);
         }

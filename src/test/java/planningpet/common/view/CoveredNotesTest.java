@@ -36,6 +36,9 @@ class CoveredNotesTest {
     @TempDir
     Path folder;
     private final List<String> errors = new ArrayList<>();
+    /** 겹침 물음의 글. insert가 답이다. */
+    private final List<String> asked = new ArrayList<>();
+    private boolean insert;
     private boolean failing;
     private long now = 7_000_000_000L;
     private final ShortNotes notes = new ShortNotes(() -> now);
@@ -75,7 +78,11 @@ class CoveredNotesTest {
         notes.clear();
         a = new Run();
         b = new Run();
-        covered = new CoveredNotes(b.tasks, notes);
+        covered = new CoveredNotes(b.tasks, notes, o -> {
+            assertTrue(notes.held());
+            asked.add(o.question());
+            return insert;
+        });
         b.data.onChange(covered::refresh);
     }
 
@@ -149,7 +156,7 @@ class CoveredNotesTest {
         assertEquals(List.of("가 15:00 90"), file());
     }
 
-    /** 다른 앱이 또 바꾸거나 끝내거나 지웠으면 되돌리지 않은 까닭이 3초 보인다(S416, S418, S419). */
+    /** 다른 앱이 또 바꾸거나 끝내거나 지웠으면 되돌리지 않은 까닭이 3초 보인다(S416, S418, S419). 04:00을 넘어도 같다(S430). */
     @Test
     void T_TWO_124_whyNot() throws IOException {
         coverStart();
@@ -164,6 +171,12 @@ class CoveredNotesTest {
         a.app.refresh();
         a.tasks.delete(a.task("가"), DeleteScope.ONLY_THIS);
         why("지워서", null);
+        start(at("14:00").minutes(60));
+        cover(at("14:00").minutes(60), at("02:00").nextDay().minutes(60), at("20:00").minutes(180));
+        press();
+        assertEquals(List.of(List.of("끝이 다음 날 04:00을 넘어 되돌리지 않았어요")), texts());
+        after(3);
+        assertEquals(List.of(), texts());
     }
 
     private void why(String why, String saved) {
@@ -225,5 +238,26 @@ class CoveredNotesTest {
         assertEquals(List.of("가 null 90"), file());
         covered.open(() -> { });
         assertEquals(List.of(), texts());
+    }
+
+    /** 되돌리면 그 뒤에 생긴 일과 겹치면 묻고, 취소하면 그대로이고 글과 단추가 없어진다(S554, S560). 저장할 때부터 있던 일은 묻지 않는다(S429). */
+    @Test
+    void T_TWO_131_askOverlap() throws IOException {
+        for (boolean yes : new boolean[] {false, true}) {
+            coverStart();
+            a.app.refresh();
+            a.save(task("나", d(18)).seq(2).at("20:00"), task("나", d(18)).seq(2).at("15:10"));
+            insert = yes;
+            press();
+            assertEquals(List.of("15:10~15:40 '나'와 20분 겹쳐요. 그래도 넣을까요?"), asked);
+            assertEquals(List.of(), texts());
+            assertEquals(List.of(yes ? "가 15:00 30" : "가 16:00 30", "나 15:10 30"), file());
+            asked.clear();
+        }
+        start(at("14:00"), task("나", d(18)).seq(2).at("15:10"));
+        cover(at("14:00"), at("15:00"), at("16:00"));
+        press();
+        assertEquals(List.of(), asked);
+        assertEquals(List.of("가 15:00 30", "나 15:10 30"), file());
     }
 }
