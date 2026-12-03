@@ -255,7 +255,7 @@ public final class Main {
         data.onError(new ErrorLog(folder, clock, SettingsScreen.VERSION)::record); // 오류를 낸 화면만 옛 값이다(D-128)
         AppWindow window = new AppWindow(data, app, motion); // 움직임 시계는 앱에 하나(D-122)
         Press.use(window.motion()); // 누름 반응(#720)도 같은 시계를 쓴다
-        ShortNotes notes = new ShortNotes(System::nanoTime);
+        ShortNotes notes = new ShortNotes();
         PetMood.use(new PetMood(data, app.getBubble(), window.motion())); // 펫 표정의 상황(D-127). 첫 브리핑보다 먼저 건다
         RewardController reward = new RewardController(data, app);
         MainScreen home = new MainScreen(data, app, new HomeController(data, app), reward);

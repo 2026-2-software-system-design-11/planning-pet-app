@@ -76,6 +76,14 @@ class ShortNotesTest {
         assertEquals(List.of(), texts());
     }
 
+    /** 앱의 글은 흐르는 시계로 센다. */
+    @Test
+    void T_SN_2_appClock() {
+        long before = System.nanoTime();
+        long read = new ShortNotes().nanos.getAsLong();
+        assertTrue(before <= read && read <= System.nanoTime());
+    }
+
     /** 누르면 그때 보이는 글의 수를 적는 단추 있는 글. */
     private void button(String text) {
         notes.show(text, "되돌리기", () -> heard.add(text + " " + notes.notes.size()));

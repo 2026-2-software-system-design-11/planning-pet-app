@@ -29,14 +29,18 @@ public final class ShortNotes {
     /** 보이는 글들. 아래부터다. */
     final List<Note> notes = new ArrayList<>();
     final Timer timer = new Timer(BEAT_MILLIS, e -> tick());
-    private final LongSupplier nanos;
+    final LongSupplier nanos;
     private JLayeredPane pane = new JLayeredPane();
     /** 시간을 마지막으로 센 때. */
     private long last;
     private int holds;
 
-    /** nanos는 나노초 시계다. */
-    public ShortNotes(LongSupplier nanos) {
+    public ShortNotes() {
+        this(System::nanoTime);
+    }
+
+    /** 검사가 손으로 옮기는 나노초 시계로 센다. */
+    ShortNotes(LongSupplier nanos) {
         this.nanos = nanos;
     }
 

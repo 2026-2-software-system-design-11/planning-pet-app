@@ -903,7 +903,8 @@ class MainStartTest {
     @Test
     void tSn9ShortNotesWired() {
         trayOn = true;
-        MainScreen home = home(saved(task("보고서", d(16)).task()));
+        AppData data = saved(task("보고서", d(16)).task());
+        MainScreen home = home(data);
         JRootPane pane = new JRootPane();
         pane.setContentPane(root);
         notes.on(pane);
@@ -922,7 +923,10 @@ class MainStartTest {
         all.addAll(List.of("결과 창", "캐릭터 창 false", "캐릭터 창 true", "데려오기 창 강아지 데려오기"));
         parts(root, ShopPanel.class).get(0).hold.accept(() -> window("구매 확인 창"));
         all.add("구매 확인 창");
-        assertEquals(all, stopped);
+        Examples.fill(data);
+        home.clearSamples.run();
+        assertTrue(calls.get(calls.size() - 1).startsWith("예시 확인 "));
+        assertEquals(all, stopped, "예시 지우기 물음은 멈추지 않는다");
         assertFalse(notes.held());
         assertEquals(1, pane.getLayeredPane().getComponentCount());
         notes.show("다른 창에서 지운 할 일이에요");
