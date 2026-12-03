@@ -34,6 +34,11 @@ public final class ShopController {
         this.talk = new PetTalk(data);
     }
 
+    /** 떠 있는 구매 확인 창이 다른 실행의 저장을 읽는다(06 20번, D-157). 잠겨 있으면 다음에 읽는다. */
+    public void latest() {
+        app.peek();
+    }
+
     /**
      * UC-15. 사면 BOUGHT를 나의 방 말풍선에만 한 번 말한다(07 seq-uc15, D-56). 말을 change 안에서 하므로 저장에 실패하면 말도
      * 되돌린다. 모자라거나 이미 가졌어도 change를 거쳐 저장하고 알린다(프로토타입과 같다).

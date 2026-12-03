@@ -2,6 +2,8 @@ package planningpet.shop.view;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Graphics;
@@ -10,9 +12,11 @@ import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.RenderingHints;
+import java.awt.Window;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.ToIntBiFunction;
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
@@ -25,6 +29,8 @@ import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import planningpet.app.model.AppData;
@@ -52,6 +58,7 @@ import planningpet.shop.model.Shop;
  * 하는 일(사기, 놓기, 되팔기, 취소)은 ShopController에 넘긴다(docs/porting/room.md S7e, S7e2, S7f, S7f2, S7g).
  */
 public final class ShopPanel extends Card {
+    private static final int WATCH_MS = 500;
     static final List<String> TABS = List.of("전체", "가구", "장식", "장난감", "기타");
     static final List<Icons.Kind> TAB_ICONS = List.of(Icons.Kind.GRID, Icons.Kind.SOFA, Icons.Kind.PLANT, Icons.Kind.BALL,
             Icons.Kind.DOTS);
@@ -132,6 +139,8 @@ public final class ShopPanel extends Card {
         dialog.dispose();
         return Arrays.asList(pane.getOptions()).indexOf(pane.getValue());
     };
+    /** 떠 있는 구매 확인 창의 타이머. 두 번이 1초 안이다(D-157). */
+    Timer watch;
     /** 구매 확인 창을 띄우는 일을 감싼다(짧은 글의 시간 멈춤, D-147). Main이 넣는다. */
     public Consumer<Runnable> hold = Runnable::run;
     /** 다른 앱이 포인트를 줄였거나 먼저 사서 못 산 까닭의 짧은 글을 보일 곳(D-149, D-157). Main이 넣는다. */
@@ -449,7 +458,8 @@ public final class ShopPanel extends Card {
         } else {
             int[] answer = new int[1];
             AppData opened = data.copy();
-            hold.accept(() -> answer[0] = ask.applyAsInt(BUY, buyPane(item(selected), data.getPoints())));
+            JOptionPane pane = buyPane(item(selected), data.getPoints());
+            hold.accept(() -> answer[0] = watched(pane, follow(pane, item(selected), opened)));
             if (answer[0] == 1) {
                 BuyResult result = controller.buy(selected);
                 String why = result == null ? null : switch (result.outcome()) {
@@ -469,11 +479,61 @@ public final class ShopPanel extends Card {
      * 구매하기다(프로토타입 Ask와 같다. 05는 처음 단추를 적지 않았다).
      */
     static JOptionPane buyPane(Item item, int points) {
-        String name = item.id().label();
-        String message = name + Words.josa(name, "을", "를") + " " + item.price() + "P에 살까요? 남는 포인트 " + (points - item.price())
-                + "P";
         String[] options = {"취소", "구매하기"};
-        return new JOptionPane(message, JOptionPane.QUESTION_MESSAGE, JOptionPane.DEFAULT_OPTION, null, options, options[1]);
+        return new JOptionPane(question(item, points), JOptionPane.QUESTION_MESSAGE, JOptionPane.DEFAULT_OPTION, null, options, options[1]);
+    }
+
+    private static String question(Item item, int points) {
+        String name = item.id().label();
+        return name + Words.josa(name, "을", "를") + " " + item.price() + "P에 살까요? 남는 포인트 " + (points - item.price()) + "P";
+    }
+
+    /** 확인 창이 답할 때까지만 0.5초마다 최신 값을 읽고 tick을 부른다(D-157). 고른 단추의 번호를 돌려준다. */
+    private int watched(JOptionPane pane, Runnable tick) {
+        watch = new Timer(WATCH_MS, e -> {
+            controller.latest();
+            tick.run();
+        });
+        watch.start();
+        try {
+            return ask.applyAsInt(BUY, pane);
+        } finally {
+            watch.stop();
+        }
+    }
+
+    /** 확인 창의 글과 구매하기를 지금 포인트에 맞춘다(S261, S279). opened는 창을 띄울 때의 값이다. 다른 앱이 그 아이템을 샀으면 그대로 둔다. */
+    private Runnable follow(JOptionPane pane, Item item, AppData opened) {
+        JLabel line = part(pane, JLabel.class, l -> question(item, opened.getPoints()).equals(l.getText()));
+        JButton buy = part(pane, JButton.class, b -> "구매하기".equals(b.getText()));
+        return () -> {
+            int left = data.getPoints() - item.price();
+            String text = left >= 0 ? question(item, data.getPoints()) : -left + "P 모자라요. " + Shop.spentText(opened, data);
+            if (!data.getOwnedItems().contains(item.id()) && !text.equals(line.getText())) {
+                line.setText(text);
+                buy.setEnabled(left >= 0);
+                fit(SwingUtilities.getWindowAncestor(pane));
+            }
+        };
+    }
+
+    private static <T extends Component> T part(Container in, Class<T> type, Predicate<T> is) {
+        for (Component c : in.getComponents()) {
+            T found = type.isInstance(c) && is.test(type.cast(c)) ? type.cast(c) : c instanceof Container k ? part(k, type, is) : null;
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    /** 바뀐 글에 맞춘다. 가운데를 두어 단추가 제자리다. */
+    private static void fit(Window w) {
+        if (w != null) {
+            int middle = w.getX() + w.getWidth() / 2;
+            w.pack();
+            w.setLocation(middle - w.getWidth() / 2, w.getY());
+        }
     }
 
     /**
