@@ -14,8 +14,10 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import planningpet.app.controller.AppController;
+import planningpet.app.controller.TourController;
 import planningpet.pet.controller.PetController;
 import planningpet.pet.model.PetKind;
+import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
@@ -110,5 +112,69 @@ class TourTest {
         new TaskController(data, app).clearSamples(q -> true);
         assertTrue(Tour.on(data));
         assertEquals(2, errors.size());
+    }
+
+    /** 예시로 둘러보기를 시작해 새 할 일 "빵 사기"를 끝낸 상태. 그날 보상을 상한까지 받았다. */
+    private Task breadDone() {
+        choose(true);
+        Task bread = data.getBook().add(task("빵 사기", d(18)).draft()).get(0);
+        new RewardController(data, app).complete(bread);
+        data.setRewardCount(d(18), 20);
+        return bread;
+    }
+
+    private boolean startOver() {
+        return new TourController(data, app).startOver();
+    }
+
+    /** 새로 넣고 끝낸 일정은 끝낸 채 남고, 체크를 풀고 다시 체크하면 10P를 받는다(S498). */
+    @Test
+    void T_TOUR_5_doneTaskPaysAgain() {
+        Task bread = breadDone();
+        assertTrue(startOver());
+        assertEquals(List.of(bread), data.getBook().getTasks());
+        assertEquals(List.of(true, 0, List.of(), List.of()),
+                List.of(bread.isDone(), data.getPoints(), data.getBook().rewardHistory(), data.getPets()));
+        choose(false);
+        RewardController reward = new RewardController(data, app);
+        reward.uncomplete(bread);
+        assertEquals(0, data.getPoints());
+        reward.complete(bread);
+        assertEquals(List.of(10, 10), List.of(data.getPoints(), data.activePet().getExp()));
+    }
+
+    /** 저장에 실패하면 둘러보던 값 그대로이고 글 하나를 알린다(S521). */
+    @Test
+    void T_TOUR_6_saveFails() {
+        breadDone();
+        List<Object> before = Filled.values(data);
+        failing = true;
+        assertFalse(startOver());
+        assertEquals(before, Filled.values(data));
+        assertEquals(List.of("처음부터 시작하기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
+    }
+
+    /** 물음 창이 떠 있는 사이 날이 바뀌어도 처음부터 시작한다(S523). */
+    @Test
+    void E_TOUR_3_dayChangedWhileAsked() {
+        breadDone();
+        clock.now = LocalDateTime.parse("2026-11-19T04:01");
+        assertTrue(startOver());
+        assertEquals(List.of(), data.getPets());
+    }
+
+    /** 다른 앱이 예시를 지웠거나(S536) 먼저 처음부터 시작했으면 아무것도 바꾸지 않는다. */
+    @Test
+    void E_TOUR_4_nothingToEnd() {
+        breadDone();
+        new TaskController(data, app).clearSamples(q -> true);
+        List<Object> cleared = Filled.values(data);
+        assertFalse(startOver());
+        assertEquals(cleared, Filled.values(data));
+        data.setTourDay(d(18));
+        assertTrue(startOver());
+        List<Object> over = Filled.values(data);
+        assertFalse(startOver());
+        assertEquals(over, Filled.values(data));
     }
 }
