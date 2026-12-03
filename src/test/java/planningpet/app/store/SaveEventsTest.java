@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.DayOfWeek;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -22,6 +23,7 @@ import planningpet.pet.model.PetState;
 import planningpet.pet.model.Pose;
 import planningpet.pet.model.Slot;
 import planningpet.pet.model.WearId;
+import planningpet.settings.controller.SettingsController;
 import planningpet.shop.controller.ShopController;
 import planningpet.shop.model.ItemId;
 import planningpet.usage.MemoryUsageLog;
@@ -39,12 +41,14 @@ class SaveEventsTest {
         final MemoryUsageLog log;
         final PetController pets;
         final ShopController shop;
+        final SettingsController settings;
 
         Run(AppData data, DataStore store) {
             log = MemoryUsageLog.on(data, Apps.clock(NOW));
             AppController app = new AppController(data, store, e -> { });
             pets = new PetController(data, app);
             shop = new ShopController(data, app);
+            settings = new SettingsController(data, app, null);
         }
     }
 
@@ -213,5 +217,30 @@ class SaveEventsTest {
         Run full = failing(cushion(true));
         full.shop.toggle(ItemId.CUSHION);
         assertEquals(List.of(), full.log.all("item_placed"));
+    }
+
+    /** 앞 값은 파일의 것이다. 이미 그 값이거나 저장하지 못했으면 없다. */
+    @Test
+    void settingChanged() throws IOException {
+        start(Apps.data(NOW));
+        a.settings.setCalendarFixed(true);
+        b.settings.setCalendarFixed(true);
+        a.settings.setListClickTime(true);
+        a.settings.setReduceMotion(true);
+        a.settings.setWeekStart(DayOfWeek.SUNDAY);
+        b.settings.setWeekStart(DayOfWeek.SUNDAY);
+        assertEquals(List.of(), b.log.all("setting_changed"));
+        b.settings.setWeekStart(DayOfWeek.MONDAY);
+        assertEquals(List.of(turnedOn("calendar_fixed"), turnedOn("list_click"), turnedOn("reduce_motion"),
+                Map.of("key", "week_start", "from", "monday", "to", "sunday", "ok", true)), a.log.all("setting_changed"));
+        assertEquals(List.of(Map.of("key", "week_start", "from", "sunday", "to", "monday", "ok", true)), b.log.all("setting_changed"));
+        Run full = failing(Apps.data(NOW));
+        full.settings.setReduceMotion(true);
+        full.settings.setWeekStart(DayOfWeek.SUNDAY);
+        assertEquals(List.of(), full.log.all("setting_changed"));
+    }
+
+    private static Map<String, Object> turnedOn(String key) {
+        return Map.of("key", key, "from", false, "to", true, "ok", true);
     }
 }
