@@ -16,7 +16,7 @@ else 기본 흐름
   note right of MainScreen : 선택된 날짜, 30분,\n유형 기타, 시각 없음
   MainScreen -> TaskController : add(draft, ask)
   TaskController -> TaskDraft : validate()
-  TaskController -> AppController : change(what, edit)
+  TaskController -> AppController : make(what, edit)
   AppController -> TaskController : edit()
   TaskController -> TaskBook : add(draft)
   TaskController -> PetTalk : say(ADDED, ...)

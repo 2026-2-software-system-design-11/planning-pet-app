@@ -19,7 +19,7 @@ alt 3a 취소
 else 기본 흐름
   사용자 -> TaskRows : "삭제", "이 일정만", "이후 반복 모두" 누르기
   TaskRows -> TaskController : delete(task, scope)
-  TaskController -> AppController : change(what, edit)
+  TaskController -> AppController : make(what, edit)
   AppController -> TaskController : edit()
   TaskController -> TaskBook : delete(task, scope)
   note right of TaskBook : 이후 반복 모두는 날짜가 같거나 뒤인\n끝내지 않은 사본도 지운다

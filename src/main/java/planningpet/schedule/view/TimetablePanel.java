@@ -30,6 +30,7 @@ import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.model.Kind;
+import planningpet.schedule.model.ListPlace;
 import planningpet.schedule.model.Slot;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskBook;
@@ -119,7 +120,7 @@ public final class TimetablePanel extends JComponent {
                 // 운영체제마다 누를 때나 뗄 때 팝업 깃발이 서서 둘 다 본다(목록 줄과 같다).
                 Task t = at(e);
                 if (t != null && e.isPopupTrigger()) {
-                    TaskMenu.of(onEdit, onDelete, t).show(TimetablePanel.this, e.getX(), e.getY());
+                    TaskMenu.of(data, ListPlace.TIMETABLE, onEdit, onDelete, t).show(TimetablePanel.this, e.getX(), e.getY());
                 }
             }
 
