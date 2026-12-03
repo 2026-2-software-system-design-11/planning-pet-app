@@ -191,8 +191,9 @@ public final class TaskDialog {
             form.follow(day);
         }
         TaskDraft merged = saved ? null : tasks.blocked(editing, base, draft);
-        if (merged != null) { // 다른 앱이 바꾼 칸과 합치면 저장할 수 없다(D-146). 다음 저장은 지금의 최신 값과 견준다.
-            editing = data.getBook().find(editing.getId());
+        Task live = merged == null ? null : tasks.stored(editing);
+        if (live != null) { // 다른 앱이 바꾼 칸과 합치면 저장할 수 없다(D-146). 다음 저장은 지금의 최신 값과 견준다.
+            editing = live;
             opened = form(data, clock, editing, null).draft();
             form.show(merged, editing);
         }

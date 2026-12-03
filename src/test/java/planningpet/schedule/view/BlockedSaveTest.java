@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import planningpet.app.controller.AppController;
+import planningpet.app.controller.TourController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.store.SqliteDataStore;
@@ -629,5 +630,51 @@ class BlockedSaveTest {
         assertEquals(" ", w.error.getText());
         w.save.doClick();
         assertEquals(List.of("보고서 18 22:00 60", List.of("닫음")), List.of(saved(), closed));
+    }
+
+    /** 다른 앱이 처음부터 시작했어도 막힌 창의 다음 저장은 파일의 값과 견준다(06 4번). */
+    @Test
+    void eTour46NextSaveOfDialog() throws Exception {
+        startOver();
+        TaskDialog w = dialog();
+        overAfter(night("보고서").minutes(480));
+        w.form.start.setValue("22:00");
+        w.save.doClick();
+        assertEquals(List.of("보고서", "22:00", 480, "다음 날 04:00까지 끝나야 해요", List.of()), List.of(w.form.title.getText(),
+                w.form.start.getValue(), w.form.minutes.getValue(), w.form.error("시작 시각"), closed));
+        w.form.minutes.setValue(60);
+        w.save.doClick();
+        assertEquals(List.of("보고서 18 22:00 60", List.of("닫음")), List.of(saved(), closed));
+    }
+
+    @Test
+    void eTour46NextSaveOfEditor() throws Exception {
+        startOver();
+        TimeEditor w = TimeEditor.of(b.task, d(18), LocalDateTime.parse(NOW), b.tasks);
+        w.close = () -> closed.add("닫음");
+        w.askOverlap = o -> fail();
+        overAfter(night("보고서").minutes(480));
+        w.start.setValue("22:00");
+        w.save.doClick();
+        assertEquals(List.of("22:00", 480, "다음 날 04:00까지 끝나야 해요", List.of()), List.of(w.start.getValue(),
+                w.minutes.getValue(), w.error.getText(), closed));
+        w.minutes.setValue(60);
+        w.save.doClick();
+        assertEquals(List.of("보고서 18 22:00 60", List.of("닫음")), List.of(saved(), closed));
+    }
+
+    private void startOver() throws Exception {
+        AppData first = Apps.data(NOW, night("과제").task());
+        first.setTourDay(d(16));
+        new SqliteDataStore(folder, Apps.clock(NOW)).save(first);
+        b = new Run();
+        b.app.setEnded(latest -> { });
+    }
+
+    /** 다른 앱이 wrote로 저장하고 처음부터 시작한다. */
+    private void overAfter(Tasks.Spec wrote) {
+        Run a = new Run();
+        a.save(wrote);
+        new TourController(a.data, a.app).startOver();
     }
 }

@@ -160,6 +160,11 @@ public final class TaskController {
         return app.saveBook().blocked(task, opened, draft);
     }
 
+    /** 막힌 창의 다음 저장이 견줄 그 일의 파일의 값(06 4번). 지워졌으면 null이다. */
+    public Task stored(Task task) {
+        return app.saveBook().find(task.getId());
+    }
+
     /** 답한 겹침 overlap이 변경 안의 최신 값 now에서도 같거나 없으면 edit를 저장한다. 달라졌으면 저장하지 않고 ask에 다시 묻는다(S304). */
     private boolean change(String what, Overlap overlap, Predicate<Overlap> ask, Supplier<Overlap> now, Runnable edit) {
         String asked = question(overlap);

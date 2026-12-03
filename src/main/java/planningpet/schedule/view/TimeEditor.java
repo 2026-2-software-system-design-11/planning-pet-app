@@ -117,7 +117,7 @@ public final class TimeEditor {
         base = placed ? task.getDate() : day;
         realTime.setText(Times.real(base, from));
         minutes = Ui.minutes(task.getDurationMinutes());
-        opened = stored();
+        opened = stored(task);
         typedMinutes = new TypedField(minutes, Typed::minutes, m -> m, () -> relayout.run());
         typedStart = new TypedField(start, x -> Typed.start(x, base, task.period() ? task.getDueDate() : null), Times::value,
                 () -> relayout.run());
@@ -192,10 +192,10 @@ public final class TimeEditor {
         return draft(days > 0 ? base.plusDays(days) : opened.date(), null, s, (int) minutes.getValue());
     }
 
-    /** 그 일의 지금 값. 시간표에 없으면 시각 없음이다. */
-    private TaskDraft stored() {
-        return draft(task.period() ? day : task.getDate(), task.getDueDate(), task.onTimetable(today) ? task.startMinute() : null,
-                task.getDurationMinutes());
+    /** 그 일의 값. 시간표에 없으면 시각 없음이다. */
+    private TaskDraft stored(Task t) {
+        return draft(t.period() ? day : t.getDate(), t.getDueDate(), t.onTimetable(today) ? t.startMinute() : null,
+                t.getDurationMinutes());
     }
 
     private TaskDraft draft(LocalDate date, LocalDate due, Integer s, int length) {
@@ -237,9 +237,9 @@ public final class TimeEditor {
     }
 
     /** 다른 앱이 바꾼 값과 합쳐 저장할 수 없는 값과 빨간 글을 보인다(D-146). 다음 저장은 지금의 최신 값과 견준다. */
-    private void show(TaskDraft merged) {
+    private void show(TaskDraft merged, Task latest) {
         LocalDate shown = draft().date();
-        opened = stored();
+        opened = stored(latest);
         ((SpinnerListModel) start.getModel()).setList(Times.values(merged.startMinute()));
         start.setValue(Times.value(merged.startMinute()));
         if ((int) minutes.getValue() != merged.durationMinutes()) {
@@ -279,8 +279,9 @@ public final class TimeEditor {
                 e[0].follow(canceled[0]);
             }
             TaskDraft merged = saved ? null : tasks.blocked(t, e[0].opened, d);
-            if (merged != null) {
-                e[0].show(merged);
+            Task live = merged == null ? null : tasks.stored(t);
+            if (live != null) {
+                e[0].show(merged, live);
             }
             return saved;
         }, tasks::clearTime);
