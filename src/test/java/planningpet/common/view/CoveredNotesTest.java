@@ -62,10 +62,13 @@ class CoveredNotesTest {
         }
     }
 
-    /** failing이면 저장이 실패하는 to. */
+    /** failing이면 저장이 쓰다가 실패하고 값이 되돌아가는 to. */
     private DataStore failing(DataStore to) {
         return (DataStore) Proxy.newProxyInstance(DataStore.class.getClassLoader(), new Class<?>[] {DataStore.class}, (p, method, args) -> {
             if (failing && method.getName().equals("change")) {
+                var before = b.data.copy();
+                ((Runnable) args[1]).run();
+                b.data.restore(before);
                 throw new IOException();
             }
             return method.invoke(to, args);
@@ -101,6 +104,7 @@ class CoveredNotesTest {
     private void coverStart() throws IOException {
         start(at("14:00"), task("나", d(18)).seq(2).at("20:00"));
         cover(at("14:00"), at("15:00"), at("16:00"));
+        a.app.refresh();
     }
 
     private static Tasks.Spec at(String hhmm) {
@@ -160,15 +164,12 @@ class CoveredNotesTest {
     @Test
     void T_TWO_124_whyNot() throws IOException {
         coverStart();
-        a.app.refresh();
         a.save(at("16:00"), at("17:00"));
         why("17:00으로 바꿔서", "가 17:00 30");
         coverStart();
-        a.app.refresh();
         new RewardController(a.data, a.app).complete(a.task("가"));
         why("끝내서", "가 16:00 30 끝");
         coverStart();
-        a.app.refresh();
         a.tasks.delete(a.task("가"), DeleteScope.ONLY_THIS);
         why("지워서", null);
         start(at("14:00").minutes(60));
@@ -246,7 +247,6 @@ class CoveredNotesTest {
     void T_TWO_131_askOverlap() throws IOException {
         for (boolean yes : new boolean[] {false, true}) {
             coverStart();
-            a.app.refresh();
             a.save(task("나", d(18)).seq(2).at("20:00"), task("나", d(18)).seq(2).at("15:10"));
             insert = yes;
             press();
