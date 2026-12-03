@@ -38,6 +38,7 @@ import planningpet.app.model.AppData;
 import planningpet.app.model.DataStore;
 import planningpet.app.model.LoadResult;
 import planningpet.common.view.RoundButtonUI;
+import planningpet.common.view.Press;
 import planningpet.common.view.Snap;
 import planningpet.common.view.Theme;
 import planningpet.common.view.ThemeOn;
@@ -348,6 +349,26 @@ class TaskPlanTest {
         timer.start();
         rows.settle();
         assertFalse(timer.isRunning());
+    }
+
+    /** T-LIVE-16: 다른 앱에서 끝낸 줄도 1.5초 타이머로 내려간다. 보이지 않는 목록은 머물지 않는다. */
+    @Test
+    void tLive16Timer() {
+        TaskRows rows = abc(false);
+        Task b = ((AppData) rows.getClientProperty(AppData.class)).getBook().getTasks().get(1);
+        b.finish(day(16), 10, 10, PetKind.CAT);
+        rows.read();
+        assertEquals("false false", rows.settling() + " " + rows.settleTimer.isRunning());
+        Press.use(null, c -> true);
+        try {
+            rows.read();
+        } finally {
+            Press.use(null);
+        }
+        assertEquals("true true", rows.settling() + " " + rows.settleTimer.isRunning());
+        rows.settleTimer.stop();
+        rows.resort.run();
+        assertEquals(ABC + " true", kids(rows) + " " + box(rows, "B").isSelected());
     }
 
     @Test

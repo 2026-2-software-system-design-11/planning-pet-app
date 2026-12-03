@@ -88,6 +88,8 @@ public final class TaskRows extends JPanel implements Scrollable {
     private final Set<Task> lingering = new HashSet<>();
     /** D-88: 마지막 체크에서 1.5초 뒤 머물던 일을 모두 내려보낸다. 이어서 체크하면 다시 센다. 검사가 값과 리스너를 본다. */
     final Timer settleTimer = new Timer(1500, e -> settle());
+    /** 홈 목록에 끝내지 않은 줄로 그린 일. 다른 앱에서 끝났는지 본다(D-157). */
+    private final Set<Task> open = new HashSet<>();
     /** D-94: 지난번에 그린 묶음(due, timed, untimed, period)과 그 날. 머무는 줄을 체크하기 전 자리에 두는 데 쓴다. */
     private Map<String, List<Task>> shown = Map.of();
     private LocalDate shownDay;
@@ -137,6 +139,15 @@ public final class TaskRows extends JPanel implements Scrollable {
         resort.run();
     }
 
+    /** 다른 실행의 값을 읽었다. 거기서 끝낸 줄도 제자리에서 회색이 되고 1.5초 뒤 내려간다(S245). 목록이 보이지 않으면 바로 내려간다. */
+    public void read() {
+        List<Task> done = open.stream().filter(Task::isDone).toList();
+        if (!done.isEmpty() && Press.shown(this)) {
+            lingering.addAll(done);
+            settleTimer.restart();
+        }
+    }
+
     /** 체크한 뒤 아직 제자리에 머무는 일이 있는가(D-88). */
     public boolean settling() {
         return !lingering.isEmpty();
@@ -184,7 +195,7 @@ public final class TaskRows extends JPanel implements Scrollable {
      * D-94). 그날 일정이 있는데 남은 줄이 없으면 none을 보인다(D-133).
      */
     public void showPlan(DayPlan plan, Predicate<String> keep, String none) {
-        removeAll();
+        clear();
         Map<String, List<Task>> groups = groups(plan);
         groups.get("due").forEach(t -> add(row(t, "", null, plan.date())));
         groups.get("timed").forEach(t -> add(row(t, data.getBook().timeText(t), null, plan.date())));
@@ -217,7 +228,7 @@ public final class TaskRows extends JPanel implements Scrollable {
      * 머무는 줄의 자리를 알게 그날 목록 plan의 묶음도 적어 둔다.
      */
     public void showDue(DayPlan plan, List<Task> tasks, String none) {
-        removeAll();
+        clear();
         groups(plan);
         LocalDate today = data.today();
         tasks.stream().filter(t -> !down(t)).forEach(t -> {
@@ -230,6 +241,11 @@ public final class TaskRows extends JPanel implements Scrollable {
         }
         revalidate();
         repaint();
+    }
+
+    private void clear() {
+        removeAll();
+        open.clear();
     }
 
     /** D-88: 끝낸 일은 체크한 자리에 잠깐 머문 뒤 맨 아래 "끝낸 일" 묶음으로 내려간다. 내려갔는가. */
@@ -469,6 +485,9 @@ public final class TaskRows extends JPanel implements Scrollable {
     /** due는 둘째 줄의 마감 글이다. "마감 임박"의 시작 전 일은 기간 글이다(D-140). */
     private JPanel row(Task t, String time, LocalDate rowDay, LocalDate listDay, String due) {
         boolean withDate = rowDay != null;
+        if (!withDate && !t.isDone()) {
+            open.add(t);
+        }
         // 마우스를 올린 줄은 DAY 바탕이다(디자인 시스템 10절 홈, docs/porting/task-rows.md S3z).
         boolean[] over = {false};
         JPanel row = new JPanel(new BorderLayout(6, 0)) {
