@@ -18,6 +18,7 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import planningpet.app.controller.AppController;
+import planningpet.app.controller.Change;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.Examples;
@@ -841,8 +842,8 @@ class TaskControllerTest {
         samples(task("과제", d(18)).task());
         new RewardController(data, app).complete(titled("토익 단어"));
         int saves = store.saves;
-        assertEquals(List.of(0, 22), List.of(tasks.clearSamples(sure(false)), titles().size()));
-        assertEquals(21, tasks.clearSamples(sure(true)));
+        assertEquals(List.of(Change.none(), 22), List.of(tasks.clearSamples(sure(false)), titles().size()));
+        assertEquals(new Change<>(false, new TaskController.Cleared(21, 0)), tasks.clearSamples(sure(true)));
         String q = "예시 일정 21개를 지울까요? 새로 넣은 일정은 그대로 남아요.";
         assertEquals(List.of(q, q), asked);
         assertEquals(List.of(List.of("과제"), 10, 0, 0, true, saves + 1), List.of(titles(), data.getPoints(),
@@ -855,7 +856,7 @@ class TaskControllerTest {
         samples();
         update(titled("자소서 초안"), task("내 자소서 진짜 초안", d(18)).at("14:00").minutes(90).memo("2번 문항부터")
                 .category(Category.PROJECT).draft(), answer(true), scope(null));
-        assertEquals(20, tasks.clearSamples(sure(true)));
+        assertEquals(new Change<>(false, new TaskController.Cleared(20, 1)), tasks.clearSamples(sure(true)));
         assertEquals(List.of("예시 일정 20개를 지울까요? 새로 넣은 일정은 그대로 남아요. 고친 예시 1개는 남아요."), asked);
         assertEquals(List.of(List.of("내 자소서 진짜 초안"), 0), List.of(titles(), data.getSampleIds().size()));
     }
@@ -863,12 +864,12 @@ class TaskControllerTest {
     @Test
     void eClear1NoSamplesAsksNothing() {
         open("2026-11-18T10:00", task("과제", d(18)).task());
-        assertEquals(0, tasks.clearSamples(sure(true)));
+        assertEquals(Change.none(), tasks.clearSamples(sure(true)));
         Examples.fill(data);
         tasks.clearSamples(sure(true));
         int saves = store.saves;
         int heardBefore = heard;
-        assertEquals(0, tasks.clearSamples(sure(true)));
+        assertEquals(Change.none(), tasks.clearSamples(sure(true)));
         assertEquals(List.of(1, List.of("과제"), saves, heardBefore), List.of(asked.size(), titles(), store.saves, heard));
     }
 
@@ -876,7 +877,7 @@ class TaskControllerTest {
     void eClear2CancelSavesNothing() {
         samples();
         String line = app.getBubble().getLine();
-        assertEquals(0, tasks.clearSamples(sure(false)));
+        assertEquals(Change.none(), tasks.clearSamples(sure(false)));
         assertEquals(List.of(21, 21, 0, 0, line), List.of(titles().size(), data.getSampleIds().size(), store.saves, heard,
                 app.getBubble().getLine()));
     }
@@ -908,7 +909,7 @@ class TaskControllerTest {
         samples();
         String line = app.getBubble().getLine();
         store.failing = true;
-        assertEquals(0, tasks.clearSamples(sure(true)));
+        assertEquals(new Change<>(true, null), tasks.clearSamples(sure(true)));
         assertEquals(List.of(21, 21, 21, line), List.of(titles().size(), data.getSampleIds().size(),
                 Examples.samples(data).size(), app.getBubble().getLine()));
         assertEquals(List.of("예시 지우기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);

@@ -533,8 +533,8 @@ class TwoRunsTest {
         assertEquals(List.of(0, 1, List.of()), List.of(heard[0], b.data.getBook().getTasks().size(), errors));
     }
 
-    /** 예시 21개를 저장하고 A와 B가 읽는다. B의 물음에 답하는 사이 A가 one을 한다. 돌려주는 값은 B가 지운 수다. */
-    private int clearWhile(Runnable one) throws IOException {
+    /** 예시 21개를 저장하고 A와 B가 읽는다. B의 물음에 답하는 사이 A가 one을 한다. 돌려주는 값은 B의 결과다. */
+    private Change<TaskController.Cleared> clearWhile(Runnable one) throws IOException {
         AppData first = Apps.data(NOW);
         Examples.fill(first);
         start(first);
@@ -550,7 +550,7 @@ class TwoRunsTest {
 
     @Test
     void E_TWO_10_editedSampleStays() throws IOException {
-        assertEquals(19, clearWhile(() -> {
+        assertEquals(new Change<>(false, new TaskController.Cleared(19, 1)), clearWhile(() -> {
             Tasks.Spec opened = task("자소서 초안", d(16)).at("14:00").minutes(90);
             assertTrue(save(a, titled(a, "자소서 초안"), opened, task("내 자소서", d(16)).at("14:00").minutes(90), false, EditScope.ONLY_THIS));
             a.tasks.delete(titled(a, "토익 단어"), DeleteScope.ONLY_THIS);
@@ -563,10 +563,10 @@ class TwoRunsTest {
 
     @Test
     void E_TWO_10_nothingLeft() throws IOException {
-        assertEquals(0, clearWhile(() -> assertEquals(21, a.tasks.clearSamples(q -> true))));
+        assertEquals(Change.none(), clearWhile(() -> assertEquals(21, a.tasks.clearSamples(q -> true).value().deleted())));
         assertEquals(List.of(), new Run().data.getBook().getTasks());
         assertFalse("예시를 지웠어. 수업부터 넣어 볼까?".equals(b.app.getBubble().getLine()));
-        assertEquals(0, clearWhile(() -> Examples.samples(a.data).forEach(t -> a.tasks.delete(t, DeleteScope.ONLY_THIS))));
+        assertEquals(Change.none(), clearWhile(() -> Examples.samples(a.data).forEach(t -> a.tasks.delete(t, DeleteScope.ONLY_THIS))));
         assertEquals(21, new Run().data.getSampleIds().size());
     }
 

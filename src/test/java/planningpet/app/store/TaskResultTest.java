@@ -18,6 +18,7 @@ import planningpet.app.controller.Change;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.DataStore;
+import planningpet.app.model.Examples;
 import planningpet.app.model.MemoryStore;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
@@ -89,9 +90,13 @@ class TaskResultTest {
 
     /** 저장이 늘 실패하는 실행. */
     private static Run failing() {
+        return failing(data());
+    }
+
+    private static Run failing(AppData data) {
         MemoryStore store = new MemoryStore();
         store.failing = true;
-        return new Run(data(), store);
+        return new Run(data, store);
     }
 
     /** 더한 날, 지운 id, 고친 일의 앞과 뒤 시각. */
@@ -177,5 +182,25 @@ class TaskResultTest {
         b.tasks.update(b.task("가"), opened, opened.at(LocalTime.of(14, 0)), o -> true, () -> null);
         assertEquals("SAVED +[] -[] [가 14:00>13:00]", text(b.tasks.undoCovered(covered.get(0), o -> true)));
         assertEquals("INVALID +[] -[] []", text(b.tasks.undoCovered(covered.get(0), o -> true)));
+    }
+
+    /** 예시 지우기는 지운 수와 고쳐서 남은 수다. 다른 앱이 먼저 지웠거나 취소했으면 그대로다. */
+    @Test
+    void T_SAVE_21_clearSamples() throws IOException {
+        AppData first = Apps.data(NOW);
+        Examples.fill(first);
+        new SqliteDataStore(folder, Apps.clock(NOW)).save(first);
+        a = read();
+        b = read();
+        Task sample = a.data.getBook().getTasks().stream().filter(t -> t.getSeriesId() == null).findFirst().orElseThrow();
+        int all = Examples.samples(a.data).size();
+        TaskDraft opened = TaskDraft.of(sample, d(16));
+        a.tasks.update(sample, opened, opened.at(LocalTime.of(5, 0)), o -> true, () -> null);
+        assertEquals(Change.none(), b.tasks.clearSamples(q -> false));
+        assertEquals(new Change<>(false, new TaskController.Cleared(all - 1, 1)), b.tasks.clearSamples(q -> true));
+        assertEquals(Change.none(), a.tasks.clearSamples(q -> true));
+        AppData kept = Apps.data(NOW);
+        Examples.fill(kept);
+        assertEquals(new Change<>(true, null), failing(kept).tasks.clearSamples(q -> true));
     }
 }
