@@ -177,6 +177,7 @@ class ShopLiveTest {
     void T_LIVE_35_heldUntilLeave() throws IOException {
         start(120, ItemId.BONE);
         over = true;
+        ask(0, () -> { }); // 확인 창을 취소한 뒤에도 붙잡는다.
         a.shop.buy(ItemId.BONE);
         read();
         assertEquals(List.of("구매하기", true, "보유 중"), action());
