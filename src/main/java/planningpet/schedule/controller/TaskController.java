@@ -79,7 +79,10 @@ public final class TaskController {
         if (!draft.validate().isEmpty()) {
             return false;
         }
-        Overlap overlap = data.getBook().overlap(draft, null);
+        if (data.getTourDay() != null) { // 다른 실행이 방금 처음부터 시작했을 수 있다(S567).
+            app.refresh();
+        }
+        Overlap overlap = app.saveBook().overlap(draft, null);
         if (overlap != null && !ask.test(overlap)) {
             return false;
         }
@@ -115,13 +118,22 @@ public final class TaskController {
         }
         boolean sample = data.getSampleIds().contains(task.getId());
         app.refresh();
+        if (sample && app.over()) { // 남지 않을 저장이라 묻지 않는다(S578).
+            return true;
+        }
         if (blocked(task, opened, draft) != null) {
             return false;
         }
         TaskBook book = data.getBook();
-        Overlap overlap = book.overlap(task, opened, draft);
+        Overlap overlap = app.saveBook().overlap(task, opened, draft);
         if (overlap != null && !ask.test(overlap)) {
             return false;
+        }
+        if (sample && overlap != null) {
+            app.refresh();
+            if (app.over()) { // 겹침을 묻는 사이에 없어졌다.
+                return true;
+            }
         }
         EditScope scope = task.getSeriesId() == null ? EditScope.ONLY_THIS : chooseScope.get();
         if (scope == null) {
@@ -129,10 +141,10 @@ public final class TaskController {
         }
         Covered[] covered = new Covered[1];
         boolean[] written = new boolean[1];
-        boolean saved = change(UPDATE, overlap, ask, () -> blocked(task, opened, draft) != null ? null : book.overlap(task, opened, draft),
+        boolean saved = change(UPDATE, overlap, ask, () -> sample && app.over() || book.blocked(task, opened, draft) != null ? null : book.overlap(task, opened, draft),
                 () -> {
                     boolean gone = sample && app.over(); // 다른 실행이 처음부터 시작해 없어진 예시는 쓰지 않고 참이다.
-                    written[0] = gone || blocked(task, opened, draft) == null; // 묻는 사이 합친 값을 저장할 수 없게 되었으면 쓰지 않는다.
+                    written[0] = gone || book.blocked(task, opened, draft) == null; // 묻는 사이 합친 값을 저장할 수 없게 되었으면 쓰지 않는다.
                     if (written[0] && !gone) {
                         covered[0] = book.save(task, opened, draft, scope);
                     }
@@ -143,9 +155,14 @@ public final class TaskController {
         return saved && written[0];
     }
 
-    /** update가 저장하지 않았을 때 창에 보일 합친 값(06 4번, D-146). 다른 까닭이면 null이다. */
+    /** update가 저장하지 않았을 때 창에 보일 합친 값(06 4번, D-146). 다른 까닭이면 null이다. 파일의 값으로 보고 change 밖에서 부른다. */
     public TaskDraft blocked(Task task, TaskDraft opened, TaskDraft draft) {
-        return data.getBook().blocked(task, opened, draft);
+        return app.saveBook().blocked(task, opened, draft);
+    }
+
+    /** 그 일의 파일의 값. 막힌 창의 다음 저장이 견주고(06 4번) 삭제한 창이 지워졌는지 본다(S571). 지워졌으면 null이다. */
+    public Task stored(Task task) {
+        return app.saveBook().find(task.getId());
     }
 
     /** 답한 겹침 overlap이 변경 안의 최신 값 now에서도 같거나 없으면 edit를 저장한다. 달라졌으면 저장하지 않고 ask에 다시 묻는다(S304). */
@@ -216,19 +233,21 @@ public final class TaskController {
             return at[0].why();
         }
         EditScope scope = at[0].task().getSeriesId() == null ? EditScope.ONLY_THIS : chooseScope.get();
-        Task[] placed = new Task[1];
+        String[] said = new String[1];
         if (scope == null || !change(PLACE, overlap, ask, () -> (at[0] = drop(held, day, minute)).overlap(), () -> {
             if (at[0].can()) {
                 book.keep(at[0].task(), scope);
-                placed[0] = book.placeAt(at[0].task(), day, at[0].start(), scope);
+                Task placed = book.placeAt(at[0].task(), day, at[0].start(), scope);
+                // 변경 뒤의 데이터는 앞의 값일 수 있다(D-153).
+                said[0] = placed == null ? null : md(placed.getDate()) + " " + book.timeText(placed) + "에 놓았어요";
             }
         })) {
             return null;
         }
         int start = at[0].start();
-        return placed[0] == null ? at[0].why() : Math.max(0, minute) / 30 * 30 > start
+        return said[0] == null ? at[0].why() : Math.max(0, minute) / 30 * 30 > start
                 ? "다음 날 04:00까지 끝나야 해서 " + Task.hhmm(start) + (start >= Task.DAY ? "(다음 날)" : "") + "에 놓았어요"
-                : md(placed[0].getDate()) + " " + book.timeText(placed[0]) + "에 놓았어요";
+                : said[0];
     }
 
     /** 최신 값의 일(지워졌으면 잡아 둔 일), 놓을 수 있는가와 없는 까닭 글(없으면 null), 놓을 시작, 겹침. */

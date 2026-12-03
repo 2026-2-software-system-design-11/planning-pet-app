@@ -21,6 +21,7 @@ import planningpet.pet.model.Situation;
 import planningpet.schedule.model.Reminder;
 import planningpet.schedule.model.ReminderKey;
 import planningpet.schedule.model.Reminders;
+import planningpet.schedule.model.TaskBook;
 
 /** 앱 하나의 controller. 도메인 controller의 변경을 저장과 함께 감싼다(06 22번, 07). */
 public final class AppController {
@@ -48,6 +49,7 @@ public final class AppController {
     private Consumer<AppData> ended;
     /** 처음부터 시작한 것을 보았다. 그 뒤 다른 실행이 또 시작해도 이 앱 창은 앞사람의 것이다(D-153). */
     private boolean gone;
+    private boolean joined;
     /** 이번 실행에서 보낸 일정 시작 알림. 저장하지 않는다(06 17번). */
     private final Set<ReminderKey> sent = new HashSet<>();
 
@@ -67,6 +69,9 @@ public final class AppController {
 
     /** 첫 화면으로 돌아가며 만든 controller가 보낸 알림을 이어받는다. 보낸 알림은 실행에 하나다(06 17번). */
     public void keepSent(AppController before) { sent.addAll(before.sent); }
+
+    /** 다른 실행이 시작한 펫의 앱 창이다. 처음 만난 말은 그 앱이 한다(S594). */
+    public void join() { joined = true; }
 
     /** 다른 실행이 처음부터 시작한 것을 파일에서 보았다(app.TourWatch, D-153). 데이터는 읽지 않고 ended를 한 번 부른다. */
     public void startedOver() {
@@ -99,6 +104,16 @@ public final class AppController {
     /** 처음부터 시작했는가. change의 edit 안에서는 다른 실행이 방금 저장한 값까지 본다. */
     public boolean over() {
         return ended != null && (gone || data.getPets().isEmpty());
+    }
+
+    /** 입력 창의 저장이 겹침을 잴 일정(06 3번). 다른 실행이 처음부터 시작했으면 없어진 예시가 없는 파일의 값이다(S567). change 밖에서 부른다. */
+    public TaskBook saveBook() {
+        if (!over()) {
+            return data.getBook();
+        }
+        AppData latest = data.copy();
+        store.refresh(latest);
+        return latest.getBook();
     }
 
     private AppData shown() {
@@ -144,8 +159,10 @@ public final class AppController {
         Runnable[] kept = new Runnable[1];
         try {
             store.change(data, () -> {
-                Visits visits = new Visits(data);
-                missed.forEach(visits::recordMissed);
+                if (!over()) { // 펫의 첫말이 처음 켠 때와 같게 연속 접속을 남기지 않는다(D-153).
+                    Visits visits = new Visits(data);
+                    missed.forEach(visits::recordMissed);
+                }
                 kept[0] = data.getBook().watchUndo(() -> apply(edit));
             });
         } catch (RuntimeException e) {
@@ -238,11 +255,14 @@ public final class AppController {
             say(talk.say(Situation.USUAL), today);
             return;
         }
-        Situation situation = before == null ? Situation.FIRST_RUN
+        Situation situation = before == null ? joined ? Situation.USUAL : Situation.FIRST_RUN
                 : ChronoUnit.DAYS.between(before, today) >= 8 ? Situation.WELCOME_BACK : Situation.BRIEFING;
         Runnable shown = brief(situation, today);
         missed.remove(today); // 지금 다시 세고 브리핑한다.
         boolean saved = change("연속 접속", () -> {
+            if (over()) {
+                return;
+            }
             Runnable latest = brief(situation, today); // 목록과 같은 최신 값의 말이다(D-130).
             new Visits(data).recordOpen(today);
             latest.run();
@@ -256,7 +276,8 @@ public final class AppController {
 
     /** 지금 값으로 브리핑의 말을 만든다. 돌려준 것을 부르면 그 말을 한다. */
     private Runnable brief(Situation situation, LocalDate today) {
-        Supplier<String> how = situation == Situation.FIRST_RUN ? null : talk.recount(situation);
+        Supplier<String> how = situation == Situation.FIRST_RUN ? null
+                : situation == Situation.USUAL ? talk.dayLine(today) : talk.recount(situation);
         String line = how != null ? how.get() : talk.say(situation);
         return () -> {
             bubble.say(line);

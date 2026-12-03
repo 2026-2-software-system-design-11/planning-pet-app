@@ -15,6 +15,7 @@ import java.awt.LayoutManager;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.awt.event.WindowListener;
+import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -112,16 +113,17 @@ public final class PickDialog {
 
     /**
      * 바로 시작(Enter도 같다, 05 입력 항목 2, 3)과 예시로 둘러보기(D-74). 고른 카드의 종류와 이름 칸의 글로 06 30번 choose를 부른다
-     * (프로토타입 apply). 펫이 생겼으면 창을 닫고 picked를 부르고, 저장에 실패해 되돌렸으면 창을 그대로 둔다(seq-uc17 4a).
+     * (프로토타입 apply). 펫이 생겼으면 창을 닫고 picked를 부르고, 저장에 실패해 되돌렸으면 창을 그대로 둔다(seq-uc17 4a). 다른 실행이 먼저
+     * 시작해 이 누름이 펫을 만들지 않았으면 picked가 참을 받는다(S270).
      */
-    public void onStart(PetController pets, AppData data, Runnable picked) {
+    public void onStart(PetController pets, AppData data, Consumer<Boolean> picked) {
         start.addActionListener(e -> pick(pets, data, picked, false));
         examples.addActionListener(e -> pick(pets, data, picked, true));
     }
 
-    private void pick(PetController pets, AppData data, Runnable picked, boolean withExamples) {
-        pets.choose(dog.isSelected() ? PetKind.DOG : PetKind.CAT, name.getText(), withExamples);
-        closeIfPicked(data, picked);
+    private void pick(PetController pets, AppData data, Consumer<Boolean> picked, boolean withExamples) {
+        boolean made = pets.choose(dog.isSelected() ? PetKind.DOG : PetKind.CAT, name.getText(), withExamples);
+        closeIfPicked(data, () -> picked.accept(!made));
     }
 
     /** 펫이 생겼으면 창을 닫고 then을 부른다. 다른 실행이 먼저 시작한 때도 부르고(D-153), 한 번만 한다. */

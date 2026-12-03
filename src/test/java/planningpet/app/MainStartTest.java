@@ -209,6 +209,12 @@ class MainStartTest {
 
         public boolean visible() { return true; }
 
+        public boolean minimized() { return false; }
+
+        public void onMinimizedClose(Runnable closing) { }
+
+        public void alert(Runnable dialog) { }
+
         public void character(CharacterDialog c, boolean dress) {
             character = c;
             window("캐릭터 창 " + dress);
