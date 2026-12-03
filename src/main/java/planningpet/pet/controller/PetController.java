@@ -4,6 +4,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import planningpet.app.controller.AppController;
+import planningpet.app.controller.Change;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Examples;
 import planningpet.pet.model.PetKind;
@@ -47,37 +48,34 @@ public final class PetController {
     /**
      * UC-17. 첫 펫을 넣고 고른다. 최신 값에 펫이 이미 있으면 아무것도 하지 않는다(06 22번, D-130). examples면 예시로 둘러보기이고 같은 change 안에서 오늘과 이번 주에
      * 맞춘 예시 일정과 시작한 날(D-153)을 넣어 저장에 실패하면 함께 되돌아간다(D-74, 06 31번). 말하지 않는다(첫 말은 15번 FIRST_RUN).
-     * 펫을 만들어 저장했으면 참이다.
+     * 결과는 만든 펫의 종류다(06 22번).
      */
-    public boolean choose(PetKind kind, String name, boolean examples) {
-        boolean[] made = new boolean[1];
-        boolean saved = app.change("반려동물 고르기", () -> {
+    public Change<PetKind> choose(PetKind kind, String name, boolean examples) {
+        return app.make("반려동물 고르기", () -> {
             if (!data.getPets().isEmpty()) {
-                return;
+                return null;
             }
-            made[0] = true;
             data.addPet(new PetState(kind, nameOf(kind, name)));
             data.setActiveKind(kind);
             if (examples) {
                 Examples.fill(data);
                 data.setTourDay(data.today());
             }
+            return kind;
         });
-        return saved && made[0];
     }
 
     /**
      * UC-20(D-48). 그 종류가 없으면 펫을 만들어 넣고 고르며, 새 펫이 ADOPTED를 메인과 나의 방 말풍선에 말한다(D-56, D-62). 이미 있으면
-     * 아무것도 하지 않고 false다. 저장에 실패해 되돌렸으면 데려오지 않았으므로 false다(06 30번 출력).
-     * 저장하는 사이 다른 실행이 그 종류를 데려왔으면 이름, 경험치, 고른 펫을 바꾸지 않고 true다(06 22번).
+     * 아무것도 하지 않는다. 저장하는 사이 다른 실행이 그 종류를 데려왔으면 이름, 경험치, 고른 펫을 바꾸지 않는다. 결과는 데려온 종류다(06 22번).
      */
-    public boolean adopt(PetKind kind, String name) {
+    public Change<PetKind> adopt(PetKind kind, String name) {
         if (data.pet(kind) != null) {
-            return false;
+            return Change.none();
         }
-        app.change("펫 데려오기", () -> {
+        return app.make("펫 데려오기", () -> {
             if (data.pet(kind) != null || data.getPets().isEmpty()) { // 다른 실행이 처음부터 시작했으면 첫 펫은 고르기 창이 만든다(D-153)
-                return;
+                return null;
             }
             PetState pet = new PetState(kind, nameOf(kind, name));
             data.addPet(pet);
@@ -85,8 +83,8 @@ public final class PetController {
             String line = talk.say(Situation.ADOPTED, pet);
             app.say(line, null);
             app.sayInRoom(line);
+            return kind;
         });
-        return data.pet(kind) != null;
     }
 
     /**
