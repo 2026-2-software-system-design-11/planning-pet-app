@@ -202,9 +202,12 @@ class AutoPlaceDialogTest {
         String[] at = {"2026-11-18T23:20"};
         AutoPlaceDialog w = moving(at, task("빨래", d(18)).task());
         at[0] = "2026-11-18T23:50";
+        long[] t = clock(w);
         w.apply.doClick();
         assertEquals(List.of(List.of(), List.of(), List.of(line("빨래", "날짜 11/18(수)", "그날 빈 시간이 모자라요")), false, Set.of(), 2),
                 List.of(calls, rows(w), missed(w), w.apply.isEnabled(), w.gone(), w.missed.getParent().getComponentCount()));
+        after(w, t, 1500);
+        assertFalse(w.apply.isEnabled());
     }
 
     /** 06 T-AUTO-23: 놓지 못한 일이 없어진 새 표에는 "놓지 못한 일" 칸이 남지 않는다. */
@@ -236,13 +239,18 @@ class AutoPlaceDialogTest {
                 List.of(w.table.getRowCount(), scroll.getPreferredSize(), w.content().getPreferredSize().height));
     }
 
-    /** 10:09:50에 열어 at에 적용한 빨래의 창. 처음 표는 10:10이다. */
     private AutoPlaceDialog laundry(String applyAt) {
+        return laundry(applyAt, () -> { });
+    }
+
+    /** 10:09:50에 열어 other가 바꾼 뒤 applyAt에 적용한 빨래의 창. 처음 표는 10:10이다. */
+    private AutoPlaceDialog laundry(String applyAt, Runnable other) {
         calls.clear();
         String[] at = {"2026-11-18T10:09:50"};
         AutoPlaceDialog w = moving(at, task("빨래", d(18)).task());
         assertEquals("10:10 ~ 10:40", rows(w).get(0).get(2));
         at[0] = "2026-11-18T" + applyAt;
+        other.run();
         w.apply.doClick();
         return w;
     }
@@ -258,6 +266,10 @@ class AutoPlaceDialogTest {
             AutoPlaceDialog w = laundry(c[0]);
             assertEquals(List.of(List.of(), false, c[1]), List.of(calls, data.getBook().getTasks().get(0).timed(), rows(w).get(0).get(2)));
         }
+        AutoPlaceDialog busy = laundry("10:12:00", () -> data.getBook().add(task("회의", d(18)).kind(Kind.FIXED).at("10:30").draft()));
+        assertEquals(List.of(List.of(), false, "11:00 ~ 11:30"), List.of(calls, data.getBook().getTasks().get(0).timed(), rows(busy).get(0).get(2)));
+        AutoPlaceDialog longer = laundry("10:12:00", () -> minutes(data.getBook().getTasks().get(0), 60));
+        assertEquals(List.of(List.of(), false, "10:15 ~ 11:15"), List.of(calls, data.getBook().getTasks().get(0).timed(), rows(longer).get(0).get(2)));
     }
 
     /** 06 T-AUTO-27: 줄이 여럿이고 첫 자리만 1분 전에 지났으면 모두 그대로 넣는다(S395). */
