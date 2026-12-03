@@ -2,8 +2,10 @@ package planningpet.pet.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.Component;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -117,6 +119,18 @@ class CharacterLiveTest {
         assertEquals(List.of(true, "이름 변경 true", "꾸미기 true"), seen);
         tick();
         assertEquals(BOTH, screen.draft);
+    }
+
+    /** 다른 앱의 저장이 없으면 다시 만들지 않는다. 창이 떠 있는 동안만 본다. */
+    @Test
+    void T_LIVE_83_onlyWhileOpen() {
+        Component card = screen.wears.getComponent(0);
+        tick();
+        assertSame(card, screen.wears.getComponent(0));
+        assertEquals(500, dialog.watch.getDelay());
+        assertFalse(dialog.watching());
+        dialog.during(() -> assertTrue(dialog.watching()));
+        assertFalse(dialog.watching());
     }
 
     /** 다른 앱이 고른 펫을 바꿔도 창은 연 펫이고 입혀 보던 것도 그 펫에 적용한다(S267). 이 창에서 고르면 그 펫이 된다. */

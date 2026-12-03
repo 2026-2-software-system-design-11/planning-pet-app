@@ -490,7 +490,8 @@ public final class Main {
         // (D-59, D-80), 나의 방(S7)의 장신구 칸과 "{이름} 꾸미기"는 같은 여는 함수에 꾸미기 탭(true)을 넘긴다(D-83, D-93).
         CharacterDialog character = new CharacterDialog(data, new PetController(data, app));
         character.motion(window.motion());
-        Consumer<Boolean> openCharacter = dress -> notes.hold(() -> shell.character(character, dress));
+        character.busy = shell::busy;
+        Consumer<Boolean> openCharacter = dress -> notes.hold(() -> character.during(() -> shell.character(character, dress)));
         home.openCharacter = () -> openCharacter.accept(false);
         // 일정 입력 창(docs/porting/task-dialog.md S4m). "일정 추가"는 06 14번 forAdd의 메인 날, 연필과 두 번 누르기와 메뉴 "수정"은 그
         // 일정의 날짜로 연다(프로토타입 TaskController.add, edit).

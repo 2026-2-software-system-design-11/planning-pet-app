@@ -59,6 +59,21 @@ public final class CharacterDialog {
         }
     }
 
+    /** 창을 띄우고 닫힐 때까지 다른 앱의 저장을 따라간다(D-157). */
+    public void during(Runnable open) {
+        watch.start();
+        try {
+            open.run();
+        } finally {
+            watch.stop();
+        }
+    }
+
+    /** 다른 앱의 저장을 보고 있는지. 앱에서 여는 검사가 본다. */
+    public boolean watching() {
+        return watch.isRunning();
+    }
+
     /** D-93: 앱 창의 3분의 2쯤이고 MIN보다 작아지지 않는다. */
     static Dimension size(int ownerW, int ownerH) {
         return new Dimension(Math.max(MIN.width, ownerW * 2 / 3), Math.max(MIN.height, ownerH * 2 / 3));
