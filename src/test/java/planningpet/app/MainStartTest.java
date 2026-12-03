@@ -407,6 +407,18 @@ class MainStartTest {
         assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "앞으로", "저장", "타이머", "끝내기 0"), calls);
     }
 
+    /** 빠른 추가 칸에 글을 쓰다가 앱을 끝낸 것을 기록한다(#792). */
+    @Test
+    void eventsOfQuit() {
+        AppData data = saved();
+        Main.start(store(LoadResult.loaded(data), false), folder, CLOCK, shell, false);
+        MemoryUsageLog log = MemoryUsageLog.on(data, CLOCK);
+        parts(root, MainScreen.class).get(0).type("빵");
+        tray.menu().get("끝내기").run();
+        assertEquals("closed", log.only("quick_compose_ended").get("outcome"));
+        assertEquals("끝내기 0", calls.get(calls.size() - 1));
+    }
+
     @Test
     void eMain21AutostartStaysInTray() {
         AppData data = saved();
