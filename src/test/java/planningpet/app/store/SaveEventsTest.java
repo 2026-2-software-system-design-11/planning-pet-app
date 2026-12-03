@@ -15,7 +15,7 @@ import planningpet.app.model.Apps;
 import planningpet.app.model.DataStore;
 import planningpet.app.model.MemoryStore;
 import planningpet.pet.controller.PetController;
-import planningpet.pet.model.PetEvents.Via;
+import planningpet.pet.model.PetEvents;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.Pose;
@@ -88,15 +88,15 @@ class SaveEventsTest {
     @Test
     void selected() throws IOException {
         start(twoPets());
-        a.pets.select(PetKind.DOG, Via.CHIP);
+        a.pets.select(PetKind.DOG, PetEvents.Via.CHIP);
         b.pets.step(1);
         assertEquals(List.of(), b.log.all("pet_selected"));
         b.pets.step(1);
-        b.pets.select(PetKind.CAT, Via.CHIP);
+        b.pets.select(PetKind.CAT, PetEvents.Via.CHIP);
         assertEquals(List.of(Map.of("pet_kind", "dog", "via", "chip")), a.log.all("pet_selected"));
         assertEquals(List.of(Map.of("pet_kind", "cat", "via", "arrow")), b.log.all("pet_selected"));
         Run full = failing(twoPets());
-        full.pets.select(PetKind.DOG, Via.CHIP);
+        full.pets.select(PetKind.DOG, PetEvents.Via.CHIP);
         assertEquals(List.of(), full.log.all("pet_selected"));
     }
 
@@ -106,7 +106,7 @@ class SaveEventsTest {
         AppData first = twoPets();
         first.setActiveKind(null);
         start(first);
-        assertEquals(new Change<>(false, PetKind.CAT), a.pets.select(PetKind.DOG, Via.PANEL_TAB));
+        assertEquals(new Change<>(false, PetKind.CAT), a.pets.select(PetKind.DOG, PetEvents.Via.PANEL_TAB));
         assertEquals(List.of(Map.of("pet_kind", "dog", "via", "panel_tab")), a.log.all("pet_selected"));
     }
 
