@@ -77,8 +77,8 @@ public final class ShortNotes {
         add(new Note(text, full));
     }
 
-    /** 글 오른쪽에 단추를 두고 10초 보인다. 누르면 글이 없어진 뒤 act를 한 번 부른다. */
-    public void show(String text, String button, Runnable act) {
+    /** 글 오른쪽에 단추를 두고 10초 보인다. 누르면 글이 없어진 뒤 act를 한 번 부른다. 누르기 전에 그 글만 없애는 손잡이를 돌려준다(S417). */
+    public Runnable show(String text, String button, Runnable act) {
         Note note = new Note(text, BUTTON);
         note.button.setText(button);
         note.button.putClientProperty(RoundButtonUI.NAV, Boolean.TRUE);
@@ -95,6 +95,7 @@ public final class ShortNotes {
         });
         note.add(note.button, BorderLayout.EAST);
         add(note);
+        return () -> remove(note);
     }
 
     private void add(Note note) {

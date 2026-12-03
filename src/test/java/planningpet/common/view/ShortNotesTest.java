@@ -93,8 +93,8 @@ class ShortNotesTest {
     }
 
     /** 누르면 그때 보이는 글의 수를 적는 단추 있는 글. */
-    private void button(String text) {
-        notes.show(text, "되돌리기", () -> heard.add(text + " " + notes.notes.size()));
+    private Runnable button(String text) {
+        return notes.show(text, "되돌리기", () -> heard.add(text + " " + notes.notes.size()));
     }
 
     @Test
@@ -295,5 +295,34 @@ class ShortNotesTest {
         assertEquals(List.of(DELETED), texts());
         after(3);
         assertEquals(List.of(), texts());
+    }
+
+    /** 손잡이는 그 글만 없애고 act를 부르지 않는다. 없어진 뒤에는 같은 글이 새로 보여도 건드리지 않는다. */
+    @Test
+    void T_SN_15_handle() {
+        Runnable first = button(TIME);
+        Runnable second = button(TIME);
+        notes.show(DELETED);
+        after(1);
+        first.run();
+        assertEquals(List.of(TIME, DELETED), texts());
+        first.run();
+        assertEquals(List.of(TIME, DELETED), texts());
+        second.run();
+        after(3.999);
+        assertEquals(List.of(DELETED), texts());
+        after(0.001);
+        assertEquals(List.of(), texts());
+        second.run();
+        Runnable pressed = button(TIME);
+        Runnable late = button(PLACED);
+        notes.notes.get(0).button.doClick(0);
+        after(10);
+        button(TIME);
+        button(PLACED);
+        pressed.run();
+        late.run();
+        assertEquals(List.of(TIME, PLACED), texts());
+        assertEquals(List.of(TIME + " 1"), heard);
     }
 }
