@@ -10,6 +10,7 @@ import java.util.NavigableSet;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import planningpet.app.model.AppData;
 import planningpet.app.model.DataStore;
@@ -61,10 +62,19 @@ public final class AppController {
 
     /** 저장하기 전의 물음을 최신 값으로 한다(06 3번, D-131). 달라졌으면 말풍선의 수를 다시 세고 데이터 변경 알림을 보낸다. */
     public void refresh() {
+        refresh(store::refresh);
+    }
+
+    /** 떠 있는 창이 되풀이해 부르는 refresh. 다른 실행의 잠금을 기다리지 않아 화면이 굳지 않는다(D-145). */
+    public void peek() {
+        refresh(store::refreshNow);
+    }
+
+    private void refresh(Predicate<AppData> read) {
         LocalDate day = bubble.getRecountDay() != null ? bubble.getRecountDay() : homeDay.get();
         String list = talk.listKey(day);
         saidAtHome = false;
-        if (store.refresh(data)) {
+        if (read.test(data)) {
             recount(bubble.getNewLines(), day, list);
             data.changed();
         }

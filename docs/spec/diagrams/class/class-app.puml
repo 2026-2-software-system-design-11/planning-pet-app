@@ -33,6 +33,7 @@ package planningpet.app.controller {
     - sent : Set<ReminderKey>
     - errors : Consumer<String>
     + refresh() : void
+    + peek() : void
     + change(what : String, edit : Runnable) : boolean
     + onWindowShown() : void
     + say(line : String, day : LocalDate) : void
@@ -53,6 +54,7 @@ package planningpet.app.store {
     - clock : Clock
     + load() : LoadResult
     + refresh(data : AppData) : boolean
+    + refreshNow(data : AppData) : boolean
     + change(data : AppData, edit : Runnable) : void
     + save(data : AppData) : void
   }
@@ -103,6 +105,7 @@ package planningpet.app.model {
   interface DataStore <<interface>> {
     + load() : LoadResult
     + refresh(data : AppData) : boolean
+    + refreshNow(data : AppData) : boolean
     + change(data : AppData, edit : Runnable) : void
     + save(data : AppData) : void
   }
