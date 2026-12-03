@@ -517,7 +517,7 @@ final class TaskForm {
             Ui.setDate(date, offFirst);
         } else {
             LocalDate last = Ui.dateOf(due);
-            boolean pulled = !heldAtStart && held.isAfter(last); // 이 창이 마감을 놓을 날보다 전으로 바꿔 뒀다(S598).
+            boolean pulled = !heldAtStart && held.isAfter(last); // 켤 때의 마감이 놓을 날보다 전이다(S598).
             held = Ui.dateOf(date);
             heldAtStart = !pulled && held.isAfter(last);
             heldFirst = held;
