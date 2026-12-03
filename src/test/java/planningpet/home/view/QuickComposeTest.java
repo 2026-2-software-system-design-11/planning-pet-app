@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.List;
 import java.util.Map;
+import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -66,5 +67,40 @@ class QuickComposeTest {
         assertEquals(List.of(), got());
         type("");
         assertEquals(List.of(ended("cleared", 3)), got());
+    }
+
+    /** 다른 화면으로 가거나 창을 숨기거나 끝내면 하나이고, 다시 고치기 전에는 없다. */
+    @Test
+    void left() throws Exception {
+        JPanel window = new JPanel();
+        window.add(home);
+        window.addNotify(); // 창 없이 보이는 부품으로 만든다.
+        type("빵 사기");
+        home.setVisible(false);
+        home.setVisible(true);
+        window.setVisible(false);
+        window.setVisible(true);
+        home.quitting();
+        assertEquals(List.of(ended("left_screen", 4)), got());
+        type("빵");
+        window.setVisible(false);
+        window.setVisible(true);
+        type("빵빵");
+        home.quitting();
+        assertEquals(List.of(ended("left_screen", 4), ended("hidden", 1), ended("closed", 2)), got());
+        window.removeNotify();
+    }
+
+    /** 처음부터 시작해 버리는 창의 글은 다음 창이 잇는다(D-153). */
+    @Test
+    void startedOver() throws Exception {
+        JPanel window = new JPanel();
+        window.add(home);
+        window.addNotify();
+        type("빵 사기");
+        app.setEnded(latest -> { });
+        app.startedOver();
+        window.setVisible(false);
+        assertEquals(List.of(), got());
     }
 }
