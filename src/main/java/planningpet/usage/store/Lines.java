@@ -19,8 +19,9 @@ final class Lines {
     private Lines() {
     }
 
-    /** 실행의 머리. internal은 팀과 시험 설치인가, locked는 켜져 있다는 잠금을 잡았는가, reopened는 지워진 파일을 다시 만들었는가다. */
-    record Run(Install install, String runId, ZonedDateTime started, RunInfo info, boolean internal, boolean locked, boolean reopened) {
+    /** 실행의 머리. internal은 팀과 시험 설치인가, locked는 켜져 있다는 잠금을 잡았는가, past는 앞 실행, reopened는 지워진 파일을 다시 만들었는가다. */
+    record Run(Install install, String runId, ZonedDateTime started, RunInfo info, boolean internal, boolean locked, PastRuns past,
+            boolean reopened) {
     }
 
     static String run(Run r) {
@@ -39,6 +40,14 @@ final class Lines {
         m.put("consent_state", "unknown");
         m.put("custom_folder", r.info.customFolder());
         m.put("lock", r.locked ? "held" : "none");
+        if (r.past.runId() != null) {
+            m.put("prev_run_id", r.past.runId());
+        }
+        m.put("prev_run_end", r.past.end().name().toLowerCase(Locale.ROOT));
+        if (r.past.appVersion() != null) {
+            m.put("prev_app_version", r.past.appVersion());
+        }
+        m.put("other_runs_open", r.past.open());
         if (r.reopened) {
             m.put("reopened", true);
         }

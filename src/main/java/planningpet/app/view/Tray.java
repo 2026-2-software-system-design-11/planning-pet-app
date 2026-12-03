@@ -15,6 +15,8 @@ import java.util.function.Consumer;
 import javax.swing.Timer;
 import planningpet.app.controller.AppController;
 import planningpet.app.controller.DayWatcher;
+import planningpet.app.model.RunEvents;
+import planningpet.app.model.WindowEvents;
 import planningpet.common.view.AppIcon;
 import planningpet.home.view.MainScreen;
 import planningpet.schedule.model.Reminder;
@@ -103,7 +105,7 @@ public final class Tray {
             return;
         }
         front.run();
-        window.show("홈");
+        window.show("홈", WindowEvents.Via.NOTIFICATION_GUESS);
         home.showDay(day);
         app.onWindowShown();
     }
@@ -174,7 +176,7 @@ public final class Tray {
     public Map<String, Runnable> menu() {
         Map<String, Runnable> menu = new LinkedHashMap<>();
         menu.put("열기", this::open);
-        menu.put("끝내기", app::quit);
+        menu.put("끝내기", () -> app.quit(RunEvents.Via.TRAY));
         return menu;
     }
 

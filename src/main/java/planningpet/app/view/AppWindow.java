@@ -10,6 +10,7 @@ import java.awt.Graphics2D;
 import java.awt.GridLayout;
 import java.awt.RenderingHints;
 import java.awt.Toolkit;
+import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
@@ -24,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import javax.swing.AbstractAction;
 import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
@@ -37,10 +39,12 @@ import javax.swing.JPanel;
 import javax.swing.JToggleButton;
 import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import planningpet.app.controller.AppController;
 import planningpet.app.controller.CloseAction;
 import planningpet.app.model.AppData;
+import planningpet.app.model.RunEvents;
 import planningpet.app.model.WindowEvents;
 import planningpet.app.model.WindowEvents.Key;
 import planningpet.app.model.WindowEvents.Via;
@@ -105,7 +109,11 @@ public final class AppWindow {
     /** Cmd/Ctrl+K(빠른 추가 초점), Cmd/Ctrl+N(새 일정) 전역 단축키 연결. Main.open이 채운다. */
     public Runnable onQuickFocus = () -> { };
     public Runnable onNewTask = () -> { };
+    /** 마우스를 마지막으로 쓴 뒤의 초. 쓴 적이 없으면 null이다. Main.open이 채운다. */
+    public Supplier<Long> idle = () -> null;
     private String current = "";
+    /** 화면에 뜬 적이 있는가. */
+    private boolean opened;
     private final Motion motion;
 
     /** 타이머 없는 Motion으로 만든다. 창을 띄우지 않는 검사가 쓴다. */
@@ -149,6 +157,11 @@ public final class AppWindow {
             @Override
             public void componentResized(ComponentEvent e) {
                 settled.restart();
+            }
+        });
+        root.addHierarchyListener(e -> {
+            if (root.isShowing()) {
+                first();
             }
         });
         watch(this::refresh);
@@ -203,10 +216,27 @@ public final class AppWindow {
     }
 
     private void selectNav(String name, Via via) {
-        String before = current;
         onShow.getOrDefault(name, () -> { }).run();
+        show(name, via);
+    }
+
+    /** 사람이 via로 고른 화면을 보이고 기록한다. */
+    void show(String name, Via via) {
+        String before = current;
         show(name);
-        data.usage().record(() -> WindowEvents.screenViewed(name, before, via));
+        data.usage().record(() -> WindowEvents.screenViewed(name, before, via, app.quickTyped()));
+    }
+
+    /** 이 창이 처음 화면에 떴다. */
+    private void first() {
+        if (!opened) {
+            opened = true;
+            Window frame = SwingUtilities.getWindowAncestor(root);
+            if (frame != null) {
+                frame.addWindowFocusListener(new FocusLog(data, app, this::current, () -> idle.get()));
+            }
+            data.usage().record(() -> WindowEvents.screenViewed(current, null, Via.INITIAL, app.quickTyped()));
+        }
     }
 
     private void used(Key key) {
@@ -483,7 +513,7 @@ public final class AppWindow {
     public static void close(AppController app, boolean traySupported, Runnable hide, Runnable notice) {
         CloseAction action = app.onClose(traySupported);
         if (action == CloseAction.QUIT) {
-            app.quit();
+            app.quit(RunEvents.Via.CLOSE_NO_TRAY);
             return;
         }
         hide.run();

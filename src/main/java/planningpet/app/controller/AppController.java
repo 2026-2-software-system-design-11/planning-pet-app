@@ -11,13 +11,16 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import planningpet.app.model.AppData;
 import planningpet.app.model.DataStore;
+import planningpet.app.model.RunEvents;
 import planningpet.app.model.SaveEvents;
 import planningpet.app.model.Visits;
+import planningpet.app.model.WindowEvents;
 import planningpet.pet.model.Bubble;
 import planningpet.pet.model.PetTalk;
 import planningpet.pet.model.Situation;
@@ -45,10 +48,15 @@ public final class AppController {
     private boolean saidAtHome;
     /** 창이 보이는 중인지. onWindowShown이 true로, onClose가 false로 둔다. */
     private boolean windowVisible;
+    /** 창이 열린 때(nanoTime). 열린 적이 없으면 null이다. */
+    private Long shownAt;
+    /** 홈의 빠른 추가 칸에 글이 남았는가. 앱 창이 없으면 null이다. */
+    private BooleanSupplier quickTyped;
     /** 연속 접속을 세는 저장이 실패한 날. 다음 저장이 함께 센다(06 12번, D-134). */
     private final NavigableSet<LocalDate> missed = new TreeSet<>();
     /** quit가 부르는 끝내기. Main이 넣는다(docs/porting/tray.md). */
     private Runnable quit = () -> { };
+    private boolean quitting;
     /** 앱 창이 있는데 최신 값에 펫이 없을 때 할 일(처음부터 시작함, D-153). 최신 값을 받는다. Main이 넣는다. null이면 앱 창이 없다. */
     private Consumer<AppData> ended;
     /** 처음부터 시작한 것을 보았다. 그 뒤 다른 실행이 또 시작해도 이 앱 창은 앞사람의 것이다(D-153). */
@@ -75,6 +83,9 @@ public final class AppController {
     public Bubble getBubble() { return bubble; }
     public boolean isWindowVisible() { return windowVisible; }
     public void setHomeDay(Supplier<LocalDate> homeDay) { this.homeDay = homeDay; }
+    public void setQuickTyped(BooleanSupplier quickTyped) { this.quickTyped = quickTyped; }
+    /** 홈의 빠른 추가 칸에 글이 남았는가. 앱 창이 없으면 null이다. */
+    public Boolean quickTyped() { return quickTyped == null ? null : quickTyped.getAsBoolean(); }
     public void setQuit(Runnable quit) { this.quit = quit; }
     public void setRead(Runnable read) { this.read = read; }
     public void setEnded(Consumer<AppData> ended) { this.ended = ended; }
@@ -195,14 +206,14 @@ public final class AppController {
         LocalDate opened = data.getLastOpenDay();
         Runnable[] kept = new Runnable[1];
         try {
-            store.change(data, () -> {
+            store.change(data, () -> data.usage().inEdit(() -> { // 저장의 잠금을 쥔 동안 부른 기록은 버린다(D-161).
                 read.run();
                 if (!over()) { // 펫의 첫말이 처음 켠 때와 같게 연속 접속을 남기지 않는다(D-153).
                     Visits visits = new Visits(data);
                     missed.forEach(visits::recordMissed);
                 }
                 kept[0] = data.getBook().watchUndo(() -> apply(edit));
-            });
+            }));
         } catch (RuntimeException e) {
             bubble.restore(said);
             data.changed();
@@ -257,11 +268,11 @@ public final class AppController {
         return new Change<>(!saved, saved ? made.get() : null);
     }
 
-    /** edit를 하는 동안 say가 알림을 보내지 않게 하고, 그 안에서 부른 기록은 버린다(D-161). */
+    /** edit를 하는 동안 say가 알림을 보내지 않게 한다. */
     private void apply(Runnable edit) {
         changing = true;
         try {
-            data.usage().inEdit(edit);
+            edit.run();
         } finally {
             changing = false;
         }
@@ -314,6 +325,9 @@ public final class AppController {
     public void onWindowShown() {
         if (over()) { // 곧 첫 화면이 된다(D-153).
             return;
+        }
+        if (!windowVisible) {
+            shownAt = System.nanoTime();
         }
         windowVisible = true;
         LocalDate today = data.today();
@@ -368,14 +382,25 @@ public final class AppController {
         }
         windowVisible = false;
         if (data.isTrayNoticeShown()) {
+            hidden(false);
             return CloseAction.HIDE;
         }
         change("처음 창 닫기 안내", () -> data.setTrayNoticeShown(true));
+        hidden(true);
         return CloseAction.HIDE_WITH_NOTICE;
     }
 
+    private void hidden(boolean notice) {
+        data.usage().record(() -> WindowEvents.hidden(notice, quickTyped(),
+                shownAt == null ? null : (System.nanoTime() - shownAt) / 1_000_000_000L));
+    }
+
     /** 트레이 메뉴의 끝내기와 macOS Cmd+Q(06 25번). 변경마다 이미 저장했으므로 끝내기만 한다. */
-    public void quit() {
+    public void quit(RunEvents.Via via) {
+        if (!quitting) {
+            quitting = true; // 실행에 한 건이다(docs/data/events-g.md).
+            data.usage().record(() -> RunEvents.quit(via));
+        }
         quit.run();
     }
 

@@ -114,6 +114,19 @@ class AppControllerUsageTest {
         assertTrue(broken.tried >= 2);
     }
 
+    /** 다른 실행의 값을 읽은 때도 저장의 잠금 안이라 거기서 부른 기록을 버린다. 되돌린 저장도 같다. */
+    @Test
+    void recordsWhileReadingInsideTheSaveAreDropped() {
+        MemoryUsageLog kept = new MemoryUsageLog();
+        data.useUsage(new Usage(Clock.systemDefaultZone(), kept));
+        app.setRead(() -> data.usage().record(() -> Event.of("attended")));
+        assertTrue(change(() -> data.setPoints(50)));
+        failing = true;
+        assertFalse(change(() -> data.setPoints(60)));
+        data.usage().record(() -> Event.of("window_shown"));
+        assertEquals(List.of("app_error", "save_failed", "window_shown"), kept.names());
+    }
+
     /** 저장의 잠금을 쥔 변경 안에서 부른 기록은 버리고 오류로 알린다. 저장은 그대로다. */
     @Test
     void recordsInsideTheEditAreDropped() {

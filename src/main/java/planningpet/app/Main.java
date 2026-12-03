@@ -4,7 +4,10 @@ import java.awt.Component;
 import java.awt.Desktop;
 import java.awt.Dialog;
 import java.awt.Frame;
+import java.awt.GraphicsConfiguration;
+import java.awt.GraphicsEnvironment;
 import java.awt.Rectangle;
+import java.awt.SystemTray;
 import java.awt.Toolkit;
 import java.awt.Window;
 import java.awt.event.WindowAdapter;
@@ -13,6 +16,8 @@ import java.awt.event.WindowListener;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
@@ -35,6 +40,7 @@ import planningpet.app.model.DataStore;
 import planningpet.app.model.Examples;
 import planningpet.app.model.LoadResult;
 import planningpet.app.model.LoadResult.Reason;
+import planningpet.app.model.RunEvents;
 import planningpet.app.model.Tour;
 import planningpet.app.model.TourState;
 import planningpet.app.store.ErrorLog;
@@ -78,6 +84,9 @@ import planningpet.settings.controller.SettingsController;
 import planningpet.settings.store.OsAutostart;
 import planningpet.settings.view.SettingsScreen;
 import planningpet.stats.view.StatsScreen;
+import planningpet.usage.model.Usage;
+import planningpet.usage.store.FileUsageLog;
+import planningpet.usage.store.RunInfo;
 
 /** 진입점. 실행 인자로 데이터 폴더를 정하고 클래스를 만들어 잇는다(07 실행 모드). */
 public final class Main {
@@ -107,13 +116,19 @@ public final class Main {
         Theme.install(); // 부품을 만들기 전에 건다(프로토타입 Main).
         AppIcon.install(PetIcon::draw); // 창 아이콘의 큰 크기, Dock, macOS 알림 그림은 펫 얼굴 그림 파일, 없으면 PetIcon(D-121, D-126)
         Clock clock = Clock.systemDefaultZone();
-        SwingUtilities.invokeLater(() -> start(one.failure(), new SqliteDataStore(folder, clock), folder, clock, swing, autostart));
+        FileUsageLog log = FileUsageLog.open(folder, clock, runInfo(args, System.getProperty("os.name"), System.getProperty("jpackage.app-path")));
+        Runtime.getRuntime().addShutdownHook(new Thread(log::close, "사용 기록 닫기")); // 끝내기와 운영체제의 끝내라는 신호가 지난다
+        Usage usage = new Usage(clock, log);
+        SwingUtilities.invokeLater(() -> start(one.failure(), new SqliteDataStore(folder, clock), folder, clock, swing, autostart, usage));
     }
 
     /** 창을 띄우고 앱을 끝내는 일. 검사가 창 없이 바꿔 끼운다(docs/porting/main.md). */
     interface Shell {
         /** 이미 켜져 있는지 확인하지 못함 창을 띄운다. 앱의 다른 창을 막지 않고, 닫히기를 기다리지 않는다. */
         void unchecked(IOException failure, Path file);
+
+        /** 사용 기록에 적을 이 컴퓨터의 값. */
+        RunEvents.Environment environment();
 
         /** 못 읽음 창을 띄우고 확인이나 닫기를 누를 때까지 기다린다. */
         void unreadable(Reason reason, Path file);
@@ -150,6 +165,9 @@ public final class Main {
 
         /** 마우스 단추를 누르고 있거나(끌기를 포함) 메뉴나 펼친 목록이 떠 있는가(D-157). */
         boolean busy();
+
+        /** 마우스를 마지막으로 쓴 뒤의 초. 쓴 적이 없거나 모르면 null이다. */
+        default Long idleSeconds() { return null; }
 
         /** asking의 창을 모두 고르지 않은 채 닫는다. */
         void closeAsks();
@@ -226,6 +244,16 @@ public final class Main {
         private int state;
 
         public void unchecked(IOException failure, Path file) { LockDialog.show(null, failure, file); }
+
+        public RunEvents.Environment environment() {
+            GraphicsConfiguration screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice().getDefaultConfiguration();
+            Long millis = ProcessHandle.current().info().startInstant().map(t -> Duration.between(t, Instant.now()).toMillis())
+                    .filter(ms -> ms >= 0).orElse(null);
+            return new RunEvents.Environment(System.getProperty("os.version"), System.getProperty("os.arch"), System.getProperty("java.version"),
+                    System.getProperty("user.language"), screen.getBounds().width, screen.getBounds().height,
+                    (int) Math.round(screen.getDefaultTransform().getScaleX() * 100), SystemTray.isSupported(), millis);
+        }
+
         public void unreadable(Reason reason, Path file) { UnreadableDialog.show(null, reason, file); }
         public void signal(Runnable shown) { this.shown = shown; }
 
@@ -348,6 +376,7 @@ public final class Main {
 
         public boolean input() { return inputs > 0; }
         public boolean asking() { return !asks().isEmpty(); }
+        public Long idleSeconds() { return busy.idleSeconds(); }
         public boolean busy() { return busy.now(); }
         public void closeAsks() { asks().forEach(Window::dispose); }
         public boolean visible() { return front.isVisible() && !iconified(); }
@@ -370,6 +399,12 @@ public final class Main {
         public void exit(int code) { System.exit(code); }
     }
 
+    /** 사용 기록의 머리에 적을 것. installed는 설치된 앱의 자리(D-114)이고 JAR면 null이다. */
+    static RunInfo runInfo(String[] args, String os, String installed) {
+        String family = os.startsWith("Mac") ? "macos" : os.startsWith("Windows") ? "windows" : os.startsWith("Linux") ? "linux" : "other";
+        return new RunInfo(SettingsScreen.VERSION, family, installed == null ? "jar" : "installer", List.of(args).contains("--data-dir"));
+    }
+
     /** 이미 켜져 있는지 확인한 실행. */
     static void start(DataStore store, Path folder, Clock clock, Shell shell, boolean autostart) {
         start(null, store, folder, clock, shell, autostart);
@@ -380,8 +415,16 @@ public final class Main {
      * 켜져 있는지 확인하지 못한 까닭(06 24번)이고, 있으면 앱이 켜지면서 그것을 알리는 창이 함께 뜬다(02 UC-01 1c, D-129).
      */
     static void start(IOException failure, DataStore store, Path folder, Clock clock, Shell shell, boolean autostart) {
+        start(failure, store, folder, clock, shell, autostart, Usage.NONE);
+    }
+
+    /** usage에 기록한다(D-161). 처음부터 시작한 뒤의 새 앱 창도 같은 기록을 쓴다. */
+    static void start(IOException failure, DataStore store, Path folder, Clock clock, Shell shell, boolean autostart, Usage usage) {
         LoadResult result = store.load();
-        if (failure != null && result.status() != LoadResult.Status.UNREADABLE) {
+        boolean unread = result.status() == LoadResult.Status.UNREADABLE;
+        usage.record(() -> unread ? RunEvents.startFailed(result) : RunEvents.started(result, autostart, shell.environment()));
+        if (failure != null && !unread) {
+            usage.record(() -> RunEvents.instanceCheckFailed(failure));
             // 첫 창을 띄운 뒤에 뜨게 뒤로 넣는다. 고르기 창은 막는 창이라 그 뒤의 문장은 고르기가 끝나야 돈다(07).
             SwingUtilities.invokeLater(() -> shell.unchecked(failure, folder.resolve(SingleInstance.FILE)));
         }
@@ -391,9 +434,14 @@ public final class Main {
                 shell.unreadable(result.reason(), folder.resolve(SqliteDataStore.FILE));
                 shell.exit(1);
             }
-            case FIRST_RUN -> pick(new AppData(clock), store, folder, clock, shell);
+            case FIRST_RUN -> {
+                AppData data = new AppData(clock);
+                data.useUsage(usage);
+                pick(data, store, folder, clock, shell);
+            }
             case LOADED -> {
                 AppData data = result.data();
+                data.useUsage(usage);
                 if (data.getPets().isEmpty()) { // 처음부터 시작한 뒤 첫 화면을 닫은 파일(D-153)
                     back(data, new AppController(data, store, shell::saveFailed), OnboardingEvents.Reason.REOPENED, true, "", store, folder, clock, shell);
                 } else {
@@ -417,7 +465,7 @@ public final class Main {
             Path folder, Clock clock, Shell shell) {
         Tray tray = new Tray(app, clock, shell::front);
         app.setQuit(() -> shell.exit(0));
-        shell.quitKey(app::quit);
+        shell.quitKey(() -> app.quit(RunEvents.Via.QUIT_KEY));
         boolean trayOn = shell.tray(tray);
         shell.onMinimizedClose(() -> AppWindow.close(app, trayOn, shell::hide, tray::notice));
         shell.signal(() -> { }); // 고르기 창일 때의 신호는 15번을 부르지 않는다(E-ONE-5).
@@ -508,7 +556,7 @@ public final class Main {
         });
         home.openAdd = (day, from) -> add.accept(DefaultDates.forAdd(Screen.MAIN, day, null, data.today()), from);
         // 빠른 추가는 같은 add로 넣는다. 겹침 물음은 입력 창과 같지만 시각이 없어 불리지 않는다(docs/porting/quick-add.md C4a).
-        home.onQuickAdd = d -> tasks.add(d, o -> TaskDialog.askOverlap(data, null, home, o)).done();
+        home.onQuickAdd = d -> tasks.add(d, o -> TaskDialog.askOverlap(data, null, home, o));
         // 다른 앱의 저장을 덮었으면 창이 닫힌 뒤 짧은 글과 되돌리기를 보인다(D-148).
         CoveredNotes covered = new CoveredNotes(tasks, notes, o -> TaskDialog.askOverlap(data, null, window.root(), o));
         window.watch(covered::refresh);
@@ -599,6 +647,7 @@ public final class Main {
         window.onTourEnd = () -> tour.end(shell::endTour, () -> tasks.clearSamples(question -> true));
         window.watch(settings::refresh);
         window.addScreen("설정", "플래닝펫을 내게 맞게 바꿔요.", settings);
+        window.idle = shell::idleSeconds;
         window.onQuickFocus = home::focusQuickAdd;
         window.onNewTask = () -> {
             if (window.current().equals("일정관리")) {
@@ -628,8 +677,11 @@ public final class Main {
                 joined(latest, open(latest, next, store, folder, clock, shell, !shown, Motion.swing(latest.isReduceMotion()), home.typed()));
             }
         });
-        app.setQuit(() -> shell.exit(0)); // 끝내기는 오류가 아니다(docs/porting/tray.md).
-        shell.quitKey(app::quit);
+        app.setQuit(() -> { // 끝내기는 오류가 아니다(docs/porting/tray.md).
+            home.quitting();
+            shell.exit(0);
+        });
+        shell.quitKey(() -> app.quit(RunEvents.Via.QUIT_KEY));
         boolean trayOn = shell.tray(tray);
         shell.main(window.root(), notes, () -> {
             schedule.windowClosed();

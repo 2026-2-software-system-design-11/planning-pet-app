@@ -26,6 +26,8 @@ class LinesTest {
     private static final ZonedDateTime AT = ZonedDateTime.parse("2026-12-04T09:12:03.456789+09:00[Asia/Seoul]");
     private static final Install INSTALL = new Install("8c0f", "00".repeat(32), Install.State.KEPT);
 
+    private static final PastRuns PAST = new PastRuns("77b1", PastRuns.End.UNCLEAN, "1.0.3", 2);
+
     private static String event(Event e) {
         return Lines.event(2, AT, 355, e, ref -> "h-" + ref.kind());
     }
@@ -35,13 +37,15 @@ class LinesTest {
         RunInfo info = new RunInfo("1.0.4", "macos", "installer", false);
         assertEquals("{\"k\":\"run\",\"format\":1,\"plan_version\":1,\"install_id\":\"8c0f\",\"install_state\":\"kept\",\"run_id\":\"1f3a\","
                 + "\"started\":\"2026-12-04T09:12:03.456+09:00\",\"app_version\":\"1.0.4\",\"os_family\":\"macos\",\"run_form\":\"installer\","
-                + "\"is_internal\":false,\"consent_state\":\"unknown\",\"custom_folder\":false,\"lock\":\"held\"}\n",
-                Lines.run(new Lines.Run(INSTALL, "1f3a", AT, info, false, true, false)));
+                + "\"is_internal\":false,\"consent_state\":\"unknown\",\"custom_folder\":false,\"lock\":\"held\",\"prev_run_end\":\"none\",\"other_runs_open\":0}\n",
+                Lines.run(new Lines.Run(INSTALL, "1f3a", AT, info, false, true, PastRuns.NONE, false)));
         Map<String, Object> other = UsageFile.object(Lines.run(new Lines.Run(INSTALL, "1f3a", AT,
-                new RunInfo("1\"\\\n", "a", "b", true), true, false, true)).strip());
+                new RunInfo("1\"\\\n", "a", "b", true), true, false, PAST, true)).strip());
         assertEquals(List.of("1\"\\\n", true, true, "none", true), List.of(other.get("app_version"), other.get("is_internal"),
                 other.get("custom_folder"), other.get("lock"), other.get("reopened")));
-        assertFalse(Lines.run(new Lines.Run(INSTALL, "1f3a", AT, info, false, true, false)).contains(INSTALL.salt()));
+        assertEquals(List.of("77b1", "unclean", "1.0.3", 2L), List.of(other.get("prev_run_id"), other.get("prev_run_end"),
+                other.get("prev_app_version"), other.get("other_runs_open")));
+        assertFalse(Lines.run(new Lines.Run(INSTALL, "1f3a", AT, info, false, true, PastRuns.NONE, false)).contains(INSTALL.salt()));
     }
 
     @Test
@@ -68,7 +72,7 @@ class LinesTest {
     /** 검사가 쓰는 읽기: 덜 쓴 줄은 버리고 세고, 같은 순번은 하나이며, 줄인 파일도 읽는다. */
     @Test
     void filesAreReadBack(@TempDir Path folder) throws IOException {
-        String text = Lines.run(new Lines.Run(INSTALL, "1f3a", AT, new RunInfo("1", "a", "b", false), false, true, false))
+        String text = Lines.run(new Lines.Run(INSTALL, "1f3a", AT, new RunInfo("1", "a", "b", false), false, true, PastRuns.NONE, false))
                 + event(Event.of("x").with("many", List.of())) + "{\"seq\":3,\"t\":\"20\n" + event(Event.of("x")) + Lines.end(2, 0, 1);
         Path plain = Files.writeString(folder.resolve("run.jsonl"), text);
         ByteArrayOutputStream zipped = new ByteArrayOutputStream();

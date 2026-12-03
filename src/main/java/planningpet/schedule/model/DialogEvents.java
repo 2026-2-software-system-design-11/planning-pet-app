@@ -22,12 +22,12 @@ public final class DialogEvents {
     public enum Outcome { SAVED, CLEARED, DELETED, CANCEL, ESC, WINDOW_CLOSE, APP_CLOSE }
 
     /** 칸이 있는 자리. */
-    public enum Place { QUICK_ADD, TASK_DIALOG, TIME_EDITOR }
+    public enum Place { TASK_DIALOG, TIME_EDITOR }
 
     /** 칸을 읽은 결과. */
     private enum Result { SAME, ADJUSTED, REJECTED }
 
-    /** 저장을 누른 press번째에 뜬 빨간 글 하나. 빠른 추가면 ref가 null이다. merged는 다른 앱의 값과 합친 뒤에 뜬 것인가. */
+    /** 저장을 누른 press번째에 뜬 빨간 글 하나. merged는 다른 앱의 값과 합친 뒤에 뜬 것인가. */
     public static Event error(Ref ref, Place place, FieldError e, int press, boolean merged) {
         return Event.of("form_error_shown").with("dialog_ref", ref).with("place", place).with("field", e.id().field)
                 .with("message_id", e.id()).with("press_no", press).with("after_merge", merged);
