@@ -6,6 +6,7 @@ import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
 import java.nio.file.Path;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -136,5 +137,23 @@ class BlockedSaveTest {
     void tTwo51Cancel() throws Exception {
         periodOn().cancel.doClick();
         assertEquals(List.of("과제 18 null 480 18~22", List.of("닫음")), List.of(saved(), closed));
+    }
+
+    @Test
+    void tTwo18TimeEditor() throws Exception {
+        start(night("과제"));
+        TimeEditor w = TimeEditor.of(b.task, d(18), LocalDateTime.parse(NOW), b.tasks);
+        w.close = () -> closed.add("닫음");
+        w.askOverlap = o -> fail();
+        new Run().save(night("보고서").minutes(480));
+        w.start.setValue("22:00");
+        w.save.doClick();
+        assertEquals(List.of("22:00", 480, "다음 날 04:00까지 끝나야 해요", List.of()), List.of(w.start.getValue(),
+                w.minutes.getValue(), w.error.getText(), closed));
+        assertEquals("보고서 18 20:00 480", saved());
+        w.minutes.setValue(60);
+        assertEquals(" ", w.error.getText());
+        w.save.doClick();
+        assertEquals(List.of("보고서 18 22:00 60", List.of("닫음")), List.of(saved(), closed));
     }
 }
