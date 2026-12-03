@@ -1,0 +1,100 @@
+package planningpet.schedule.view;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.fail;
+import static planningpet.schedule.model.Tasks.d;
+import static planningpet.schedule.model.Tasks.task;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+import planningpet.app.controller.AppController;
+import planningpet.app.model.AppData;
+import planningpet.app.model.Apps;
+import planningpet.app.store.SqliteDataStore;
+import planningpet.common.view.ThemeOn;
+import planningpet.common.view.Ui;
+import planningpet.schedule.controller.TaskController;
+import planningpet.schedule.model.Category;
+import planningpet.schedule.model.Covered;
+import planningpet.schedule.model.EditScope;
+import planningpet.schedule.model.Task;
+import planningpet.schedule.model.TaskDraft;
+import planningpet.schedule.model.Tasks;
+
+/** 한 파일을 읽은 두 앱. B의 수정 창이 떠 있는 사이 A가 저장하면 건드리지 않은 칸이 새 값이 된다(06 4번, S249). */
+@ExtendWith(ThemeOn.class)
+class LiveInputTest {
+    private static final String NOW = "2026-11-16T10:00";
+    @TempDir
+    Path folder;
+    private final List<String> closed = new ArrayList<>();
+    private final List<Covered> covered = new ArrayList<>();
+    private Run b;
+
+    private final class Run {
+        final SqliteDataStore store = new SqliteDataStore(folder, Apps.clock(NOW));
+        final AppData data = store.load().data();
+        final TaskController tasks = new TaskController(data, new AppController(data, store, e -> { }));
+        final Task task = data.getBook().getTasks().get(0);
+    }
+
+    /** 다른 앱이 지금 값에서 wrote로 저장한다. */
+    private void other(Tasks.Spec wrote) {
+        Run a = new Run();
+        a.tasks.update(a.task, TaskDraft.of(a.task, d(16)), TaskDraft.of(wrote.task(), d(16)), o -> true, () -> EditScope.ONLY_THIS);
+    }
+
+    private TaskDialog open(Tasks.Spec... specs) throws Exception {
+        new SqliteDataStore(folder, Apps.clock(NOW)).save(Apps.data(NOW, Arrays.stream(specs).map(Tasks.Spec::task).toArray(Task[]::new)));
+        b = new Run();
+        b.tasks.setOnCovered(covered::add);
+        covered.clear();
+        closed.clear();
+        TaskDialog w = new TaskDialog(b.data, Apps.clock(NOW), b.tasks, b.task, d(18));
+        w.close = () -> closed.add("닫음");
+        w.ask = o -> fail();
+        return w;
+    }
+
+    private static Tasks.Spec at(String hhmm) {
+        return task("과제", d(18)).at(hhmm);
+    }
+
+    /** 창에 보이는 값. */
+    private static String shown(TaskDialog w) {
+        TaskForm f = w.form;
+        return f.title.getText() + " " + f.category.getSelectedItem() + " " + Ui.dateOf(f.date).getDayOfMonth()
+                + (f.period.isSelected() ? "~" + Ui.dateOf(f.due).getDayOfMonth() : "") + " " + (f.timed.isSelected() ? f.start.getValue() : "없음")
+                + " " + f.minutes.getValue() + " " + f.memo.getText();
+    }
+
+    private String saved() {
+        Task t = new Run().task;
+        return t.getTitle() + " " + t.getCategory().label() + " " + t.getDate().getDayOfMonth()
+                + (t.period() ? "~" + t.getDueDate().getDayOfMonth() : "") + " " + t.getStartTime() + " " + t.getDurationMinutes() + " " + t.getMemo();
+    }
+
+    private static Tasks.Spec other() {
+        return task("보고서", d(19)).id("과제").at("15:00").minutes(90).memo("초안").category(Category.STUDY);
+    }
+
+    /** 건드리지 않은 칸은 새 값이고 건드린 칸은 그대로다. 저장하면 둘 다 남는다. */
+    @Test
+    void T_LIVE_63_untouched() throws Exception {
+        TaskDialog w = open(at("14:00"));
+        w.form.title.setText("리포트");
+        other(other());
+        w.follow();
+        assertEquals("리포트 학업 19 15:00 90 초안", shown(w));
+        assertEquals("보고서 학업 19 15:00 90 초안", saved());
+        w.save.doClick();
+        assertEquals(List.of("리포트 학업 19 15:00 90 초안", List.of("닫음")), List.of(saved(), closed));
+        // 보지 않고 덮은 칸은 덮은 글이 있다(S250).
+        assertEquals(List.of("다른 창에서 보고서로 바꾼 것을 리포트로 바꿨어요"), covered.get(0).lines());
+    }
+}
