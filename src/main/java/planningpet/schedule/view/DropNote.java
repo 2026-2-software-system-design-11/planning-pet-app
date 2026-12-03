@@ -78,7 +78,8 @@ final class DropNote extends Card {
             x = Math.min(block.x, maxX);
             y = block.y + block.height + 2 <= maxY ? block.y + block.height + 2 : block.y - size.height - 2;
         }
-        setBounds(Math.max(0, x), Math.max(0, Math.min(y, maxY)), size.width, size.height);
+        // 마우스가 창 오른쪽 밖이면 왼쪽 자리도 밖이라 오른쪽 끝 안으로 당긴다(S248).
+        setBounds(Math.max(0, Math.min(x, maxX)), Math.max(0, Math.min(y, maxY)), size.width, size.height);
         timer.setInitialDelay(undo != null ? PLACED_MILLIS : WHY_MILLIS);
         timer.restart();
         setVisible(true);

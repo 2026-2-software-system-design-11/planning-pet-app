@@ -140,6 +140,27 @@ class DragGoneTest {
         }
     }
 
+    /** 창 밖으로 끌어도 글이 창 안에 보인다. 오른쪽 밖은 오른쪽 끝 2px 안이고 왼쪽, 위, 아래 밖과 창 안의 자리는 전과 같다(S248). */
+    @Test
+    void T_LIVE_140_outside() throws Exception {
+        Point right = new Point(1200, 600);
+        Point inside = new Point(500, 622);
+        for (Point to : List.of(right, new Point(-900, 600), new Point(52, 100), new Point(52, 2000), ON_TABLE, inside)) {
+            edt(() -> {
+                drag(to);
+                delete("과제");
+                tick();
+                DropNote note = screen.untimed.lost;
+                Point at = SwingUtilities.convertPoint(screen.table, to, root.getLayeredPane());
+                int maxX = 804 - note.getWidth() - 2;
+                int maxY = 564 - note.getHeight() - 2;
+                int x = to == right ? maxX : at.x + 12 > maxX ? at.x - 12 - note.getWidth() : Math.max(0, at.x + 12);
+                assertEquals(List.of(true, new Point(x, Math.max(0, Math.min(at.y + 12, maxY)))), List.of(note.isVisible(), note.getLocation()), to.toString());
+                note.close();
+            });
+        }
+    }
+
     /** 다른 앱이 그 일을 끝냄, 놓음, 옮김, 다른 일을 지움이면 끌기가 이어지고 줄과 값이 그대로다. 앱 하나도 같다. */
     @Test
     void T_LIVE_71_goesOn() throws Exception {
