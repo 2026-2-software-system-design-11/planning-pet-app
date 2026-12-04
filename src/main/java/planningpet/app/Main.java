@@ -624,7 +624,7 @@ public final class Main {
         schedule.openAdd = add;
         // 결과 창의 안은 누른 때 계산하고 띄우기만 펫의 고민 뒤로 늦춘다(D-122, docs/porting/auto-place-dialog.md #718).
         schedule.openAutoPlace = start -> {
-            AutoPlaceDialog plan = AutoPlaceDialog.of(data, start, LocalDateTime.now(clock), tasks, schedule::showPlaced);
+            AutoPlaceDialog plan = AutoPlaceDialog.of(data, start, LocalDateTime.now(clock), schedule.thinks(), tasks, schedule::showPlaced);
             schedule.think(() -> {
                 if (!app.over()) { // 고민하는 사이 첫 화면이 되었으면 띄우지 않는다(D-153).
                     notes.hold(() -> plan.during(() -> shell.autoPlace(plan))); // 떠 있는 동안 다른 앱을 따라간다(D-157).

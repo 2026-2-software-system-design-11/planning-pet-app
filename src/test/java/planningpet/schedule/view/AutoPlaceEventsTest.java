@@ -11,6 +11,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import planningpet.app.controller.AppController;
@@ -40,7 +41,7 @@ class AutoPlaceEventsTest {
     private AutoPlaceDialog open(LocalDate week, Task... tasks) {
         data = Apps.data((Clock) clock, tasks);
         log = MemoryUsageLog.on(data, clock);
-        return AutoPlaceDialog.of(data, week, data.now(), new TaskController(data, new AppController(data, store, e -> { })), t -> { });
+        return AutoPlaceDialog.of(data, week, data.now(), true, new TaskController(data, new AppController(data, store, e -> { })), t -> { });
     }
 
     private static Task[] three() {
@@ -61,16 +62,23 @@ class AutoPlaceEventsTest {
         return closed;
     }
 
-    /** 누른 때의 안과 주, 뜬 때의 안과 기다림, 취소로 닫힘. */
+    /** 종류마다의 수가 일마다의 까닭과 맞는지 보고(그날, 마감까지) 뺀다. 다음 주를 보는 둘은 0이다. */
+    private static Map<String, Object> withoutKinds(Map<String, Object> closed, long day, long due) {
+        assertEquals(List.of(day, due, 0L, 0L), Stream.of("day_full", "before_due_full", "this_week_full", "two_weeks_full")
+                .map(k -> closed.remove("unplaced_" + k)).toList());
+        return closed;
+    }
+
+    /** 누른 때의 안과 주와 고민, 뜬 때의 안과 기다림, 취소로 닫힘. */
     @Test
     void pressedShownCanceled() {
         AutoPlaceDialog a = open(d(23), task("다음", d(23)).task());
         Map<String, Object> pressed = new TreeMap<>(log.only("auto_place_pressed"));
         pressed.remove("batch_ref");
         assertTrue((long) pressed.remove("calc_ms") >= 0);
-        assertEquals(Map.of("targets", 1L, "plan_placed", 1L, "plan_unplaced", 0L, "weeks_from_now", 1L), pressed);
+        assertEquals(Map.of("targets", 1L, "plan_placed", 1L, "plan_unplaced", 0L, "weeks_from_now", 1L, "thinking", true), pressed);
         assertEquals(Map.of("outcome", "cancel", "placed", 1L, "unplaced", 0L, "unplaced_reasons", List.of(), "replan_count", 0L, "seconds", 12L),
-                during(a, () -> a.cancel.doClick(0)));
+                withoutKinds(during(a, () -> a.cancel.doClick(0)), 0, 0));
         Map<String, Object> shown = new TreeMap<>(log.only("auto_place_shown"));
         shown.remove("batch_ref");
         assertEquals(Map.of("placed", 1L, "unplaced", 0L, "wait_ms", 480L), shown);
@@ -82,7 +90,7 @@ class AutoPlaceEventsTest {
     void appliedAndNotSaved() {
         AutoPlaceDialog a = open(d(16), three());
         assertEquals(Map.of("outcome", "applied", "placed", 2L, "unplaced", 1L, "unplaced_reasons", List.of("day_full"), "replan_count", 0L,
-                "seconds", 12L), during(a, () -> a.apply.doClick(0)));
+                "seconds", 12L), withoutKinds(during(a, () -> a.apply.doClick(0)), 1, 0));
         store.failing = true;
         AutoPlaceDialog b = open(d(16), three());
         assertEquals("save_failed", during(b, () -> b.apply.doClick(0)).get("outcome"));
@@ -102,7 +110,7 @@ class AutoPlaceEventsTest {
             a.apply.doClick(0);
         });
         assertEquals(Map.of("outcome", "gone", "placed", 1L, "unplaced", 0L, "unplaced_reasons", List.of(), "gone_reasons", List.of("deleted"),
-                "replan_count", 1L, "seconds", 12L), closed);
+                "replan_count", 1L, "seconds", 12L), withoutKinds(closed, 0, 0));
     }
 
     /** 고민이 멈춘 까닭과 시간. 고민 중이 아니면 남기지 않고, 끝까지 고민하면 멈춤이 없다. */
@@ -120,7 +128,11 @@ class AutoPlaceEventsTest {
         screen.shown = () -> seen[0];
         screen.showing = () -> seen[1];
         screen.active = () -> seen[2];
-        screen.openAutoPlace = start -> screen.think(() -> { });
+        List<Boolean> thinks = new ArrayList<>();
+        screen.openAutoPlace = start -> {
+            thinks.add(screen.thinks());
+            screen.think(() -> { });
+        };
         data.changed();
         screen.next.doClick(0);
         screen.prev.doClick(0);
@@ -141,5 +153,8 @@ class AutoPlaceEventsTest {
         }
         List.of("screen", "window", "window", "week", "data").forEach(c -> want.add(Map.of("cause", c, "think_ms", 200L)));
         assertEquals(want, log.all("auto_place_stopped"));
+        seen[2] = false;
+        thinks.add(screen.thinks());
+        assertEquals(List.of(true, true, true, true, true, true, false), thinks);
     }
 }

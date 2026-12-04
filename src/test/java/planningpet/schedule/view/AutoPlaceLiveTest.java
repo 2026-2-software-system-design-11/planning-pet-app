@@ -68,7 +68,7 @@ class AutoPlaceLiveTest {
         new SqliteDataStore(folder, now).save(first);
         a = new Run();
         b = new Run();
-        w = AutoPlaceDialog.of(b.data, d(16), b.data.now(), b.tasks, calls::add);
+        w = AutoPlaceDialog.of(b.data, d(16), b.data.now(), false, b.tasks, calls::add);
         w.close = () -> calls.add("닫음");
         w.nanos = () -> time[0];
         assertEquals(List.of(FIRST, false, true), shown());

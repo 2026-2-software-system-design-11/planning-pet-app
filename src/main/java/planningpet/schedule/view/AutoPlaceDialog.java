@@ -263,9 +263,10 @@ public final class AutoPlaceDialog {
 
     /**
      * 앱의 결과 창(seq-uc11). 적용은 applyPlacement로 저장하고 놓은 일을 shown(일정관리의 놓인 블록 보이기, D-89)에 넘긴다. 프로토타입은
-     * controller가 놓은 일을 들고 있다가 다음 refresh가 꺼내 썼다(takePlaced).
+     * controller가 놓은 일을 들고 있다가 다음 refresh가 꺼내 썼다(takePlaced). thinking은 사용 기록에만 쓴다.
      */
-    public static AutoPlaceDialog of(AppData data, LocalDate weekStart, LocalDateTime now, TaskController tasks, Consumer<List<Task>> shown) {
+    public static AutoPlaceDialog of(AppData data, LocalDate weekStart, LocalDateTime now, boolean thinking, TaskController tasks,
+            Consumer<List<Task>> shown) {
         AutoPlaceDialog[] box = new AutoPlaceDialog[1];
         AutoPlaceDialog a = new AutoPlaceDialog(data, weekStart, now, p -> {
             // 프로토타입과 일부러 다름(E-APD-8): 저장에 실패해 되돌린 일은 시각이 없어 내리기와 진하게 보이기를 건너뛰고 닫는다(O2, 05, 06이
@@ -279,7 +280,7 @@ public final class AutoPlaceDialog {
         box[0] = a;
         a.latest = tasks::latest;
         data.usage().record(() -> AutoPlaceEvents.pressed(a.batch, a.placement, a.calcMs,
-                ChronoUnit.WEEKS.between(Rules.weekStart(AppDay.of(now), data.getWeekStart()), weekStart)));
+                ChronoUnit.WEEKS.between(Rules.weekStart(AppDay.of(now), data.getWeekStart()), weekStart), thinking));
         return a;
     }
 
