@@ -69,7 +69,7 @@ class TaskUpdatedTest {
     void series() {
         TaskDraft next = draft(copies[1]).at(LocalTime.of(22, 0));
         tasks.update(copies[1], draft(copies[1]), next, o -> true, () -> EditScope.THIS_AND_AFTER);
-        assertEquals(List.of(Ref.task("w19"), Ref.series("S"), "this_and_after", 2L, 60L),
+        assertEquals(List.of(Ref.task("w19"), Ref.series("S"), "following", 2L, 60L),
                 of(log.only("task_updated"), "task_ref", "series_ref", "scope", "series_affected", "start_shift_minutes"));
     }
 
@@ -128,6 +128,8 @@ class TaskUpdatedTest {
         assertEquals(List.of("row_trash", "schedule_list", 1L, false, false, "task", 30L, 1L, "없음"), of(log.only("task_deleted"), "via", "place",
                 "deleted_count", "was_done", "had_reward", "kind", "minutes", "date_offset_days", "scope"));
         tasks.delete(copies[1], DeleteScope.THIS_AND_AFTER, Way.delete(new By(From.MENU, ListPlace.TIMETABLE)));
-        assertEquals(List.of(Ref.task("w19"), "menu", "this_and_after", 2L), of(log.all("task_deleted").get(1), "task_ref", "via", "scope", "deleted_count"));
+        assertEquals(List.of(Ref.task("w19"), "menu", "following", 2L), of(log.all("task_deleted").get(1), "task_ref", "via", "scope", "deleted_count"));
+        tasks.delete(copies[0], DeleteScope.ONLY_THIS, Way.delete(new By(From.MENU, ListPlace.TIMETABLE)));
+        assertEquals("only_this", log.all("task_deleted").get(2).get("scope"));
     }
 }

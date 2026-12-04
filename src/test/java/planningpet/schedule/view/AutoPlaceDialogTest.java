@@ -70,7 +70,7 @@ class AutoPlaceDialogTest {
     private AutoPlaceDialog app(String now, Task... have) {
         AppData data = Apps.data(now, have);
         data.onChange(() -> calls.add("알림"));
-        AutoPlaceDialog a = AutoPlaceDialog.of(data, d(16), LocalDateTime.parse(now), new TaskController(data, new AppController(data, store, calls::add)),
+        AutoPlaceDialog a = AutoPlaceDialog.of(data, d(16), LocalDateTime.parse(now), false, new TaskController(data, new AppController(data, store, calls::add)),
                 calls::add);
         a.close = () -> calls.add("닫음");
         return a;
@@ -83,7 +83,7 @@ class AutoPlaceDialogTest {
             public Clock withZone(ZoneId zone) { return this; }
             public Instant instant() { return LocalDateTime.parse(at[0]).atZone(getZone()).toInstant(); }
         }, List.of(have), List.of());
-        AutoPlaceDialog a = AutoPlaceDialog.of(data, d(16), data.now(), new TaskController(data, new AppController(data, store, calls::add)), calls::add);
+        AutoPlaceDialog a = AutoPlaceDialog.of(data, d(16), data.now(), false, new TaskController(data, new AppController(data, store, calls::add)), calls::add);
         a.close = () -> calls.add("닫음");
         return a;
     }

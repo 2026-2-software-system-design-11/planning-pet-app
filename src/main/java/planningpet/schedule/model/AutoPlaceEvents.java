@@ -16,10 +16,11 @@ public final class AutoPlaceEvents {
     /** 결과 창이 닫힌 길. */
     public enum Outcome { APPLIED, CANCEL, WINDOW_CLOSE, SAVE_FAILED, GONE, APP_CLOSE }
 
-    public static Event pressed(Ref batch, Placement plan, long calcMs, long weeks) {
+    /** thinking은 결과 창 앞에 고민 동작을 시작하는가이다. */
+    public static Event pressed(Ref batch, Placement plan, long calcMs, long weeks, boolean thinking) {
         return Event.of("auto_place_pressed").with("batch_ref", batch).with("targets", plan.count())
                 .with("plan_placed", plan.placed().size()).with("plan_unplaced", plan.unplaced().size())
-                .with("calc_ms", calcMs).with("weeks_from_now", weeks);
+                .with("calc_ms", calcMs).with("weeks_from_now", weeks).with("thinking", thinking);
     }
 
     public static Event stopped(Cause cause, long thinkMs) {
@@ -30,11 +31,21 @@ public final class AutoPlaceEvents {
         return counts("auto_place_shown", batch, plan).with("wait_ms", waitMs);
     }
 
-    /** plan은 마지막 안이고 why는 그 안에서 놓지 못한 일의 까닭이다. */
+    /** plan은 마지막 안이고 why는 그 안에서 놓지 못한 일의 까닭이다. 까닭은 일마다 하나와 종류마다의 수로 적는다. */
     public static Event closed(Ref batch, Outcome outcome, Placement plan, List<AutoPlacer.Why> why, Set<Placement.Gone> gone,
             int replans, long seconds) {
-        return counts("auto_place_closed", batch, plan).with("outcome", outcome).with("unplaced_reasons", why)
+        Event e = counts("auto_place_closed", batch, plan).with("outcome", outcome).with("unplaced_reasons", why)
                 .with("gone_reasons", outcome == Outcome.GONE ? gone : null).with("replan_count", replans).with("seconds", seconds);
+        for (AutoPlacer.Why kind : AutoPlacer.Why.values()) {
+            String key = switch (kind) {
+                case DAY_FULL -> "unplaced_day_full";
+                case BEFORE_DUE_FULL -> "unplaced_before_due_full";
+                case THIS_WEEK_FULL -> "unplaced_this_week_full";
+                case TWO_WEEKS_FULL -> "unplaced_two_weeks_full";
+            };
+            e = e.with(key, why.stream().filter(kind::equals).count());
+        }
+        return e;
     }
 
     private static Event counts(String name, Ref batch, Placement plan) {

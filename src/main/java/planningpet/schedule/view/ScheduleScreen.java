@@ -215,12 +215,17 @@ public final class ScheduleScreen extends JPanel {
      * 줄이기, Motion 없음, 일정관리가 안 보임(창 없는 테스트, 코드의 doClick)이면 고민 없이 바로 띄운다.
      */
     public void think(Runnable show) {
-        if (motion == null || motion.reduced() || !seen()) {
+        if (!thinks()) {
             show.run();
             return;
         }
         think = new Think(show);
         motion.play(think);
+    }
+
+    /** think가 지금 고민 동작을 시작하는가. */
+    public boolean thinks() {
+        return motion != null && !motion.reduced() && seen();
     }
 
     /** 고민을 끝낸다. 창을 띄우기 전이면 띄우지 않는다(D-122 C1). 펫은 쉼 모습으로 돌아간다. */

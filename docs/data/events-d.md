@@ -105,7 +105,7 @@
 
 ## auto_place_pressed
 
-일정관리에서 "자동 배치"를 누른 때. 안을 계산한 바로 뒤에 남긴다. 고민 중에 다시 누른 것과 화면을 다시 그릴 때의 계산은 남기지 않는다. 이슈에 있던 `thinking`(고민했는가)은 창을 만들 때 알 수 없어 `auto_place_shown`의 `wait_ms`로 옮겼다.
+일정관리에서 "자동 배치"를 누른 때. 안을 계산한 바로 뒤에 남긴다. 고민 중에 다시 누른 것과 화면을 다시 그릴 때의 계산은 남기지 않는다.
 
 | 속성 | 종류 | 값이나 부호 | 빈 값 | 들어간 앱 버전 |
 |---|---|---|---|---|
@@ -113,6 +113,7 @@
 | `targets`, `plan_placed`, `plan_unplaced` | 수 | 대상, 놓은 일, 놓지 못한 일의 수. 0 이상이고 앞의 것이 뒤 둘의 합 | 없음 | 1.0.3 다음 |
 | `calc_ms` | 수 | 안을 계산한 시간 | 없음 | 1.0.3 다음 |
 | `weeks_from_now` | 수 | 보이는 주와 이번 주의 차. 이번 주가 0, 다음 주가 1 | 없음 | 1.0.3 다음 |
+| `thinking` | 참거짓 | 결과 창 앞에 펫의 고민 동작을 시작했는가. 움직임 줄이기를 켰거나 일정관리가 보이지 않거나 앱 창이 활성 창이 아니면 거짓이다. 고민이 멈추면 `auto_place_stopped`가 남는다 | 없음 | 1.0.3 다음 |
 
 ## auto_place_stopped
 
@@ -143,6 +144,7 @@
 | `outcome` | 목록 | `applied`(놓아서 저장함), `cancel`(취소), `window_close`(창의 X나 Alt+F4), `save_failed`(적용의 저장 실패), `gone`(다른 앱이 바꾸거나 날이 바뀌어 놓을 일이 없음), `app_close`(다른 앱이 처음부터 시작해 앱이 닫음) | 없음 | 1.0.3 다음 |
 | `placed`, `unplaced` | 수 | 마지막 안에서 놓은 일과 놓지 못한 일의 수. `auto_place_shown`과 다를 수 있다 | 없음 | 1.0.3 다음 |
 | `unplaced_reasons` | 묶음 | 놓지 못한 일마다 하나. `day_full`(그날 빈 시간이 모자람), `before_due_full`(마감까지 빈 시간이 모자람), `this_week_full`(마감이 다음 주라 다음 주에는 자리가 있음), `two_weeks_full`(다음 주에도 자리가 없음) | 없음(모두 놓았으면 빈 묶음) | 1.0.3 다음 |
+| `unplaced_day_full`, `unplaced_before_due_full`, `unplaced_this_week_full`, `unplaced_two_weeks_full` | 수 | `unplaced_reasons`의 종류마다의 수. 0 이상이고 넷의 합이 `unplaced` | 없음 | 1.0.3 다음 |
 | `gone_reasons` | 묶음 | `gone`의 까닭. `deleted`(지움), `done`(끝냄), `timed`(시각을 정함), `moved`(날짜를 옮김), `day`(날이 바뀜) | `gone`이 아닐 때 | 1.0.3 다음 |
 | `replan_count` | 수 | 같은 창에 다시 계산한 안을 보인 수. 0 이상 | 없음 | 1.0.3 다음 |
 | `seconds` | 수 | 떠 있던 시간. 0 이상 | 없음 | 1.0.3 다음 |
@@ -205,7 +207,7 @@
 | `minutes_after` | 수 | 고친 걸리는 시간 | 없음 | 1.0.3 다음 |
 | `is_period` | 참거짓 | 고친 것이 기간 할 일인가 | 없음 | 1.0.3 다음 |
 | `category`, `kind` | 목록 | 유형과 종류 | 없음 | 1.0.3 다음 |
-| `scope` | 목록 | `only_this`, `this_and_after` | 반복 사본이 아니거나 되돌리기 | 1.0.3 다음 |
+| `scope` | 목록 | `only_this`(이 일정만), `following`(이후 반복 모두) | 반복 사본이 아니거나 되돌리기 | 1.0.3 다음 |
 | `series_affected` | 수 | 이 저장으로 바뀐 일정의 수. 되살린 일만이면 0. 자동 배치는 1 | 없음 | 1.0.3 다음 |
 | `revived` | 참거짓 | 다른 앱이 지운 일을 저장이 되살렸는가 | 없음 | 1.0.3 다음 |
 
@@ -220,7 +222,7 @@
 | `via` | 목록 | `row_trash`(줄의 휴지통), `menu`(오른쪽 버튼 메뉴), `dialog`(일정 입력 창의 삭제) | 없음 | 1.0.3 다음 |
 | `place` | 목록 | 지운 줄이 보인 자리. 창에서 지웠으면 창을 연 자리다. `home`, `schedule_list`, `timetable` | 모름 | 1.0.3 다음 |
 | `dialog_ref` | 가명 | `task_dialog_opened`의 값 | 창이 아님 | 1.0.3 다음 |
-| `scope` | 목록 | `only_this`, `this_and_after` | 반복 사본이 아님 | 1.0.3 다음 |
+| `scope` | 목록 | `only_this`(이 일정만), `following`(이후 반복 모두) | 반복 사본이 아님 | 1.0.3 다음 |
 | `deleted_count` | 수 | 지운 일정의 수. 1 이상 | 없음 | 1.0.3 다음 |
 | `was_done` | 참거짓 | 끝낸 일인가 | 없음 | 1.0.3 다음 |
 | `had_reward` | 참거짓 | 보상을 받은 일인가 | 없음 | 1.0.3 다음 |
