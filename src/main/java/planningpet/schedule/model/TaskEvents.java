@@ -35,6 +35,17 @@ public final class TaskEvents {
 
     private enum How { NONE, DAILY, WEEKLY }
 
+    /** 반복 범위. prompt_answered의 답과 같은 이름이다. */
+    private enum Scope { ONLY_THIS, FOLLOWING }
+
+    /** 반복 사본이 아니거나 범위를 모르면 null이다. */
+    private static Scope scope(Task t, Enum<?> scope) {
+        if (t.getSeriesId() == null || scope == null) {
+            return null;
+        }
+        return scope == EditScope.ONLY_THIS || scope == DeleteScope.ONLY_THIS ? Scope.ONLY_THIS : Scope.FOLLOWING;
+    }
+
     /** added는 날짜 순의 사본이다. */
     public static Event added(AppData data, Way way, TaskDraft draft, List<Task> added) {
         Task first = added.get(0);
@@ -59,7 +70,7 @@ public final class TaskEvents {
                 .orElse(back != null || diff.edited().isEmpty() ? null : diff.edited().get(0));
         Task before = edit == null ? null : edit.before();
         Task after = edit == null ? diff.added().get(0) : edit.after();
-        Event e = way.on(ref(data, "task_updated", after)).with("scope", after.getSeriesId() == null ? null : scope)
+        Event e = way.on(ref(data, "task_updated", after)).with("scope", scope(after, scope))
                 .with("series_affected", diff.edited().size()).with("revived", before == null)
                 .with("changed", before == null ? List.<FormField>of() : changed(before, after)).with("kind", after.getKind())
                 .with("category", after.getCategory()).with("is_period", after.period()).with("minutes_after", after.getDurationMinutes());
@@ -84,7 +95,7 @@ public final class TaskEvents {
         Task t = removed.stream().filter(x -> x.getId().equals(id)).findFirst().orElse(removed.get(0));
         LocalDate today = data.today();
         Event e = way.on(ref(data, "task_deleted", t)).with("place", way.by == null ? null : way.by.place())
-                .with("scope", t.getSeriesId() == null ? null : scope).with("deleted_count", removed.size()).with("was_done", t.isDone())
+                .with("scope", scope(t, scope)).with("deleted_count", removed.size()).with("was_done", t.isDone())
                 .with("had_reward", t.getRewardPoints() > 0).with("kind", t.getKind()).with("minutes", t.getDurationMinutes())
                 .with("is_period", t.period());
         return t.timed() || !t.period() ? e.with("date_offset_days", ChronoUnit.DAYS.between(today, t.getDate())) : e;
