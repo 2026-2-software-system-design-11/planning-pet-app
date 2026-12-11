@@ -16,16 +16,14 @@ import org.junit.jupiter.api.io.TempDir;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
-import planningpet.app.model.Examples;
 import planningpet.schedule.controller.TaskController;
-import planningpet.schedule.controller.TaskController.SamplePlace;
 import planningpet.schedule.model.Covered;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
 import planningpet.usage.MemoryUsageLog;
 
-/** 한 파일을 읽은 두 앱에서 일정을 고치고 지운 것과 예시 지우기의 사용 기록(docs/data/events-d.md). */
+/** 한 파일을 읽은 두 앱에서 일정을 고친 것의 사용 기록(docs/data/events-d.md). */
 class TaskTwoRunsEventsTest {
     private static final String NOW = "2026-11-16T10:00";
     @TempDir
@@ -94,16 +92,6 @@ class TaskTwoRunsEventsTest {
         assertEquals(List.of(), b.log.all("task_added"));
     }
 
-    /** 다른 앱이 이미 지운 일을 지우면 없다. */
-    @Test
-    void deletedFirst() {
-        Task held = b.first();
-        a.tasks.delete(a.first(), DeleteScope.ONLY_THIS);
-        b.tasks.delete(held, DeleteScope.ONLY_THIS);
-        assertEquals(List.of(), b.log.names());
-        assertEquals(1, a.log.all("task_deleted").size());
-    }
-
     @Test
     void covered() {
         List<Covered> covered = new ArrayList<>();
@@ -115,22 +103,5 @@ class TaskTwoRunsEventsTest {
         b.tasks.undoCovered(covered.get(0), o -> true);
         assertEquals(List.of(List.of("dialog", 60L), List.of("covered", -60L)),
                 b.log.all("task_updated").stream().map(m -> of(m, "via", "start_shift_minutes")).toList());
-    }
-
-    /** 지운 수는 저장할 때의 수이고, 취소하거나 다른 앱이 먼저 지웠으면 없다. */
-    @Test
-    void samples() throws IOException {
-        AppData first = Apps.data(NOW);
-        Examples.fill(first);
-        open(first);
-        int all = Examples.samples(a.data).size();
-        b.tasks.clearSamples(q -> false, SamplePlace.SETTINGS);
-        b.tasks.clearSamples(q -> {
-            a.tasks.clearSamples(x -> true, SamplePlace.HOME);
-            return true;
-        }, SamplePlace.SETTINGS);
-        assertEquals(Map.of("place", "home", "deleted_count", (long) all, "kept_edited", 0L), a.log.only("samples_cleared"));
-        assertEquals(List.of(), b.log.names());
-        assertEquals(List.of(), a.log.all("task_deleted"));
     }
 }

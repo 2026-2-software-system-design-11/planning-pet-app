@@ -11,8 +11,8 @@ public final class DialogEvents {
     private DialogEvents() {
     }
 
-    /** 창을 연 길. 단축키와 추가 단추, 줄의 연필과 휴지통(지우기), 두 번 누르기, 메뉴, 시각 알약과 시계 단추, 줄 누름(설정 "목록 누르기")이다. */
-    public enum From { HOME_BUTTON, SCHEDULE_BUTTON, SHORTCUT, PENCIL, TRASH, DOUBLE_CLICK, MENU, HOME_PILL, SCHEDULE_CLOCK, ROW_CLICK }
+    /** 창을 연 길. 단축키와 추가 단추, 줄의 연필, 두 번 누르기, 메뉴, 시각 알약과 시계 단추, 줄 누름(설정 "목록 누르기")이다. */
+    public enum From { HOME_BUTTON, SCHEDULE_BUTTON, SHORTCUT, PENCIL, DOUBLE_CLICK, MENU, HOME_PILL, SCHEDULE_CLOCK, ROW_CLICK }
 
     /** 창을 연 길과 그 일정이 보인 자리. 추가 창이면 place가 null이다. */
     public record By(From from, ListPlace place) {

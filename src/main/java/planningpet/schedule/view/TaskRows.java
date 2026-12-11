@@ -34,6 +34,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -86,7 +87,7 @@ public final class TaskRows extends JPanel implements Scrollable {
     private final AppData data;
     private final RewardController reward;
     private final BiConsumer<Task, By> onEdit;
-    private final BiConsumer<Task, By> onDelete;
+    private final Consumer<Task> onDelete;
     private final TimeOpener onTime;
     /** 홈의 거르기. 사용 기록이 쓴다. */
     public Supplier<Enum<?>> filter = () -> null;
@@ -145,11 +146,11 @@ public final class TaskRows extends JPanel implements Scrollable {
      * 둥근 체크는 reward의 complete와 uncomplete를 부르고, 연필, 휴지통, 시각 알약은 누르면 onEdit, onDelete, onTime에 알린다. 그것이
      * 여는 일정 입력 창(S4), 삭제 확인, 시각 고치기 창(S5)은 그 단위가 잇는다(docs/porting/task-rows.md S3v).
      */
-    public TaskRows(AppData data, RewardController reward, BiConsumer<Task, By> onEdit, BiConsumer<Task, By> onDelete, TimeOpener onTime) {
+    public TaskRows(AppData data, RewardController reward, BiConsumer<Task, By> onEdit, Consumer<Task> onDelete, TimeOpener onTime) {
         this.data = data;
         this.reward = reward;
         this.onEdit = (t, by) -> own(t, () -> onEdit.accept(t, by));
-        this.onDelete = (t, by) -> own(t, () -> onDelete.accept(t, by));
+        this.onDelete = t -> own(t, () -> onDelete.accept(t));
         this.onTime = (t, day, at, by) -> own(t, () -> onTime.open(t, day, at, by));
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
         settleTimer.setRepeats(false);
@@ -734,7 +735,7 @@ public final class TaskRows extends JPanel implements Scrollable {
         ListPlace place = withDate ? ListPlace.SCHEDULE_LIST : ListPlace.HOME;
         pencil.addActionListener(e -> onEdit.accept(t, new By(From.PENCIL, place)));
         CircleButton trash = new CircleButton(Icons.Kind.TRASH, iconButton, "삭제", true);
-        trash.addActionListener(e -> onDelete.accept(t, new By(From.TRASH, place)));
+        trash.addActionListener(e -> onDelete.accept(t));
         // D-94, D-102: 끝낸 줄은 시각을 정하지 않는다. 홈의 지난 날 목록에서 기간 할 일의 시각은 정하지 않는다. 일정관리 목록의 지난 날
         // 줄은 마감이 남았으면 오늘로 정하고(D-99), 마감이 지났으면 정하지 않는다.
         boolean pastPeriod = !t.isDone() && t.period() && listDay.isBefore(today) && (!withDate || t.getDueDate().isBefore(today));

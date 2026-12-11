@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.stream.IntStream;
 import javax.swing.JComponent;
 import javax.swing.JViewport;
@@ -85,7 +86,7 @@ public final class TimetablePanel extends JComponent {
      * 체크 칸은 reward의 complete와 uncomplete를 부르고, 두 번 누르기와 오른쪽 버튼 메뉴는 onEdit, onDelete에 알린다. 여는 창은
      * S4와 삭제 확인이 잇는다(docs/porting/schedule.md S5c2).
      */
-    public TimetablePanel(AppData data, RewardController reward, BiConsumer<Task, By> onEdit, BiConsumer<Task, By> onDelete) {
+    public TimetablePanel(AppData data, RewardController reward, BiConsumer<Task, By> onEdit, Consumer<Task> onDelete) {
         this.data = data;
         add(note);
         setPreferredSize(new Dimension(300, HOUR * HOURS));

@@ -19,9 +19,8 @@ final class TaskMenu {
     }
 
     /** 뜨면 사용 기록에 남기는 메뉴. place는 누른 자리다. */
-    static JPopupMenu of(AppData data, ListPlace place, BiConsumer<Task, By> onEdit, BiConsumer<Task, By> onDelete, Task t) {
-        By by = new By(From.MENU, place);
-        JPopupMenu menu = of(x -> onEdit.accept(x, by), x -> onDelete.accept(x, by), t);
+    static JPopupMenu of(AppData data, ListPlace place, BiConsumer<Task, By> onEdit, Consumer<Task> onDelete, Task t) {
+        JPopupMenu menu = of(x -> onEdit.accept(x, new By(From.MENU, place)), onDelete, t);
         menu.addPopupMenuListener(new PopupMenuListener() {
             @Override
             public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
