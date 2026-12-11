@@ -29,13 +29,6 @@ public final class PetEvents {
         return Event.of("wear_slot_picked").with("slot", slot);
     }
 
-    /** 펫 데려오기 창이 닫힌 까닭. */
-    public enum Adopt { ADOPTED, CANCEL, SAVE_FAILED, OTHER_APP_FIRST }
-
-    public static Event adoptClosed(Adopt outcome) {
-        return Event.of("adopt_dialog_closed").with("outcome", outcome);
-    }
-
     public static Event patted(PetKind kind, int level) {
         return Event.of("pet_patted").with("pet_kind", kind).with("level", level);
     }
