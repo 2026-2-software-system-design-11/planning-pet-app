@@ -52,7 +52,6 @@ import planningpet.schedule.model.FormField;
 import planningpet.schedule.model.Overlap;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
-import planningpet.schedule.model.TaskEvents;
 import planningpet.usage.model.Event;
 import planningpet.usage.model.Ref;
 
@@ -206,7 +205,7 @@ public final class TaskDialog extends LiveWindow {
             return false;
         }
         if (editing == null) {
-            return tasks.add(draft, ask, new TaskEvents.Way(TaskEvents.Via.DIALOG, ref, by)).done();
+            return tasks.add(draft, ask).done();
         }
         LocalDate[] canceled = new LocalDate[1]; // 취소한 물음의 날
         TaskDraft base = form.emptied() ? opened.at(LocalTime.MIN) : opened; // 비운 시각은 다른 앱이 놓은 시각도 뺀다(S562).
