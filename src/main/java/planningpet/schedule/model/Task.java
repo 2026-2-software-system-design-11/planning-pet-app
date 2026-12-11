@@ -2,8 +2,6 @@ package planningpet.schedule.model;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.util.Arrays;
-import java.util.List;
 import planningpet.pet.model.PetKind;
 
 /**
@@ -139,16 +137,6 @@ public final class Task {
     }
 
     /** 값이 같은 새 일정. TaskBook.restore가 쓴다. */
-    /** 저장하는 값이 모두 같은가. */
-    boolean sameAs(Task t) {
-        return values().equals(t.values());
-    }
-
-    private List<Object> values() {
-        return Arrays.asList(id, seq, kind, title, date, startTime, durationMinutes, memo, nextDay, category, seriesId,
-                repeat, dueDate, startDay, done, doneDay, rewardPoints, rewardExp, rewardDay, rewardPet);
-    }
-
     Task copy() {
         return new Task(id, seq, kind, title, date, startTime, durationMinutes, memo, nextDay, category, seriesId,
                 repeat, dueDate, startDay, done, doneDay, rewardPoints, rewardExp, rewardDay, rewardPet);

@@ -141,7 +141,7 @@
 
 ## S4d. 일정 넣기 controller
 
-`schedule.controller`에 `TaskController`를 두고 생성자와 `add(draft, ask)`를 옮긴다. 검사(2번)를 통과하지 않거나, 겹쳐서 `ask`에 묻고 넣기가 아니면 바꾸지 않고, `change("일정 추가", ...)` 안에서 `TaskBook.add`와 펫 말이다. 돌려주는 값은 `TaskSave`다(06 22번 "변경의 결과"). 06 줄은 3번 T-OVL-1(물음과 취소, 넣기), T-OVL-2, T-OVL-4의 넣기 몫, 22번 T-SAVE-3의 controller 몫, 16번 `ADDED`와 `WEEKLY_ADDED`를 고르는 일(T-TALK-21, T-TALK-23, E-TALK-25의 갈래)이다. 기준은 02 UC-03, 06 3번, 16번, 22번, 07 [class-schedule-rules](../spec/diagrams/class/class-schedule-rules.puml), [seq-uc03](../spec/diagrams/seq/seq-uc03.puml), 프로토타입 `schedule/controller/TaskController`의 `save`(넣기 갈래)와 `overlapOk`, `pet/model/Talk`의 `added`, `addedRecount`다.
+`schedule.controller`에 `TaskController`를 두고 생성자와 `add(draft, ask)`를 옮긴다. 검사(2번)를 통과하지 않으면 거짓, 겹치면 `ask`에 묻고 넣기가 아니면 거짓, `change("일정 추가", ...)` 안에서 `TaskBook.add`와 펫 말이다. 저장에 실패해 되돌렸으면 거짓이다(S4 O1 (a), 06 22번 출력). 06 줄은 3번 T-OVL-1(물음과 취소, 넣기), T-OVL-2, T-OVL-4의 넣기 몫, 22번 T-SAVE-3의 controller 몫, 16번 `ADDED`와 `WEEKLY_ADDED`를 고르는 일(T-TALK-21, T-TALK-23, E-TALK-25의 갈래)이다. 기준은 02 UC-03, 06 3번, 16번, 22번, 07 [class-schedule-rules](../spec/diagrams/class/class-schedule-rules.puml), [seq-uc03](../spec/diagrams/seq/seq-uc03.puml), 프로토타입 `schedule/controller/TaskController`의 `save`(넣기 갈래)와 `overlapOk`, `pet/model/Talk`의 `added`, `addedRecount`다.
 
 07 안에서 정한 것과 그 까닭:
 
@@ -168,11 +168,11 @@
 
 | 번호 | 입력과 경계 | 넣은 값 | 프로토타입 결과 | 본 구현 |
 |---|---|---|---|---|
-| T-OVL-1 | 겹침 물음과 답 | "자소서 초안" 11-16 14:00, 60분. "면접 준비" 14:30, 60분을 취소로, 넣기로 | 취소면 거짓, 일정 1개, 바뀜 없음. 넣기면 참, 일정 2개 | 같음. 묻는 값은 "14:00~15:00 '자소서 초안'과 30분 겹쳐요. 그래도 넣을까요?"이고, 취소면 `CANCELED`이고 저장도 알림도 없다 |
+| T-OVL-1 | 겹침 물음과 답 | "자소서 초안" 11-16 14:00, 60분. "면접 준비" 14:30, 60분을 취소로, 넣기로 | 취소면 거짓, 일정 1개, 바뀜 없음. 넣기면 참, 일정 2개 | 같음. 묻는 값은 "14:00~15:00 '자소서 초안'과 30분 겹쳐요. 그래도 넣을까요?"이고, 취소면 저장도 알림도 없다 |
 | T-OVL-2 | 겹치지 않음 | T-OVL-1의 처음 상태에 15:00, 30분, 13:00, 60분, 시각 없음 | 셋 다 묻지 않고 참 | 같음 |
 | T-OVL-4 | 반복의 겹침(넣기 몫) | "과제" 11-17 18:30, 60분. 고정 일정 "알바" 11-16 18:00, 240분, 요일 화, 반복 끝 11-30 | 묻는 글 "18:30~19:30 '과제'와 60분 겹쳐요. 그래도 넣을까요?" | 같음 |
 | T-SAVE-3 | 저장 실패(controller 몫) | 늘 실패하는 저장소. "과제" 11-16 | 없음(저장이 없다) | 거짓, 일정 0개, `nextSeq` 1, 창 내용 "일정 추가 저장에 실패해서 바꾸기 전으로 돌렸어요.", 말풍선 그대로 |
-| E-TCTL-1 | 검사를 통과하지 않음 | T-OVL-1의 처음 상태. 제목이 빈 "" 14:30, 60분 | `save`는 검사하지 않는다. 창의 `trySave`가 먼저 막아 `save`를 부르지 않는다 | `INVALID`. 겹쳐도 묻지 않고, 일정, 저장, 알림, 오류 창, 말풍선 모두 그대로 |
+| E-TCTL-1 | 검사를 통과하지 않음 | T-OVL-1의 처음 상태. 제목이 빈 "" 14:30, 60분 | `save`는 검사하지 않는다. 창의 `trySave`가 먼저 막아 `save`를 부르지 않는다 | 거짓. 겹쳐도 묻지 않고, 일정, 저장, 알림, 오류 창, 말풍선 모두 그대로 |
 | E-TCTL-4 | 알림 한 번 | "과제" 11-16 | `change`가 끝에 한 번 알린다 | 같음. 저장 1번, 알림 1번 |
 | T-TALK-21 | 요일 반복 | 고정 일정 "편의점 알바" 11-16 18:00, 240분, 요일 화와 목, 반복 끝 11-26 | `weeklyAdded` "17일(화)부터 화, 목마다 넣었어요", 다시 세기 없음 | 같음 |
 | T-TALK-23 | 오늘과 다른 날 | 오늘 할 일 "과제" 11-16. "통계 레포트" 11-16, 이어서 "은행 서류" 11-20 | "'통계 레포트' 넣었구나! 오늘 남은 일 2개야.", "'은행 서류' 11/20에 넣었어." | 같음 |
@@ -182,14 +182,14 @@
 
 ## S4e. 고치기와 지우기 controller
 
-`TaskController`에 `update(task, draft, ask, chooseScope)`와 `delete(task, scope)`를 옮긴다. `update`는 검사(2번)를 통과하지 않거나, 자기 자신을 뺀 겹침을 `ask`에 묻고 넣기가 아니거나, 반복 사본일 때만 `chooseScope`에 묻는 범위가 null이면 바꾸지 않고, 아니면 `change("일정 수정", ...)` 안에서 `TaskBook.update`다. `delete`는 `change("일정 삭제", ...)` 안에서 `TaskBook.delete`다. 06 줄은 4번 T-EDIT-8, T-EDIT-43의 수정 창 몫, 3번 T-OVL-4의 고치기 몫, 5번 T-DEL-2, T-DEL-3, T-EDIT-49의 controller 몫이다. 규칙 자체는 M6이 확인했다([task-edit.md](task-edit.md)). 기준은 02 UC-05, UC-06, 06 3~5번, 22번, 07 [class-schedule-rules](../spec/diagrams/class/class-schedule-rules.puml), [seq-uc05](../spec/diagrams/seq/seq-uc05.puml), [seq-uc06](../spec/diagrams/seq/seq-uc06.puml), 프로토타입 `schedule/controller/TaskController`의 `save`(고치기 갈래), `editScope`, `delete`다.
+`TaskController`에 `update(task, draft, ask, chooseScope)`와 `delete(task, scope)`를 옮긴다. `update`는 검사(2번)를 통과하지 않으면 거짓, 자기 자신을 뺀 겹침을 `ask`에 묻고 넣기가 아니면 거짓, 반복 사본일 때만 `chooseScope`에 범위를 묻고 null이면 거짓, 아니면 `change("일정 수정", ...)` 안에서 `TaskBook.update`다. `delete`는 `change("일정 삭제", ...)` 안에서 `TaskBook.delete`다. 06 줄은 4번 T-EDIT-8, T-EDIT-43의 수정 창 몫, 3번 T-OVL-4의 고치기 몫, 5번 T-DEL-2, T-DEL-3, T-EDIT-49의 controller 몫이다. 규칙 자체는 M6이 확인했다([task-edit.md](task-edit.md)). 기준은 02 UC-05, UC-06, 06 3~5번, 22번, 07 [class-schedule-rules](../spec/diagrams/class/class-schedule-rules.puml), [seq-uc05](../spec/diagrams/seq/seq-uc05.puml), [seq-uc06](../spec/diagrams/seq/seq-uc06.puml), 프로토타입 `schedule/controller/TaskController`의 `save`(고치기 갈래), `editScope`, `delete`다.
 
 07 안에서 정한 것과 그 까닭:
 
 - **겹침을 먼저, 범위를 나중에 묻는다.** seq-uc05의 차례이고 프로토타입 `save`도 `overlapOk` 다음 `editScope`다. 겹침에 취소하면 범위를 묻지 않는다.
 - **반복 사본이 아니면 범위를 묻지 않고 `ONLY_THIS`다.** `EditScope` 주석과 프로토타입 `editScope`대로다.
 - **controller도 검사한다.** S4d의 `add`와 같은 까닭(seq-uc05의 `TaskController -> TaskDraft : validate()`)이다. 통과하지 않으면 묻지도 바꾸지도 않는다.
-- **돌려주는 값은 `TaskSave`다(06 22번 "변경의 결과").** 검사, 겹침, 범위에서 멈췄거나 저장에 실패해 되돌렸으면 창을 닫지 않는다(T-SAVE-3, S4l).
+- **돌려주는 값은 고쳤는지다.** 검사, 겹침, 범위에서 멈췄거나 저장에 실패해 되돌렸으면 거짓이다(S4 O1 (a), 06 22번 출력). 창은 거짓이면 닫지 않는다(T-SAVE-3, S4l).
 - **`delete`는 07대로 돌려주는 값이 없다.** 확인과 범위는 부르는 쪽이 S4a의 `confirmDelete`로 먼저 묻고, 취소면 `delete`를 부르지 않는다(seq-uc06). 프로토타입 `delete`는 확인을 안에서 묻고 취소에도 빈 `change`를 불러 알림을 한 번 보냈다. 데이터는 같아 화면이 다시 그려질 뿐이다. 수정 창의 삭제가 저장에 실패했을 때 창을 남길지(S4 O2)는 정하지 않았다. S4l은 잠정으로 남기고, 창이 목록을 보아 알므로 07은 고치지 않았다(S4l E-TDLG-8).
 - **저장 실패 창의 이름은 02 UC-05, UC-06 이름 "일정 수정", "일정 삭제"다.** S4d의 "일정 추가"와 같은 꼴이다.
 - **펫은 말하지 않는다.** 프로토타입 `save`의 고치기 갈래와 `delete`는 말하지 않는다. 말풍선 수 다시 세기는 `change`가 한다(06 16번 다시 세기).
@@ -219,9 +219,9 @@
 | T-EDIT-49 | 지우기와 끝낸 사본 | "영어 단어" 11-17 사본을 `THIS_AND_AFTER`, 다시 처음 상태에서 끝낸 11-18 사본을 `THIS_AND_AFTER` | 11-16, 11-18이 남고 보상 기록은 11-18 하나. 끝낸 사본을 지우면 11-16, 11-17이 남고 11-18은 `deletedRewarded`로 | 같음 |
 | E-TCTL-5 | 반복 사본이 아니면 범위를 묻지 않음 | "과제" 11-16의 제목을 "보고서"로 | `editScope`가 묻지 않고 0 | 같음. `chooseScope`를 부르지 않고 `ONLY_THIS` |
 | E-TCTL-6 | 겹침 먼저 범위 나중 | "대학수학" 11-30 사본과 "면접" 11-30 11:00, 60분. 사본을 그대로 저장, 겹침에 취소, 이어서 넣기 | 취소면 "11:00~12:00 '면접'과 45분 겹쳐요. 그래도 넣을까요?"만 묻고 범위는 묻지 않는다. 넣기면 겹침 다음 범위 | 같음 |
-| E-TCTL-7 | 범위 취소 | "대학수학" 11-30 사본의 제목을 "보강"으로, 범위 취소 | 거짓, 바뀜 없음 | `CANCELED`. 바뀜, 저장, 알림 없음 |
-| E-TCTL-8 | 고치기 검사 실패 | "과제" 11-16의 제목을 ""로 | `save`는 검사하지 않는다. 창의 `trySave`가 먼저 막는다 | `INVALID`. 묻지 않고, 일정, 저장, 알림, 오류 창 모두 그대로 |
-| E-TCTL-9 | 고치기 저장 실패 | 늘 실패하는 저장소. "과제"의 제목을 "보고서"로 | 없음(저장이 없다) | `NOT_SAVED`, 제목 "과제", 창 내용 "일정 수정 저장에 실패해서 바꾸기 전으로 돌렸어요." |
+| E-TCTL-7 | 범위 취소 | "대학수학" 11-30 사본의 제목을 "보강"으로, 범위 취소 | 거짓, 바뀜 없음 | 같음. 저장과 알림 없음 |
+| E-TCTL-8 | 고치기 검사 실패 | "과제" 11-16의 제목을 ""로 | `save`는 검사하지 않는다. 창의 `trySave`가 먼저 막는다 | 거짓. 묻지 않고, 일정, 저장, 알림, 오류 창 모두 그대로 |
+| E-TCTL-9 | 고치기 저장 실패 | 늘 실패하는 저장소. "과제"의 제목을 "보고서"로 | 없음(저장이 없다) | 거짓, 제목 "과제", 창 내용 "일정 수정 저장에 실패해서 바꾸기 전으로 돌렸어요." |
 | E-TCTL-10 | 지우기 저장 실패 | 늘 실패하는 저장소. "과제"를 `ONLY_THIS` | 없음(저장이 없다) | "과제"가 남고 창 내용 "일정 삭제 저장에 실패해서 바꾸기 전으로 돌렸어요." |
 
 ## S4f. 입력 창 칸과 처음 값
@@ -486,7 +486,7 @@
 - **창 내용과 창 만들기를 나눈다.** `into(JRootPane)`가 내용, 기본 단추, Esc를 넣고 `dialog(owner)`가 앱 모달 창을 만들어 앱 창 가운데에 둔다. headless에서는 창을 만들 수 없어 `into`와 단추를 본다([pick.md](pick.md) `PickDialog.into`와 같은 꼴). 띄우기는 S4m이다.
 - **물음 창의 부모는 앱 창이다.** 프로토타입대로 `dialog`가 받은 앱 창을 넘긴다(S4a "부모 창은 부르는 쪽이 넘긴다").
 - **칸에 쓴 값은 한 번 읽는다.** 프로토타입 `trySave`는 `problems()`와 `draft()`로 두 번 읽는다. `draft()`는 읽는 순간 마감 지남을 재므로(S4k E-FORM-16) 본 구현은 한 번 읽은 값을 검사하고 controller에 넘긴다.
-- **수정 창의 삭제가 저장에 실패하면 창이 남는다(S4 O2, E-TDLG-8).** 05, 06이 정하지 않음, 페르소나 투표 전 잠정. `DELETE_FAIL_STAYS`가 거짓이면 프로토타입처럼 늘 닫는다. `delete`는 06 22번 "변경의 결과"를 돌려주고, 창은 지운 뒤 같은 id의 일정이 목록에 있는지로 안다. 다른 앱이 처음부터 시작했으면 목록은 앞의 값이라 파일의 값으로 안다(S571, E-TOUR-47). 07은 고치지 않는다. 아래 3절의 까닭으로 남는 창은 되돌린 일정을 고친다.
+- **수정 창의 삭제가 저장에 실패하면 창이 남는다(S4 O2, E-TDLG-8).** 05, 06이 정하지 않음, 페르소나 투표 전 잠정. `DELETE_FAIL_STAYS`가 거짓이면 프로토타입처럼 늘 닫는다. `delete`는 07대로 돌려주는 값이 없고, 창은 지운 뒤 같은 id의 일정이 목록에 있는지로 안다. 다른 앱이 처음부터 시작했으면 목록은 앞의 값이라 파일의 값으로 안다(S571, E-TOUR-47). 07은 고치지 않는다. 아래 3절의 까닭으로 남는 창은 되돌린 일정을 고친다.
 - **고친 칸의 Enter와 Esc는 프로토타입대로다(계획 O4, E-TDLG-9).** 05, 06이 정하지 않음, 페르소나 투표 전 잠정. 아래 3절이다.
 - **옮기지 않는 것.** 홈의 "일정 추가", 연필, 휴지통이 창을 여는 것과 창 자리(E-TDLG-7)는 S4m이다.
 

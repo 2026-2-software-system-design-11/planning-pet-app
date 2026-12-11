@@ -185,7 +185,7 @@ public final class TaskDialog extends LiveWindow {
             return false;
         }
         if (editing == null) {
-            return tasks.add(draft, ask).done();
+            return tasks.add(draft, ask);
         }
         LocalDate[] canceled = new LocalDate[1]; // 취소한 물음의 날
         TaskDraft base = form.emptied() ? opened.at(LocalTime.MIN) : opened; // 비운 시각은 다른 앱이 놓은 시각도 뺀다(S562).
@@ -194,7 +194,7 @@ public final class TaskDialog extends LiveWindow {
             boolean insert = followed && !draft.moves(base) || ask.test(o);
             canceled[0] = insert ? null : day;
             return insert;
-        }, scope).done();
+        }, scope);
         if (saved && lost && Objects.equals(draft.startTime(), shown)) {
             tasks.timeLeft();
         }
