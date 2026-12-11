@@ -696,7 +696,7 @@ class MainScreenTest {
         MainScreen m = dueScreen();
         m.showDay(LocalDate.of(2026, 11, 21));
         List<String> opened = new ArrayList<>();
-        m.onTime = (t, day, at, by) -> opened.add(t.getTitle() + " " + day.getDayOfMonth());
+        m.onTime = (t, day, at) -> opened.add(t.getTitle() + " " + day.getDayOfMonth());
         for (Component row : m.rows.getComponents()) {
             ((AbstractButton) ((Container) ((Container) row).getComponent(2)).getComponent(0)).doClick();
         }
@@ -838,12 +838,12 @@ class MainScreenTest {
         };
         all.run();
         List<String> heard = new ArrayList<>();
-        m.onEdit = (t, by) -> heard.add("수정 " + t.getTitle());
+        m.onEdit = t -> heard.add("수정 " + t.getTitle());
         m.onDelete = t -> heard.add("삭제 " + t.getTitle());
-        m.onTime = (t, day, at, by) -> heard.add("시각 " + t.getTitle() + " " + day + " " + (at == east.getComponent(0)));
+        m.onTime = (t, day, at) -> heard.add("시각 " + t.getTitle() + " " + day + " " + (at == east.getComponent(0)));
         m.clearSamples = () -> heard.add("예시 지우기");
         m.openCharacter = () -> heard.add("캐릭터 창");
-        m.openAdd = (day, from) -> heard.add("일정 추가 " + day);
+        m.openAdd = day -> heard.add("일정 추가 " + day);
         all.run();
         press(m, 18);
         m.addButton.doClick();

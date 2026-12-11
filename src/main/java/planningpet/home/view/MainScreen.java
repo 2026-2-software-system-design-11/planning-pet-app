@@ -10,7 +10,6 @@ import java.awt.RenderingHints;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -41,8 +40,6 @@ import planningpet.home.model.HomeEvents.Filter;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.model.DayPlan;
 import planningpet.schedule.model.DefaultDates;
-import planningpet.schedule.model.DialogEvents.By;
-import planningpet.schedule.model.DialogEvents.From;
 import planningpet.schedule.model.FieldError;
 import planningpet.schedule.model.Parsed;
 import planningpet.schedule.model.Screen;
@@ -90,21 +87,21 @@ public final class MainScreen extends JPanel {
     private boolean quickWrong;
 
     public BooleanSupplier samples = () -> false;
-    public BiConsumer<LocalDate, From> openAdd = (day, from) -> { };
+    public Consumer<LocalDate> openAdd = day -> { };
     public Runnable clearSamples = () -> { };
     public Runnable openCharacter = () -> { };
     public Predicate<TaskDraft> onQuickAdd = d -> false;
-    public BiConsumer<Task, By> onEdit = (t, by) -> { };
+    public Consumer<Task> onEdit = t -> { };
     public Consumer<Task> onDelete = t -> { };
     /** 다른 앱이 지운 줄을 체크했다(S259). */
     public Runnable onGone = () -> { };
-    public TaskRows.TimeOpener onTime = (t, day, at, by) -> { };
+    public TaskRows.TimeOpener onTime = (t, day, at) -> { };
 
     public MainScreen(AppData data, AppController app, HomeController home, RewardController reward) {
         super(null);
         this.data = data;
         calendar = new CalendarPanel(data, home, app);
-        rows = new TaskRows(data, reward, (t, by) -> onEdit.accept(t, by), t -> onDelete.accept(t), (t, day, at, by) -> onTime.open(t, day, at, by));
+        rows = new TaskRows(data, reward, t -> onEdit.accept(t), t -> onDelete.accept(t), (t, day, at) -> onTime.open(t, day, at));
         rows.resort = this::refresh;
         rows.gone = () -> onGone.run();
         rows.mouse = () -> rows.isShowing() ? rows.getMousePosition(true) : null;
@@ -119,7 +116,7 @@ public final class MainScreen extends JPanel {
         addButton.setIconTextGap(6);
         addButton.setFont(Theme.bold(13));
         addButton.setBorder(BorderFactory.createEmptyBorder(7, 13, 7, 14));
-        addButton.addActionListener(e -> openAdd.accept(calendar.selected(), From.HOME_BUTTON));
+        addButton.addActionListener(e -> openAdd.accept(calendar.selected()));
 
         JPanel head = new JPanel(new BorderLayout());
         head.add(listTitle, BorderLayout.CENTER);

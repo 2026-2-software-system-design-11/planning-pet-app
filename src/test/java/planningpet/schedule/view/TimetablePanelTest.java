@@ -50,7 +50,7 @@ class TimetablePanelTest {
     private BufferedImage show(int w, Task... tasks) {
         data = Apps.data("2026-11-18T10:00", tasks);
         RewardController reward = new RewardController(data, new AppController(data, store, e -> { }));
-        panel = new TimetablePanel(data, reward, (t, by) -> heard.add("수정 " + t.getTitle()), t -> heard.add("삭제 " + t.getTitle()));
+        panel = new TimetablePanel(data, reward, t -> heard.add("수정 " + t.getTitle()), t -> heard.add("삭제 " + t.getTitle()));
         panel.monday = d(16);
         return Snap.paint(panel, w, H);
     }

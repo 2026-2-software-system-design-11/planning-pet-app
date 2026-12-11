@@ -1,14 +1,11 @@
 package planningpet.schedule.view;
 
-import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
 import planningpet.app.model.AppData;
-import planningpet.schedule.model.DialogEvents.By;
-import planningpet.schedule.model.DialogEvents.From;
 import planningpet.schedule.model.ListEvents;
 import planningpet.schedule.model.ListPlace;
 import planningpet.schedule.model.Task;
@@ -19,8 +16,8 @@ final class TaskMenu {
     }
 
     /** 뜨면 사용 기록에 남기는 메뉴. place는 누른 자리다. */
-    static JPopupMenu of(AppData data, ListPlace place, BiConsumer<Task, By> onEdit, Consumer<Task> onDelete, Task t) {
-        JPopupMenu menu = of(x -> onEdit.accept(x, new By(From.MENU, place)), onDelete, t);
+    static JPopupMenu of(AppData data, ListPlace place, Consumer<Task> onEdit, Consumer<Task> onDelete, Task t) {
+        JPopupMenu menu = of(onEdit, onDelete, t);
         menu.addPopupMenuListener(new PopupMenuListener() {
             @Override
             public void popupMenuWillBecomeVisible(PopupMenuEvent e) {

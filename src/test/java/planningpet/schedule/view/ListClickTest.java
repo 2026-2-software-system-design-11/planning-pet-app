@@ -36,8 +36,8 @@ class ListClickTest {
         AppData data = Apps.data(now, tasks);
         data.setListClickTime(true);
         RewardController reward = new RewardController(data, new AppController(data, new MemoryStore(), e -> { }));
-        return new TaskRows(data, reward, (t, by) -> heard.add("수정 " + t.getTitle()), t -> heard.add("삭제 " + t.getTitle()),
-                (t, day, at, by) -> {
+        return new TaskRows(data, reward, t -> heard.add("수정 " + t.getTitle()), t -> heard.add("삭제 " + t.getTitle()),
+                (t, day, at) -> {
                     heard.add("시각 " + t.getTitle() + " " + day);
                     anchors.add(at);
                 });

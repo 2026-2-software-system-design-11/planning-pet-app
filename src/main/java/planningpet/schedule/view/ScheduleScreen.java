@@ -18,7 +18,6 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -52,8 +51,6 @@ import planningpet.reward.controller.RewardController;
 import planningpet.reward.model.Level;
 import planningpet.schedule.model.AutoPlacer;
 import planningpet.schedule.model.DefaultDates;
-import planningpet.schedule.model.DialogEvents.By;
-import planningpet.schedule.model.DialogEvents.From;
 import planningpet.schedule.model.Screen;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TimetableLayout;
@@ -100,9 +97,9 @@ public final class ScheduleScreen extends JPanel {
     /** 지난번에 그릴 때 되돌릴 놓기가 있었는가(D-138). */
     private boolean undoable;
     /** 목록 줄의 연필, 휴지통, 시계 단추와 시간표 블록의 두 번 누르기, 메뉴. 창은 S4와 S5f가 넣는다. */
-    public BiConsumer<Task, By> onEdit = (t, by) -> { };
+    public Consumer<Task> onEdit = t -> { };
     public Consumer<Task> onDelete = t -> { };
-    public TaskRows.TimeOpener onTime = (t, day, at, by) -> { };
+    public TaskRows.TimeOpener onTime = (t, day, at) -> { };
     /**
      * D-99: 목록 줄을 시간표에 놓으면 할 일, 놓은 날, 손을 놓은 자리의 분을 받아 놓은 자리 옆 글을 돌려주고(취소면 null), 그 글 상자의
      * "되돌리기"를 불러 남은 날의 글을 받는다. 처음은 아무것도 하지 않는다. TaskController.placeAt과 undoPlace는 C2b가 넣는다(docs/porting/drag.md C2f).
@@ -110,7 +107,7 @@ public final class ScheduleScreen extends JPanel {
     public TaskRows.Placer onPlace = (t, day, minute) -> null;
     public Supplier<String> onUndo = () -> null;
     /** "일정 추가"를 누르면 06 14번의 날을 받는다. 일정 입력 창은 S5g(#692)가 넣는다. */
-    public BiConsumer<LocalDate, From> openAdd = (day, from) -> { };
+    public Consumer<LocalDate> openAdd = day -> { };
     /** "자동 배치"를 누르면 보이는 주의 첫날을 받는다. 결과 창은 S6이 넣는다. */
     public Consumer<LocalDate> openAutoPlace = start -> { };
     /** 주를 옮긴 뒤 다시 그린다. Main이 앱 창의 redraw를 넣는다(Theme.clear까지 돈다). */
@@ -141,9 +138,8 @@ public final class ScheduleScreen extends JPanel {
         setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 12));
         day = data.today();
         start = thisWeekStart();
-        table = new TimetablePanel(data, reward, (t, by) -> onEdit.accept(t, by), t -> onDelete.accept(t));
-        untimed = new TaskRows(data, reward, (t, by) -> onEdit.accept(t, by), t -> onDelete.accept(t),
-                (t, day, at, by) -> onTime.open(t, day, at, by));
+        table = new TimetablePanel(data, reward, t -> onEdit.accept(t), t -> onDelete.accept(t));
+        untimed = new TaskRows(data, reward, t -> onEdit.accept(t), t -> onDelete.accept(t), (t, day, at) -> onTime.open(t, day, at));
         untimed.dropOn = table;
         untimed.place = (t, day, minute) -> onPlace.place(t, day, minute);
         untimed.undo = () -> onUndo.get();
@@ -162,7 +158,7 @@ public final class ScheduleScreen extends JPanel {
         add.putClientProperty(RoundButtonUI.PRIMARY, Boolean.TRUE);
         add.setIcon(Icons.icon(Icons.Kind.PLUS, 14, Theme.ON_PRIMARY));
         add.setIconTextGap(6);
-        add.addActionListener(e -> openAdd.accept(DefaultDates.forAdd(Screen.SCHEDULE, null, start, data.today()), From.SCHEDULE_BUTTON));
+        add.addActionListener(e -> openAdd.accept(DefaultDates.forAdd(Screen.SCHEDULE, null, start, data.today())));
         JPanel bar = new JPanel(new BorderLayout());
         bar.add(Ui.flow(prev, range, next, today), BorderLayout.WEST);
         bar.add(Ui.flow(autoPlace, add), BorderLayout.EAST);
