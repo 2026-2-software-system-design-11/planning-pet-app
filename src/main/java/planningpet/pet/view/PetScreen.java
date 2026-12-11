@@ -496,9 +496,9 @@ public final class PetScreen extends JPanel {
                 continue;
             }
             // D-80: 펫 칩은 그 펫을 고르기만 한다. 캐릭터 창은 홈 펫 카드, 장신구 칸, "{이름} 꾸미기"로 연다.
-            chips.add(petPill(q, group, PetEvents.Via.CHIP));
+            chips.add(petPill(q, group));
             // 05 나의 방: 펫 탭의 글은 펫 칩과 같고 누르면 고르기만 한다.
-            petTabs.add(petPill(q, tabGroup, PetEvents.Via.PANEL_TAB));
+            petTabs.add(petPill(q, tabGroup));
         }
         if (data.getPets().size() < 2) {
             chips.add(adopt);
@@ -530,13 +530,13 @@ public final class PetScreen extends JPanel {
     }
 
     /** 펫 칩과 펫 탭 하나(D-81: 지은 이름과 레벨, 종류는 이름 옆에 작게). 누르면 그 펫을 고른다. */
-    private Pill petPill(PetState q, ButtonGroup group, PetEvents.Via via) {
+    private Pill petPill(PetState q, ButtonGroup group) {
         PetKind kind = q.getKind();
         Pill pill = new Pill(q.getName(), null, 13).small(kind.label())
                 .picture(PetRigArt.face(kind, Level.of(q.getExp()).getStage(), q.getWear().values()))
                 .second("Lv. " + Level.of(q.getExp()).getLevel());
         pill.setSelected(q == data.activePet());
-        pill.addActionListener(e -> pets.select(kind, via));
+        pill.addActionListener(e -> pets.select(kind));
         group.add(pill);
         return pill;
     }

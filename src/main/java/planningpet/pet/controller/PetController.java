@@ -7,7 +7,6 @@ import planningpet.app.controller.AppController;
 import planningpet.app.controller.Change;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Examples;
-import planningpet.pet.model.PetEvents;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.PetTalk;
@@ -85,15 +84,15 @@ public final class PetController {
             app.say(line, null);
             app.sayInRoom(line);
             return kind;
-        }, made -> data.usage().record(() -> PetEvents.adopted(made, name)));
+        });
     }
 
     /**
      * UC-21(D-48). 그 종류의 펫이 있고 지금 고른 펫이 아니면 고르고, 새 펫이 SELECTED를 말한다(D-62). 그 말은 오늘 목록을 따라 다시
      * 세면 USUAL이 된다(06 16번 다시 세기). 없거나 이미 고른 펫이면 아무것도 하지 않는다. 결과는 앞의 고른
-     * 펫이고, 최신 값에서 이미 고른 펫이면 바뀐 것이 없다(06 22번). via는 기록에만 쓴다.
+     * 펫이고, 최신 값에서 이미 고른 펫이면 바뀐 것이 없다(06 22번).
      */
-    public Change<PetKind> select(PetKind kind, PetEvents.Via via) {
+    public Change<PetKind> select(PetKind kind) {
         if (data.pet(kind) == null || data.activePet().getKind() == kind) {
             return Change.none();
         }
@@ -101,11 +100,11 @@ public final class PetController {
             if (data.pet(kind) == null) { // 다른 실행이 처음부터 시작했다(D-153)
                 return null;
             }
-            PetKind from = data.activePet().getKind();
+            PetKind from = data.getActiveKind();
             data.setActiveKind(kind);
             app.say(talk.say(Situation.SELECTED), data.today());
             return from == kind ? null : from;
-        }, from -> data.usage().record(() -> PetEvents.selected(kind, via)));
+        });
     }
 
     /** UC-21 화살표(D-80). pets 차례에서 앞(-1)이나 다음(+1) 펫을 고르고 끝에서 처음으로 돈다. 고르기와 말은 select와 같다. */
@@ -114,7 +113,7 @@ public final class PetController {
         if (all.isEmpty()) { // 프로토타입은 펫이 없으면 ArithmeticException이다(docs/porting/character.md E-PET-26)
             return Change.none();
         }
-        return select(all.get(Math.floorMod(all.indexOf(data.activePet()) + delta, all.size())).getKind(), PetEvents.Via.ARROW);
+        return select(all.get(Math.floorMod(all.indexOf(data.activePet()) + delta, all.size())).getKind());
     }
 
     /**
@@ -138,7 +137,7 @@ public final class PetController {
                 app.say(talk.say(Situation.RENAMED, pet), null);
             }
             return from.equals(pet.getName()) ? null : from;
-        }, from -> data.usage().record(() -> PetEvents.renamed(kind, name)));
+        });
     }
 
     /** UC-22(D-50). 다섯 자세 가운데 하나일 때만 바꾼다. 다섯 밖의 값은 Pose로 넘길 수 없어 null이 그 자리이고 아무것도 하지 않는다. 결과는 앞의 자세다. */
@@ -151,7 +150,7 @@ public final class PetController {
             Pose from = pet.getPose();
             pet.setPose(pose); // 다른 실행이 처음부터 시작했으면 데이터에 없는 펫이다(D-153)
             return data.pet(kind) == null || from == pose ? null : from;
-        }, from -> data.usage().record(() -> PetEvents.posed(kind, pose, from)));
+        });
     }
 
     /**

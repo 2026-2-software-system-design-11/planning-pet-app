@@ -63,7 +63,6 @@ import planningpet.common.view.Theme;
 import planningpet.home.view.MainScreen;
 import planningpet.home.view.PetCard;
 import planningpet.pet.controller.PetController;
-import planningpet.pet.model.PetEvents;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.Slot;
@@ -504,7 +503,7 @@ class TourTwoAppsTest {
                 "<html>보유 포인트 <b>70P</b></html>"), screens());
         a.app.change("데려오기", () -> a.data.addPet(new PetState(PetKind.DOG, "바둑이")));
         PetController pets = new PetController(a.data, a.app);
-        pets.select(PetKind.DOG, PetEvents.Via.CHIP);
+        pets.select(PetKind.DOG);
         pets.applyWear(PetKind.DOG, Map.of(), Map.of(Slot.NECK, WearId.BASIC_NECKLACE));
         tick();
         assertTrue(screens().get(1).startsWith("바둑이 Lv. 1"));

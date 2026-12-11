@@ -16,7 +16,7 @@ package planningpet.pet.controller {
   class PetController {
     + choose(kind : PetKind, name : String, examples : boolean) : Change<PetKind>
     + adopt(kind : PetKind, name : String) : Change<PetKind>
-    + select(kind : PetKind, via : PetEvents.Via) : Change<PetKind>
+    + select(kind : PetKind) : Change<PetKind>
     + step(delta : int) : Change<PetKind>
     + rename(kind : PetKind, name : String) : Change<String>
     + pose(kind : PetKind, pose : Pose) : Change<Pose>
