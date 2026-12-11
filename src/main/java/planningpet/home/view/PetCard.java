@@ -31,9 +31,6 @@ import planningpet.common.view.Motion;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.pet.model.Bubble;
-import planningpet.pet.model.PetEvents;
-import planningpet.pet.model.PetEvents.From;
-import planningpet.pet.model.PetEvents.Tab;
 import planningpet.pet.model.PetState;
 import planningpet.pet.view.PetGaze;
 import planningpet.reward.model.DailyProgress;
@@ -116,7 +113,6 @@ public final class PetCard extends JComponent {
                 down = false;
                 repaint();
                 if (click && SwingUtilities.isLeftMouseButton(e)) {
-                    data.usage().record(() -> PetEvents.opened(From.HOME_CARD, Tab.STATUS));
                     open.run();
                 }
             }
@@ -139,7 +135,6 @@ public final class PetCard extends JComponent {
         getActionMap().put("open", new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                data.usage().record(() -> PetEvents.opened(From.HOME_KEY, Tab.STATUS));
                 open.run();
             }
         });
