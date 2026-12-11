@@ -104,12 +104,7 @@ final class RunFile implements Closeable {
 
     /** 이 실행의 파일이 한도에 닿았는가. */
     boolean full() throws IOException {
-        return size() >= RunPacker.RUN_MAX;
-    }
-
-    /** 이 실행의 파일 크기. 아직 열지 않았으면 0이다. */
-    long size() throws IOException {
-        return ch == null ? 0 : ch.position();
+        return ch != null && ch.position() >= RunPacker.RUN_MAX;
     }
 
     /** 폴더가 한도에 닿았는가. 파일을 모두 보므로 실행에 한 번만 부른다. */

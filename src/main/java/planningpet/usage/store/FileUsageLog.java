@@ -17,14 +17,11 @@ public final class FileUsageLog implements UsageLog, AutoCloseable {
     record Limits(long retry, long idle, long close, int held) {
     }
 
-    private enum Cause { CLOSE, RECOVERED }
-
     private static final Limits LIMITS = new Limits(5_000, 30_000, 1_000, 10_000);
     private static final int BATCH = 256;
     /** 창을 숨기면 오래 쓰지 않을 수 있어 디스크까지 보낸다. */
     private static final String HIDDEN = "window_hidden";
     private final Limits limits;
-    private final Clock clock;
     private final RunFile file;
     private final Thread writer = new Thread(this::run, "사용 기록");
     private final long began = System.nanoTime();
@@ -36,10 +33,6 @@ public final class FileUsageLog implements UsageLog, AutoCloseable {
     private boolean full;
     /** 쓰는 스레드만 쓴다. */
     private long failures;
-    /** 마지막으로 알린 순번과 그때의 lost, 그 뒤로 다시 해 본 수. 쓰는 스레드만 쓴다. */
-    private long told;
-    private long lostTold;
-    private long retries;
 
     /** 바로 돌아온다. 폴더와 파일은 쓰는 스레드가 만든다. */
     public static FileUsageLog open(Path dataFolder, Clock clock, RunInfo info) {
@@ -48,15 +41,14 @@ public final class FileUsageLog implements UsageLog, AutoCloseable {
 
     static FileUsageLog open(Path dataFolder, Clock clock, RunInfo info, Limits limits, RunFile.Disk disk) {
         ZonedDateTime started = ZonedDateTime.now(clock);
-        FileUsageLog log = new FileUsageLog(limits, clock, new RunFile(dataFolder.resolve("usage"), UUID.randomUUID().toString(), started, info, disk));
+        FileUsageLog log = new FileUsageLog(limits, new RunFile(dataFolder.resolve("usage"), UUID.randomUUID().toString(), started, info, disk));
         log.writer.setDaemon(true);
         log.writer.start();
         return log;
     }
 
-    private FileUsageLog(Limits limits, Clock clock, RunFile file) {
+    private FileUsageLog(Limits limits, RunFile file) {
         this.limits = limits;
-        this.clock = clock;
         this.file = file;
     }
 
@@ -105,13 +97,8 @@ public final class FileUsageLog implements UsageLog, AutoCloseable {
                     last = closing;
                 }
                 if (failed || !batch.isEmpty()) {
-                    boolean again = failed;
                     failed = !write(batch);
                     unforced |= !failed;
-                    retries += again ? 1 : 0;
-                    if (again && !failed) {
-                        recovered();
-                    }
                 }
                 if (failed ? last : batch.isEmpty() && last) {
                     if (!failed) {
@@ -202,54 +189,7 @@ public final class FileUsageLog implements UsageLog, AutoCloseable {
         }
     }
 
-    /** 다시 쓰게 된 것을 줄에 넣는다. 닫는 중이면 닫을 때의 알림이 맡고, 앞 알림의 줄만 새것이면 알림이 알림을 부르지 않게 남기지 않는다. */
-    private void recovered() {
-        try {
-            long size = file.size();
-            synchronized (this) {
-                RunFile.Entry report = closing || told > 0 && seq == told + 1 ? null : report(Cause.RECOVERED, size);
-                if (report != null) {
-                    waiting.add(report);
-                }
-            }
-        } catch (IOException | RuntimeException | Error e) {
-            failures++;
-        }
-    }
-
-    /** 앞서 알린 뒤의 순번을 알린다(docs/data/events-h.md). 한도에 닿았어도 만든다. 새 순번이 없으면 null이다. */
-    private synchronized RunFile.Entry report(Cause cause, long size) {
-        if (seq == told) {
-            return null;
-        }
-        Event event = Event.of("collection_reported").with("cause", cause).with("seq_from", told + 1).with("seq_to", seq)
-                .with("pending", 0).with("dropped", lost - lostTold).with("retry", retries).with("file_kb", size / 1024);
-        RunFile.Entry report = new RunFile.Entry(seq + 1, ZonedDateTime.now(clock), (System.nanoTime() - began) / 1_000_000, event);
-        told = seq++;
-        lostTold = lost;
-        retries = 0;
-        return report;
-    }
-
-    /** 닫을 때의 알림을 쓴다. 못 쓰면 그 순번은 비고, 끝 줄은 그대로 쓴다. */
-    private void reportClose() {
-        RunFile.Entry report = null;
-        boolean wrote = false;
-        try {
-            report = report(Cause.CLOSE, file.size());
-            wrote = report != null && file.write(List.of(report));
-        } catch (IOException | RuntimeException | Error e) {
-            failures++;
-        }
-        if (report != null && !wrote) {
-            synchronized (this) {
-                lost++;
-            }
-        }
-    }
-
     private void end() {
-        reportClose();
         long last;
         long dropped;
         synchronized (this) {
