@@ -11,8 +11,6 @@ import java.awt.GridLayout;
 import java.awt.RenderingHints;
 import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
-import java.awt.event.ComponentAdapter;
-import java.awt.event.ComponentEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
@@ -37,13 +35,9 @@ import javax.swing.JPanel;
 import javax.swing.JToggleButton;
 import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
-import javax.swing.Timer;
 import planningpet.app.controller.AppController;
 import planningpet.app.controller.CloseAction;
 import planningpet.app.model.AppData;
-import planningpet.app.model.WindowEvents;
-import planningpet.app.model.WindowEvents.Key;
-import planningpet.app.model.WindowEvents.Via;
 import planningpet.common.view.AppIcon;
 import planningpet.common.view.Backdrop;
 import planningpet.common.view.Card;
@@ -113,9 +107,6 @@ public final class AppWindow {
         this(data, app, new Motion(System::nanoTime, data.isReduceMotion()));
     }
 
-    /** 앞에 잰 창 내용의 크기. 잰 적이 없으면 null이다. */
-    private Dimension seen;
-
     /** motion은 앱에 하나인 움직임 시계다(Main은 Motion.swing). 데이터 변경 알림마다 설정 "움직임 줄이기"를 넘긴다(D-122). */
     public AppWindow(AppData data, AppController app, Motion motion) {
         this.data = data;
@@ -143,14 +134,6 @@ public final class AppWindow {
         root.setPreferredSize(new Dimension(DEFAULT_WIDTH, DEFAULT_HEIGHT));
         attend.addActionListener(e -> reward.attend());
         installShortcuts();
-        Timer settled = new Timer(500, e -> resized());
-        settled.setRepeats(false);
-        root.addComponentListener(new ComponentAdapter() {
-            @Override
-            public void componentResized(ComponentEvent e) {
-                settled.restart();
-            }
-        });
         watch(this::refresh);
     }
 
@@ -163,9 +146,8 @@ public final class AppWindow {
         am.put("quick-add", new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                used(Key.K);
                 if (screenNames.contains("홈")) {
-                    selectNav("홈", Via.SHORTCUT);
+                    selectNav("홈");
                 }
                 onQuickFocus.run();
             }
@@ -174,7 +156,6 @@ public final class AppWindow {
         am.put("new-task", new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                used(Key.N);
                 onNewTask.run();
             }
         });
@@ -186,8 +167,7 @@ public final class AppWindow {
                 @Override
                 public void actionPerformed(ActionEvent e) {
                     if (idx < screenNames.size()) {
-                        used(Key.values()[Key.NAV_1.ordinal() + idx]);
-                        selectNav(screenNames.get(idx), Via.SHORTCUT);
+                        selectNav(screenNames.get(idx));
                     }
                 }
             });
@@ -202,24 +182,9 @@ public final class AppWindow {
         }
     }
 
-    private void selectNav(String name, Via via) {
-        String before = current;
+    private void selectNav(String name) {
         onShow.getOrDefault(name, () -> { }).run();
         show(name);
-        data.usage().record(() -> WindowEvents.screenViewed(name, before, via));
-    }
-
-    private void used(Key key) {
-        data.usage().record(() -> WindowEvents.shortcutUsed(key, current));
-    }
-
-    /** 크기가 바뀐 뒤 멈추면 기록한다. 처음 자리를 잡은 크기와 그대로인 크기는 아니다(docs/data/events-f.md). */
-    void resized() {
-        Dimension now = root.getSize();
-        if (seen != null && !now.equals(seen)) {
-            data.usage().record(() -> WindowEvents.resized(now.width, now.height));
-        }
-        seen = now;
     }
 
     /** 창 내용(창 바탕). */
@@ -298,7 +263,7 @@ public final class AppWindow {
             ownRight.add(name);
         }
         center.add(screen, name);
-        b.addActionListener(e -> selectNav(name, Via.MENU));
+        b.addActionListener(e -> selectNav(name));
         if (navGroup.getButtonCount() == 1) {
             b.setSelected(true);
             nav.select(b);
