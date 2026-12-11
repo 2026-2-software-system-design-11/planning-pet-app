@@ -15,7 +15,6 @@ import java.util.function.Consumer;
 import javax.swing.Timer;
 import planningpet.app.controller.AppController;
 import planningpet.app.controller.DayWatcher;
-import planningpet.app.model.RunEvents;
 import planningpet.app.model.WindowEvents;
 import planningpet.common.view.AppIcon;
 import planningpet.home.view.MainScreen;
@@ -176,7 +175,7 @@ public final class Tray {
     public Map<String, Runnable> menu() {
         Map<String, Runnable> menu = new LinkedHashMap<>();
         menu.put("열기", this::open);
-        menu.put("끝내기", () -> app.quit(RunEvents.Via.TRAY));
+        menu.put("끝내기", app::quit);
         return menu;
     }
 

@@ -44,7 +44,6 @@ import javax.swing.Timer;
 import planningpet.app.controller.AppController;
 import planningpet.app.controller.CloseAction;
 import planningpet.app.model.AppData;
-import planningpet.app.model.RunEvents;
 import planningpet.app.model.WindowEvents;
 import planningpet.app.model.WindowEvents.Key;
 import planningpet.app.model.WindowEvents.Via;
@@ -513,7 +512,7 @@ public final class AppWindow {
     public static void close(AppController app, boolean traySupported, Runnable hide, Runnable notice) {
         CloseAction action = app.onClose(traySupported);
         if (action == CloseAction.QUIT) {
-            app.quit(RunEvents.Via.CLOSE_NO_TRAY);
+            app.quit();
             return;
         }
         hide.run();

@@ -13,7 +13,6 @@ import org.junit.jupiter.api.Test;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
-import planningpet.app.model.RunEvents;
 import planningpet.schedule.model.Tasks;
 import planningpet.usage.MemoryUsageLog;
 
@@ -115,22 +114,10 @@ class AppControllerCloseTest {
 
     @Test
     void E_CLOSE_3_quitRunsGivenExit() {
-        app.quit(RunEvents.Via.TRAY);
+        app.quit();
         int[] quits = {0};
         app.setQuit(() -> quits[0]++);
-        app.quit(RunEvents.Via.TRAY);
+        app.quit();
         assertEquals(1, quits[0]);
-    }
-
-    /** app_quit은 끝내기 앞에 적고 실행에 하나다. */
-    @Test
-    void quitIsRecordedOnceBeforeExit() {
-        MemoryUsageLog log = MemoryUsageLog.on(data, Clock.systemDefaultZone());
-        List<String> names = new ArrayList<>();
-        app.setQuit(() -> names.addAll(log.names()));
-        app.quit(RunEvents.Via.QUIT_KEY);
-        app.quit(RunEvents.Via.TRAY);
-        assertEquals(List.of("app_quit", "app_quit"), names);
-        assertEquals(Map.of("via", "quit_key"), log.only("app_quit"));
     }
 }

@@ -17,7 +17,6 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import planningpet.app.model.AppData;
 import planningpet.app.model.DataStore;
-import planningpet.app.model.RunEvents;
 import planningpet.app.model.SaveEvents;
 import planningpet.app.model.Visits;
 import planningpet.app.model.WindowEvents;
@@ -56,7 +55,6 @@ public final class AppController {
     private final NavigableSet<LocalDate> missed = new TreeSet<>();
     /** quit가 부르는 끝내기. Main이 넣는다(docs/porting/tray.md). */
     private Runnable quit = () -> { };
-    private boolean quitting;
     /** 앱 창이 있는데 최신 값에 펫이 없을 때 할 일(처음부터 시작함, D-153). 최신 값을 받는다. Main이 넣는다. null이면 앱 창이 없다. */
     private Consumer<AppData> ended;
     /** 처음부터 시작한 것을 보았다. 그 뒤 다른 실행이 또 시작해도 이 앱 창은 앞사람의 것이다(D-153). */
@@ -396,11 +394,7 @@ public final class AppController {
     }
 
     /** 트레이 메뉴의 끝내기와 macOS Cmd+Q(06 25번). 변경마다 이미 저장했으므로 끝내기만 한다. */
-    public void quit(RunEvents.Via via) {
-        if (!quitting) {
-            quitting = true; // 실행에 한 건이다(docs/data/events-g.md).
-            data.usage().record(() -> RunEvents.quit(via));
-        }
+    public void quit() {
         quit.run();
     }
 
