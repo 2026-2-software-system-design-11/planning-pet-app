@@ -3,7 +3,6 @@ package planningpet.schedule.controller;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -24,7 +23,6 @@ import planningpet.schedule.model.Covered;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Overlap;
-import planningpet.schedule.model.PlaceEvents;
 import planningpet.schedule.model.Placement;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskBook;
@@ -58,9 +56,6 @@ public final class TaskController {
     private final PetTalk talk;
     /** 넣는 화면이 홈인지(D-90, D-94). Main이 앱 창의 지금 화면으로 넣고 처음은 홈이다(docs/porting/schedule.md S5g). */
     private BooleanSupplier fromHome = () -> true;
-    /** 마지막으로 놓은 일과 그때. 사용 기록에만 쓴다. */
-    private String placedId;
-    private LocalDateTime placedAt;
     /** 일정 입력 창의 저장이 덮은 칸을 받는 곳(D-148). 처음은 아무것도 하지 않는다. */
     private Consumer<Covered> onCovered = c -> { };
     /** 창이 넣은 시각이 다른 앱이 바꾼 기간 밖이라 넣지 않고 저장했음을 받는 곳(S298). 처음은 아무것도 하지 않는다. */
@@ -305,57 +300,43 @@ public final class TaskController {
         app.refresh();
         TaskBook book = data.getBook();
         if (book.find(held.getId()) == null) {
-            return TaskSave.of(How.INVALID).drop(PlaceEvents.Outcome.GONE);
+            return TaskSave.of(How.INVALID);
         }
         Drop[] at = {drop(held, day, minute)};
         Overlap overlap = at[0].overlap();
         if (!at[0].can() || at[0].task().isDone()) {
-            return TaskSave.of(How.INVALID).with(at[0].why()).drop(at[0].can() ? PlaceEvents.Outcome.DONE : at[0].no());
+            return TaskSave.of(How.INVALID).with(at[0].why());
         }
         if (overlap != null && !ask.test(overlap)) {
-            return TaskSave.of(How.CANCELED).drop(PlaceEvents.Outcome.OVERLAP_CANCEL);
+            return TaskSave.of(How.CANCELED);
         }
         EditScope scope = at[0].task().getSeriesId() == null ? EditScope.ONLY_THIS : chooseScope.get();
         if (scope == null) {
-            return TaskSave.of(How.CANCELED).drop(PlaceEvents.Outcome.SCOPE_CANCEL);
+            return TaskSave.of(How.CANCELED);
         }
         String[] said = new String[1];
         TaskDiff[] diff = {TaskDiff.NONE};
-        boolean[] gone = new boolean[1]; // 변경 뒤의 데이터는 앞의 값일 수 있다(D-153).
         How how = change(PLACE, overlap, ask, () -> (at[0] = drop(held, day, minute)).overlap(), () -> {
-            gone[0] = book.find(held.getId()) == null;
             if (at[0].can()) {
                 diff[0] = TaskDiff.of(book, () -> {
                     book.keep(at[0].task(), scope);
                     Task placed = book.placeAt(at[0].task(), day, at[0].start(), scope);
+                    // 변경 뒤의 데이터는 앞의 값일 수 있다(D-153).
                     said[0] = placed == null ? null : md(placed.getDate()) + " " + book.timeText(placed) + "에 놓았어요";
                 });
             }
-        }, () -> {
-            if (at[0].can()) {
-                placedId = held.getId();
-                placedAt = data.now();
-            }
-            updated(new TaskEvents.Way(TaskEvents.Via.DRAG), scope, diff[0], held.getId());
-        });
+        }, () -> updated(new TaskEvents.Way(TaskEvents.Via.DRAG), scope, diff[0], held.getId()));
         if (how != How.SAVED) {
-            return TaskSave.of(how).drop(how == How.CANCELED ? PlaceEvents.Outcome.OVERLAP_CANCEL : PlaceEvents.Outcome.SAVE_FAILED);
+            return TaskSave.of(how);
         }
         int start = at[0].start();
-        boolean pulled = Math.max(0, minute) / 30 * 30 > start;
-        PlaceEvents.Outcome drop = !at[0].can() ? at[0].no() : said[0] != null || !diff[0].isEmpty()
-                ? pulled ? PlaceEvents.Outcome.PULLED_UP : PlaceEvents.Outcome.PLACED
-                : gone[0] ? PlaceEvents.Outcome.GONE : PlaceEvents.Outcome.DONE;
-        return new TaskSave(how, diff[0], said[0] == null ? at[0].why() : pulled
+        return new TaskSave(how, diff[0], said[0] == null ? at[0].why() : Math.max(0, minute) / 30 * 30 > start
                 ? "다음 날 04:00까지 끝나야 해서 " + Task.hhmm(start) + (start >= Task.DAY ? "(다음 날)" : "") + "에 놓았어요"
-                : said[0], drop);
+                : said[0]);
     }
 
-    /** 최신 값의 일(지워졌으면 잡아 둔 일), 놓을 수 없는 까닭과 그 글(없으면 null), 놓을 시작, 겹침. */
-    private record Drop(Task task, PlaceEvents.Outcome no, String why, int start, Overlap overlap) {
-        boolean can() {
-            return no == null;
-        }
+    /** 최신 값의 일(지워졌으면 잡아 둔 일), 놓을 수 있는가와 없는 까닭 글(없으면 null), 놓을 시작, 겹침. */
+    private record Drop(Task task, boolean can, String why, int start, Overlap overlap) {
     }
 
     /** 지금 값으로 held를 day의 minute 자리에 놓는 것(06 4번). 끝냈거나 지워진 일은 겹침이 없다. */
@@ -365,39 +346,30 @@ public final class TaskController {
         Task live = book.find(held.getId());
         Task task = live != null ? live : held;
         if (task.pastDue(today)) {
-            return new Drop(task, PlaceEvents.Outcome.PAST_DUE, null, 0, null);
+            return new Drop(task, false, null, 0, null);
         }
         List<LocalDate> range = book.dropRange(task, today);
         if (day.isBefore(today)) {
-            return new Drop(task, PlaceEvents.Outcome.PAST_DAY, "지난 날에는 놓을 수 없어요", 0, null);
+            return new Drop(task, false, "지난 날에는 놓을 수 없어요", 0, null);
         }
         if (day.isBefore(range.get(0)) || range.size() > 1 && day.isAfter(range.get(1))) {
-            return new Drop(task, PlaceEvents.Outcome.OUT_OF_PERIOD, md(range.get(0)) + "부터 " + md(range.get(1)) + "까지 놓을 수 있어요", 0, null);
+            return new Drop(task, false, md(range.get(0)) + "부터 " + md(range.get(1)) + "까지 놓을 수 있어요", 0, null);
         }
         int start = book.dropStart(minute, task.getDurationMinutes());
         // 한 날만 보는 겹침: 놓을 날과 시작으로 만든 반복 없는 값이다(TimeEditor.draft와 같은 꼴, docs/porting/drag.md C2b).
         TaskDraft at = new TaskDraft(task.getKind(), task.getTitle(), task.getCategory(), day, null,
                 LocalTime.of(start % Task.DAY / 60, start % 60), task.getDurationMinutes(), task.getMemo(), null, null,
                 start >= Task.DAY, null, null, true, true);
-        return new Drop(task, null, null, start, live == null || task.isDone() ? null : book.overlap(at, task));
+        return new Drop(task, true, null, start, live == null || task.isDone() ? null : book.overlap(at, task));
     }
 
     /** UC-05, 06 4번 끌어 놓기의 되돌리기(D-99). 묻지 않고 change 하나로 놓은 날을 돌리고 남은 날의 글을 돌려준다(D-138). 없거나 저장에 실패하면 글이 null이다. 펫은 말하지 않는다. */
     public TaskSave undoPlace() {
         TaskBook book = data.getBook();
         String[] text = new String[1];
-        if (book.canUndoPlace()) {
-            data.usage().record(() -> PlaceEvents.acted(PlaceEvents.Note.PLACE_UNDO));
-        }
         Change<TaskDiff> made = app.make(UNDO_PLACE, () -> TaskDiff.of(book, () -> text[0] = book.undoPlace()),
-                diff -> {
-                    updated(new TaskEvents.Way(TaskEvents.Via.UNDO), null, diff, null);
-                    if (!diff.isEmpty() && placedId != null) {
-                        data.usage().record(() -> PlaceEvents.undone(placedId, diff.edited().size(),
-                                Math.max(0, ChronoUnit.SECONDS.between(placedAt, data.now()))));
-                    }
-                });
-        return made.failed() ? TaskSave.of(How.NOT_SAVED) : new TaskSave(How.SAVED, made.value()).with(text[0]);
+                diff -> updated(new TaskEvents.Way(TaskEvents.Via.UNDO), null, diff, null));
+        return made.failed() ? TaskSave.of(How.NOT_SAVED) : new TaskSave(How.SAVED, made.value(), text[0]);
     }
 
     /** 덮은 칸을 되돌릴 수 있는가. 이 앱이 그 칸을 또 바꾸거나 끝내거나 지우면 거짓이다(S417). */
@@ -406,18 +378,10 @@ public final class TaskController {
     }
 
     /**
-     * 06 4번 덮은 칸의 되돌리기(D-148). 덮은 칸만 다른 앱의 값으로 한다. 되돌리면 새로 겹치는 일이 있으면 answer에 묻고 취소면 그대로다(S554).
+     * 06 4번 덮은 칸의 되돌리기(D-148). 덮은 칸만 다른 앱의 값으로 한다. 되돌리면 새로 겹치는 일이 있으면 ask에 묻고 취소면 그대로다(S554).
      * 되돌리지 않은 것을 알리는 글, 없거나 저장에 실패하면 글이 null이다.
      */
-    public TaskSave undoCovered(Covered c, Predicate<Overlap> answer) {
-        if (canUndoCovered(c)) {
-            data.usage().record(() -> PlaceEvents.acted(PlaceEvents.Note.COVERED));
-        }
-        boolean[] again = new boolean[1];
-        Predicate<Overlap> ask = o -> {
-            again[0] = true;
-            return answer.test(o);
-        };
+    public TaskSave undoCovered(Covered c, Predicate<Overlap> ask) {
         app.refresh();
         TaskBook book = data.getBook();
         Overlap overlap = book.coveredOverlap(c);
@@ -431,13 +395,8 @@ public final class TaskController {
         TaskDiff[] diff = new TaskDiff[1];
         How how = change(UNDO_PLACE, overlap, ask, () -> book.coveredOverlap(c),
                 () -> diff[0] = TaskDiff.of(book, () -> text[0] = book.undoCovered(c)),
-                () -> {
-                    updated(new TaskEvents.Way(TaskEvents.Via.COVERED), null, diff[0], null);
-                    if (!diff[0].isEmpty()) {
-                        data.usage().record(() -> PlaceEvents.coveredUndone(diff[0].edited().get(0), again[0]));
-                    }
-                });
-        return how == How.SAVED ? new TaskSave(how, diff[0]).with(text[0]) : TaskSave.of(how);
+                () -> updated(new TaskEvents.Way(TaskEvents.Via.COVERED), null, diff[0], null));
+        return how == How.SAVED ? new TaskSave(how, diff[0], text[0]) : TaskSave.of(how);
     }
 
     private static String md(LocalDate d) {

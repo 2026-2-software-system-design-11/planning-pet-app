@@ -636,7 +636,7 @@ public final class Main {
         // 목록 줄을 시간표에 놓으면 controller가 놓고, 글 상자의 "되돌리기"가 되돌린다. 겹침과 범위는 일정 입력 창과 같은 물음 창이다
         // (docs/porting/drag.md C2b, 프로토타입 TaskRows의 control.drop).
         schedule.onPlace = (t, day, minute) -> tasks.placeAt(t, day, minute, o -> TaskDialog.askOverlap(data, null, schedule, o),
-                () -> TaskDialog.chooseScope(data, null, schedule, t));
+                () -> TaskDialog.chooseScope(data, null, schedule, t)).text();
         schedule.onUndo = () -> tasks.undoPlace().text();
         schedule.shown = () -> window.current().equals("일정관리");
         schedule.redraw = window::redraw;
