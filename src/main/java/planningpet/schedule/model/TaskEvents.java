@@ -90,7 +90,7 @@ public final class TaskEvents {
         return t.timed() || !t.period() ? e.with("date_offset_days", ChronoUnit.DAYS.between(today, t.getDate())) : e;
     }
 
-    static Event ref(AppData data, String name, Task t) {
+    private static Event ref(AppData data, String name, Task t) {
         return Event.of(name).with("task_ref", Ref.task(t.getId())).with("series_ref", Ref.series(t.getSeriesId()))
                 .with("is_sample", data.getSampleIds().contains(t.getId()));
     }
