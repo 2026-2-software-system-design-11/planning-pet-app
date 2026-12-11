@@ -53,7 +53,6 @@ import planningpet.schedule.model.AutoPlaceEvents;
 import planningpet.schedule.model.AutoPlacer;
 import planningpet.schedule.model.Placement;
 import planningpet.schedule.model.Task;
-import planningpet.schedule.model.TaskEvents;
 import planningpet.usage.model.Ref;
 
 /**
@@ -266,17 +265,15 @@ public final class AutoPlaceDialog {
      * controller가 놓은 일을 들고 있다가 다음 refresh가 꺼내 썼다(takePlaced).
      */
     public static AutoPlaceDialog of(AppData data, LocalDate weekStart, LocalDateTime now, TaskController tasks, Consumer<List<Task>> shown) {
-        AutoPlaceDialog[] box = new AutoPlaceDialog[1];
         AutoPlaceDialog a = new AutoPlaceDialog(data, weekStart, now, p -> {
             // 프로토타입과 일부러 다름(E-APD-8): 저장에 실패해 되돌린 일은 시각이 없어 내리기와 진하게 보이기를 건너뛰고 닫는다(O2, 05, 06이
             // 정하지 않음, 페르소나 투표 전 잠정).
-            TaskController.Applied done = tasks.applyPlacement(p, new TaskEvents.Way(TaskEvents.Via.AUTO_PLACE, box[0].batch, null));
+            TaskController.Applied done = tasks.applyPlacement(p);
             if (done.saved()) { // 다른 앱이 처음부터 시작했으면 앱의 데이터는 앞의 값이라 놓은 일에 시각이 없다(D-153).
                 shown.accept(p.placed().stream().map(x -> data.getBook().find(x.task().getId())).filter(Task::timed).toList());
             }
             return done;
         });
-        box[0] = a;
         a.latest = tasks::latest;
         data.usage().record(() -> AutoPlaceEvents.pressed(a.batch, a.placement, a.calcMs,
                 ChronoUnit.WEEKS.between(Rules.weekStart(AppDay.of(now), data.getWeekStart()), weekStart)));

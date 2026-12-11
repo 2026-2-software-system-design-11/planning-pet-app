@@ -136,12 +136,6 @@ public final class TaskController {
      */
     public TaskSave update(Task task, TaskDraft opened, TaskDraft draft, Predicate<Overlap> ask,
             Supplier<EditScope> chooseScope) {
-        return update(task, opened, draft, ask, chooseScope, new TaskEvents.Way(TaskEvents.Via.DIALOG));
-    }
-
-    /** way는 고친 길이고 기록만 한다. */
-    public TaskSave update(Task task, TaskDraft opened, TaskDraft draft, Predicate<Overlap> ask,
-            Supplier<EditScope> chooseScope, TaskEvents.Way way) {
         if (!draft.validate().isEmpty()) {
             return TaskSave.of(How.INVALID);
         }
@@ -179,7 +173,7 @@ public final class TaskController {
                         left[0] = book.leavesTime(task, opened, draft);
                         made[0] = new TaskSave(How.SAVED, TaskDiff.of(book, () -> covered[0] = book.save(task, opened, draft, scope)));
                     }
-                }, () -> updated(way, scope, made[0].diff(), task.getId()));
+                });
         if (saved == How.SAVED && covered[0] != null) {
             onCovered.accept(covered[0]);
         }
@@ -210,7 +204,7 @@ public final class TaskController {
     }
 
     /** 답한 겹침 overlap이 변경 안의 최신 값 now에서도 같거나 없으면 edit를 저장한다. 달라졌으면 저장하지 않고 ask에 다시 묻는다(S304). */
-    private How change(String what, Overlap overlap, Predicate<Overlap> ask, Supplier<Overlap> now, Runnable edit, Runnable onSaved) {
+    private How change(String what, Overlap overlap, Predicate<Overlap> ask, Supplier<Overlap> now, Runnable edit) {
         String asked = question(overlap);
         while (true) {
             Overlap[] other = new Overlap[1];
@@ -222,11 +216,7 @@ public final class TaskController {
                 } else {
                     other[0] = o; // 묻는 사이 자리가 또 달라졌다.
                 }
-            }, () -> {
-                if (other[0] == null) {
-                    onSaved.run();
-                }
-            }, () -> { });
+            });
             if (other[0] == null || !saved) {
                 return saved ? How.SAVED : How.NOT_SAVED;
             }
@@ -242,13 +232,6 @@ public final class TaskController {
         return data.getBook().savedDay(task, opened, draft);
     }
 
-    /** 저장한 고침을 기록한다. 바뀐 것이 없으면 남기지 않는다. */
-    private void updated(TaskEvents.Way way, EditScope scope, TaskDiff diff, String id) {
-        if (!diff.isEmpty()) {
-            data.usage().record(() -> TaskEvents.updated(data, way, scope, diff, id));
-        }
-    }
-
     private static String question(Overlap o) {
         return o == null ? null : o.question();
     }
@@ -258,14 +241,8 @@ public final class TaskController {
      * 실패하면 창이 남는다(O1). 펫은 말하지 않는다(프로토타입 clearTime).
      */
     public Change<TaskDiff> clearTime(Task task, EditScope scope) {
-        return clearTime(task, scope, new TaskEvents.Way(TaskEvents.Via.CLEAR_TIME));
-    }
-
-    /** way는 뺀 길이고 기록만 한다. */
-    public Change<TaskDiff> clearTime(Task task, EditScope scope, TaskEvents.Way way) {
         TaskBook book = data.getBook();
-        return app.make(UPDATE, () -> TaskDiff.of(book, () -> book.clearTime(task, scope)).orNull(),
-                diff -> updated(way, scope, diff, task.getId()));
+        return app.make(UPDATE, () -> TaskDiff.of(book, () -> book.clearTime(task, scope)).orNull());
     }
 
     /** UC-06, 06 5번. 확인과 범위는 부르는 쪽이 먼저 묻는다(seq-uc06). 저장에 실패하면 change가 되돌리고 알린다. 펫은 말하지 않는다. */
@@ -313,7 +290,7 @@ public final class TaskController {
                     said[0] = placed == null ? null : md(placed.getDate()) + " " + book.timeText(placed) + "에 놓았어요";
                 });
             }
-        }, () -> updated(new TaskEvents.Way(TaskEvents.Via.DRAG), scope, diff[0], held.getId()));
+        });
         if (how != How.SAVED) {
             return TaskSave.of(how);
         }
@@ -355,8 +332,7 @@ public final class TaskController {
     public TaskSave undoPlace() {
         TaskBook book = data.getBook();
         String[] text = new String[1];
-        Change<TaskDiff> made = app.make(UNDO_PLACE, () -> TaskDiff.of(book, () -> text[0] = book.undoPlace()),
-                diff -> updated(new TaskEvents.Way(TaskEvents.Via.UNDO), null, diff, null));
+        Change<TaskDiff> made = app.make(UNDO_PLACE, () -> TaskDiff.of(book, () -> text[0] = book.undoPlace()));
         return made.failed() ? TaskSave.of(How.NOT_SAVED) : new TaskSave(How.SAVED, made.value(), text[0]);
     }
 
@@ -382,8 +358,7 @@ public final class TaskController {
         String[] text = new String[1];
         TaskDiff[] diff = new TaskDiff[1];
         How how = change(UNDO_PLACE, overlap, ask, () -> book.coveredOverlap(c),
-                () -> diff[0] = TaskDiff.of(book, () -> text[0] = book.undoCovered(c)),
-                () -> updated(new TaskEvents.Way(TaskEvents.Via.COVERED), null, diff[0], null));
+                () -> diff[0] = TaskDiff.of(book, () -> text[0] = book.undoCovered(c)));
         return how == How.SAVED ? new TaskSave(how, diff[0], text[0]) : TaskSave.of(how);
     }
 
@@ -435,11 +410,6 @@ public final class TaskController {
      * 돌려준다(D-139). 저장에 실패해 되돌렸으면 안도 없다(O2). 펫은 말하지 않는다.
      */
     public Applied applyPlacement(Placement p) {
-        return applyPlacement(p, new TaskEvents.Way(TaskEvents.Via.AUTO_PLACE));
-    }
-
-    /** way는 적용한 길이고 기록만 한다. */
-    public Applied applyPlacement(Placement p, TaskEvents.Way way) {
         app.refresh();
         TaskBook book = data.getBook();
         boolean[] fits = {AutoPlacer.fits(p, book, data.now())};
@@ -448,8 +418,7 @@ public final class TaskController {
                 fits[0] = AutoPlacer.fits(p, book, data.now());
                 return !fits[0] ? null : TaskDiff.of(book, () -> p.placed().forEach(x -> book.placeAt(book.find(x.task().getId()), x.day(),
                         x.start().getHour() * 60 + x.start().getMinute(), EditScope.ONLY_THIS)));
-            }, diff -> diff.edited().forEach(x -> updated(way, EditScope.ONLY_THIS,
-                    new TaskDiff(List.of(), List.of(), List.of(x)), x.after().getId())));
+            });
             if (made.failed() || fits[0]) {
                 return new Applied(made, null, Set.of());
             }

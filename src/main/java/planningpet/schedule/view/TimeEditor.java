@@ -47,7 +47,6 @@ import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Overlap;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
-import planningpet.schedule.model.TaskEvents;
 import planningpet.schedule.model.Typed;
 
 /**
@@ -381,7 +380,7 @@ public final class TimeEditor extends LiveWindow {
                 boolean insert = e[0].followed && !d.moves(base) || e[0].askOverlap.test(o);
                 canceled[0] = insert ? null : in;
                 return insert;
-            }, () -> e[0].askScope.apply(t), new TaskEvents.Way(TaskEvents.Via.TIME_EDITOR, e[0].ref, e[0].by)).done();
+            }, () -> e[0].askScope.apply(t)).done();
             if (canceled[0] != null && (e[0].askedDay.isVisible() || !canceled[0].equals(d.date()))) {
                 e[0].follow(canceled[0]);
             }
@@ -391,7 +390,7 @@ public final class TimeEditor extends LiveWindow {
                 e[0].show(merged, live);
             }
             return saved;
-        }, (t, s) -> !tasks.clearTime(t, s, new TaskEvents.Way(TaskEvents.Via.CLEAR_TIME, e[0].ref, e[0].by)).failed());
+        }, (t, s) -> !tasks.clearTime(t, s).failed());
         e[0].latest = () -> tasks.latest(task);
         return e[0];
     }
