@@ -47,11 +47,6 @@ record PastRuns(String runId, End end, String appVersion, int open) {
         return new PastRuns(null, End.NONE, null, open);
     }
 
-    /** 줄이지 않은 실행 파일의 이름인가. */
-    static boolean isRun(Path p) {
-        return !zipped(p) && NAME.matcher(name(p)).matches();
-    }
-
     private static String name(Path p) { return p.getFileName().toString(); }
 
     private static boolean zipped(Path p) { return name(p).endsWith(".gz"); }
@@ -102,7 +97,7 @@ record PastRuns(String runId, End end, String appVersion, int open) {
     }
 
     /** 실행 파일의 글. head는 첫 머리이고 없으면 null이다. unlocked는 켜져 있다는 잠금을 잡지 못한 머리가 있는가다. */
-    record Text(String head, boolean unlocked, boolean quit, boolean ended) {
+    private record Text(String head, boolean unlocked, boolean quit, boolean ended) {
         static Text read(Path p) throws IOException {
             try (InputStream raw = Files.newInputStream(p); InputStream in = zipped(p) ? new GZIPInputStream(raw) : raw) {
                 return read(in);
