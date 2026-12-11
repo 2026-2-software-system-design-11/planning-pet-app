@@ -103,9 +103,9 @@ class ScheduleParserTest {
 
     @Test
     void T_PARSE_13_checksStayInDraft() {
-        assertEquals(List.of(new FieldError(FieldError.Id.DUE_BEFORE_TODAY, "마감일이 오늘보다 전이에요")),
+        assertEquals(List.of(new FieldError("마감", "마감일이 오늘보다 전이에요")),
                 draft("어제까지 보고서", NOW, DayOfWeek.MONDAY).validate());
-        assertEquals(List.of(new FieldError(FieldError.Id.START_END, TaskDraft.END_PROBLEM)),
+        assertEquals(List.of(new FieldError("시작 시각", TaskDraft.END_PROBLEM)),
                 draft("새벽 3시 50분 과제", NOW, DayOfWeek.MONDAY).validate());
     }
 
