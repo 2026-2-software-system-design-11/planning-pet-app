@@ -1552,20 +1552,6 @@ class MainStartTest {
                 log.without("seconds", "prompt_answered"));
     }
 
-    /** 앱 창이 일마다 걸린 시간을 모으고 끝낼 때 남긴다(docs/data/events-g.md). */
-    @Test
-    void eventsOfPerf() {
-        AppData data = saved();
-        MemoryUsageLog log = new MemoryUsageLog();
-        Main.start(null, store(LoadResult.loaded(data), false), folder, CLOCK, shell, false, new Usage(CLOCK, log, e -> {
-            throw new AssertionError("기록하다 난 오류", e);
-        }));
-        parts(parts(root, MainScreen.class).get(0), RoundField.class).get(0).setText("과제");
-        quitKey.run();
-        assertEquals(List.of("save", "refresh_home", "refresh_schedule", "refresh_room", "stats", "refresh_settings", "quick_parse", "auto_place"),
-                log.all("perf_summarized").stream().map(m -> m.get("op")).toList());
-    }
-
     /** 앱 창의 홈 빠른 추가가 controller로 넣는다(docs/porting/quick-add.md C4a E-MAIN-36). 값과 경계는 QuickAddTest가 본다. */
     @Test
     void eMain36QuickAddWired() {

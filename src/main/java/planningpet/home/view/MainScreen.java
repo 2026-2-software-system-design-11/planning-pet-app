@@ -28,9 +28,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import planningpet.app.controller.AppController;
-import planningpet.app.controller.Perf;
 import planningpet.app.model.AppData;
-import planningpet.app.model.PerfEvents.Op;
 import planningpet.common.view.Card;
 import planningpet.common.view.Icons;
 import planningpet.common.view.Motion;
@@ -68,7 +66,6 @@ import planningpet.schedule.view.TaskRows;
 public final class MainScreen extends JPanel {
     private static final String WEEK = "월화수목금토일";
     private final AppData data;
-    private final Perf perf;
     final CalendarPanel calendar;
     private final Card calendarCard = new Card(new BorderLayout());
     final TaskRows rows;
@@ -114,7 +111,6 @@ public final class MainScreen extends JPanel {
     public MainScreen(AppData data, AppController app, HomeController home, RewardController reward) {
         super(null);
         this.data = data;
-        this.perf = app.perf();
         calendar = new CalendarPanel(data, home, app);
         app.setQuickTyped(() -> !quick.getText().isBlank());
         rows = new TaskRows(data, reward, (t, by) -> onEdit.accept(t, by), (t, by) -> onDelete.accept(t, by), (t, day, at, by) -> onTime.open(t, day, at, by));
@@ -329,8 +325,7 @@ public final class MainScreen extends JPanel {
                 BorderFactory.createEmptyBorder(10, 0, 0, 0)));
         Ui.limit(quick, 100);
         Consumer<SubmitVia> put = via -> {
-            ScheduleParser.Reading read = perf.time(Op.QUICK_PARSE,
-                    () -> ScheduleParser.read(quick.getText(), data.now(), data.getWeekStart()));
+            ScheduleParser.Reading read = ScheduleParser.read(quick.getText(), data.now(), data.getWeekStart());
             TaskDraft draft = quickDraft();
             HomeEvents.Typing typing = compose.typing();
             boolean warned = read.parsed().warned(quickDay(), quickMinutes, data.now());
@@ -411,7 +406,7 @@ public final class MainScreen extends JPanel {
 
     /** 칸 글을 06 33번으로 읽은 값(D-118). 읽은 것이 없으면 글 그대로의 제목이다. */
     private Parsed quickParsed() {
-        return perf.time(Op.QUICK_PARSE, () -> ScheduleParser.parse(quick.getText(), data.now(), data.getWeekStart()));
+        return ScheduleParser.parse(quick.getText(), data.now(), data.getWeekStart());
     }
 
     /**
