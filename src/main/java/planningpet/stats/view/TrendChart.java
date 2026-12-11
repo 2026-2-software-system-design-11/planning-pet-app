@@ -48,10 +48,6 @@ final class TrendChart extends JComponent {
     LocalDate today;
     boolean monthly;
     private int hover = -1;
-    /** 마우스가 칸에 들어왔고 아직 나가지 않았는가. */
-    private boolean inside;
-    /** 마우스를 칸에 올린 때 한 번. 나갔다 들어오면 다시다. StatsScreen이 넣는다. */
-    Runnable onHover = () -> { };
 
     TrendChart() {
         setPreferredSize(new Dimension(320, 200));
@@ -59,17 +55,11 @@ final class TrendChart extends JComponent {
         MouseAdapter m = new MouseAdapter() {
             @Override
             public void mouseMoved(MouseEvent e) {
-                int column = columnAt(e.getPoint());
-                setHover(column);
-                if (column >= 0 && !inside) {
-                    inside = true;
-                    onHover.run();
-                }
+                setHover(columnAt(e.getPoint()));
             }
 
             @Override
             public void mouseExited(MouseEvent e) {
-                inside = false;
                 setHover(-1);
             }
         };
