@@ -36,16 +36,6 @@ class QuickChipEventsTest {
         assertEquals(2, log.names().size());
     }
 
-    /** 창을 숨긴 기록에 칸의 글이 남았는지를 준다. 빈칸만 있으면 거짓이다(#791). */
-    @Test
-    void textLeft() {
-        for (String text : List.of("", "  ", "빵 사기")) {
-            home.type(text);
-            app.onClose(true);
-        }
-        assertEquals(List.of(false, false, true), log.all("window_hidden").stream().map(p -> p.get("quick_text_left")).toList());
-    }
-
     private static AbstractButton button(Container in, String text) {
         for (Component c : in.getComponents()) {
             AbstractButton b = c instanceof AbstractButton a && text.equals(a.getText()) ? a : c instanceof Container k ? button(k, text) : null;

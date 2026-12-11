@@ -2,7 +2,7 @@ package planningpet.app.model;
 
 import planningpet.usage.model.Event;
 
-/** 앱 창의 사용 기록(docs/data/events-b.md, events-f.md). */
+/** 앱 창의 사용 기록(docs/data/events-f.md). */
 public final class WindowEvents {
     private WindowEvents() {
     }
@@ -36,13 +36,6 @@ public final class WindowEvents {
 
     public static Event screenViewed(String screen, String before, Via via) {
         return Event.of("screen_viewed").with("screen", Screen.of(screen)).with("prev_screen", Screen.of(before)).with("via", via);
-    }
-
-    /** typed는 빠른 추가 칸에 글이 남았는가, seconds는 열려 있던 초이다. 앱 창이 없으면 null이다. */
-    public static Event hidden(boolean notice, Boolean typed, Long seconds) {
-        Event e = Event.of("window_hidden").with("first_notice", notice);
-        Event left = typed == null ? e : e.with("quick_text_left", typed);
-        return seconds == null ? left : left.with("seconds_shown", seconds);
     }
 
     public static Event shortcutUsed(Key key, String screen) {
