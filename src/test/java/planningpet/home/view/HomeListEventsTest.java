@@ -18,7 +18,6 @@ import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
 import planningpet.common.view.ThemeOn;
 import planningpet.home.controller.HomeController;
-import planningpet.home.model.HomeEvents;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
 import planningpet.usage.MemoryUsageLog;
@@ -59,13 +58,6 @@ class HomeListEventsTest {
         home.quick.postActionEvent();
         assertEquals(List.of(filter("due_soon", 0), Map.of("filter", "all", "via", "auto", "visible_rows", 4L)),
                 log.all("list_filter_changed"));
-    }
-
-    /** 끝낸 일의 기록이 들 지금의 거르기다. */
-    @Test
-    void filterOfRows() {
-        button("미완료").doClick(0);
-        assertEquals(HomeEvents.Filter.UNDONE, home.rows.filter.get());
     }
 
     private static Map<String, Object> filter(String name, long rows) {

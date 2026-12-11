@@ -149,7 +149,7 @@ public final class AppWindow {
         main.add(center, BorderLayout.CENTER);
         root.add(main, BorderLayout.CENTER);
         root.setPreferredSize(new Dimension(DEFAULT_WIDTH, DEFAULT_HEIGHT));
-        attend.addActionListener(e -> reward.attend(WindowEvents.Screen.of(current)));
+        attend.addActionListener(e -> reward.attend());
         installShortcuts();
         Timer settled = new Timer(500, e -> resized());
         settled.setRepeats(false);
