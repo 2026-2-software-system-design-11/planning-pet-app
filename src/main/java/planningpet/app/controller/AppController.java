@@ -16,7 +16,6 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import planningpet.app.model.AppData;
 import planningpet.app.model.DataStore;
-import planningpet.app.model.SaveEvents;
 import planningpet.app.model.Visits;
 import planningpet.pet.model.Bubble;
 import planningpet.pet.model.PetTalk;
@@ -190,7 +189,7 @@ public final class AppController {
         String list = talk.listKey(day);
         bubble.setRoomLine(null);
         saidAtHome = false;
-        IOException failure = null;
+        boolean saved = true;
         AppData before = shown();
         LocalDate opened = data.getLastOpenDay();
         Runnable[] kept = new Runnable[1];
@@ -209,14 +208,9 @@ public final class AppController {
             throw e;
         } catch (IOException e) {
             bubble.restore(said);
-            failure = e;
+            saved = false;
         } finally {
             opened(opened);
-        }
-        boolean saved = failure == null;
-        if (!saved) {
-            IOException cause = failure;
-            data.usage().record(() -> SaveEvents.failed(what, cause));
         }
         data.usage().safely(saved ? onSaved : onFailed);
         if (saved && !missed.isEmpty()) {

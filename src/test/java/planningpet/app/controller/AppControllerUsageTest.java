@@ -9,12 +9,10 @@ import java.io.IOException;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 import planningpet.app.model.AppData;
 import planningpet.app.model.DataStore;
 import planningpet.app.model.LoadResult;
-import planningpet.app.model.SaveFailure;
 import planningpet.usage.BrokenUsageLog;
 import planningpet.usage.MemoryUsageLog;
 import planningpet.usage.model.Event;
@@ -23,23 +21,22 @@ import planningpet.usage.model.Usage;
 /** 저장과 기록의 차례(D-161, 06 37번). */
 class AppControllerUsageTest {
     private final AppData data = new AppData(Clock.systemDefaultZone());
-    private final MemoryUsageLog log = MemoryUsageLog.on(data, Clock.systemDefaultZone());
     /** 일어난 차례. */
     private final List<String> order = new ArrayList<>();
-    private IOException failure = new IOException("디스크가 찼다");
     private boolean failing;
     private final DataStore store = new DataStore() {
         public LoadResult load() { return LoadResult.firstRun(); }
         public void save(AppData d) throws IOException {
             order.add("저장");
             if (failing) {
-                throw failure;
+                throw new IOException("디스크가 찼다");
             }
         }
     };
-    private final AppController app = new AppController(data, store, e -> order.add("창 " + log.names()));
+    private final AppController app = new AppController(data, store, e -> order.add("창"));
 
     AppControllerUsageTest() {
+        MemoryUsageLog.on(data, Clock.systemDefaultZone()); // 기록이 없으면 기록하는 자리도 부르지 않는다.
         data.onChange(() -> order.add("알림 " + data.getPoints()));
     }
 
@@ -59,7 +56,7 @@ class AppControllerUsageTest {
     void failedIsCalledBeforeTellingAndTheErrorWindow() {
         failing = true;
         assertFalse(change(() -> data.setPoints(50)));
-        assertEquals(List.of("저장", "실패 기록 0", "알림 0", "창 [save_failed]"), order);
+        assertEquals(List.of("저장", "실패 기록 0", "알림 0", "창"), order);
     }
 
     @Test
@@ -68,18 +65,6 @@ class AppControllerUsageTest {
             throw new IllegalStateException();
         }));
         assertEquals(List.of("알림 0"), order);
-    }
-
-    /** T-USE-1의 실패한 저장: 이름, 실패의 종류, 기다린 시간만 남고 예외의 글은 없다. */
-    @Test
-    void failedSaveIsRecordedOnce() {
-        failing = true;
-        change(() -> data.setPoints(50));
-        assertEquals(Map.of("what", "attend", "error_kind", "other", "wait_ms", 0L), log.only("save_failed"));
-        failure = new SaveFailure(SaveFailure.Kind.LOCKED, 3_012, "잠김");
-        app.change("토익 공부", () -> { });
-        assertEquals(Map.of("what", "other", "error_kind", "locked", "wait_ms", 3_012L), log.all("save_failed").get(1));
-        assertEquals(List.of("save_failed", "save_failed"), log.names());
     }
 
     /** 저장은 되었으나 바뀐 것이 없으면 changed도 failed도 부르지 않는다. */
@@ -93,7 +78,7 @@ class AppControllerUsageTest {
         order.clear();
         failing = true;
         assertTrue(app.make("출석", () -> 10, v -> order.add("기록 " + v), () -> order.add("실패 기록")).failed());
-        assertEquals(List.of("저장", "실패 기록", "알림 0", "창 [save_failed]"), order);
+        assertEquals(List.of("저장", "실패 기록", "알림 0", "창"), order);
     }
 
     /** T-USE-2: 기록이 던져도 저장과 값과 알림이 그대로다. */
@@ -110,21 +95,21 @@ class AppControllerUsageTest {
         failing = true;
         order.clear();
         assertFalse(app.change("출석", () -> data.setPoints(60), record, record));
-        assertEquals(List.of("저장", "알림 50", "창 []"), order);
+        assertEquals(List.of("저장", "알림 50", "창"), order);
         assertTrue(broken.tried >= 2);
     }
 
     /** 저장의 잠금을 쥔 변경 안에서 부른 기록은 버리고 오류로 알린다. 저장은 그대로다. */
     @Test
     void recordsInsideTheEditAreDropped() {
-        MemoryUsageLog kept = new MemoryUsageLog();
-        data.useUsage(new Usage(Clock.systemDefaultZone(), kept));
+        MemoryUsageLog log = new MemoryUsageLog();
+        data.useUsage(new Usage(Clock.systemDefaultZone(), log));
         assertTrue(change(() -> {
             data.usage().record(() -> Event.of("attended"));
             data.setPoints(50);
         }));
         data.usage().record(() -> Event.of("attended"));
-        assertEquals(List.of("app_error", "attended"), kept.names());
+        assertEquals(List.of("app_error", "attended"), log.names());
         assertEquals(List.of("저장", "기록 50", "알림 50"), order);
     }
 }
