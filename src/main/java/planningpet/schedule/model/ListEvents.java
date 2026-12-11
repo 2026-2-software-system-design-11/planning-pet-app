@@ -13,9 +13,9 @@ public final class ListEvents {
         return Event.of("task_menu_opened").with("place", place).with("kind", t.getKind()).with("is_done", t.isDone());
     }
 
-    /** 누른 뒤 접혔는가와 묶음의 줄 수. list는 그 묶음이 있는 목록이다. */
-    public static Event folded(ListPlace list, boolean folded, int done) {
-        return Event.of("done_group_folded").with("list", list).with("folded", folded).with("done_count", done);
+    /** 누른 뒤 접혔는가와 묶음의 줄 수. */
+    public static Event folded(boolean folded, int done) {
+        return Event.of("done_group_folded").with("folded", folded).with("done_count", done);
     }
 
     /** 내려간 줄의 수와 그 가운데 다른 앱에서 끝낸 줄의 수. */

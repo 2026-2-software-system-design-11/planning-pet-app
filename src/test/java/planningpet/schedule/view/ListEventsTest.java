@@ -87,8 +87,7 @@ class ListEventsTest {
         rows.doneHead.doClick(0);
         assertEquals(1, rows.visible());
         rows.doneHead.doClick(0);
-        assertEquals(List.of(Map.of("list", "home", "folded", true, "done_count", 2L), Map.of("list", "home", "folded", false, "done_count", 2L)),
-                log.all("done_group_folded"));
+        assertEquals(List.of(Map.of("folded", true, "done_count", 2L), Map.of("folded", false, "done_count", 2L)), log.all("done_group_folded"));
         assertEquals(3, rows.visible());
     }
 
