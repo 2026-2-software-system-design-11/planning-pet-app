@@ -37,7 +37,6 @@ import planningpet.reward.controller.RewardController;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.TaskBook;
-import planningpet.usage.MemoryUsageLog;
 
 /** 끌고 있는 일을 다른 앱이 지움(D-157, #885). 한 파일을 읽은 앱 A와 B이고 B의 일정관리다. 창은 띄우지 않는다. */
 @ExtendWith(ThemeOn.class)
@@ -49,7 +48,6 @@ class DragGoneTest {
     private AppData other;
     private AppController a;
     private AppData data;
-    private MemoryUsageLog log;
     private ScheduleScreen screen;
     private JRootPane root;
     private Component held;
@@ -62,7 +60,6 @@ class DragGoneTest {
         a = new AppController(other, one, e -> { });
         SqliteDataStore two = new SqliteDataStore(folder, Apps.clock(NOW));
         data = two.load().data();
-        log = MemoryUsageLog.on(data, Apps.clock(NOW));
         AppController b = new AppController(data, two, e -> { });
         screen = new ScheduleScreen(data, b, new RewardController(data, b), Apps.clock(NOW));
         screen.onPlace = (t, day, minute) -> {
@@ -125,7 +122,6 @@ class DragGoneTest {
                 assertTrue(dragging());
                 delete("과제");
                 tick();
-                assertEquals("gone", log.only("task_drag_ended").get("outcome"));
                 DropNote note = screen.untimed.lost;
                 Point at = SwingUtilities.convertPoint(screen.table, to, root.getLayeredPane());
                 assertEquals(List.of(true, "다른 창에서 지운 할 일이에요", false, 3000, root.getLayeredPane(), new Point(at.x + 12, at.y + 12)),

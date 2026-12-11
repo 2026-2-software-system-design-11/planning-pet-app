@@ -65,7 +65,7 @@ class CoveredUndoTest {
 
         /** "가"를 연 창에서 opened를 wrote로 바꿔 저장한다. */
         boolean save(Tasks.Spec opened, Tasks.Spec wrote, boolean timeOnly, EditScope scope) {
-            return tasks.update(task("가"), draft(opened, timeOnly), draft(wrote, timeOnly), o -> true, () -> scope).done();
+            return tasks.update(task("가"), draft(opened, timeOnly), draft(wrote, timeOnly), o -> true, () -> scope);
         }
 
         boolean save(Tasks.Spec opened, Tasks.Spec wrote) {
@@ -77,7 +77,7 @@ class CoveredUndoTest {
         }
 
         void add(Tasks.Spec spec) {
-            assertTrue(tasks.add(spec.draft(), o -> true).done());
+            assertTrue(tasks.add(spec.draft(), o -> true));
         }
     }
 
@@ -125,7 +125,7 @@ class CoveredUndoTest {
         return b.tasks.undoCovered(c, o -> {
             asked.add(o.question());
             return answer;
-        }).text();
+        });
     }
 
     /** 새로 읽은 일의 제목, 유형, 날짜, 시작, 걸리는 시간, 메모, 기간, 끝냄. */
@@ -213,7 +213,7 @@ class CoveredUndoTest {
         start(ten);
         a.tasks.clearTime(a.task("가"), EditScope.ONLY_THIS);
         TaskDraft late = draft(task("가", d(19)).period(d(16), d(22)).at("22:00"), false); // 막혔던 창의 값
-        assertTrue(b.tasks.update(b.task("가"), draft(period(16, 22), false).seen(600), late, o -> true, () -> EditScope.ONLY_THIS).done());
+        assertTrue(b.tasks.update(b.task("가"), draft(period(16, 22), false).seen(600), late, o -> true, () -> EditScope.ONLY_THIS));
         assertEquals(List.of("가 기타 19 22:00 30 16~22"), plans());
         assertTrue(a.save(period(16, 22), period(18, 22))); // 뺀 시각은 첫날이 바뀌어도 뺀다.
         assertNull(undo());
@@ -315,7 +315,7 @@ class CoveredUndoTest {
             assertTrue(a.save(at("14:00").minutes(60), at("15:00").minutes(60)) && b.save(at("14:00").minutes(60), at("16:00").minutes(60)));
             if (moved) {
                 assertTrue(a.tasks.update(a.task("스터디2"), draft(task("스터디2", d(18)).kind(Kind.FIXED).at("12:00"), false),
-                        draft(task("스터디2", d(18)).kind(Kind.FIXED).at("15:30"), false), o -> true, () -> EditScope.ONLY_THIS).done());
+                        draft(task("스터디2", d(18)).kind(Kind.FIXED).at("15:30"), false), o -> true, () -> EditScope.ONLY_THIS));
             } else {
                 a.add(study);
             }
@@ -352,7 +352,7 @@ class CoveredUndoTest {
                     e.getValue().run();
                 }
                 return asked.size() == 1;
-            }).text());
+            }));
             assertEquals(e.getKey().isEmpty() ? 2 : 1, asked.size());
             String left = plans().get(0);
             assertTrue(left.startsWith(e.getKey().startsWith("17") ? "가 기타 18 17:00 60" : e.getKey().equals("지워서") ? "스터디 " : "가 기타 18 16:00 60"), left);
@@ -377,7 +377,7 @@ class CoveredUndoTest {
     @Test
     void T_TWO_119_place() throws IOException {
         cover(at("14:00"), at("15:00"), at("16:00"));
-        assertNotNull(b.tasks.placeAt(b.task("가"), d(18), 18 * 60, o -> true, () -> null).text());
+        assertNotNull(b.tasks.placeAt(b.task("가"), d(18), 18 * 60, o -> true, () -> null));
         assertFalse(b.tasks.canUndoCovered(c));
         b.tasks.undoPlace();
         assertFalse(b.tasks.canUndoCovered(c));
@@ -424,7 +424,7 @@ class CoveredUndoTest {
             assertTrue(a.save(at("14:00"), at("15:00")) && b.save(at("14:00"), at("16:00")));
             Task held = b.task("가");
             a.tasks.delete(a.task("가"), DeleteScope.ONLY_THIS);
-            assertTrue(b.tasks.update(held, draft(at("16:00"), false), draft(at(to).memo("초안"), false), o -> true, () -> EditScope.ONLY_THIS).done());
+            assertTrue(b.tasks.update(held, draft(at("16:00"), false), draft(at(to).memo("초안"), false), o -> true, () -> EditScope.ONLY_THIS));
             assertEquals(to.equals("16:00"), b.tasks.canUndoCovered(c));
             assertNull(undo());
             assertEquals(List.of("가 기타 18 " + (to.equals("16:00") ? "15:00" : to) + " 30 초안"), plans());
@@ -458,11 +458,11 @@ class CoveredUndoTest {
                 throw new IOException("저장 실패");
             }
         });
-        assertNull(failing.undoCovered(c, o -> true).text());
+        assertNull(failing.undoCovered(c, o -> true));
         assertEquals(List.of("되돌리기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
         assertEquals("16:00", b.task("가").getStartTime().toString());
         undone(null, "가 기타 18 15:00 30");
-        assertNull(failing.undoCovered(c, o -> true).text()); // 되돌릴 것이 없으면 저장하지 않는다.
+        assertNull(failing.undoCovered(c, o -> true)); // 되돌릴 것이 없으면 저장하지 않는다.
         assertEquals(1, errors.size());
     }
 

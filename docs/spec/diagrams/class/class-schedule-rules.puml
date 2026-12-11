@@ -12,40 +12,27 @@ package planningpet.schedule.view {
 }
 package planningpet.schedule.controller {
   class TaskController {
-    + add(draft : TaskDraft, ask : Predicate<Overlap>) : TaskSave
-    + update(task : Task, opened : TaskDraft, draft : TaskDraft, ask : Predicate<Overlap>, chooseScope : Supplier<EditScope>) : TaskSave
+    + add(draft : TaskDraft, ask : Predicate<Overlap>) : boolean
+    + update(task : Task, opened : TaskDraft, draft : TaskDraft, ask : Predicate<Overlap>, chooseScope : Supplier<EditScope>) : boolean
     + blocked(task : Task, opened : TaskDraft, draft : TaskDraft) : TaskDraft
     + savedDay(task : Task, opened : TaskDraft, draft : TaskDraft) : LocalDate
     + setOnCovered(onCovered : Consumer<Covered>) : void
     + setOnTimeLeft(onTimeLeft : Runnable) : void
     + leavesTime(task : Task, opened : TaskDraft, draft : TaskDraft) : boolean
     + timeLeft() : void
-    + clearTime(task : Task, scope : EditScope) : Change<TaskDiff>
-    + placeAt(task : Task, day : LocalDate, minute : int, ask : Predicate<Overlap>, chooseScope : Supplier<EditScope>) : TaskSave
-    + undoPlace() : TaskSave
+    + clearTime(task : Task, scope : EditScope) : boolean
+    + placeAt(task : Task, day : LocalDate, minute : int, ask : Predicate<Overlap>, chooseScope : Supplier<EditScope>) : String
+    + undoPlace() : String
     + canUndoCovered(c : Covered) : boolean
-    + undoCovered(c : Covered, ask : Predicate<Overlap>) : TaskSave
-    + delete(task : Task, scope : DeleteScope) : Change<TaskDiff>
+    + undoCovered(c : Covered, ask : Predicate<Overlap>) : String
+    + delete(task : Task, scope : DeleteScope) : void
     + latest(task : Task) : Task
     + applyPlacement(p : Placement) : Applied
     + latest(p : Placement, at : LocalDateTime) : Placement
-    + clearSamples(confirm : Predicate<String>) : Change<Cleared>
-  }
-  class TaskSave <<record>> {
-    + how : How
-    + diff : TaskDiff
-    + text : String
-    + done() : boolean
+    + clearSamples(confirm : Predicate<String>) : int
   }
 }
 package planningpet.schedule.model {
-  class TaskDiff <<record>> {
-    + added : List<Task>
-    + removed : List<Task>
-    + edited : List<Edit>
-    {static} + of(book : TaskBook, edit : Runnable) : TaskDiff
-    + isEmpty() : boolean
-  }
   class DefaultDates {
     {static} + forAdd(screen : Screen, selected : LocalDate, shownStart : LocalDate, today : LocalDate) : LocalDate
     {static} + defaultStart(date : LocalDate, now : LocalDateTime) : int
@@ -75,7 +62,6 @@ package planningpet.schedule.model {
   }
   class ScheduleParser {
     {static} + parse(text : String, now : LocalDateTime, weekStart : DayOfWeek) : Parsed
-    {static} + read(text : String, now : LocalDateTime, weekStart : DayOfWeek) : Reading
   }
   class Parsed <<record>> {
     + draft(selected : LocalDate, chipMinutes : int, today : LocalDate) : TaskDraft
@@ -99,8 +85,6 @@ TimetablePanel ..> TimetableLayout
 AutoPlaceDialog ..> AutoPlacer
 TaskController --> "1" TaskBook
 TaskController --> "1" planningpet.app.controller.AppController
-TaskController ..> TaskSave
-TaskSave --> "1" TaskDiff
 TaskController ..> TaskDraft
 TaskController ..> AutoPlacer
 TaskController ..> planningpet.pet.model.PetTalk

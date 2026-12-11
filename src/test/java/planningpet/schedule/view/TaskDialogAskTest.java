@@ -13,16 +13,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import javax.swing.JOptionPane;
 import javax.swing.Timer;
 import org.junit.jupiter.api.Test;
-import planningpet.app.model.AppData;
-import planningpet.app.model.Apps;
-import planningpet.app.model.PromptEvents.Prompt;
 import planningpet.common.view.PaneText;
 import planningpet.pet.model.PetKind;
 import planningpet.schedule.model.Category;
@@ -33,13 +28,10 @@ import planningpet.schedule.model.Overlap;
 import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.Tasks;
-import planningpet.usage.MemoryUsageLog;
-import planningpet.usage.model.Ref;
 
 /** 일정 입력 창의 물음 창 셋. 번호는 docs/porting/task-dialog.md S4a 2절. 창은 띄우지 않고 내용과 답 바꾸기를 본다. */
 class TaskDialogAskTest {
     private static final LocalDate DAY = LocalDate.of(2026, 11, 20);
-    private final AppData data = Apps.data("2026-11-18T10:00");
 
     /** 반복 사본이면 seriesId가 있는 매주 반복 고정 일정이다. */
     private static Task task(String title, boolean series) {
@@ -149,7 +141,7 @@ class TaskDialogAskTest {
         Task open = todo("통계 과제").task();
         AtomicReference<Task> now = new AtomicReference<>(todo("통계 과제").done(DAY).task());
         List<String> shown = new ArrayList<>();
-        assertEquals(DeleteScope.ONLY_THIS, TaskDialog.confirmDelete(data, null, open, now::get, pane -> {
+        assertEquals(DeleteScope.ONLY_THIS, TaskDialog.confirmDelete(open, now::get, pane -> {
             shown.add(PaneText.changed(pane));
             now.set(open);
             shown.add(PaneText.changed(pane));
@@ -190,7 +182,7 @@ class TaskDialogAskTest {
         assertEquals(List.of(-1, 0, 1, 2, -1, -1), got);
         assertEquals(List.of(true, false, false, false), IntStream.of(0, 1, 2, -1).mapToObj(TaskDialog::insert).toList());
         // 창 없이는 띄우려 할 때 창을 만들지 못한다.
-        assertThrows(HeadlessException.class, () -> TaskDialog.askOverlap(data, null, null, new Overlap(task("과제", false), 30, true)));
+        assertThrows(HeadlessException.class, () -> TaskDialog.askOverlap(null, new Overlap(task("과제", false), 30, true)));
     }
 
     @Test
@@ -203,8 +195,8 @@ class TaskDialogAskTest {
                 IntStream.of(0, 1, -1).mapToObj(a -> TaskDialog.deleteScope(one, a)).toList());
         assertEquals(Arrays.asList(DeleteScope.ONLY_THIS, DeleteScope.THIS_AND_AFTER, null, null),
                 IntStream.of(0, 1, 2, -1).mapToObj(a -> TaskDialog.deleteScope(copy, a)).toList());
-        assertThrows(HeadlessException.class, () -> TaskDialog.chooseScope(data, null, null, copy));
-        assertThrows(HeadlessException.class, () -> TaskDialog.confirmDelete(data, null, one, () -> one, pane -> TaskDialog.chooseDelete(null, pane)));
+        assertThrows(HeadlessException.class, () -> TaskDialog.chooseScope(null, copy));
+        assertThrows(HeadlessException.class, () -> TaskDialog.confirmDelete(one, () -> one, pane -> TaskDialog.chooseDelete(null, pane)));
     }
 
     @Test
@@ -213,30 +205,7 @@ class TaskDialogAskTest {
         assertEquals(asked("'운동'은 반복 일정이에요. 어디까지 시각을 뺄까요?", List.of("이 일정만", "이후 반복 모두", "취소"), "이 일정만"),
                 shown(TaskDialog.clearPane(task("운동", true))));
         // 답은 범위 창과 같은 번호다(E-ASK-5). 창 없이는 띄우려 할 때 창을 만들지 못한다.
-        assertThrows(HeadlessException.class, () -> TaskDialog.chooseClear(data, null, null, task("운동", true)));
-    }
-
-    /** 물음과 단추마다 뜻이 다르고 닫으면 closed다. 물은 창의 값이 함께 남는다. */
-    @Test
-    void answersAreRecorded() {
-        MemoryUsageLog log = MemoryUsageLog.on(data, Apps.clock("2026-11-18T10:00"));
-        Ref ref = Ref.fresh(Ref.Kind.DIALOG);
-        for (int n : new int[] {0, 1, -1}) {
-            TaskDialog.overlap(data, ref, () -> n);
-            TaskDialog.confirmDelete(data, ref, task("과제", false), () -> null, pane -> n);
-            TaskDialog.confirmSamples(data, () -> n);
-        }
-        for (int n : new int[] {0, 1, 2, -1}) {
-            TaskDialog.scope(data, ref, Prompt.SCOPE_EDIT, () -> n);
-            TaskDialog.confirmDelete(data, ref, task("운동", true), () -> null, pane -> n);
-        }
-        List<Map<String, Object>> all = log.all("prompt_answered");
-        Map<Object, List<Object>> got = all.stream().collect(Collectors.groupingBy(m -> m.get("prompt"),
-                Collectors.mapping(m -> m.get("answer"), Collectors.toList())));
-        List<Object> yes = List.of("yes", "cancel", "closed");
-        List<Object> scope = List.of("only_this", "following", "cancel", "closed");
-        assertEquals(Map.of("overlap", yes, "delete", yes, "samples", yes, "scope_edit", scope, "scope_delete", scope), got);
-        all.forEach(m -> assertEquals("samples".equals(m.get("prompt")) ? null : ref, m.get("dialog_ref")));
+        assertThrows(HeadlessException.class, () -> TaskDialog.chooseClear(null, task("운동", true)));
     }
 
     @Test
@@ -252,6 +221,6 @@ class TaskDialogAskTest {
         }
         assertEquals(List.of(0, 1, -1), got);
         // 창 없이는 띄우려 할 때 창을 만들지 못한다.
-        assertThrows(HeadlessException.class, () -> TaskDialog.chooseSamples(null, q));
+        assertThrows(HeadlessException.class, () -> TaskDialog.confirmSamples(null, q));
     }
 }

@@ -40,11 +40,6 @@ import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.pet.controller.PetController;
 import planningpet.pet.model.Bond;
-import planningpet.pet.model.PetEvents;
-import planningpet.pet.model.PetEvents.Adopt;
-import planningpet.pet.model.PetEvents.From;
-import planningpet.pet.model.PetEvents.Place;
-import planningpet.pet.model.PetEvents.Tab;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.Slot;
@@ -345,11 +340,7 @@ public final class PetScreen extends JPanel {
             String n = names[i];
             group.add(infoTabs[i]);
             tabRow.add(infoTabs[i]);
-            Tab t = Tab.values()[i];
-            infoTabs[i].addActionListener(e -> {
-                tabCards.show(tabBody, n);
-                data.usage().record(() -> PetEvents.tabViewed(Place.PANEL, t));
-            });
+            infoTabs[i].addActionListener(e -> tabCards.show(tabBody, n));
         }
         infoTabs[1].setSelected(true);
         for (JLabel l : new JLabel[] {stateText, infoText}) {
@@ -363,18 +354,12 @@ public final class PetScreen extends JPanel {
         dressButton.setFont(Theme.bold(12));
         dressButton.setIcon(Icons.icon(Icons.Kind.GAMEPAD, 16, Theme.ICON));
         dressButton.setBorder(BorderFactory.createEmptyBorder(6, 10, 8, 10));
-        dressButton.addActionListener(e -> openDress(From.DRESS_BUTTON));
+        dressButton.addActionListener(e -> openCharacter.run());
         JPanel lower = new JPanel(lowerRows);
         lower.add(tabRow, BorderLayout.NORTH);
         lower.add(tabBody, BorderLayout.CENTER);
         lower.add(dressButton, BorderLayout.SOUTH);
         return lower;
-    }
-
-    /** 캐릭터 창을 꾸미기 탭으로 연다. 창이 닫힐 때까지 돌아오지 않아 기록이 앞이다. */
-    private void openDress(From from) {
-        data.usage().record(() -> PetEvents.opened(from, Tab.DRESS));
-        openCharacter.run();
     }
 
     /** 펫 pet의 장신구 칸 하나: 입은 장신구 그림, 없으면 칸 아이콘. 누르면 캐릭터 창을 꾸미기 탭으로 연다(D-93). */
@@ -414,7 +399,7 @@ public final class PetScreen extends JPanel {
         b.setFocusPainted(false);
         b.setToolTipText(slot.label() + ": " + (worn == null ? "안 입었어요" : worn.label()));
         b.setPreferredSize(new Dimension(56, 58));
-        b.addActionListener(e -> openDress(From.SLOT));
+        b.addActionListener(e -> openCharacter.run());
         return b;
     }
 
@@ -466,17 +451,11 @@ public final class PetScreen extends JPanel {
             return;
         }
         AdoptDialog d = new AdoptDialog(kind, motion != null && motion.reduced());
-        Adopt outcome;
+        JOptionPane pane;
         do {
-            JOptionPane pane = d.pane();
+            pane = d.pane();
             showAdopt.accept(d, pane);
-            outcome = d.answer(pane, pets);
-            adoptClosed(outcome);
-        } while (outcome != Adopt.CANCEL && data.pet(kind) == null);
-    }
-
-    private void adoptClosed(Adopt outcome) {
-        data.usage().record(() -> PetEvents.adoptClosed(outcome));
+        } while (d.answer(pane, pets) && data.pet(kind) == null);
     }
 
     /** 지금 데이터로 머리 카드, 펫 칩, 펫 패널을 다시 채우고 방을 다시 그린다. */
@@ -496,9 +475,9 @@ public final class PetScreen extends JPanel {
                 continue;
             }
             // D-80: 펫 칩은 그 펫을 고르기만 한다. 캐릭터 창은 홈 펫 카드, 장신구 칸, "{이름} 꾸미기"로 연다.
-            chips.add(petPill(q, group, PetEvents.Via.CHIP));
+            chips.add(petPill(q, group));
             // 05 나의 방: 펫 탭의 글은 펫 칩과 같고 누르면 고르기만 한다.
-            petTabs.add(petPill(q, tabGroup, PetEvents.Via.PANEL_TAB));
+            petTabs.add(petPill(q, tabGroup));
         }
         if (data.getPets().size() < 2) {
             chips.add(adopt);
@@ -530,13 +509,13 @@ public final class PetScreen extends JPanel {
     }
 
     /** 펫 칩과 펫 탭 하나(D-81: 지은 이름과 레벨, 종류는 이름 옆에 작게). 누르면 그 펫을 고른다. */
-    private Pill petPill(PetState q, ButtonGroup group, PetEvents.Via via) {
+    private Pill petPill(PetState q, ButtonGroup group) {
         PetKind kind = q.getKind();
         Pill pill = new Pill(q.getName(), null, 13).small(kind.label())
                 .picture(PetRigArt.face(kind, Level.of(q.getExp()).getStage(), q.getWear().values()))
                 .second("Lv. " + Level.of(q.getExp()).getLevel());
         pill.setSelected(q == data.activePet());
-        pill.addActionListener(e -> pets.select(kind, via));
+        pill.addActionListener(e -> pets.select(kind));
         group.add(pill);
         return pill;
     }

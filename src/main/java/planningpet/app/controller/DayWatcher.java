@@ -2,9 +2,7 @@ package planningpet.app.controller;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import planningpet.app.model.AppData;
-import planningpet.app.model.WindowEvents;
 import planningpet.common.model.AppDay;
 
 /** 06 23번. 켜 둔 채 앱 날짜가 바뀌면 화면을 새 날에 맞춘다. 0.5초 타이머와 30초 타이머(app.view.Tray)가 부른다(D-136). */
@@ -26,12 +24,9 @@ public final class DayWatcher {
         if (day.equals(lastDay)) {
             return;
         }
-        long days = ChronoUnit.DAYS.between(lastDay, day);
         lastDay = day;
-        data.usage().record(() -> WindowEvents.dayRolled(days, app.seen()));
-        app.perf().due();
         if (app.isWindowVisible()) {
-            app.onDayRolled();
+            app.onWindowShown();
         } else {
             data.changed();
         }

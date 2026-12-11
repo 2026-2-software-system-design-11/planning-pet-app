@@ -27,12 +27,10 @@ import planningpet.common.view.ThemeOn;
 import planningpet.home.controller.HomeController;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
-import planningpet.schedule.controller.TaskSave;
 import planningpet.schedule.model.Category;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Task;
-import planningpet.schedule.model.TaskDiff;
 import planningpet.schedule.model.TaskDraft;
 
 /** 홈 빠른 추가 줄의 Enter와 "추가". 번호는 docs/porting/quick-add.md C4a 2절. */
@@ -194,7 +192,7 @@ class QuickAddTest {
     @Test
     void eQuick5Refused() {
         MainScreen m = screen();
-        m.onQuickAdd = d -> new TaskSave(TaskSave.How.CANCELED, TaskDiff.NONE, null);
+        m.onQuickAdd = d -> false;
         m.quick.setText("새 일");
         m.quickButton.doClick();
         assertEquals(List.of("새 일", true, "보고서 / 시각 없는 할 일 / 토익 공부"), List.of(m.quick.getText(),

@@ -39,7 +39,7 @@ else 기본 흐름
   else 기본 흐름
     사용자 -> ShopPanel : 확인 창의 "구매하기" 누르기
     ShopPanel -> ShopController : buy(item)
-    ShopController -> AppController : make(what, edit)
+    ShopController -> AppController : change(what, edit)
     AppController -> ShopController : edit()
     ShopController -> Shop : buy(item)
     opt 6a 그 사이 다른 앱이 포인트를 써서 모자란다

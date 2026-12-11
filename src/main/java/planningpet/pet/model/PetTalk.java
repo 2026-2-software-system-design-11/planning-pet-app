@@ -56,33 +56,22 @@ public final class PetTalk {
     /** COMPLETED: 완료 하나가 여러 상황에 들면 STAGE_UP, LEVEL_UP, CAPPED, ALL_DONE, COMPLETED 순으로 앞의 것 하나를 말한다. */
     public String say(Situation situation, RewardResult result, Task task) {
         require(situation, Situation.COMPLETED);
-        return switch (completed(result, task)) {
-            case STAGE_UP -> "잘했어! 레벨이 올랐어. 이제 Lv." + result.after().getLevel() + ", 나 좀 자란 것 같아.";
-            case LEVEL_UP -> "잘했어! 레벨이 올랐어. 이제 Lv." + result.after().getLevel();
-            case CAPPED -> "잘했어! 오늘 보상은 다 받았지만 체크는 계속 돼.";
-            case ALL_DONE -> {
-                // D-70: 기간 안에 할 일이 남았으면 가장 가까운 마감을 함께 말한다.
-                String period = periodLine(null);
-                yield period != null ? "오늘 할 일 다 끝냈어! " + period : "오늘 할 일을 다 끝냈어! 푹 쉬어.";
-            }
-            default -> "잘했어! +10P";
-        };
-    }
-
-    /** COMPLETED의 말 가운데 고른 것. STAGE_UP, LEVEL_UP, CAPPED, ALL_DONE, COMPLETED 가운데 하나다. */
-    public PetEvents.Spoken completed(RewardResult result, Task task) {
         if (result.stageUp()) {
-            return PetEvents.Spoken.STAGE_UP;
+            return "잘했어! 레벨이 올랐어. 이제 Lv." + result.after().getLevel() + ", 나 좀 자란 것 같아.";
         }
         if (result.levelUp()) {
-            return PetEvents.Spoken.LEVEL_UP;
+            return "잘했어! 레벨이 올랐어. 이제 Lv." + result.after().getLevel();
         }
         if (result.outcome() == RewardResult.Outcome.CAPPED) {
-            return PetEvents.Spoken.CAPPED;
+            return "잘했어! 오늘 보상은 다 받았지만 체크는 계속 돼.";
         }
         LocalDate today = data.today();
-        boolean all = task.countDay().equals(today) && checkables(today).stream().allMatch(Task::isDone);
-        return all ? PetEvents.Spoken.ALL_DONE : PetEvents.Spoken.COMPLETED;
+        if (!task.countDay().equals(today) || !checkables(today).stream().allMatch(Task::isDone)) {
+            return "잘했어! +10P";
+        }
+        // D-70: 기간 안에 할 일이 남았으면 가장 가까운 마감을 함께 말한다.
+        String period = periodLine(null);
+        return period != null ? "오늘 할 일 다 끝냈어! " + period : "오늘 할 일을 다 끝냈어! 푹 쉬어.";
     }
 
     /** UNCOMPLETED: 빠진 포인트와 레벨이 내려갔으면 바뀐 레벨을 말한다(D-36). */

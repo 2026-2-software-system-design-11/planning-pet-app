@@ -29,7 +29,7 @@ end
 AutoPlaceDialog -> TaskController : applyPlacement(p)
 TaskController -> AutoPlacer : fits(p, book, now)
 alt 보이던 줄을 모두 놓을 수 있다
-TaskController -> AppController : make(what, edit)
+TaskController -> AppController : change(what, edit)
 AppController -> TaskController : edit()
 note right of TaskController : 변경 안에서 다시 보고 놓은 할 일에 시작 시각을 넣고,\n기간 할 일은 날짜를 놓은 날로 바꾼다.\n마감은 그대로다
 ref over TaskController, AppController : 저장과 되돌리기

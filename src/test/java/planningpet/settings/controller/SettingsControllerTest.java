@@ -10,14 +10,12 @@ import java.io.IOException;
 import java.time.DayOfWeek;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
 import planningpet.settings.model.Autostart;
-import planningpet.usage.MemoryUsageLog;
 
 /** 설정 controller. 번호는 docs/porting/settings.md S10a 2절. */
 class SettingsControllerTest {
@@ -92,17 +90,6 @@ class SettingsControllerTest {
         assertFalse(os.registered());
         assertEquals(0, store.saves);
         assertEquals(0, changes);
-    }
-
-    /** 거절되면 ok가 거짓이고 예외는 그대로다. */
-    @Test
-    void autostartIsRecorded() throws IOException {
-        MemoryUsageLog log = MemoryUsageLog.on(data, Apps.clock("2026-11-18T10:00"));
-        settings.setAutostart(true);
-        os.refuse = new IOException("액세스가 거부되었습니다.");
-        assertThrows(IOException.class, () -> settings.setAutostart(false));
-        assertEquals(List.of(Map.of("key", "autostart", "from", false, "to", true, "ok", true),
-                Map.of("key", "autostart", "from", true, "to", false, "ok", false)), log.all("setting_changed"));
     }
 
     @Test

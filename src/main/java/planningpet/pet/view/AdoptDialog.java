@@ -25,7 +25,6 @@ import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
-import planningpet.app.controller.Change;
 import planningpet.common.view.AppIcon;
 import planningpet.common.view.Icons;
 import planningpet.common.view.RoundButtonUI;
@@ -33,7 +32,6 @@ import planningpet.common.view.RoundField;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.pet.controller.PetController;
-import planningpet.pet.model.PetEvents.Adopt;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.Pose;
@@ -121,15 +119,11 @@ public final class AdoptDialog {
 
     /**
      * 닫힌 창의 답(05 펫 데려오기 창 2번). 데려오기면 이름 칸의 글로 adopt를 부르고, 취소와 창 닫기(값 null)는 아무것도 하지 않는다. 돌려주는
-     * 값은 닫힌 까닭이다. 프로토타입과 일부러 다름(O6, docs/porting/README.md 4절 S7i2): 저장에 실패해 데려오지 못했으면 PetScreen이 쓴 이름을 둔 채
+     * 값은 창을 다시 띄울지다. 프로토타입과 일부러 다름(O6, docs/porting/README.md 4절 S7i2): 저장에 실패해 데려오지 못했으면 참이라 쓴 이름을 둔 채
      * 다시 띄운다(고르기 창과 같은 꼴). 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
      */
-    Adopt answer(JOptionPane pane, PetController pets) {
-        if (pane.getValue() != ok) {
-            return Adopt.CANCEL;
-        }
-        Change<PetKind> made = pets.adopt(kind, name.getText());
-        return made.changed() ? Adopt.ADOPTED : made.failed() ? Adopt.SAVE_FAILED : Adopt.OTHER_APP_FIRST;
+    boolean answer(JOptionPane pane, PetController pets) {
+        return pane.getValue() == ok && !pets.adopt(kind, name.getText());
     }
 
     /**

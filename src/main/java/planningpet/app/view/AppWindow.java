@@ -10,10 +10,7 @@ import java.awt.Graphics2D;
 import java.awt.GridLayout;
 import java.awt.RenderingHints;
 import java.awt.Toolkit;
-import java.awt.Window;
 import java.awt.event.ActionEvent;
-import java.awt.event.ComponentAdapter;
-import java.awt.event.ComponentEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
@@ -25,7 +22,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
-import java.util.function.Supplier;
 import javax.swing.AbstractAction;
 import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
@@ -39,15 +35,9 @@ import javax.swing.JPanel;
 import javax.swing.JToggleButton;
 import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
-import javax.swing.SwingUtilities;
-import javax.swing.Timer;
 import planningpet.app.controller.AppController;
 import planningpet.app.controller.CloseAction;
 import planningpet.app.model.AppData;
-import planningpet.app.model.RunEvents;
-import planningpet.app.model.WindowEvents;
-import planningpet.app.model.WindowEvents.Key;
-import planningpet.app.model.WindowEvents.Via;
 import planningpet.common.view.AppIcon;
 import planningpet.common.view.Backdrop;
 import planningpet.common.view.Card;
@@ -109,20 +99,13 @@ public final class AppWindow {
     /** Cmd/Ctrl+K(빠른 추가 초점), Cmd/Ctrl+N(새 일정) 전역 단축키 연결. Main.open이 채운다. */
     public Runnable onQuickFocus = () -> { };
     public Runnable onNewTask = () -> { };
-    /** 마우스를 마지막으로 쓴 뒤의 초. 쓴 적이 없으면 null이다. Main.open이 채운다. */
-    public Supplier<Long> idle = () -> null;
     private String current = "";
-    /** 화면에 뜬 적이 있는가. */
-    private boolean opened;
     private final Motion motion;
 
     /** 타이머 없는 Motion으로 만든다. 창을 띄우지 않는 검사가 쓴다. */
     public AppWindow(AppData data, AppController app) {
         this(data, app, new Motion(System::nanoTime, data.isReduceMotion()));
     }
-
-    /** 앞에 잰 창 내용의 크기. 잰 적이 없으면 null이다. */
-    private Dimension seen;
 
     /** motion은 앱에 하나인 움직임 시계다(Main은 Motion.swing). 데이터 변경 알림마다 설정 "움직임 줄이기"를 넘긴다(D-122). */
     public AppWindow(AppData data, AppController app, Motion motion) {
@@ -149,21 +132,8 @@ public final class AppWindow {
         main.add(center, BorderLayout.CENTER);
         root.add(main, BorderLayout.CENTER);
         root.setPreferredSize(new Dimension(DEFAULT_WIDTH, DEFAULT_HEIGHT));
-        attend.addActionListener(e -> reward.attend(WindowEvents.Screen.of(current)));
+        attend.addActionListener(e -> reward.attend());
         installShortcuts();
-        Timer settled = new Timer(500, e -> resized());
-        settled.setRepeats(false);
-        root.addComponentListener(new ComponentAdapter() {
-            @Override
-            public void componentResized(ComponentEvent e) {
-                settled.restart();
-            }
-        });
-        root.addHierarchyListener(e -> {
-            if (root.isShowing()) {
-                first();
-            }
-        });
         watch(this::refresh);
     }
 
@@ -176,9 +146,8 @@ public final class AppWindow {
         am.put("quick-add", new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                used(Key.K);
                 if (screenNames.contains("홈")) {
-                    selectNav("홈", Via.SHORTCUT);
+                    selectNav("홈");
                 }
                 onQuickFocus.run();
             }
@@ -187,7 +156,6 @@ public final class AppWindow {
         am.put("new-task", new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                used(Key.N);
                 onNewTask.run();
             }
         });
@@ -199,8 +167,7 @@ public final class AppWindow {
                 @Override
                 public void actionPerformed(ActionEvent e) {
                     if (idx < screenNames.size()) {
-                        used(Key.values()[Key.NAV_1.ordinal() + idx]);
-                        selectNav(screenNames.get(idx), Via.SHORTCUT);
+                        selectNav(screenNames.get(idx));
                     }
                 }
             });
@@ -215,41 +182,9 @@ public final class AppWindow {
         }
     }
 
-    private void selectNav(String name, Via via) {
+    private void selectNav(String name) {
         onShow.getOrDefault(name, () -> { }).run();
-        show(name, via);
-    }
-
-    /** 사람이 via로 고른 화면을 보이고 기록한다. */
-    void show(String name, Via via) {
-        String before = current;
         show(name);
-        data.usage().record(() -> WindowEvents.screenViewed(name, before, via, app.quickTyped()));
-    }
-
-    /** 이 창이 처음 화면에 떴다. */
-    private void first() {
-        if (!opened) {
-            opened = true;
-            Window frame = SwingUtilities.getWindowAncestor(root);
-            if (frame != null) {
-                frame.addWindowFocusListener(new FocusLog(data, app, this::current, () -> idle.get()));
-            }
-            data.usage().record(() -> WindowEvents.screenViewed(current, null, Via.INITIAL, app.quickTyped()));
-        }
-    }
-
-    private void used(Key key) {
-        data.usage().record(() -> WindowEvents.shortcutUsed(key, current));
-    }
-
-    /** 크기가 바뀐 뒤 멈추면 기록한다. 처음 자리를 잡은 크기와 그대로인 크기는 아니다(docs/data/events-f.md). */
-    void resized() {
-        Dimension now = root.getSize();
-        if (seen != null && !now.equals(seen)) {
-            data.usage().record(() -> WindowEvents.resized(now.width, now.height));
-        }
-        seen = now;
     }
 
     /** 창 내용(창 바탕). */
@@ -328,7 +263,7 @@ public final class AppWindow {
             ownRight.add(name);
         }
         center.add(screen, name);
-        b.addActionListener(e -> selectNav(name, Via.MENU));
+        b.addActionListener(e -> selectNav(name));
         if (navGroup.getButtonCount() == 1) {
             b.setSelected(true);
             nav.select(b);
@@ -513,7 +448,7 @@ public final class AppWindow {
     public static void close(AppController app, boolean traySupported, Runnable hide, Runnable notice) {
         CloseAction action = app.onClose(traySupported);
         if (action == CloseAction.QUIT) {
-            app.quit(RunEvents.Via.CLOSE_NO_TRAY);
+            app.quit();
             return;
         }
         hide.run();

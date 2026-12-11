@@ -20,7 +20,7 @@
 
 - **넣는 일은 `MainScreen`의 함수 필드 `onQuickAdd`(`Predicate<TaskDraft>`)로 받는다.** 07 class-home-settings의 `MainScreen ..> TaskController`를 S3ac와 S4m의 `openAdd`처럼 함수 필드로 지킨다. 생성자를 바꾸면 홈 화면 테스트 여럿이 함께 바뀐다. 처음 값은 거짓(아무것도 넣지 않음)이고 `Main.open`이 채운다.
 - **초안은 `MainScreen`이 만든다.** seq-uc04가 `MainScreen`이 `forAdd(MAIN, selected, shownStart, today)`를 부르고 "선택된 날짜, 30분, 유형 기타, 시각 없음"의 값을 만든다고 그렸다. 값은 프로토타입 `book.add(TASK, title, date, null, 30, "", null)`과 같다(할 일, 기타, 시각과 마감과 반복 없음, 메모 빈 글).
-- **빈 칸과 앞뒤 공백은 `validate`와 `TaskBook.add`에 맡긴다.** 칸 글을 그대로 넘기고, 빈 제목은 `validate`의 "제목을 써 주세요"로 `add`가 `INVALID`를 돌려주어 저장도 알림도 없다(UC-04 1a). 앞뒤 공백은 `add`가 지운다(06 2번, 3번). 화면에 따로 빈 칸 판단을 두지 않는다.
+- **빈 칸과 앞뒤 공백은 `validate`와 `TaskBook.add`에 맡긴다.** 칸 글을 그대로 넘기고, 빈 제목은 `validate`의 "제목을 써 주세요"로 `add`가 거짓을 돌려주어 저장도 알림도 없다(UC-04 1a). 앞뒤 공백은 `add`가 지운다(06 2번, 3번). 화면에 따로 빈 칸 판단을 두지 않는다.
 - **겹침 물음은 일정 입력 창과 같은 `TaskDialog.askOverlap`을 넘긴다.** 시작 시각이 없어 `TaskBook.overlap`이 null이라 불리지 않는다(04 UC-04). `add`의 꼴을 바꾸지 않으려는 것이다.
 
 ## C4a. 빠른 추가 잇기
@@ -52,7 +52,7 @@
 
 알게 된 것:
 
-- 빈 칸에서 Enter를 누르면 본 구현도 함수를 부른다. 프로토타입은 `quickAdd`가, 본 구현은 `add`의 `validate`에 걸려 보이는 결과(칸 글 그대로, 저장과 알림 없음)는 같다(E-QUICK-1).
+- 빈 칸에서 Enter를 누르면 본 구현도 함수를 부른다. 프로토타입은 `quickAdd`가, 본 구현은 `add`의 `validate`가 거짓을 돌려주어 보이는 결과(칸 글 그대로, 저장과 알림 없음)는 같다(E-QUICK-1).
 - 프로토타입 `quickAdd`는 일곱 인자 `add`라 검사(`TaskCheck`)를 거치지 않고 본 구현은 `validate`를 거친다. 빠른 추가 값에서 `validate`가 막는 것은 빈 제목과 100자 넘는 제목뿐이고 칸이 먼저 100자에서 막아 보이는 결과는 같다. 이모지 제목만 E-SCREEN-11의 "일부러 다름"을 따라 100개까지 든다(C4b E-QUICK-8).
 - 테스트는 새 `QuickAddTest`에 두었다. `MainScreenTest`의 `screen()`은 저장을 세지 않고 `rows()`는 private이라, 저장 횟수를 보려고 `MemoryStore`로 홈을 다시 만들고 목록 글 도우미를 짧게 다시 두었다.
 

@@ -44,7 +44,7 @@ else 기본 흐름
       TaskController -> TaskDialog : ask(overlap)
       note right of TaskDialog : 창 "시간이 겹쳐요" 넣기, 취소.\n취소면 저장하지 않고 창이 남는다
     end
-    TaskController -> AppController : make(what, edit)
+    TaskController -> AppController : change(what, edit)
     AppController -> TaskController : edit()
     TaskController -> TaskBook : add(draft)
     note right of TaskBook : 5b 반복이면 날마다 사본(120개까지).\n5c 기간 안에 하기면\n마감이 있는 할 일 하나

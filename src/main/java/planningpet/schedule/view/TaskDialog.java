@@ -13,11 +13,9 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.EnumSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import java.util.function.Predicate;
@@ -34,27 +32,16 @@ import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import planningpet.app.model.AppData;
-import planningpet.app.model.PromptEvents.Answer;
-import planningpet.app.model.PromptEvents.Prompt;
 import planningpet.common.model.Words;
 import planningpet.common.view.AppIcon;
-import planningpet.common.view.Prompts;
 import planningpet.common.view.Ui;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DeleteScope;
-import planningpet.schedule.model.DialogEvents.By;
-import planningpet.schedule.model.DialogEvents.Outcome;
-import planningpet.schedule.model.DialogEvents.Place;
-import planningpet.schedule.model.DialogEvents;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.FieldError;
-import planningpet.schedule.model.FormField;
 import planningpet.schedule.model.Overlap;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
-import planningpet.schedule.model.TaskEvents;
-import planningpet.usage.model.Event;
-import planningpet.usage.model.Ref;
 
 /**
  * 일정 입력 창(05 일정 입력 창, UC-03, UC-05, UC-06). 추가와 수정에 같은 창을 쓴다. 창 내용은 창 없이 만들어 검사하고, 물음 창 넷(05 그 밖의
@@ -70,7 +57,6 @@ public final class TaskDialog extends LiveWindow {
     /** 떠 있는 삭제 창이 최신 값을 보는 사이. */
     private static final int WATCH_MS = 500;
     private static final String[] SCOPES = {"이 일정만", "이후 반복 모두", "취소"};
-    private static final Answer[] SCOPE_ANSWERS = {Answer.ONLY_THIS, Answer.FOLLOWING, Answer.CANCEL};
     /**
      * S4 O2: 수정 창의 삭제가 저장에 실패하면 창을 남긴다(06 22번 "일정 입력 창은 이때 닫지 않고 입력값을 남긴다"). 거짓이면 지우기를 고른 뒤
      * 늘 닫는다(프로토타입). 05, 06이 정하지 않음, 페르소나 투표 전 잠정.
@@ -95,15 +81,13 @@ public final class TaskDialog extends LiveWindow {
     Predicate<Overlap> ask;
     Supplier<EditScope> scope;
     ToIntFunction<JOptionPane> confirm;
+    /** 창을 닫는다. dialog가 넣는다. */
+    Runnable close = () -> { };
     /** 다른 앱이 바꾼 자리나 걸리는 시간이 이 창에 보이는가. 이 창이 바꾸지 않았으면 겹침을 묻지 않는다(S355, S382). */
     private boolean followed;
     /** 막힌 창이 다시 보일 때 이 창의 시각이 새 기간 밖이라 빠졌는가. 빠졌으면 shown이 그때 보인 시작이다(S572). */
     private boolean lost;
     private LocalTime shown;
-    /** 사용 기록: 창을 연 길(from이 넣는다), 빨간 글이 뜬 칸, 받지 않은 글이 저장을 막은 적이 있는가. */
-    private By by;
-    private final Set<FormField> errorFields = EnumSet.noneOf(FormField.class);
-    private boolean blockedTyped;
 
     /** editing이 null이면 date로 여는 추가 창, 아니면 그 일정의 수정 창이다. clock은 앱 시계다. */
     public TaskDialog(AppData data, Clock clock, TaskController tasks, Task editing, LocalDate date) {
@@ -113,11 +97,10 @@ public final class TaskDialog extends LiveWindow {
         this.editing = editing;
         form = form(data, clock, editing, date);
         opened = editing == null ? form.draft() : form.draft().seen(TaskDraft.of(editing, data.today()).startMinute());
-        ask = o -> askOverlap(data, ref, parent, o);
-        scope = () -> chooseScope(data, ref, parent, this.editing);
+        ask = o -> askOverlap(parent, o);
+        scope = () -> chooseScope(parent, this.editing);
         confirm = pane -> chooseDelete(parent, pane);
         form.saveWith(save);
-        form.hear((field, r) -> data.usage().record(() -> DialogEvents.typed(Place.TASK_DIALOG, field, r)));
         // D-43: 오른쪽 아래에 취소, 저장 차례이고 삭제는 수정 창의 왼쪽 아래다.
         panel.add(form.panel, BorderLayout.CENTER);
         JPanel buttons = new JPanel(new BorderLayout());
@@ -134,11 +117,10 @@ public final class TaskDialog extends LiveWindow {
             }));
         }
         panel.add(buttons, BorderLayout.SOUTH);
-        cancel.addActionListener(e -> close(Outcome.CANCEL));
+        cancel.addActionListener(e -> close.run());
         save.addActionListener(e -> {
-            presses++;
             if (work(this::trySave)) {
-                close(Outcome.SAVED);
+                close.run();
             } else {
                 form.relayout.run();
             }
@@ -165,7 +147,7 @@ public final class TaskDialog extends LiveWindow {
     void into(JRootPane root) {
         root.setContentPane(panel);
         root.setDefaultButton(save);
-        root.registerKeyboardAction(e -> close(Outcome.ESC), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
+        root.registerKeyboardAction(e -> close.run(), KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
     }
 
     /** 창 내용. 홈에서 여는 검사가 칸과 단추를 찾는다(docs/porting/task-dialog.md S4m). */
@@ -183,7 +165,6 @@ public final class TaskDialog extends LiveWindow {
         parent = root;
         form.relayout = d::pack;
         close = d::dispose;
-        listen(d);
         d.pack();
         d.setLocationRelativeTo(root);
         return d;
@@ -195,18 +176,16 @@ public final class TaskDialog extends LiveWindow {
      */
     private boolean trySave() {
         if (form.blocked()) {
-            blockedTyped = true;
             return false;
         }
         TaskDraft draft = form.draft();
         List<FieldError> problems = draft.validate();
         form.showErrors(problems);
-        seen(problems, false);
         if (!problems.isEmpty()) {
             return false;
         }
         if (editing == null) {
-            return tasks.add(draft, ask, new TaskEvents.Way(TaskEvents.Via.DIALOG, ref, by)).done();
+            return tasks.add(draft, ask);
         }
         LocalDate[] canceled = new LocalDate[1]; // 취소한 물음의 날
         TaskDraft base = form.emptied() ? opened.at(LocalTime.MIN) : opened; // 비운 시각은 다른 앱이 놓은 시각도 뺀다(S562).
@@ -215,7 +194,7 @@ public final class TaskDialog extends LiveWindow {
             boolean insert = followed && !draft.moves(base) || ask.test(o);
             canceled[0] = insert ? null : day;
             return insert;
-        }, scope, new TaskEvents.Way(TaskEvents.Via.DIALOG, ref, by)).done();
+        }, scope);
         if (saved && lost && Objects.equals(draft.startTime(), shown)) {
             tasks.timeLeft();
         }
@@ -232,38 +211,18 @@ public final class TaskDialog extends LiveWindow {
             editing = live;
             opened = form(data, clock, editing, null).draft().seen(opened.dueDate() == null ? null : opened.seen());
             form.show(merged, editing);
-            seen(form.draft().validate(), true);
         }
         return saved;
-    }
-
-    /** 저장을 눌러 뜬 빨간 글을 사용 기록에 남긴다. merged는 다른 앱의 값과 합친 뒤인가. */
-    private void seen(List<FieldError> problems, boolean merged) {
-        problems.forEach(e -> errorFields.add(e.id().field));
-        errors(data, Place.TASK_DIALOG, problems, merged);
-    }
-
-    /** 떠 있던 동안을 사용 기록에 남긴다. by는 창을 연 길이다. */
-    public TaskDialog from(By by) {
-        this.by = by;
-        return this;
     }
 
     /** 추가 창은 읽지 않는다. */
     @Override
     public void during(BooleanSupplier busy, Runnable show) {
-        Runnable run = editing == null ? show : () -> super.during(busy, show);
-        if (by == null) {
-            run.run();
+        if (editing == null) {
+            show.run();
         } else {
-            recorded(data, run, () -> DialogEvents.taskOpened(ref, by, editing, form.draft(),
-                    editing != null && data.getSampleIds().contains(editing.getId())), this::closed);
+            super.during(busy, show);
         }
-    }
-
-    private Event closed(long seconds) {
-        form.relayout = () -> { }; // 닫힌 창의 크기를 다시 맞추지 않는다.
-        return DialogEvents.taskClosed(ref, outcome, presses, errorFields, blockedTyped, form.changed(opened), form.draft(), seconds);
     }
 
     @Override
@@ -278,49 +237,38 @@ public final class TaskDialog extends LiveWindow {
 
     /** 삭제 단추. S4a의 확인과 범위를 묻고 취소면 남는다. 지웠으면 닫고, 저장에 실패해 일정이 남았으면 창도 남는다(DELETE_FAIL_STAYS). */
     private void delete() {
-        DeleteScope s = confirmDelete(data, ref, editing, () -> tasks.latest(editing), confirm);
+        DeleteScope s = confirmDelete(editing, () -> tasks.latest(editing), confirm);
         if (s == null) {
             return;
         }
-        tasks.delete(editing, s, new TaskEvents.Way(TaskEvents.Via.DIALOG, ref, by));
+        tasks.delete(editing, s);
         // 저장에 실패하면 TaskBook.restore가 지운 일정을 같은 id의 새 객체로 되돌린다. 남는 창은 그 객체를 고친다. 다른 앱이 처음부터 시작했으면
         // 앱의 데이터는 지웠어도 앞의 값이라 파일의 값을 본다(S571).
         Task back = tasks.stored(editing);
         if (!DELETE_FAIL_STAYS || back == null) {
-            close(Outcome.DELETED);
+            close.run();
         } else {
             editing = back;
         }
     }
 
-    /** 겹침 물음(D-87). 넣기를 고르면 참. TaskController의 ask로 넘긴다. dialog는 물은 창이고 없으면 null이다(사용 기록). */
-    public static boolean askOverlap(AppData data, Ref dialog, Component parent, Overlap overlap) {
-        return overlap(data, dialog, () -> choose(parent, OVERLAP, overlapPane(overlap)));
-    }
-
-    static boolean overlap(AppData data, Ref dialog, IntSupplier show) {
-        return insert(Prompts.ask(data, Prompt.OVERLAP, null, dialog, show, Answer.YES, Answer.CANCEL));
+    /** 겹침 물음(D-87). 넣기를 고르면 참. TaskController의 ask로 넘긴다. */
+    public static boolean askOverlap(Component parent, Overlap overlap) {
+        return insert(choose(parent, OVERLAP, overlapPane(overlap)));
     }
 
     /** 반복 사본 저장 범위(D-42). 취소나 창 닫기는 null. TaskController의 chooseScope로 넘긴다. */
-    public static EditScope chooseScope(AppData data, Ref dialog, Component parent, Task task) {
-        return scope(data, dialog, Prompt.SCOPE_EDIT, () -> choose(parent, SCOPE, scopePane(task)));
-    }
-
-    static EditScope scope(AppData data, Ref dialog, Prompt prompt, IntSupplier show) {
-        return editScope(Prompts.ask(data, prompt, null, dialog, show, SCOPE_ANSWERS));
+    public static EditScope chooseScope(Component parent, Task task) {
+        return editScope(choose(parent, SCOPE, scopePane(task)));
     }
 
     /**
      * 삭제 확인(D-41). 반복 사본이면 범위도 묻는다. 취소나 창 닫기는 null이고 TaskController.delete를 부르지 않는다. 떠 있는 동안 latest로
      * 그 일의 최신 값을 보고 닫히면 멈춘다(D-145).
      */
-    public static DeleteScope confirmDelete(AppData data, Ref dialog, Task task, Supplier<Task> latest, ToIntFunction<JOptionPane> ask) {
+    public static DeleteScope confirmDelete(Task task, Supplier<Task> latest, ToIntFunction<JOptionPane> ask) {
         JOptionPane pane = deletePane(task);
-        boolean series = task.getSeriesId() != null;
-        return deleteScope(task, Prompts.ask(data, series ? Prompt.SCOPE_DELETE : Prompt.DELETE, null, dialog,
-                () -> watched(watch(follow(pane, task, latest)), () -> ask.applyAsInt(pane)),
-                series ? SCOPE_ANSWERS : new Answer[] {Answer.YES, Answer.CANCEL}));
+        return deleteScope(task, watched(watch(follow(pane, task, latest)), () -> ask.applyAsInt(pane)));
     }
 
     /** confirmDelete의 ask. 확인 창을 띄우고 고른 단추의 번호를 돌려준다. */
@@ -389,18 +337,13 @@ public final class TaskDialog extends LiveWindow {
     }
 
     /** 반복 사본의 시각 빼기 범위(D-72, 05 그 밖의 창과 알림). 취소나 창 닫기는 null. TimeEditor가 부른다. */
-    static EditScope chooseClear(AppData data, Ref dialog, Component parent, Task task) {
-        return scope(data, dialog, Prompt.SCOPE_CLEAR, () -> choose(parent, CLEAR, clearPane(task)));
+    static EditScope chooseClear(Component parent, Task task) {
+        return editScope(choose(parent, CLEAR, clearPane(task)));
     }
 
     /** 예시 지우기 확인(D-74, 06 31번). 지우기를 고르면 참이고 취소나 창 닫기는 거짓이다. TaskController.clearSamples의 confirm으로 넘긴다. */
-    public static boolean confirmSamples(AppData data, IntSupplier show) {
-        return Prompts.ask(data, Prompt.SAMPLES, null, null, show, Answer.YES, Answer.CANCEL) == 0;
-    }
-
-    /** confirmSamples의 show. 확인 창을 띄우고 고른 단추의 번호를 돌려준다. */
-    public static int chooseSamples(Component parent, String question) {
-        return choose(parent, SAMPLES, samplesPane(question));
+    public static boolean confirmSamples(Component parent, String question) {
+        return choose(parent, SAMPLES, samplesPane(question)) == 0;
     }
 
     /** 예시 지우기 창 내용. 글은 clearSamples가 만든 물음이고 처음 골라 둔 단추는 취소다(프로토타입 Chooser). */

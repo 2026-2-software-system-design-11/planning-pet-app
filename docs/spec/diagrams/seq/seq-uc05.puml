@@ -31,7 +31,7 @@ else 1a, 1b 시각 알약, 시계 단추, "목록 누르기"를 켠 줄 한 번
     사용자 -> TimeEditor : "시각 빼기" 누르기
     note right of TimeEditor : 반복 사본이면 범위를 먼저 묻는다
     TimeEditor -> TaskController : clearTime(task, scope)
-    TaskController -> AppController : make(what, edit)
+    TaskController -> AppController : change(what, edit)
     AppController -> TaskController : edit()
     TaskController -> TaskBook : clearTime(task, scope)
     note right of TaskBook : 기간 할 일은 오늘부터 마감까지\n다시 "기간 안에 할 일"에 보인다

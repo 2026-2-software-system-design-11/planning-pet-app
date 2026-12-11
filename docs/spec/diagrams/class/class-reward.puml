@@ -3,9 +3,9 @@
 left to right direction
 package planningpet.reward.controller {
   class RewardController {
-    + complete(task : Task) : Change<Completed>
-    + uncomplete(task : Task) : Change<Uncompleted>
-    + attend() : Change<Integer>
+    + complete(task : Task) : void
+    + uncomplete(task : Task) : void
+    + attend() : void
   }
 }
 package planningpet.reward.model {
@@ -14,16 +14,6 @@ package planningpet.reward.model {
     + complete(task : Task, today : LocalDate) : RewardResult
     + uncomplete(task : Task, today : LocalDate) : void
     + attend(today : LocalDate) : boolean
-  }
-  class Completed <<record>> {
-    + reward : RewardResult
-  }
-  class Uncompleted <<record>> {
-    + points : int
-    + exp : int
-    + doneDay : LocalDate
-    + levelBefore : int
-    + levelAfter : int
   }
   class Level {
     - level : int
@@ -40,8 +30,6 @@ package planningpet.reward.model {
 }
 RewardController --> "1" Rewards
 RewardController ..> Level
-RewardController ..> Completed
-RewardController ..> Uncompleted
 RewardController ..> planningpet.pet.model.PetTalk
 RewardController --> "1" planningpet.app.controller.AppController
 Rewards --> "1" planningpet.app.model.AppData

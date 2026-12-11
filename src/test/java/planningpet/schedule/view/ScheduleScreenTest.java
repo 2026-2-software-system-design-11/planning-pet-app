@@ -54,7 +54,6 @@ import planningpet.common.view.Theme;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
-import planningpet.usage.MemoryUsageLog;
 
 /** 일정관리 화면. 번호는 docs/porting/schedule.md S5c 2절, S5c2 2절, S5d 2절. 따로 적지 않으면 지금은 11-18(수) 10:00이다. */
 class ScheduleScreenTest {
@@ -77,10 +76,10 @@ class ScheduleScreenTest {
         app = new AppController(data, new MemoryStore(), e -> { });
         reward = new RewardController(data, app);
         screen = new ScheduleScreen(data, app, reward, clock);
-        screen.onEdit = (t, by) -> heard.add("수정 " + t.getTitle());
-        screen.onDelete = (t, by) -> heard.add("삭제 " + t.getTitle());
-        screen.onTime = (t, day, at, by) -> heard.add("시각 " + t.getTitle() + " " + day);
-        screen.openAdd = (day, from) -> heard.add("추가 " + day);
+        screen.onEdit = t -> heard.add("수정 " + t.getTitle());
+        screen.onDelete = t -> heard.add("삭제 " + t.getTitle());
+        screen.onTime = (t, day, at) -> heard.add("시각 " + t.getTitle() + " " + day);
+        screen.openAdd = day -> heard.add("추가 " + day);
         screen.openAutoPlace = start -> heard.add("자동 배치 " + start);
         data.onChange(screen::refresh);
         Snap.layOut(screen, 1000, height);
@@ -393,26 +392,6 @@ class ScheduleScreenTest {
         app.say("또 새 말", null);
         screen.next.doClick();
         assertEquals(hint(0), screen.bubble.getText());
-    }
-
-    /** 힌트는 화면을 열거나 주를 옮길 때만 새 말이다. 다시 그린 것은 남지 않는다. */
-    @Test
-    void hintIsRecorded() {
-        open();
-        MemoryUsageLog log = MemoryUsageLog.on(data, Apps.clock("2026-11-18T10:00"));
-        boolean[] on = {true};
-        screen.shown = () -> on[0];
-        data.changed();
-        on[0] = false;
-        data.changed();
-        assertEquals(List.of(), log.all("pet_spoke"));
-        Map<String, Object> hint = Map.of("situation", "schedule_hint", "place", "schedule", "trigger", "screen");
-        on[0] = true;
-        data.changed();
-        data.changed();
-        assertEquals(List.of(hint), log.all("pet_spoke"));
-        screen.next.doClick();
-        assertEquals(List.of(hint, hint), log.all("pet_spoke"));
     }
 
     /** 말풍선 글의 꺾쇠와 &를 글자로 보인다. */

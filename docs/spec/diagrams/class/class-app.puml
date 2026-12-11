@@ -45,9 +45,6 @@ package planningpet.app.controller {
     + peek() : void
     + deleted(task : Task) : boolean
     + change(what : String, edit : Runnable) : boolean
-    + change(what : String, edit : Runnable, onSaved : Runnable, onFailed : Runnable) : boolean
-    + make(what : String, edit : Supplier<T>) : Change<T>
-    + make(what : String, edit : Supplier<T>, changed : Consumer<T>, onFailed : Runnable) : Change<T>
     + onWindowShown() : void
     + startedOver() : void
     + over() : boolean
@@ -58,11 +55,6 @@ package planningpet.app.controller {
     + dueReminders(now : LocalDateTime) : List<Reminder>
     + onClose(traySupported : boolean) : CloseAction
     + quit() : void
-  }
-  class Change<T> <<record>> {
-    + failed : boolean
-    + value : T
-    + changed() : boolean
   }
   class DayWatcher {
     - lastDay : LocalDate
@@ -136,12 +128,6 @@ package planningpet.app.model {
     + change(data : AppData, edit : Runnable) : void
     + save(data : AppData) : void
   }
-  class SaveFailure {
-    - kind : Kind
-    - waitMillis : long
-    + kind() : Kind
-    + waitMillis() : long
-  }
   class TourState <<record>> {
     + pets : boolean
     + tourDay : LocalDate
@@ -167,7 +153,6 @@ Tray ..> DayWatcher
 AppController --> "1" AppData
 AppController --> "1" DataStore
 AppController --> "1" planningpet.pet.model.Bubble
-AppController ..> Change
 AppController ..> Visits
 AppController ..> planningpet.pet.model.PetTalk
 AppController ..> planningpet.schedule.model.Reminders
@@ -186,7 +171,6 @@ TourController ..> Tour
 SqliteDataStore ..|> DataStore
 SqliteDataStore ..> AppData
 SqliteDataStore ..> Schema
-SqliteDataStore ..> SaveFailure
 AppData *-- "1" planningpet.schedule.model.TaskBook : book
 AppData *-- "0..2" planningpet.pet.model.PetState : pets
 @enduml

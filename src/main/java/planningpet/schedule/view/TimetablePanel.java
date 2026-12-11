@@ -19,7 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.stream.IntStream;
 import javax.swing.JComponent;
 import javax.swing.JViewport;
@@ -29,10 +29,7 @@ import planningpet.app.model.AppData;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.reward.controller.RewardController;
-import planningpet.schedule.model.DialogEvents.By;
-import planningpet.schedule.model.DialogEvents.From;
 import planningpet.schedule.model.Kind;
-import planningpet.schedule.model.ListPlace;
 import planningpet.schedule.model.Slot;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskBook;
@@ -85,7 +82,7 @@ public final class TimetablePanel extends JComponent {
      * 체크 칸은 reward의 complete와 uncomplete를 부르고, 두 번 누르기와 오른쪽 버튼 메뉴는 onEdit, onDelete에 알린다. 여는 창은
      * S4와 삭제 확인이 잇는다(docs/porting/schedule.md S5c2).
      */
-    public TimetablePanel(AppData data, RewardController reward, BiConsumer<Task, By> onEdit, BiConsumer<Task, By> onDelete) {
+    public TimetablePanel(AppData data, RewardController reward, Consumer<Task> onEdit, Consumer<Task> onDelete) {
         this.data = data;
         add(note);
         setPreferredSize(new Dimension(300, HOUR * HOURS));
@@ -104,16 +101,16 @@ public final class TimetablePanel extends JComponent {
                     if (SwingUtilities.isLeftMouseButton(e)) {
                         // UC-07, UC-08: 끝내지 않은 일은 끝내고 끝낸 일은 체크를 푼다.
                         if (boxed.isDone()) {
-                            reward.uncomplete(boxed, ListPlace.TIMETABLE);
+                            reward.uncomplete(boxed);
                         } else {
-                            reward.complete(boxed, ListPlace.TIMETABLE, null);
+                            reward.complete(boxed);
                         }
                     }
                     return;
                 }
                 Task t = at(e);
                 if (t != null && e.getClickCount() == 2) {
-                    onEdit.accept(t, new By(From.DOUBLE_CLICK, ListPlace.TIMETABLE));
+                    onEdit.accept(t);
                 }
             }
 
@@ -122,7 +119,7 @@ public final class TimetablePanel extends JComponent {
                 // 운영체제마다 누를 때나 뗄 때 팝업 깃발이 서서 둘 다 본다(목록 줄과 같다).
                 Task t = at(e);
                 if (t != null && e.isPopupTrigger()) {
-                    TaskMenu.of(data, ListPlace.TIMETABLE, onEdit, onDelete, t).show(TimetablePanel.this, e.getX(), e.getY());
+                    TaskMenu.of(onEdit, onDelete, t).show(TimetablePanel.this, e.getX(), e.getY());
                 }
             }
 

@@ -282,7 +282,7 @@ C2f(#641)에서 PR 크기 때문에 뗀 몫이다. `TaskRowDragTest`에 T-EDIT-1
 - **한 날만 보는 겹침은 놓을 날과 시작으로 만든 반복 없는 `TaskDraft`를 `overlap(draft, task)`에 넘긴다.** S5e `TimeEditor.draft()`와 같은 꼴이고, 07 본문 "겹침 결과"가 C2에 맡긴 것이다. 마감을 비워 기간 할 일도 시각으로 잰다. 프로토타입 `overlap(day, start, minutes, t)`와 같은 결과다.
 - **놓을 날, 당긴 시작, 겹침은 묻기 전과 `change` 안에서 최신 값으로 두 번 본다(#785, D-137).** 묻기와 다시 묻기는 `update`와 같은 `change`를 쓴다. 앱이 둘인 줄은 06 22번 T-TWO-12, T-TWO-27부터 T-TWO-30과 [store.md](store.md) E-TWO-12다.
 - **`keep`은 `change` 안에서 `placeAt` 바로 전에 부르고, 놓일 날만 `PlaceUndo`에 적는다.** 프로토타입은 적은 값으로 모두 덮었다. 놓은 뒤 바꾸거나 끝낸 날을 그대로 두려고 놓은 값도 적어 견준다(D-138). 객체가 바뀔 수 있어 `id`로 찾고, 저장한 뒤에 들여 저장에 실패하면 앞 되돌리기가 남는다.
-- **`placeAt`은 글이 든 `TaskSave`다(06 22번 "변경의 결과").** 저장에 실패하면 글이 null이라 글 상자 없이 저장 실패 창만 보인다. 목록 줄은 null이면 돌아가는 상자도 띄우지 않는다(C2f E-DRAG-3).
+- **저장에 실패하면 `placeAt`은 null이다.** S4 O1에서 `change`가 거짓을 돌려주므로 글 상자 없이 저장 실패 창만 보인다. 목록 줄은 null이면 돌아가는 상자도 띄우지 않는다(C2f E-DRAG-3).
 - **테스트는 이미 있는 `TaskControllerTest`에 더했다.** 앱을 여는 `open`, 겹침과 범위의 답 `answer`, `scope`를 그대로 쓰려는 것이라 계획의 새 `TaskControllerDropTest`는 두지 않았다.
 - **앱 창 경계 줄은 E-MAIN-34다.** 계획은 E-MAIN-32로 적었으나 32는 stats-screen.md, 33은 examples.md가 이미 써서 번호를 바꿨다.
 

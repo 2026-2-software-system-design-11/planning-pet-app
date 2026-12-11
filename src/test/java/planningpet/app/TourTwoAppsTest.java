@@ -63,7 +63,6 @@ import planningpet.common.view.Theme;
 import planningpet.home.view.MainScreen;
 import planningpet.home.view.PetCard;
 import planningpet.pet.controller.PetController;
-import planningpet.pet.model.PetEvents;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.Slot;
@@ -504,8 +503,8 @@ class TourTwoAppsTest {
                 "<html>보유 포인트 <b>70P</b></html>"), screens());
         a.app.change("데려오기", () -> a.data.addPet(new PetState(PetKind.DOG, "바둑이")));
         PetController pets = new PetController(a.data, a.app);
-        pets.select(PetKind.DOG, PetEvents.Via.CHIP);
-        pets.applyWear(PetKind.DOG, Map.of(), Map.of(Slot.NECK, WearId.BASIC_NECKLACE), PetEvents.WearVia.APPLY_BUTTON);
+        pets.select(PetKind.DOG);
+        pets.applyWear(PetKind.DOG, Map.of(), Map.of(Slot.NECK, WearId.BASIC_NECKLACE));
         tick();
         assertTrue(screens().get(1).startsWith("바둑이 Lv. 1"));
         List<JButton> buttons = parts(root, JButton.class);
@@ -777,8 +776,7 @@ class TourTwoAppsTest {
     /** 앱 A가 빈 폴더에서 바로 시작했다. */
     private void otherStarts(PetKind kind) {
         AppData data = new AppData(clock);
-        assertTrue(new PetController(data, new AppController(data, new SqliteDataStore(folder, clock), calls::add))
-                .choose(kind, "", false).changed());
+        assertTrue(new PetController(data, new AppController(data, new SqliteDataStore(folder, clock), calls::add)).choose(kind, "", false));
     }
 
     /** 다른 앱이 먼저 시작했으면 홈에 짧은 글이 있다. 1초 안에 B가 눌렀어도 같다(S270). */
@@ -1029,7 +1027,7 @@ class TourTwoAppsTest {
     void E_TOUR_48_applyAfterStartOver() throws Exception {
         touring();
         Other a = new Other();
-        assertTrue(new TaskController(a.data, a.app).add(task("빵 사기", d(24)).draft(), o -> true).done());
+        assertTrue(new TaskController(a.data, a.app).add(task("빵 사기", d(24)).draft(), o -> true));
         quick().setText("통계 과제"); // B가 "빵 사기"를 읽는다.
         quick().postActionEvent();
         parts(root, ScheduleScreen.class).get(0).openAutoPlace.accept(d(23));

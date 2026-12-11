@@ -57,8 +57,8 @@ class TaskRowTest {
     /** 수정, 삭제, 시각 함수가 받은 것과 시각 함수가 받은 알약. */
     private final List<String> heard = new ArrayList<>();
     private final List<Component> anchors = new ArrayList<>();
-    private final TaskRows rows = new TaskRows(data, new RewardController(data, app), (t, by) -> heard.add("수정 " + t.getTitle()),
-            (t, by) -> heard.add("삭제 " + t.getTitle()), (t, day, at, by) -> {
+    private final TaskRows rows = new TaskRows(data, new RewardController(data, app), t -> heard.add("수정 " + t.getTitle()),
+            t -> heard.add("삭제 " + t.getTitle()), (t, day, at) -> {
                 heard.add("시각 " + t.getTitle() + " " + day);
                 anchors.add(at);
             });

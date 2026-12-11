@@ -3,17 +3,14 @@ package planningpet.home.controller;
 import java.time.LocalDate;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
-import planningpet.pet.model.PetEvents;
 import planningpet.pet.model.PetTalk;
 
 /** 홈 controller(07). 메인 달력에서 날짜를 고르는 동작(UC-09)을 받는다(docs/porting/home.md S3b). */
 public final class HomeController {
-    private final AppData data;
     private final AppController app;
     private final PetTalk talk;
 
     public HomeController(AppData data, AppController app) {
-        this.data = data;
         this.app = app;
         this.talk = new PetTalk(data);
     }
@@ -24,6 +21,5 @@ public final class HomeController {
      */
     public void pick(LocalDate date) {
         app.say(talk.dayLine(date).get(), date);
-        app.spoke(date.equals(data.today()) ? PetEvents.Spoken.USUAL : PetEvents.Spoken.OTHER_DATE, PetEvents.Balloon.HOME);
     }
 }

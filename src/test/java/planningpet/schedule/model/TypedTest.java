@@ -6,11 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import static planningpet.schedule.model.Tasks.d;
 
-import java.util.Arrays;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import planningpet.schedule.model.Typed.Read;
-import planningpet.schedule.model.Typed.Why;
 
 /** 06 32번 검사 줄과 docs/porting/typed.md C1a, C1b의 경계. */
 class TypedTest {
@@ -88,16 +85,6 @@ class TypedTest {
         assertEquals(new Read(545, "5분 단위로 맞췄어요(09:05)"), start("09:03"));
         assertEquals(new Read(1435, "5분 단위로 맞췄어요(23:55)"), start("23:58"));
         assertEquals(new Read(540, null), start("09:00"));
-    }
-
-    /** 받지 않았거나 맞춘 까닭(docs/data/events-c.md). */
-    @Test
-    void why() {
-        assertEquals(Arrays.asList(null, Why.UNREADABLE, Why.HALF_HOUR, Why.UNDER_MIN, Why.OVER_MAX, Why.STEP),
-                Stream.of("25", "30abc", "반시간", "5", "730", "27").map(t -> Typed.minutes(t).why()).toList());
-        assertEquals(Arrays.asList(null, Why.UNREADABLE, Why.STEP, Why.DAY_END, Why.NEXT_DAY, Why.MIDNIGHT_AM, Why.AM_DROPPED, Why.AFTERNOON),
-                Stream.of("14", "점심", "09:03", "04:10(다음 날)", "밤 4시", "오전 12시", "오전 14시", "7:30").map(t -> start(t).why()).toList());
-        assertEquals(Why.DUE_LIMIT, Typed.start("밤 4시", d(18), d(18)).why());
     }
 
     @Test

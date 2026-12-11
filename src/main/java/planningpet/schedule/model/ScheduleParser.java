@@ -37,20 +37,8 @@ public final class ScheduleParser {
     private ScheduleParser() {
     }
 
-    /** 읽지 않은 까닭. 값을 하나라도 읽었으면 READ다. */
-    public enum Unread { READ, NONE_FOUND, MANY_DATES, WORD_PART, REPEAT_UNSUPPORTED }
-
-    /** 읽은 값과 읽지 않은 까닭. */
-    public record Reading(Parsed parsed, Unread why) {
-    }
-
     /** 글을 읽는다. now는 지금 달력 시각, weekStart는 설정의 한 주 시작(D-91)이다. 읽은 것이 없으면 글 그대로의 제목만 있다. */
     public static Parsed parse(String text, LocalDateTime now, DayOfWeek weekStart) {
-        return read(text, now, weekStart).parsed();
-    }
-
-    /** parse와 같고 읽지 않은 까닭도 준다(docs/data/events-c.md). */
-    public static Reading read(String text, LocalDateTime now, DayOfWeek weekStart) {
         Parsed none = new Parsed(text, null, null, null, null, null);
         ParseOptions options = ParseOptions.defaults().withReferenceDate(now.atZone(ZoneOffset.UTC))
                 .withWeekStart(weekStart == DayOfWeek.SUNDAY ? WeekStart.SUNDAY : WeekStart.MONDAY);
@@ -85,11 +73,10 @@ public final class ScheduleParser {
             found.add(r);
         }
         if (found.size() + skipped > 1) {
-            return new Reading(none, Unread.MANY_DATES); // D-119 Q9
+            return none; // D-119 Q9
         }
         if (found.isEmpty()) {
-            Parsed p = lengthOnly(text);
-            return new Reading(p, p.minutes() != null ? Unread.READ : skipped > 0 ? Unread.WORD_PART : Unread.NONE_FOUND);
+            return lengthOnly(text);
         }
         ParseResult r = found.get(0);
         String said = r.text();
@@ -100,7 +87,7 @@ public final class ScheduleParser {
         LocalDate due = null;
         Repeat repeat = r.recurrence() == null ? null : repeat(r.recurrence());
         if (r.recurrence() != null && repeat == null) {
-            return new Reading(none, Unread.REPEAT_UNSUPPORTED);
+            return none;
         }
         // D-119 Q7: 앱 하루(다음 날 04:00까지, D-77) 안의 시각 구간은 시작과 걸리는 시간이다. 두 끝이 시각뿐이면 고른 날이다(Q1).
         if (r.end() != null && r.hasTime() && from > 0 && r.end().isAfter(r.date())
@@ -130,7 +117,7 @@ public final class ScheduleParser {
             }
         }
         Parsed p = new Parsed(cut(text, r.index(), r.index() + said.length()), date, start, minutes, due, repeat);
-        return new Reading(minutes == null ? withLength(p, text) : withTitle(p, text), Unread.READ);
+        return minutes == null ? withLength(p, text) : withTitle(p, text);
     }
 
     private static Parsed lengthOnly(String text) {

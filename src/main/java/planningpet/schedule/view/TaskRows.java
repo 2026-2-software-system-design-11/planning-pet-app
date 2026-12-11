@@ -27,6 +27,7 @@ import java.awt.font.FontRenderContext;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -34,6 +35,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -59,39 +61,31 @@ import planningpet.common.view.Press;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.reward.controller.RewardController;
-import planningpet.schedule.controller.TaskSave;
 import planningpet.schedule.model.DayPlan;
-import planningpet.schedule.model.DialogEvents.By;
-import planningpet.schedule.model.DialogEvents.From;
 import planningpet.schedule.model.Kind;
-import planningpet.schedule.model.ListEvents;
-import planningpet.schedule.model.ListPlace;
-import planningpet.schedule.model.PlaceEvents;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.WeekRow;
 
 /** 할 일 줄 목록(07). 홈의 그날 목록과 일정관리 오른쪽 목록이 같이 쓴다. 옮기는 몫은 docs/porting/task-rows.md. */
 public final class TaskRows extends JPanel implements Scrollable {
-    /** 시각 알약을 누르면 할 일, 그 줄이 보이는 목록의 날, 누른 알약, 연 길을 받는다. 시각 고치기 창(S5)이 알약 아래에 뜬다. */
+    /** 시각 알약을 누르면 할 일, 그 줄이 보이는 목록의 날, 누른 알약을 받는다. 시각 고치기 창(S5)이 알약 아래에 뜬다. */
     public interface TimeOpener {
-        void open(Task t, LocalDate day, Component anchor, By by);
+        void open(Task t, LocalDate day, Component anchor);
     }
 
     /** 그날 일정이 하나도 없을 때의 글(D-33). */
     private static final String NO_PLAN = "아직 일정이 없어요. 작은 계획을 추가해 보세요.";
 
-    /** D-99: 줄을 시간표에 놓으면 할 일, 놓은 날, 손을 놓은 자리의 앱 하루의 분을 받아 결과를 돌려준다. 놓은 자리 옆 글이 들어 있다(없으면 null). */
+    /** D-99: 줄을 시간표에 놓으면 할 일, 놓은 날, 손을 놓은 자리의 앱 하루의 분을 받아 놓은 자리 옆 글을 돌려준다(없으면 null). */
     public interface Placer {
-        TaskSave place(Task t, LocalDate day, int minute);
+        String place(Task t, LocalDate day, int minute);
     }
 
     private final AppData data;
     private final RewardController reward;
-    private final BiConsumer<Task, By> onEdit;
-    private final BiConsumer<Task, By> onDelete;
+    private final Consumer<Task> onEdit;
+    private final Consumer<Task> onDelete;
     private final TimeOpener onTime;
-    /** 홈의 거르기. 사용 기록이 쓴다. */
-    public Supplier<Enum<?>> filter = () -> null;
     /** "끝낸 일 {수}개" 묶음 제목. 묶음이 없으면 목록에 없다. */
     public final JButton doneHead = new JButton();
     /** D-88: 방금 체크해 아직 제자리에 머무는 일. 1.5초 뒤 "끝낸 일" 묶음으로 내려간다. */
@@ -147,12 +141,12 @@ public final class TaskRows extends JPanel implements Scrollable {
      * 둥근 체크는 reward의 complete와 uncomplete를 부르고, 연필, 휴지통, 시각 알약은 누르면 onEdit, onDelete, onTime에 알린다. 그것이
      * 여는 일정 입력 창(S4), 삭제 확인, 시각 고치기 창(S5)은 그 단위가 잇는다(docs/porting/task-rows.md S3v).
      */
-    public TaskRows(AppData data, RewardController reward, BiConsumer<Task, By> onEdit, BiConsumer<Task, By> onDelete, TimeOpener onTime) {
+    public TaskRows(AppData data, RewardController reward, Consumer<Task> onEdit, Consumer<Task> onDelete, TimeOpener onTime) {
         this.data = data;
         this.reward = reward;
-        this.onEdit = (t, by) -> own(t, () -> onEdit.accept(t, by));
-        this.onDelete = (t, by) -> own(t, () -> onDelete.accept(t, by));
-        this.onTime = (t, day, at, by) -> own(t, () -> onTime.open(t, day, at, by));
+        this.onEdit = t -> own(t, () -> onEdit.accept(t));
+        this.onDelete = t -> own(t, () -> onDelete.accept(t));
+        this.onTime = (t, day, at) -> own(t, () -> onTime.open(t, day, at));
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
         settleTimer.setRepeats(false);
         doneHead.putClientProperty(RoundButtonUI.NAV, Boolean.TRUE);
@@ -164,8 +158,6 @@ public final class TaskRows extends JPanel implements Scrollable {
         doneHead.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         doneHead.addActionListener(e -> {
             doneFolded = !doneFolded;
-            int done = drawn.getOrDefault("done", List.of()).size();
-            data.usage().record(() -> ListEvents.folded(ListPlace.HOME, doneFolded, done));
             resort.run();
         });
     }
@@ -173,11 +165,6 @@ public final class TaskRows extends JPanel implements Scrollable {
     /** D-88: 머물던 끝낸 줄을 "끝낸 일" 묶음으로 내려보낸다(1.5초가 지난 것과 같다). */
     public void settle() {
         settleTimer.stop();
-        int rows = lingering.size();
-        int others = (int) lingering.stream().filter(theirs::contains).count();
-        if (rows > 0) {
-            data.usage().record(() -> ListEvents.settled(rows, others));
-        }
         if (held()) {
             rows().filter(theirs::contains).forEach(pinned::add);
         }
@@ -213,11 +200,6 @@ public final class TaskRows extends JPanel implements Scrollable {
     /** 지난번에 그린 줄. */
     private Stream<Task> rows() {
         return drawn.values().stream().flatMap(List::stream);
-    }
-
-    /** 지금 보이는 일정 줄의 수. 접은 "끝낸 일"은 세지 않는다. */
-    public int visible() {
-        return drawn.entrySet().stream().filter(e -> !doneFolded || !e.getKey().equals("done")).mapToInt(e -> e.getValue().size()).sum();
     }
 
     private boolean holding() {
@@ -710,7 +692,7 @@ public final class TaskRows extends JPanel implements Scrollable {
         box.addActionListener(e -> own(t, () -> {
             if (t.isDone()) {
                 lingering.remove(t);
-                reward.uncomplete(t, withDate ? ListPlace.SCHEDULE_LIST : ListPlace.HOME);
+                reward.uncomplete(t);
             } else {
                 if (!withDate) {
                     lingering.add(t);
@@ -718,7 +700,7 @@ public final class TaskRows extends JPanel implements Scrollable {
                         settleTimer.restart();
                     }
                 }
-                reward.complete(t, withDate ? ListPlace.SCHEDULE_LIST : ListPlace.HOME, withDate ? null : filter.get());
+                reward.complete(t);
             }
             if (!alive(t)) {
                 gone.run();
@@ -733,10 +715,9 @@ public final class TaskRows extends JPanel implements Scrollable {
         minutes.setPreferredSize(new Dimension(Math.max(34, minutes.getPreferredSize().width), 20));
         int iconButton = withDate ? 26 : 28;
         CircleButton pencil = new CircleButton(Icons.Kind.PENCIL, iconButton, "수정", true);
-        ListPlace place = withDate ? ListPlace.SCHEDULE_LIST : ListPlace.HOME;
-        pencil.addActionListener(e -> onEdit.accept(t, new By(From.PENCIL, place)));
+        pencil.addActionListener(e -> onEdit.accept(t));
         CircleButton trash = new CircleButton(Icons.Kind.TRASH, iconButton, "삭제", true);
-        trash.addActionListener(e -> onDelete.accept(t, new By(From.TRASH, place)));
+        trash.addActionListener(e -> onDelete.accept(t));
         // D-94, D-102: 끝낸 줄은 시각을 정하지 않는다. 홈의 지난 날 목록에서 기간 할 일의 시각은 정하지 않는다. 일정관리 목록의 지난 날
         // 줄은 마감이 남았으면 오늘로 정하고(D-99), 마감이 지났으면 정하지 않는다.
         boolean pastPeriod = !t.isDone() && t.period() && listDay.isBefore(today) && (!withDate || t.getDueDate().isBefore(today));
@@ -746,9 +727,7 @@ public final class TaskRows extends JPanel implements Scrollable {
         // 마감이 지난 줄은 목록의 날(지난 날)을 그대로 넘겨 시각 고치기 창을 여는 쪽도 막는다(D-99, 06 T-EDIT-42).
         boolean toToday = withDate && t.period() && listDay.isBefore(today) && !t.getDueDate().isBefore(today);
         LocalDate openDay = toToday ? today : listDay;
-        boolean[] byRow = new boolean[1]; // 줄을 눌러 시각 단추가 눌리는 중인가
-        when.addActionListener(e -> onTime.open(t, openDay, when,
-                new By(byRow[0] ? From.ROW_CLICK : withDate ? From.SCHEDULE_CLOCK : From.HOME_PILL, place)));
+        when.addActionListener(e -> onTime.open(t, openDay, when));
         // D-35: 고정 일정도 체크한다. 체크 옆에 "고정" 꼬리표를 둔다.
         row.add(t.getKind() == Kind.FIXED ? middle(box, fixedTag()) : middle(box), BorderLayout.WEST);
         String date = withDate ? rowDay.getMonthValue() + "/" + rowDay.getDayOfMonth() + " " : "";
@@ -785,7 +764,7 @@ public final class TaskRows extends JPanel implements Scrollable {
             @Override
             public void mousePressed(MouseEvent e) {
                 if (e.isPopupTrigger()) {
-                    TaskMenu.of(data, place, onEdit, onDelete, t).show(e.getComponent(), e.getX(), e.getY());
+                    TaskMenu.of(onEdit, onDelete, t).show(e.getComponent(), e.getX(), e.getY());
                 }
             }
 
@@ -800,15 +779,10 @@ public final class TaskRows extends JPanel implements Scrollable {
                 // 같고(흐린 단추면 아무 일도 없다) 두 번째 누름은 아무 일도 하지 않는다(docs/porting/list-click.md C3a).
                 if (data.isListClickTime()) {
                     if (e.getClickCount() == 1 && SwingUtilities.isLeftMouseButton(e)) {
-                        byRow[0] = true;
-                        try {
-                            when.doClick(0);
-                        } finally {
-                            byRow[0] = false;
-                        }
+                        when.doClick(0);
                     }
                 } else if (e.getClickCount() == 2) {
-                    onEdit.accept(t, new By(From.DOUBLE_CLICK, place));
+                    onEdit.accept(t);
                 }
             }
         };
@@ -844,8 +818,6 @@ public final class TaskRows extends JPanel implements Scrollable {
         MouseAdapter drag = new MouseAdapter() {
             private Point from;
             private boolean on;
-            /** 끌기를 시작한 때. 사용 기록에 쓴다. */
-            private long began;
             /** D-99: 끄는 동안 마우스가 시간표 끝에 머물면 굴린다. inView는 보이는 칸 좌표의 마우스 자리다. */
             private Point inView;
             private Component held;
@@ -857,7 +829,6 @@ public final class TaskRows extends JPanel implements Scrollable {
             private final AWTEventListener esc = ev -> {
                 if (ev.getID() == KeyEvent.KEY_PRESSED && ((KeyEvent) ev).getKeyCode() == KeyEvent.VK_ESCAPE) {
                     stop();
-                    ended(t, PlaceEvents.Outcome.ESCAPED, seconds());
                     DragReturn.start(parts[0], SwingUtilities.convertPoint(held, last, parts[0]), dropOn.boxSize(t));
                 }
             };
@@ -866,7 +837,6 @@ public final class TaskRows extends JPanel implements Scrollable {
             private final Timer watch = new Timer(500, ev -> {
                 if (deleted.test(t)) {
                     stop();
-                    ended(t, PlaceEvents.Outcome.GONE, seconds());
                     JRootPane root = SwingUtilities.getRootPane(dropOn);
                     if (root != null) {
                         Point at = SwingUtilities.convertPoint(dropOn.getParent(), inView, root.getLayeredPane());
@@ -876,10 +846,6 @@ public final class TaskRows extends JPanel implements Scrollable {
                     catchUp.run();
                 }
             });
-
-            private long seconds() {
-                return (System.nanoTime() - began) / 1_000_000_000L;
-            }
 
             private void stop() {
                 on = false;
@@ -910,7 +876,6 @@ public final class TaskRows extends JPanel implements Scrollable {
                 }
                 if (!on) {
                     on = true;
-                    began = System.nanoTime();
                     Press.of(parts[0]).cut(); // 끌기 모습(D-99)이 줄의 눌림을 이어받는다
                     lifted = t;
                     TaskRows.this.repaint();
@@ -937,19 +902,15 @@ public final class TaskRows extends JPanel implements Scrollable {
                 Point p = onTable(e);
                 TimetablePanel.Spot spot = p == null ? null : dropOn.spotAt(p);
                 stop();
-                long seconds = seconds(); // 놓은 뒤에 묻는 동안은 세지 않는다.
                 Point back = SwingUtilities.convertPoint(e.getComponent(), e.getPoint(), parts[0]);
                 if (spot == null) {
-                    ended(t, PlaceEvents.Outcome.OUTSIDE, seconds);
                     // 시간표 밖에 놓으면 바뀌는 것 없이 상자가 목록의 그 줄 자리로 돌아간다.
                     DragReturn.start(parts[0], back, dropOn.boxSize(t));
                     return;
                 }
                 // 놓을 수 없는 날이면 되돌리기 없는 까닭 글이다(07 placeAt은 글만 돌려준다, docs/porting/drag.md C2f).
                 // 놓기가 최신 값을 읽으므로 놓은 뒤에 본다(D-137). 그 일이 놓이지 않았으면(S344) 블록이 없다.
-                TaskSave made = place.place(t, spot.day(), spot.minute());
-                String text = made == null ? null : made.text();
-                ended(t, made == null ? null : made.drop(), seconds);
+                String text = place.place(t, spot.day(), spot.minute());
                 Task live = data.getBook().find(t.getId());
                 Runnable u = dropOn.blocked(live != null ? live : t, spot.day()) == null ? () -> dropOn.note.say(undo.get()) : null;
                 dropOn.dropped(text, u, live != null && live.timed() && !live.isDone() ? live : null, p);
@@ -966,13 +927,6 @@ public final class TaskRows extends JPanel implements Scrollable {
             c.setCursor(DragCursors.OPEN);
             c.addMouseListener(drag);
             c.addMouseMotionListener(drag);
-        }
-    }
-
-    /** 끌기가 끝난 것을 사용 기록에 남긴다(docs/data/events-d.md). outcome을 모르면 남기지 않는다. */
-    private void ended(Task t, PlaceEvents.Outcome outcome, long seconds) {
-        if (outcome != null) {
-            data.usage().record(() -> PlaceEvents.ended(data, t, outcome, seconds));
         }
     }
 

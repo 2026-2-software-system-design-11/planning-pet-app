@@ -6,7 +6,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import planningpet.common.model.Words;
-import planningpet.schedule.model.FieldError.Id;
 
 /**
  * 일정 입력 창에 쓴 값(06 2번 입력). 기간 안에 하기를 켜지 않았으면 dueDate는 null이다. placed는 수정하는 기간 할 일에 시각을
@@ -175,38 +174,38 @@ public record TaskDraft(Kind kind, String title, Category category, LocalDate da
         List<FieldError> out = new ArrayList<>();
         String stripped = title.strip();
         if (title.isBlank()) {
-            out.add(new FieldError(Id.TITLE_BLANK, "제목을 써 주세요"));
+            out.add(new FieldError("제목", "제목을 써 주세요"));
         } else if (stripped.codePointCount(0, stripped.length()) > 100) {
-            out.add(new FieldError(Id.TITLE_LONG, "제목은 100자까지예요"));
+            out.add(new FieldError("제목", "제목은 100자까지예요"));
         }
-        FieldError due = dueDate == null ? null : dueProblem();
+        String due = dueDate == null ? null : dueProblem();
         if (due != null) {
-            out.add(due);
+            out.add(new FieldError("마감", due));
         }
         Integer start = startMinute();
         // 화면 칸이 막아도 다른 길로 들어온 값을 여기서 막는다(06 2번, D-100).
         if (start == null && kind == Kind.FIXED) {
-            out.add(new FieldError(Id.START_MISSING, "고정 일정은 시작 시각이 있어야 해요"));
+            out.add(new FieldError("시작 시각", "고정 일정은 시작 시각이 있어야 해요"));
         }
         boolean offStep = start != null && start % 5 != 0;
         boolean late = start != null && start + durationMinutes > Task.DAY_END;
         if (offStep && late) {
-            out.add(new FieldError(Id.START_STEP_END, END_PROBLEM + ". 5분 단위로 정해 주세요. " + bothFix(durationMinutes)));
+            out.add(new FieldError("시작 시각", END_PROBLEM + ". 5분 단위로 정해 주세요. " + bothFix(durationMinutes)));
         } else if (offStep) {
-            out.add(new FieldError(Id.START_STEP, "5분 단위로 정해 주세요"));
+            out.add(new FieldError("시작 시각", "5분 단위로 정해 주세요"));
         } else if (late) {
-            out.add(new FieldError(Id.START_END, END_PROBLEM));
+            out.add(new FieldError("시작 시각", END_PROBLEM));
         }
         if (durationMinutes < 10 || durationMinutes > 720 || durationMinutes % 5 != 0) {
-            out.add(new FieldError(Id.MINUTES_RANGE, "10분부터 720분까지, 5분 단위예요"));
+            out.add(new FieldError("걸리는 시간", "10분부터 720분까지, 5분 단위예요"));
         }
         if (memo.codePointCount(0, memo.length()) > 1000) {
-            out.add(new FieldError(Id.MEMO_LONG, "메모는 1000자까지예요"));
+            out.add(new FieldError("메모", "메모는 1000자까지예요"));
         }
         // D-42: 수정할 때 반복 칸은 보이기만 하므로 검사하지 않는다.
-        FieldError repeatProblem = repeat == null || editing ? null : repeatProblem();
+        String repeatProblem = repeat == null || editing ? null : repeatProblem();
         if (repeatProblem != null) {
-            out.add(repeatProblem);
+            out.add(new FieldError("반복", repeatProblem));
         }
         return out;
     }
@@ -215,35 +214,35 @@ public record TaskDraft(Kind kind, String title, Category category, LocalDate da
      * 마감 칸의 문장(D-65, D-99). 시작일, 오늘, 정해 둔 날, 정해 둔 날 후의 시작일 순서로 하나만 고른다. 끝낸 기간 할 일도 날짜(기간
      * 첫날)가 그대로이므로 검사한다(D-66). 맞으면 null.
      */
-    private FieldError dueProblem() {
+    private String dueProblem() {
         if (kind == Kind.FIXED) {
-            return new FieldError(Id.DUE_FIXED, "기간은 할 일만 정할 수 있어요");
+            return "기간은 할 일만 정할 수 있어요";
         } else if (dueDate.isBefore(date)) {
-            return new FieldError(Id.DUE_BEFORE_START, "마감일이 시작일보다 전이에요");
+            return "마감일이 시작일보다 전이에요";
         } else if (today != null && dueDate.isBefore(today)) {
-            return new FieldError(Id.DUE_BEFORE_TODAY, "마감일이 오늘보다 전이에요");
+            return "마감일이 오늘보다 전이에요";
         } else if (placed != null && dueDate.isBefore(placed)) {
-            return new FieldError(Id.DUE_BEFORE_PLACED, "마감일이 시각을 정해 둔 " + monthDay(placed) + "보다 전이에요");
+            return "마감일이 시각을 정해 둔 " + monthDay(placed) + "보다 전이에요";
         } else if (placed != null && date.isAfter(placed)) {
-            return new FieldError(Id.START_AFTER_PLACED, "시작일이 시각을 정해 둔 " + monthDay(placed) + "보다 후예요");
+            return "시작일이 시각을 정해 둔 " + monthDay(placed) + "보다 후예요";
         }
         return null;
     }
 
     /** 반복 칸의 문장(D-64, D-65). 기간, 요일, 끝 날짜, 반복하는 날, 사본 수 순서로 하나만 고른다. 맞으면 null. */
-    private FieldError repeatProblem() {
+    private String repeatProblem() {
         if (dueDate != null) {
-            return new FieldError(Id.REPEAT_PERIOD, "기간 안에 하는 할 일은 반복할 수 없어요");
+            return "기간 안에 하는 할 일은 반복할 수 없어요";
         } else if (!repeat.daily() && repeat.days().isEmpty()) {
-            return new FieldError(Id.REPEAT_NO_DAY, "요일을 하나 이상 골라 주세요");
+            return "요일을 하나 이상 골라 주세요";
         } else if (repeatEnd.isBefore(date)) {
-            return new FieldError(Id.REPEAT_END_BEFORE, "반복 끝나는 날이 날짜보다 전이에요");
+            return "반복 끝나는 날이 날짜보다 전이에요";
         }
         int copies = repeat.dates(date, repeatEnd, Repeat.MAX_COPIES).size();
         if (copies == 0) {
-            return new FieldError(Id.REPEAT_NO_COPY, "반복 끝나는 날 안에 반복하는 날이 없어요");
+            return "반복 끝나는 날 안에 반복하는 날이 없어요";
         }
-        return copies > Repeat.MAX_COPIES ? new FieldError(Id.REPEAT_TOO_MANY, "반복이 너무 많아요. 반복 끝나는 날을 앞당겨 주세요") : null;
+        return copies > Repeat.MAX_COPIES ? "반복이 너무 많아요. 반복 끝나는 날을 앞당겨 주세요" : null;
     }
 
     /** "11/19(목)". */

@@ -33,7 +33,6 @@ import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.settings.controller.SettingsController;
 import planningpet.settings.model.Autostart;
-import planningpet.settings.model.SettingsEvents;
 
 /** 설정(05 설정, UC-18). 2030 바쁜 사용자를 위해 3개의 정돈된 설정 카드로 묶어 한눈에 파악하게 한다. */
 public final class SettingsScreen extends JPanel {
@@ -90,10 +89,7 @@ public final class SettingsScreen extends JPanel {
         autostartHint.setVisible(!os.available());
         autostart.addActionListener(e -> setAutostart(settings));
         Path full = folder.toAbsolutePath();
-        open.addActionListener(e -> {
-            data.usage().record(SettingsEvents::dataFolderOpened);
-            openFolder(full);
-        });
+        open.addActionListener(e -> openFolder(full));
         calendarFixed.addActionListener(e -> settings.setCalendarFixed(calendarFixed.isSelected()));
         ButtonGroup week = new ButtonGroup();
         week.add(monday);

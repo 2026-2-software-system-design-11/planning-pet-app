@@ -34,8 +34,6 @@ import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
 import planningpet.app.model.AppData;
-import planningpet.app.model.PromptEvents.Answer;
-import planningpet.app.model.PromptEvents.Prompt;
 import planningpet.common.view.AppIcon;
 import planningpet.common.view.Bar;
 import planningpet.common.view.Breath;
@@ -44,16 +42,12 @@ import planningpet.common.view.CircleButton;
 import planningpet.common.view.Icons;
 import planningpet.common.view.Images;
 import planningpet.common.view.Pill;
-import planningpet.common.view.Prompts;
 import planningpet.common.view.RoundButtonUI;
 import planningpet.common.view.Press;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.pet.controller.PetController;
 import planningpet.pet.model.Bond;
-import planningpet.pet.model.PetEvents;
-import planningpet.pet.model.PetEvents.Place;
-import planningpet.pet.model.PetEvents.Tab;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.Pose;
@@ -169,8 +163,6 @@ final class CharacterScreen extends JPanel {
 
     /** 물음 창이 떠 있는가. 그동안 다른 앱의 저장을 읽지 않는다(D-157). */
     boolean asking;
-    /** 창을 열며 앱이 탭을 고르는 중인가. 그동안 탭 누름을 기록하지 않는다. */
-    private boolean opening;
     /** 떠 있는 이름 변경 창의 칸. 없으면 null이다. */
     private JTextField naming;
     /** 이름 변경 창을 열 때의 이름이나 다른 앱을 따라간 이름. 칸이 이것과 같으면 건드리지 않은 것이다(S249). */
@@ -249,9 +241,6 @@ final class CharacterScreen extends JPanel {
             t.addActionListener(e -> {
                 tabCards.show(tabBody, t.getText());
                 apply.setVisible(t == tabs[1]);
-                if (!opening) {
-                    data.usage().record(() -> PetEvents.tabViewed(Place.DIALOG, Tab.values()[Arrays.asList(tabs).indexOf(t)]));
-                }
             });
         }
         tabs[0].setSelected(true);
@@ -265,7 +254,7 @@ final class CharacterScreen extends JPanel {
         apply.setIcon(Icons.icon(Icons.Kind.PAW, 20, Color.WHITE));
         apply.setIconTextGap(8);
         apply.setBorder(BorderFactory.createEmptyBorder(10, 60, 12, 60));
-        apply.addActionListener(e -> applyDraft(PetEvents.WearVia.APPLY_BUTTON));
+        apply.addActionListener(e -> applyDraft());
         JPanel applyRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
         applyRow.add(apply);
         JPanel lower = new JPanel(new BorderLayout(0, 10));
@@ -287,9 +276,6 @@ final class CharacterScreen extends JPanel {
             b.setIconTextGap(8);
             b.setBorder(BorderFactory.createEmptyBorder(6, 10, 8, 10));
             b.addActionListener(e -> {
-                if (slot != s) {
-                    data.usage().record(() -> PetEvents.slotPicked(s));
-                }
                 slot = s;
                 refresh();
             });
@@ -311,14 +297,12 @@ final class CharacterScreen extends JPanel {
     /** 장신구 카드를 누르면 입혀 보고, 입혀 보는 카드면 벗겨 본다(D-51). 저장하지 않는다. */
     private void tryOn(WearId w) {
         Slot s = Wardrobe.slotOf(w);
-        boolean on = draft.get(s) != w;
-        if (on) {
-            draft.put(s, w);
-        } else {
+        if (draft.get(s) == w) {
             draft.remove(s);
+        } else {
+            draft.put(s, w);
         }
         refresh();
-        data.usage().record(() -> PetEvents.wearTried(w, pet().getKind(), on));
     }
 
     private static JComponent text(JLabel l) {
@@ -337,12 +321,7 @@ final class CharacterScreen extends JPanel {
         draftKind = null;
         Pill tab = tabs[dress ? 1 : 0];
         if (!tab.isSelected()) {
-            opening = true;
-            try {
-                tab.doClick(0);
-            } finally {
-                opening = false;
-            }
+            tab.doClick(0);
         }
         refresh();
         Theme.clear(this);
@@ -370,13 +349,12 @@ final class CharacterScreen extends JPanel {
         asking = true;
         int answer;
         try {
-            answer = Prompts.ask(data, Prompt.LEAVE_WEAR, null, null, () -> ask.applyAsInt(LEAVE, leavePane()), Answer.YES, Answer.DISCARD,
-                    Answer.CANCEL);
+            answer = ask.applyAsInt(LEAVE, leavePane());
         } finally {
             asking = false;
         }
         if (answer == 0) {
-            return applyDraft(PetEvents.WearVia.LEAVE_PROMPT);
+            return applyDraft();
         }
         if (answer == 1) {
             draft.clear();
@@ -388,8 +366,8 @@ final class CharacterScreen extends JPanel {
     }
 
     /** 입혀 본 것을 적용한다. 저장했으면 저장된 것에서 다시 시작하고(레벨이 모자라게 된 칸은 저장된 값이다, S306) 참이다. */
-    private boolean applyDraft(PetEvents.WearVia via) {
-        if (pets.applyWear(pet().getKind(), worn, new EnumMap<>(draft), via).failed()) {
+    private boolean applyDraft() {
+        if (!pets.applyWear(pet().getKind(), worn, new EnumMap<>(draft))) {
             return false;
         }
         draftKind = null;
@@ -438,7 +416,7 @@ final class CharacterScreen extends JPanel {
         named = naming.getText();
         int answer;
         try {
-            answer = Prompts.ask(data, Prompt.RENAME, null, null, () -> ask.applyAsInt(RENAME, pane), Answer.CANCEL, Answer.YES);
+            answer = ask.applyAsInt(RENAME, pane);
         } finally {
             naming = null;
         }
@@ -706,7 +684,7 @@ final class CharacterScreen extends JPanel {
             tab.addActionListener(e -> {
                 // D-61: 입혀 본 것이 있으면 묻고, 취소면 고른 펫과 탭을 그대로 둔다.
                 if (kind != pet().getKind() && confirmLeave()) {
-                    pets.select(kind, PetEvents.Via.CHAR_TAB);
+                    pets.select(kind);
                     chosen();
                 } else {
                     refresh();

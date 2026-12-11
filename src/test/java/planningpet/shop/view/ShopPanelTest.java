@@ -805,16 +805,6 @@ class ShopPanelTest {
     }
 
     @Test
-    void E_BUY_7_sellSaveFails() {
-        data.setOwnedItems(Set.of(ItemId.CUSHION));
-        shop.ownedMode.doClick();
-        shop.select(ItemId.CUSHION);
-        store.failing = true;
-        shop.sell.doClick();
-        assertEquals(List.of("아이템을 골라 보세요", Set.of(ItemId.CUSHION)), List.of(shop.previewName.getText(), data.getOwnedItems()));
-    }
-
-    @Test
     void E_BUY_8_cancelButtonClears() {
         shop.select(ItemId.CUSHION);
         shop.cancel.doClick();

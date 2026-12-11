@@ -17,12 +17,8 @@ import java.awt.Rectangle;
 import java.awt.SecondaryLoop;
 import java.awt.Toolkit;
 import java.awt.event.MouseEvent;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.PrintStream;
 import java.lang.reflect.Field;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -39,10 +35,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Arrays;
-import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -74,7 +67,6 @@ import planningpet.app.model.DataStore;
 import planningpet.app.model.Examples;
 import planningpet.app.model.LoadResult;
 import planningpet.app.model.LoadResult.Reason;
-import planningpet.app.model.RunEvents;
 import planningpet.app.store.ErrorLog;
 import planningpet.app.store.SqliteDataStore;
 import planningpet.app.view.Tray;
@@ -104,11 +96,8 @@ import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.Category;
 import planningpet.schedule.model.DeleteScope;
-import planningpet.schedule.model.DialogEvents.By;
-import planningpet.schedule.model.DialogEvents.From;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.Kind;
-import planningpet.schedule.model.ListPlace;
 import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
@@ -123,11 +112,6 @@ import planningpet.settings.view.SettingsScreen;
 import planningpet.shop.view.ShopPanel;
 import planningpet.stats.model.Rate;
 import planningpet.stats.view.StatsScreen;
-import planningpet.usage.BrokenUsageLog;
-import planningpet.usage.MemoryUsageLog;
-import planningpet.usage.model.Usage;
-import planningpet.usage.store.FileUsageLog;
-import planningpet.usage.store.RunInfo;
 
 /** Main.start의 갈래. 번호는 docs/porting/main.md 2절. 지금은 11-16(월) 10:00이고, 창은 띄우지 않고 부른 차례만 적는다. */
 class MainStartTest {
@@ -145,7 +129,6 @@ class MainStartTest {
     private Tray tray;
     /** 트레이를 달았는지(shell.tray가 돌려줄 값). */
     private boolean trayOn;
-    private boolean asking;
     private boolean pickBlocks;
     /** 메인 창의 닫기 버튼과 Cmd+Q에 이은 일. */
     private Runnable closing;
@@ -190,8 +173,6 @@ class MainStartTest {
 
     private final Main.Shell shell = new Main.Shell() {
         public void unchecked(IOException e, Path f) { calls.add("확인 못함 창 " + e.getMessage() + " " + f.getFileName()); }
-
-        public RunEvents.Environment environment() { return new RunEvents.Environment("14.5", "aarch64", "21.0.9", "ko", 1440, 900, 200, true, 812L); }
 
         public void unreadable(Reason r, Path f) { calls.add("못 읽음 창 " + r + " " + f); }
 
@@ -238,7 +219,7 @@ class MainStartTest {
 
         public boolean input() { return false; }
 
-        public boolean asking() { return asking; }
+        public boolean asking() { return false; }
 
         public boolean busy() {
             busyAsked++;
@@ -248,8 +229,6 @@ class MainStartTest {
         public void closeAsks() { }
 
         public boolean visible() { return true; }
-
-        public boolean active() { return true; }
 
         public boolean minimized() { return false; }
 
@@ -279,9 +258,9 @@ class MainStartTest {
             return answer;
         }
 
-        public int confirmSamples(String question) {
+        public boolean confirmSamples(String question) {
             window("예시 확인 " + question);
-            return clearSamples ? 0 : 1;
+            return clearSamples;
         }
 
         public int endTour(String question, String keep) {
@@ -405,48 +384,6 @@ class MainStartTest {
         assertFalse(panels.get(1).isOpaque(), "알림마다 Theme.clear를 다시 건다");
     }
 
-    /** 켜는 길마다 같은 기록을 잇는다(D-161). 기록을 넘기지 않으면 기록하지 않는다. */
-    @Test
-    void usageIsSharedByEveryWayIn() {
-        Usage usage = new Usage(CLOCK, new MemoryUsageLog());
-        AppData loaded = saved();
-        Main.start(null, store(LoadResult.loaded(loaded), false), folder, CLOCK, shell, false, usage);
-        assertSame(usage, loaded.usage());
-        AppData over = new AppData(CLOCK); // 처음부터 시작한 뒤 첫 화면을 닫은 파일(D-153)
-        Main.start(null, store(LoadResult.loaded(over), false), folder, CLOCK, shell, false, usage);
-        assertSame(usage, over.usage());
-        AppData[] first = new AppData[1];
-        Main.start(null, new DataStore() {
-            public LoadResult load() { return LoadResult.firstRun(); }
-            public void save(AppData d) { first[0] = d; }
-        }, folder, CLOCK, shell, false, usage);
-        pick.start.doClick();
-        assertSame(usage, first[0].usage());
-        AppData none = saved();
-        Main.start(store(LoadResult.loaded(none), false), folder, CLOCK, shell, false);
-        assertSame(Usage.NONE, none.usage());
-    }
-
-    /** T-USE-6: 기록을 쓸 수 없어도 켜지고 꺼진다. */
-    @Test
-    void usageThatCannotBeWrittenDoesNotStopTheApp() throws IOException {
-        Files.writeString(folder.resolve("usage"), "남의 글");
-        try (FileUsageLog log = FileUsageLog.open(folder, CLOCK, Main.runInfo(new String[0], "Mac OS X", null))) {
-            Main.start(null, store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, false, new Usage(CLOCK, log));
-            closing.run();
-        }
-        assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "앞으로", "저장", "타이머", "끝내기 0"), calls);
-        assertEquals("남의 글", Files.readString(folder.resolve("usage")));
-    }
-
-    @Test
-    void usageHeadSaysHowTheAppRuns() {
-        String v = SettingsScreen.VERSION;
-        assertEquals(new RunInfo(v, "macos", "jar", false), Main.runInfo(new String[] {"--autostart"}, "Mac OS X", null));
-        assertEquals(new RunInfo(v, "windows", "installer", true), Main.runInfo(new String[] {"--data-dir", "D:/a"}, "Windows 11", "C:/a.exe"));
-        assertEquals(List.of("linux", "other"), List.of(Main.runInfo(new String[0], "Linux", null).osFamily(), Main.runInfo(new String[0], "SunOS", null).osFamily()));
-    }
-
     @Test
     void eMain20SignalAfterMain() {
         AppData data = saved();
@@ -463,88 +400,6 @@ class MainStartTest {
         Main.start(store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, false);
         tray.menu().get("끝내기").run();
         assertEquals(List.of("Cmd+Q", "트레이", "메인 창", "앞으로", "저장", "타이머", "끝내기 0"), calls);
-    }
-
-    /** 끝내는 길마다 app_quit 하나다. */
-    @Test
-    void everyWayOutIsRecorded() {
-        for (RunEvents.Via via : RunEvents.Via.values()) {
-            MemoryUsageLog log = new MemoryUsageLog();
-            Main.start(null, store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, false, new Usage(CLOCK, log));
-            (switch (via) {
-                case TRAY -> tray.menu().get("끝내기");
-                case QUIT_KEY -> quitKey;
-                case CLOSE_NO_TRAY -> closing;
-            }).run();
-            assertEquals(Map.of("via", via.name().toLowerCase(Locale.ROOT)), log.only("app_quit"));
-        }
-    }
-
-    /** shell.environment()를 적은 것. */
-    private static final Map<String, Object> ENVIRONMENT = Map.of("start_ms", 812L, "os_version", "14.5", "tray_ok", true, "arch", "aarch64",
-            "java_version", "21.0.9", "os_language", "ko", "screen_w", 1440L, "screen_h", 900L, "scale_pct", 200L);
-
-    /** 켤 때마다 app_started 하나다. 창 없이 켜져도 남고, 읽은 데이터의 값을 적는다. */
-    @Test
-    void startIsRecorded() {
-        MemoryUsageLog log = new MemoryUsageLog();
-        AppData data = saved();
-        trayOn = true;
-        Main.start(null, store(LoadResult.loaded(data, 2, true), false), folder, CLOCK, shell, true, new Usage(CLOCK, log));
-        Map<String, Object> p = new HashMap<>(Map.of("load_status", "loaded", "autostart", true, "db_version_before", 2L, "db_upgraded", true,
-                "task_count", (long) data.getBook().getTasks().size()));
-        p.putAll(ENVIRONMENT);
-        assertEquals(p, log.only("app_started"));
-        MemoryUsageLog first = new MemoryUsageLog();
-        Main.start(null, store(LoadResult.firstRun(), false), folder, CLOCK, shell, false, new Usage(CLOCK, first));
-        assertEquals(List.of("first_run", 0L), List.of(first.only("app_started").get("load_status"), first.only("app_started").get("task_count")));
-        assertFalse(first.only("app_started").containsKey("db_version_before"));
-    }
-
-    /** 못 읽음과 확인 못함은 창을 띄우기 앞에 적고, 못 읽었으면 app_started도 확인 못함도 없다. */
-    @Test
-    void failedStartIsRecorded() throws Exception {
-        MemoryUsageLog log = new MemoryUsageLog();
-        IOException denied = new AccessDeniedException("planningpet.lock");
-        Main.start(denied, store(LoadResult.unreadable(Reason.NEWER_VERSION, 9), false), folder, CLOCK, shell, false, new Usage(CLOCK, log));
-        assertEquals(List.of("app_start_failed"), log.names());
-        Map<String, Object> p = new HashMap<>(ENVIRONMENT);
-        p.putAll(Map.of("reason", "newer_version", "db_version", 9L));
-        assertEquals(p, log.only("app_start_failed"));
-        MemoryUsageLog one = new MemoryUsageLog();
-        SwingUtilities.invokeAndWait(() -> Main.start(denied, store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, false, new Usage(CLOCK, one)));
-        SwingUtilities.invokeAndWait(() -> { });
-        assertEquals(Map.of("cause", "readonly"), one.only("instance_check_failed"));
-        MemoryUsageLog two = new MemoryUsageLog();
-        SwingUtilities.invokeAndWait(() -> Main.start(new IOException("잠김"), store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, false, new Usage(CLOCK, two)));
-        SwingUtilities.invokeAndWait(() -> { });
-        assertEquals(Map.of("cause", "other"), two.only("instance_check_failed"));
-    }
-
-    /** 빠른 추가 칸에 글을 쓰다가 앱을 끝낸 것을 기록한다(#792). */
-    @Test
-    void eventsOfQuit() {
-        AppData data = saved();
-        Main.start(store(LoadResult.loaded(data), false), folder, CLOCK, shell, false);
-        MemoryUsageLog log = MemoryUsageLog.on(data, CLOCK);
-        parts(root, MainScreen.class).get(0).type("빵");
-        tray.menu().get("끝내기").run();
-        assertEquals("closed", log.only("quick_compose_ended").get("outcome"));
-        assertEquals("끝내기 0", calls.get(calls.size() - 1));
-    }
-
-    /** 창이 보이게 된 길마다 까닭이 다르다. 화면과 떠 있는 창도 적는다. */
-    @Test
-    void shownIsRecordedByEveryWay() {
-        AppData data = saved();
-        MemoryUsageLog log = new MemoryUsageLog();
-        trayOn = true;
-        Main.start(null, store(LoadResult.loaded(data), false), folder, CLOCK, shell, false, new Usage(CLOCK, log));
-        signalled.run();
-        tray.menu().get("열기").run();
-        assertEquals(List.of("launch", "second_instance", "tray_menu"),
-                log.all("window_shown").stream().map(p -> p.get("trigger")).toList());
-        assertTrue(log.all("window_shown").stream().allMatch(p -> p.get("screen").equals("home") && p.get("modal").equals(false)));
     }
 
     @Test
@@ -871,7 +726,6 @@ class MainStartTest {
     void eWire3TrashAsks() {
         AppData data = saved(task("보고서", d(16)).task());
         MainScreen home = home(data);
-        MemoryUsageLog log = MemoryUsageLog.on(data, CLOCK);
         other = () -> data.getBook().getTasks().get(0).finish(d(16), 0, 0, null);
         whileAsked = pane -> calls.add(PaneText.changed(pane));
         button(home, "삭제").doClick();
@@ -881,8 +735,6 @@ class MainStartTest {
         String first = "삭제 확인 '보고서'를 삭제할까요?";
         assertEquals(List.of(first, "'보고서'는 다른 창에서 끝낸 할 일이에요. 삭제할까요?", first, "저장"), calls.subList(6, calls.size()));
         assertEquals(List.of(), titles(home));
-        assertEquals(List.of(Map.of("prompt", "delete", "answer", "closed"), Map.of("prompt", "delete", "answer", "yes")),
-                log.without("seconds", "prompt_answered"));
     }
 
     /** 오늘 끝내 10P를 받은 할 일을 휴지통으로 지우면 목록에서 빠지고 포인트, 경험치, 횟수는 그대로다(06 5번 T-DEL-1의 화면 몫). */
@@ -1376,8 +1228,6 @@ class MainStartTest {
                 parts(schedule, JLabel.class).stream().map(JLabel::getText).filter(t -> t != null && t.contains("150px")).toList());
     }
 
-    private static final By PILL = new By(From.HOME_PILL, ListPlace.HOME);
-
     /** today에 일정 have로 연 앱의 홈 알약과 일정관리 시계 단추가 받는 여는 함수. */
     private TaskRows.TimeOpener opener(String today, Task... have) {
         Main.start(store(LoadResult.loaded(Apps.data(today, have)), false), folder, Apps.clock(today), shell, false);
@@ -1390,10 +1240,10 @@ class MainStartTest {
         Task apply = task("지원서", d(16)).period(d(16), d(22)).task();
         Task toeic = task("토익", d(19)).done(d(19)).task();
         TaskRows.TimeOpener open = opener("2026-11-19T10:00", apply, toeic);
-        open.open(apply, d(17), new JButton(), PILL);
-        open.open(toeic, d(19), new JButton(), PILL);
+        open.open(apply, d(17), new JButton());
+        open.open(toeic, d(19), new JButton());
         assertEquals(List.of(false, d(16), false), List.of(calls.contains("시각 창"), apply.getDate(), apply.timed()));
-        open.open(apply, d(19), new JButton(), PILL);
+        open.open(apply, d(19), new JButton());
         assertEquals("시각 창", calls.get(calls.size() - 1));
     }
 
@@ -1402,7 +1252,7 @@ class MainStartTest {
     void tEdit42PastDueNoWindow() {
         Task q = task("Q", d(10)).period(d(10), d(16)).task();
         opener("2026-11-18T10:00", q);
-        parts(root, ScheduleScreen.class).get(0).onTime.open(q, d(16), new JButton(), PILL);
+        parts(root, ScheduleScreen.class).get(0).onTime.open(q, d(16), new JButton());
         assertEquals(List.of(false, d(10), false), List.of(calls.contains("시각 창"), q.getDate(), q.timed()));
     }
 
@@ -1546,7 +1396,7 @@ class MainStartTest {
         Task hw = task("과제", d(17)).task();
         Main.start(store(LoadResult.loaded(Apps.data("2026-11-17T10:00", hw)), false), folder, Apps.clock("2026-11-17T10:00"), shell, false);
         ScheduleScreen schedule = parts(root, ScheduleScreen.class).get(0);
-        String text = schedule.onPlace.place(hw, d(19), 14 * 60 + 7).text();
+        String text = schedule.onPlace.place(hw, d(19), 14 * 60 + 7);
         List<Object> placed = List.of(hw.getDate(), hw.getStartTime().toString());
         schedule.onUndo.get();
         assertEquals(List.of("11/19 14:00~14:30에 놓았어요", List.of(d(19), "14:00"), d(17), false),
@@ -1559,7 +1409,6 @@ class MainStartTest {
         AppData data = saved();
         Examples.fill(data);
         Main.start(store(LoadResult.loaded(data), false), folder, CLOCK, shell, false);
-        MemoryUsageLog log = MemoryUsageLog.on(data, CLOCK);
         sampleButton(parts(root, MainScreen.class).get(0)).doClick();
         String kept = samplesShown();
         clearSamples = true;
@@ -1568,22 +1417,6 @@ class MainStartTest {
         assertEquals(List.of(asked, asked), calls.stream().filter(c -> c.startsWith("예시 확인")).toList());
         assertEquals(List.of("true true [예시 일정 21개가 남아 있어요]", "false false [예시 일정이 없어요]", 0),
                 List.of(kept, samplesShown(), data.getBook().getTasks().size()));
-        assertEquals(List.of(Map.of("prompt", "samples", "answer", "cancel"), Map.of("prompt", "samples", "answer", "yes")),
-                log.without("seconds", "prompt_answered"));
-    }
-
-    /** 앱 창이 일마다 걸린 시간을 모으고 끝낼 때 남긴다(docs/data/events-g.md). */
-    @Test
-    void eventsOfPerf() {
-        AppData data = saved();
-        MemoryUsageLog log = new MemoryUsageLog();
-        Main.start(null, store(LoadResult.loaded(data), false), folder, CLOCK, shell, false, new Usage(CLOCK, log, e -> {
-            throw new AssertionError("기록하다 난 오류", e);
-        }));
-        parts(parts(root, MainScreen.class).get(0), RoundField.class).get(0).setText("과제");
-        quitKey.run();
-        assertEquals(List.of("save", "refresh_home", "refresh_schedule", "refresh_room", "stats", "refresh_settings", "quick_parse", "auto_place"),
-                log.all("perf_summarized").stream().map(m -> m.get("op")).toList());
     }
 
     /** 앱 창의 홈 빠른 추가가 controller로 넣는다(docs/porting/quick-add.md C4a E-MAIN-36). 값과 경계는 QuickAddTest가 본다. */
@@ -1626,46 +1459,6 @@ class MainStartTest {
         String log = Files.readString(folder.resolve(ErrorLog.FILE));
         assertTrue(log.contains("java.lang.IllegalStateException\n  planningpet.app.MainStartTest."), log);
         assertFalse(log.contains("자소서"), log);
-    }
-
-    /** 알림을 받는 화면의 오류는 오류 기록과 사용 기록에 하나씩이다. */
-    @Test
-    void listenerErrorIsRecorded() throws IOException {
-        AppData data = saved();
-        MemoryUsageLog log = new MemoryUsageLog();
-        broken = true;
-        data.onChange(() -> { throw new IllegalStateException("자소서 초안"); });
-        Main.start(null, store(LoadResult.loaded(data), false), folder, CLOCK, shell, false, new Usage(CLOCK, log));
-        data.changed();
-        assertEquals(List.of("listener", "java.lang.IllegalStateException"),
-                List.of(log.only("app_error").get("source"), log.only("app_error").get("error_class")));
-        assertTrue(Files.readString(folder.resolve(ErrorLog.FILE)).contains("IllegalStateException"));
-        assertFalse(log.only("app_error").toString().contains("자소서"));
-    }
-
-    /** 잡히지 않은 오류는 적은 뒤 Java가 하던 대로 찍는다. 기록이 던져도 같다. */
-    @Test
-    void uncaughtErrorIsRecordedAndPrintedAsBefore() {
-        MemoryUsageLog log = new MemoryUsageLog();
-        Throwable error = new IllegalStateException("자소서 초안");
-        PrintStream was = System.err;
-        try {
-            List<String> printed = new ArrayList<>();
-            for (Usage usage : List.of(new Usage(CLOCK, log), new Usage(CLOCK, new BrokenUsageLog()), Usage.NONE)) {
-                ByteArrayOutputStream out = new ByteArrayOutputStream();
-                System.setErr(new PrintStream(out, true, StandardCharsets.UTF_8));
-                Main.uncaught(usage).uncaughtException(Thread.currentThread(), error);
-                printed.add(out.toString(StandardCharsets.UTF_8));
-            }
-            ByteArrayOutputStream java = new ByteArrayOutputStream();
-            System.setErr(new PrintStream(java, true, StandardCharsets.UTF_8));
-            new ThreadGroup("java").uncaughtException(Thread.currentThread(), error);
-            assertEquals(Collections.nCopies(3, java.toString(StandardCharsets.UTF_8)), printed);
-            assertTrue(printed.get(0).startsWith("Exception in thread"));
-        } finally {
-            System.setErr(was);
-        }
-        assertEquals("uncaught", log.only("app_error").get("source"));
     }
 
     /** #721: 홈 펫 카드, 나의 방의 방과 초상, 일정관리 펫, 캐릭터 창 큰 펫이 Main이 넘긴 앱의 Motion(window.motion()) 하나에 걸린다. */
@@ -1743,52 +1536,6 @@ class MainStartTest {
             assertEquals("끝내기 0", calls.get(calls.size() - 1));
         }
         assertEquals(List.of(), new SqliteDataStore(folder, CLOCK).load().data().getPets());
-    }
-
-    /** 고르기 창이 뜬 까닭(#790). 첫 실행, 켜져 있다가 처음부터 시작한 것, 켤 때 펫이 없는 파일이다. */
-    @Test
-    void eventsOfReason() throws Exception {
-        assertEquals("first_run", reason(u -> Main.start(null, new SqliteDataStore(folder, CLOCK), folder, CLOCK, shell, false, u)));
-        pick.examples.doClick();
-        answer = 0;
-        assertEquals("start_over", reason(u -> {
-            Main.start(null, new SqliteDataStore(folder, CLOCK), folder, CLOCK, shell, false, u);
-            tourEnd().doClick();
-        }));
-        AppData none = saved();
-        none.clearPets();
-        none.setActiveKind(null);
-        assertEquals("reopened", reason(u -> Main.start(null, store(LoadResult.loaded(none), false), folder, CLOCK, shell, false, u)));
-    }
-
-    /** show가 받은 기록으로 켜서 뜬 고르기 창이 남기는 까닭. */
-    private Object reason(Consumer<Usage> show) throws Exception {
-        MemoryUsageLog log = new MemoryUsageLog();
-        show.accept(new Usage(CLOCK, log, e -> {
-            throw new AssertionError("기록하다 난 오류", e);
-        }));
-        SwingUtilities.invokeAndWait(() -> { });
-        pick.shown(new Rectangle(9, 9), 1);
-        return log.only("onboarding_shown").get("reason");
-    }
-
-    /** 30초 타이머의 기록에 창의 모습이 이어진다(docs/data/events-d.md). */
-    @Test
-    void eventsOfTray() throws Exception {
-        trayOn = true;
-        MemoryUsageLog log = new MemoryUsageLog();
-        Usage usage = new Usage(CLOCK, log, e -> {
-            throw new AssertionError("기록하다 난 오류", e);
-        });
-        AppData data = saved();
-        data.getBook().add(Tasks.task("과제", data.today().plusDays(1)).at("15:00").draft());
-        Main.start(null, store(LoadResult.loaded(data), false), folder, CLOCK, shell, false, usage);
-        LocalDateTime at = data.today().plusDays(1).atTime(14, 55);
-        asking = true;
-        Trays.tick(tray, at);
-        assertEquals(List.of(Map.of("visible", true, "modal", true, "days_jumped", 1L)), log.all("day_rolled"));
-        Map<String, Object> shown = log.only("reminder_shown");
-        assertEquals(List.of(true, true, true), List.of(shown.get("window_visible"), shown.get("window_active"), shown.get("tray_ok")));
     }
 
     /** "둘러보기 끝내기"에서 취소, 예시만 지우기, 처음부터 시작하기(D-153). */

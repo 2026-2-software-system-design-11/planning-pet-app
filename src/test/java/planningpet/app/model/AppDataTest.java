@@ -3,7 +3,6 @@ package planningpet.app.model;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Clock;
@@ -21,7 +20,6 @@ import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDraft;
-import planningpet.usage.model.Usage;
 
 /** 06 데이터 절 AppData와 docs/porting/app-data.md 2절의 경계. 따로 적지 않으면 지금은 11-18(수) 10:00이다. */
 class AppDataTest {
@@ -146,20 +144,5 @@ class AppDataTest {
                 LocalDate.of(2026, 12, 7), false, null, today, false));
         assertEquals(List.of(2L, 3L, 4L), copies.stream().map(Task::getSeq).toList());
         assertEquals(5, data.getNextSeq());
-    }
-
-    /** 사용 기록은 저장하는 값이 아니다. 사본은 이어 쓰고 되돌리기는 옮기지 않는다(D-160). */
-    @Test
-    void copyKeepsTheUsageAndRestoreDoesNot() {
-        assertSame(Usage.NONE, data.usage());
-        Usage usage = new Usage(Clock.systemDefaultZone(), (at, event) -> { });
-        data.useUsage(usage);
-        AppData copy = data.copy();
-        assertSame(usage, copy.usage());
-        AppData other = at("2026-11-18T10:00");
-        other.restore(data);
-        assertSame(Usage.NONE, other.usage());
-        data.restore(other);
-        assertSame(usage, data.usage());
     }
 }

@@ -7,14 +7,11 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
-import java.awt.event.HierarchyEvent;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 import javax.swing.BorderFactory;
@@ -28,9 +25,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import planningpet.app.controller.AppController;
-import planningpet.app.controller.Perf;
 import planningpet.app.model.AppData;
-import planningpet.app.model.PerfEvents.Op;
 import planningpet.common.view.Card;
 import planningpet.common.view.Icons;
 import planningpet.common.view.Motion;
@@ -39,24 +34,14 @@ import planningpet.common.view.RoundField;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.home.controller.HomeController;
-import planningpet.home.model.HomeEvents;
-import planningpet.home.model.HomeEvents.By;
-import planningpet.home.model.HomeEvents.Filter;
-import planningpet.home.model.HomeEvents.Outcome;
-import planningpet.home.model.HomeEvents.Result;
-import planningpet.home.model.HomeEvents.SubmitVia;
 import planningpet.reward.controller.RewardController;
-import planningpet.schedule.controller.TaskSave;
 import planningpet.schedule.model.DayPlan;
 import planningpet.schedule.model.DefaultDates;
-import planningpet.schedule.model.DialogEvents;
-import planningpet.schedule.model.DialogEvents.From;
 import planningpet.schedule.model.FieldError;
 import planningpet.schedule.model.Parsed;
 import planningpet.schedule.model.Screen;
 import planningpet.schedule.model.ScheduleParser;
 import planningpet.schedule.model.Task;
-import planningpet.schedule.model.TaskDiff;
 import planningpet.schedule.model.TaskDraft;
 import planningpet.schedule.view.TaskRows;
 
@@ -67,8 +52,9 @@ import planningpet.schedule.view.TaskRows;
  */
 public final class MainScreen extends JPanel {
     private static final String WEEK = "월화수목금토일";
+    private enum Filter { ALL, OPEN, DUE }
+
     private final AppData data;
-    private final Perf perf;
     final CalendarPanel calendar;
     private final Card calendarCard = new Card(new BorderLayout());
     final TaskRows rows;
@@ -87,11 +73,10 @@ public final class MainScreen extends JPanel {
     /** 빠른 필터 탭(전체 / 미완료 / 마감 임박). */
     private Filter filter = Filter.ALL;
     private final JToggleButton filterAll = filterPill("전체", Filter.ALL, true);
-    private final JToggleButton filterOpen = filterPill("미완료", Filter.UNDONE, false);
-    private final JToggleButton filterDue = filterPill("마감 임박", Filter.DUE_SOON, false);
+    private final JToggleButton filterOpen = filterPill("미완료", Filter.OPEN, false);
+    private final JToggleButton filterDue = filterPill("마감 임박", Filter.DUE, false);
     /** 빠른 추가 소요 시간 프리셋(기본 30분). */
     private int quickMinutes = 30;
-    private final QuickCompose compose;
     private final JToggleButton preset15 = presetPill(15, false);
     private final JToggleButton preset30 = presetPill(30, true);
     private final JToggleButton preset60 = presetPill(60, false);
@@ -101,35 +86,25 @@ public final class MainScreen extends JPanel {
     private boolean quickWrong;
 
     public BooleanSupplier samples = () -> false;
-    public BiConsumer<LocalDate, From> openAdd = (day, from) -> { };
+    public Consumer<LocalDate> openAdd = day -> { };
     public Runnable clearSamples = () -> { };
     public Runnable openCharacter = () -> { };
-    public Function<TaskDraft, TaskSave> onQuickAdd = d -> new TaskSave(TaskSave.How.CANCELED, TaskDiff.NONE, null);
-    public BiConsumer<Task, DialogEvents.By> onEdit = (t, by) -> { };
-    public BiConsumer<Task, DialogEvents.By> onDelete = (t, by) -> { };
+    public Predicate<TaskDraft> onQuickAdd = d -> false;
+    public Consumer<Task> onEdit = t -> { };
+    public Consumer<Task> onDelete = t -> { };
     /** 다른 앱이 지운 줄을 체크했다(S259). */
     public Runnable onGone = () -> { };
-    public TaskRows.TimeOpener onTime = (t, day, at, by) -> { };
+    public TaskRows.TimeOpener onTime = (t, day, at) -> { };
 
     public MainScreen(AppData data, AppController app, HomeController home, RewardController reward) {
         super(null);
         this.data = data;
-        this.perf = app.perf();
         calendar = new CalendarPanel(data, home, app);
-        app.setQuickTyped(() -> !quick.getText().isBlank());
-        rows = new TaskRows(data, reward, (t, by) -> onEdit.accept(t, by), (t, by) -> onDelete.accept(t, by), (t, day, at, by) -> onTime.open(t, day, at, by));
-        rows.filter = () -> filter;
+        rows = new TaskRows(data, reward, t -> onEdit.accept(t), t -> onDelete.accept(t), (t, day, at) -> onTime.open(t, day, at));
         rows.resort = this::refresh;
         rows.gone = () -> onGone.run();
         rows.mouse = () -> rows.isShowing() ? rows.getMousePosition(true) : null;
         pet = new PetCard(data, app.getBubble(), () -> openCharacter.run());
-        compose = new QuickCompose(data, quick);
-        // 다른 화면으로 가면 이 화면이, 창을 숨기면 창만 안 보인다. 처음부터 시작해 버리는 창의 글은 다음 창이 잇는다(D-153).
-        addHierarchyListener(e -> {
-            if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && !isShowing() && !app.over()) {
-                compose.ended(isVisible() ? Outcome.HIDDEN : Outcome.LEFT_SCREEN);
-            }
-        });
 
         Card list = new Card(new BorderLayout(0, 8));
         listTitle.setFont(Theme.heavy(19));
@@ -140,7 +115,7 @@ public final class MainScreen extends JPanel {
         addButton.setIconTextGap(6);
         addButton.setFont(Theme.bold(13));
         addButton.setBorder(BorderFactory.createEmptyBorder(7, 13, 7, 14));
-        addButton.addActionListener(e -> openAdd.accept(calendar.selected(), From.HOME_BUTTON));
+        addButton.addActionListener(e -> openAdd.accept(calendar.selected()));
 
         JPanel head = new JPanel(new BorderLayout());
         head.add(listTitle, BorderLayout.CENTER);
@@ -209,11 +184,6 @@ public final class MainScreen extends JPanel {
         quick.setText(text);
     }
 
-    /** 앱을 끝낸다. 쓰던 글을 기록한다. */
-    public void quitting() {
-        compose.ended(Outcome.CLOSED);
-    }
-
     /** Cmd/Ctrl+K 단축키: 빠른 추가 칸으로 바로 포커스. */
     public void focusQuickAdd() {
         quick.requestFocusInWindow();
@@ -273,18 +243,10 @@ public final class MainScreen extends JPanel {
         b.setFont(Theme.bold(12));
         b.setBorder(BorderFactory.createEmptyBorder(4, 10, 5, 10));
         b.addActionListener(e -> {
-            boolean changed = filter != target;
             filter = target;
             refresh();
-            if (changed) {
-                filterChanged(By.CLICK);
-            }
         });
         return b;
-    }
-
-    private void filterChanged(By via) {
-        data.usage().record(() -> HomeEvents.filterChanged(filter, via, rows.visible()));
     }
 
     private JToggleButton presetPill(int minutes, boolean selected) {
@@ -292,12 +254,7 @@ public final class MainScreen extends JPanel {
         b.setFont(Theme.bold(11));
         b.setBorder(BorderFactory.createEmptyBorder(5, 8, 5, 8));
         b.setToolTipText("빠른 추가 기본 소요 시간을 " + minutes + "분으로 정해요");
-        b.addActionListener(e -> {
-            if (quickMinutes != minutes) {
-                quickMinutes = minutes;
-                data.usage().record(() -> HomeEvents.chipPicked(minutes));
-            }
-        });
+        b.addActionListener(e -> quickMinutes = minutes);
         return b;
     }
 
@@ -328,27 +285,15 @@ public final class MainScreen extends JPanel {
                 BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.CARD_EDGE),
                 BorderFactory.createEmptyBorder(10, 0, 0, 0)));
         Ui.limit(quick, 100);
-        Consumer<SubmitVia> put = via -> {
-            ScheduleParser.Reading read = perf.time(Op.QUICK_PARSE,
-                    () -> ScheduleParser.read(quick.getText(), data.now(), data.getWeekStart()));
+        Runnable put = () -> {
             TaskDraft draft = quickDraft();
-            HomeEvents.Typing typing = compose.typing();
-            boolean warned = read.parsed().warned(quickDay(), quickMinutes, data.now());
             List<FieldError> wrong = quick.getText().isBlank() ? List.of() : draft.validate();
-            BiConsumer<Result, Task> ended = (result, added) -> data.usage()
-                    .record(() -> HomeEvents.submitted(result, via, read, quickMinutes, draft, warned, typing, added, wrong));
             if (!wrong.isEmpty()) {
                 // D-119 Q13: 읽은 값이 검사에 걸리면 넣지 않고 칸 글을 둔 채 빨간 글로 보인다.
                 quickWrong = true;
                 quickNote.setText(wrong.get(0).message());
                 quickNote.setForeground(Theme.SUNDAY);
-                ended.accept(Result.INVALID, null);
-                return;
-            }
-            TaskSave save = onQuickAdd.apply(draft);
-            ended.accept(quick.getText().isBlank() ? Result.BLANK : result(save.how()), save.diff().added().stream().findFirst().orElse(null));
-            if (save.done()) {
-                compose.ended(Outcome.SUBMITTED);
+            } else if (onQuickAdd.test(draft)) {
                 quick.setText("");
                 List<Task> all = data.getBook().getTasks();
                 if (!all.isEmpty()) {
@@ -357,8 +302,8 @@ public final class MainScreen extends JPanel {
                 }
             }
         };
-        quick.addActionListener(e -> put.accept(SubmitVia.ENTER));
-        quickButton.addActionListener(e -> put.accept(SubmitVia.BUTTON));
+        quick.addActionListener(e -> put.run());
+        quickButton.addActionListener(e -> put.run());
         quickButton.putClientProperty(RoundButtonUI.PRIMARY, Boolean.TRUE);
         quickButton.setEnabled(false);
         quick.getDocument().addDocumentListener(new DocumentListener() {
@@ -366,7 +311,6 @@ public final class MainScreen extends JPanel {
                 quickButton.setEnabled(!quick.getText().isBlank());
                 quickWrong = false;
                 note();
-                compose.edited();
             }
 
             @Override
@@ -411,7 +355,7 @@ public final class MainScreen extends JPanel {
 
     /** 칸 글을 06 33번으로 읽은 값(D-118). 읽은 것이 없으면 글 그대로의 제목이다. */
     private Parsed quickParsed() {
-        return perf.time(Op.QUICK_PARSE, () -> ScheduleParser.parse(quick.getText(), data.now(), data.getWeekStart()));
+        return ScheduleParser.parse(quick.getText(), data.now(), data.getWeekStart());
     }
 
     /**
@@ -421,22 +365,12 @@ public final class MainScreen extends JPanel {
     private void showAdded(Task last) {
         Predicate<Task> added = t -> t == last || last.getSeriesId() != null && last.getSeriesId().equals(t.getSeriesId());
         DayPlan plan = data.getBook().dayPlan(calendar.selected());
-        if (filter == Filter.DUE_SOON && data.getBook().dueSoon().stream().noneMatch(added)
+        if (filter == Filter.DUE && data.getBook().dueSoon().stream().noneMatch(added)
                 && Stream.of(plan.dueToday(), plan.timed(), plan.untimed(), plan.period()).anyMatch(l -> l.stream().anyMatch(added))) {
             filter = Filter.ALL;
             filterAll.setSelected(true);
             refresh();
-            filterChanged(By.AUTO);
         }
-    }
-
-    private static Result result(TaskSave.How how) {
-        return switch (how) {
-            case SAVED -> Result.ADDED;
-            case INVALID -> Result.INVALID;
-            case CANCELED -> Result.OVERLAP_CANCEL;
-            default -> Result.SAVE_FAILED;
-        };
     }
 
     private LocalDate quickDay() {
@@ -507,7 +441,7 @@ public final class MainScreen extends JPanel {
         filterDue.setText("마감 임박 " + dueSoon.stream().filter(t -> !t.isDone()).count());
 
         // "마감 임박"은 고른 날과 관계없다(D-140). 나머지는 그날 목록을 거른다(D-133).
-        if (filter == Filter.DUE_SOON) {
+        if (filter == Filter.DUE) {
             rows.showDue(full, dueSoon, "마감이 가까운 할 일이 없어요");
         } else {
             rows.showPlan(full, group -> filter == Filter.ALL || !group.equals("done"), "남은 할 일이 없어요");

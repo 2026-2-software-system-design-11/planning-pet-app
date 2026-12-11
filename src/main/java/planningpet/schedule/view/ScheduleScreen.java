@@ -18,7 +18,6 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -33,7 +32,6 @@ import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
-import planningpet.app.model.PerfEvents.Op;
 import planningpet.common.model.Rules;
 import planningpet.common.view.Breath;
 import planningpet.common.view.Card;
@@ -45,20 +43,14 @@ import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.pet.model.Bubble;
 import planningpet.pet.model.PetState;
-import planningpet.pet.model.PetEvents;
 import planningpet.pet.model.PetTalk;
 import planningpet.pet.model.Situation;
 import planningpet.pet.view.PetFlash;
 import planningpet.pet.view.PetRigArt;
 import planningpet.reward.controller.RewardController;
 import planningpet.reward.model.Level;
-import planningpet.schedule.model.AutoPlaceEvents.Cause;
-import planningpet.schedule.model.AutoPlaceEvents;
 import planningpet.schedule.model.AutoPlacer;
 import planningpet.schedule.model.DefaultDates;
-import planningpet.schedule.model.DialogEvents.By;
-import planningpet.schedule.model.DialogEvents.From;
-import planningpet.schedule.model.ListEvents;
 import planningpet.schedule.model.Screen;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TimetableLayout;
@@ -105,9 +97,9 @@ public final class ScheduleScreen extends JPanel {
     /** 지난번에 그릴 때 되돌릴 놓기가 있었는가(D-138). */
     private boolean undoable;
     /** 목록 줄의 연필, 휴지통, 시계 단추와 시간표 블록의 두 번 누르기, 메뉴. 창은 S4와 S5f가 넣는다. */
-    public BiConsumer<Task, By> onEdit = (t, by) -> { };
-    public BiConsumer<Task, By> onDelete = (t, by) -> { };
-    public TaskRows.TimeOpener onTime = (t, day, at, by) -> { };
+    public Consumer<Task> onEdit = t -> { };
+    public Consumer<Task> onDelete = t -> { };
+    public TaskRows.TimeOpener onTime = (t, day, at) -> { };
     /**
      * D-99: 목록 줄을 시간표에 놓으면 할 일, 놓은 날, 손을 놓은 자리의 분을 받아 놓은 자리 옆 글을 돌려주고(취소면 null), 그 글 상자의
      * "되돌리기"를 불러 남은 날의 글을 받는다. 처음은 아무것도 하지 않는다. TaskController.placeAt과 undoPlace는 C2b가 넣는다(docs/porting/drag.md C2f).
@@ -115,7 +107,7 @@ public final class ScheduleScreen extends JPanel {
     public TaskRows.Placer onPlace = (t, day, minute) -> null;
     public Supplier<String> onUndo = () -> null;
     /** "일정 추가"를 누르면 06 14번의 날을 받는다. 일정 입력 창은 S5g(#692)가 넣는다. */
-    public BiConsumer<LocalDate, From> openAdd = (day, from) -> { };
+    public Consumer<LocalDate> openAdd = day -> { };
     /** "자동 배치"를 누르면 보이는 주의 첫날을 받는다. 결과 창은 S6이 넣는다. */
     public Consumer<LocalDate> openAutoPlace = start -> { };
     /** 주를 옮긴 뒤 다시 그린다. Main이 앱 창의 redraw를 넣는다(Theme.clear까지 돈다). */
@@ -146,28 +138,27 @@ public final class ScheduleScreen extends JPanel {
         setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 12));
         day = data.today();
         start = thisWeekStart();
-        table = new TimetablePanel(data, reward, (t, by) -> onEdit.accept(t, by), (t, by) -> onDelete.accept(t, by));
-        untimed = new TaskRows(data, reward, (t, by) -> onEdit.accept(t, by), (t, by) -> onDelete.accept(t, by),
-                (t, day, at, by) -> onTime.open(t, day, at, by));
+        table = new TimetablePanel(data, reward, t -> onEdit.accept(t), t -> onDelete.accept(t));
+        untimed = new TaskRows(data, reward, t -> onEdit.accept(t), t -> onDelete.accept(t), (t, day, at) -> onTime.open(t, day, at));
         untimed.dropOn = table;
         untimed.place = (t, day, minute) -> onPlace.place(t, day, minute);
         untimed.undo = () -> onUndo.get();
         untimed.deleted = app::deleted;
         untimed.catchUp = app::peek;
-        prev.addActionListener(e -> press(ListEvents.WeekVia.PREV, start.minusWeeks(1)));
-        next.addActionListener(e -> press(ListEvents.WeekVia.NEXT, start.plusWeeks(1)));
-        today.addActionListener(e -> press(ListEvents.WeekVia.TODAY, thisWeekStart()));
+        prev.addActionListener(e -> move(start.minusWeeks(1)));
+        next.addActionListener(e -> move(start.plusWeeks(1)));
+        today.addActionListener(e -> move(thisWeekStart()));
         // D-122: 고민 중에 다시 누르면 무시하고, 데이터가 바뀌면 멈춘다.
         autoPlace.addActionListener(e -> {
             if (think == null) {
                 openAutoPlace.accept(start);
             }
         });
-        data.onChange(() -> stopThink(Cause.DATA));
+        data.onChange(this::stopThink);
         add.putClientProperty(RoundButtonUI.PRIMARY, Boolean.TRUE);
         add.setIcon(Icons.icon(Icons.Kind.PLUS, 14, Theme.ON_PRIMARY));
         add.setIconTextGap(6);
-        add.addActionListener(e -> openAdd.accept(DefaultDates.forAdd(Screen.SCHEDULE, null, start, data.today()), From.SCHEDULE_BUTTON));
+        add.addActionListener(e -> openAdd.accept(DefaultDates.forAdd(Screen.SCHEDULE, null, start, data.today())));
         JPanel bar = new JPanel(new BorderLayout());
         bar.add(Ui.flow(prev, range, next, today), BorderLayout.WEST);
         bar.add(Ui.flow(autoPlace, add), BorderLayout.EAST);
@@ -224,9 +215,8 @@ public final class ScheduleScreen extends JPanel {
     }
 
     /** 고민을 끝낸다. 창을 띄우기 전이면 띄우지 않는다(D-122 C1). 펫은 쉼 모습으로 돌아간다. */
-    private void stopThink(Cause cause) {
+    private void stopThink() {
         if (think != null) {
-            think.stopped(cause);
             think = null;
             pet.thinkMs = -1;
             pet.repaint();
@@ -259,7 +249,6 @@ public final class ScheduleScreen extends JPanel {
                 return false;
             }
             if (!seen()) {
-                stopped(shown.getAsBoolean() ? Cause.WINDOW : Cause.SCREEN);
                 end(() -> { });
                 return false;
             }
@@ -271,11 +260,6 @@ public final class ScheduleScreen extends JPanel {
             }
             end(show);
             return false;
-        }
-
-        void stopped(Cause cause) {
-            long ms = Math.max(0, (motion.now() - from) / 1_000_000);
-            data.usage().record(() -> AutoPlaceEvents.stopped(cause, ms));
         }
 
         /** 고민을 끝낸다. 틱 안에서는 play와 모달 창을 부를 수 없어 단추 놓기와 then을 later로 넘긴다. */
@@ -350,15 +334,9 @@ public final class ScheduleScreen extends JPanel {
         return l;
     }
 
-    /** 단추로 주를 옮긴다. 다시 그리기가 옮긴 주까지 본 뒤에 기록한다. */
-    private void press(ListEvents.WeekVia via, LocalDate week) {
-        move(week);
-        data.usage().record(() -> ListEvents.weekMoved(via, start, thisWeekStart()));
-    }
-
     /** 보이는 주를 newStart로 옮기고 다시 그린다. 다음 refresh가 처음 보이는 자리로 내린다(D-89). */
     public void move(LocalDate newStart) {
-        stopThink(Cause.WEEK); // D-122: 고민 중에 보이는 주가 바뀌면 멈춘다.
+        stopThink(); // D-122: 고민 중에 보이는 주가 바뀌면 멈춘다.
         start = newStart;
         showHint = true;
         table.note.close();
@@ -414,7 +392,7 @@ public final class ScheduleScreen extends JPanel {
         untimed.show(rowsList);
         LocalDateTime now = LocalDateTime.now(clock);
         table.nowMinute = dayMinute(now);
-        int targets = app.perf().time(Op.AUTO_PLACE, () -> AutoPlacer.place(data.getBook(), start, now)).count();
+        int targets = AutoPlacer.place(data.getBook(), start, now).count();
         autoPlace.setEnabled(targets > 0);
         boolean visible = shown.getAsBoolean();
         // D-39: 화면을 열거나 주를 옮기면 SCHEDULE_HINT, 보이는 중에 바뀌면 새 펫 말이 있을 때 그 말, 없으면 SCHEDULE_HINT다. 다시 쓴
@@ -423,11 +401,7 @@ public final class ScheduleScreen extends JPanel {
         boolean newTalk = talk.getNewLines() != lastTalk;
         lastTalk = talk.getNewLines();
         if (visible) {
-            boolean newHint = !wasShown || showHint;
-            String text = newHint || !newTalk ? words.say(Situation.SCHEDULE_HINT, targets) : talk.getLine();
-            if (newHint) {
-                data.usage().record(() -> PetEvents.spoke(PetEvents.Spoken.SCHEDULE_HINT, PetEvents.Balloon.SCHEDULE, PetEvents.Trigger.SCREEN));
-            }
+            String text = !wasShown || showHint || !newTalk ? words.say(Situation.SCHEDULE_HINT, targets) : talk.getLine();
             bubble.setText("<html><div style='width:150px'>" + Ui.esc(text) + "</div></html>");
             showHint = false;
         }

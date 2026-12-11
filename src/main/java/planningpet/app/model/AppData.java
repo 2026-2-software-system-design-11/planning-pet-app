@@ -18,7 +18,6 @@ import planningpet.pet.model.PetState;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskBook;
 import planningpet.shop.model.ItemId;
-import planningpet.usage.model.Usage;
 
 /** 앱 하나에 하나뿐인 값(06 데이터 절 AppData). 일정은 TaskBook, 펫은 PetState로 담는다(07). */
 public final class AppData {
@@ -48,7 +47,6 @@ public final class AppData {
     private final List<Runnable> listeners = new ArrayList<>();
     /** 알림을 받는 곳이 낸 오류를 받는다. 넣지 않으면 그대로 던져 화면 하나만 세운 검사가 놓치지 않는다(07 오류 기록). */
     private Consumer<Throwable> errors;
-    private Usage usage = Usage.NONE;
 
     /** 06 데이터 절의 처음 값인 앱 데이터. 시계는 Main이 컴퓨터 시계를, 검사가 고정 시계를 넘긴다(07 실행 모드). */
     public AppData(Clock clock) {
@@ -147,7 +145,6 @@ public final class AppData {
     /** 값이 같은 사본(06 22번의 되돌리기). 같은 시계를 쓰고 데이터 변경 알림을 받는 곳은 옮기지 않는다. */
     public AppData copy() {
         AppData c = new AppData(clock);
-        c.usage = usage;
         c.restore(this);
         return c;
     }
@@ -187,10 +184,6 @@ public final class AppData {
         tourDay = from.tourDay;
         weekStart = from.weekStart;
     }
-
-    /** 사용 기록의 앞(D-160). 저장하는 값이 아니다. restore는 옮기지 않고 copy는 잇는다. */
-    public Usage usage() { return usage; }
-    public void useUsage(Usage usage) { this.usage = usage; }
 
     /** 데이터 변경 알림을 받을 곳을 넣는다(06 22번). */
     public void onChange(Runnable listener) {

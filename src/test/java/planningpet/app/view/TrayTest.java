@@ -32,7 +32,6 @@ import planningpet.home.view.MainScreen;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.Tasks;
-import planningpet.usage.MemoryUsageLog;
 
 /** docs/porting/app-window.md 2절의 E-TRAY-1과 docs/porting/tray.md 2절. 타이머를 켜지 않고 한 번 돈 것처럼 부른다. */
 @ExtendWith(ThemeOn.class)
@@ -199,20 +198,6 @@ class TrayTest {
         assertEquals(List.of("홈", Tasks.d(16), Tasks.d(16)), List.of(window.current(), calendar(home).selected(), data.getLastOpenDay()));
     }
 
-    /** 알림 뒤 첫 사건이 홈을 연 것을 어림으로 기록하고 다음 사건은 아니다(#795). */
-    @Test
-    void eventsOfAlertClick() {
-        open(stats());
-        MemoryUsageLog log = MemoryUsageLog.on(data, at(AT_1450));
-        window.show("일정관리");
-        tray.clicked();
-        tray.tick(AT_1450);
-        tray.clicked();
-        tray.clicked();
-        assertEquals(Map.of("screen", "home", "prev_screen", "schedule", "via", "notification_guess", "quick_text_left", false),
-                log.only("screen_viewed"));
-    }
-
     @Test
     void E_TRAY_4_nextDayStartPicksTaskDate() {
         open(Tasks.task("야식", Tasks.d(16)).at("00:30").nextDay().task());
@@ -306,18 +291,5 @@ class TrayTest {
             t.stop();
             assertEquals(List.of(false, false), List.of(t.timer().isRunning(), t.dayTimer().isRunning()));
         }
-    }
-
-    /** 일정 알림 뒤 첫 사건은 알림으로, 날 바뀜은 사람이 한 일이 아닌 것으로 적는다. */
-    @Test
-    void shownIsRecordedAfterAlertAndDayRoll() {
-        open(moving("2026-11-16T14:50"), stats());
-        MemoryUsageLog log = MemoryUsageLog.on(data, Clock.systemDefaultZone());
-        tray.tick(now);
-        tray.clicked();
-        tray.clicked();
-        fire(tray.dayTimer(), "2026-11-17T04:00:00.400");
-        assertEquals(List.of("notification_guess", "tray_icon", "day_roll"),
-                log.all("window_shown").stream().map(p -> p.get("trigger")).toList());
     }
 }

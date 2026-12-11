@@ -16,11 +16,9 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import planningpet.app.controller.AppController;
-import planningpet.app.controller.Change;
 import planningpet.app.model.AppData;
 import planningpet.app.model.DataStore;
 import planningpet.app.model.LoadResult;
-import planningpet.pet.model.PetEvents;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.pet.model.Pose;
@@ -146,8 +144,8 @@ class PetControllerTest {
     void T_PET_1_adopt() {
         data.addPet(new PetState(PetKind.CAT, "나비"));
         data.setActiveKind(PetKind.CAT);
-        assertEquals(new Change<>(false, PetKind.DOG), pets.adopt(PetKind.DOG, " "));
-        assertEquals(Change.none(), pets.adopt(PetKind.DOG, "x"));
+        assertTrue(pets.adopt(PetKind.DOG, " "));
+        assertFalse(pets.adopt(PetKind.DOG, "x"));
         assertEquals(2, data.getPets().size());
         assertEquals(PetKind.DOG, data.getActiveKind());
         assertEquals("바둑이", data.activePet().getName());
@@ -178,7 +176,7 @@ class PetControllerTest {
         data.addPet(new PetState(PetKind.CAT, "나비"));
         data.setActiveKind(PetKind.CAT);
         failing = true;
-        assertEquals(new Change<>(true, null), pets.adopt(PetKind.DOG, ""));
+        assertFalse(pets.adopt(PetKind.DOG, ""));
         assertEquals(1, data.getPets().size());
         assertEquals(PetKind.CAT, data.getActiveKind());
         assertEquals("", app.getBubble().getLine());
@@ -201,7 +199,7 @@ class PetControllerTest {
     void T_PET_5_missingPetNotSelected() {
         data.addPet(new PetState(PetKind.CAT, "나비"));
         data.setActiveKind(PetKind.CAT);
-        pets.select(PetKind.DOG, PetEvents.Via.CHIP);
+        pets.select(PetKind.DOG);
         assertEquals(PetKind.CAT, data.getActiveKind());
         assertEquals("", app.getBubble().getLine());
         assertEquals(0, saves);
@@ -212,7 +210,7 @@ class PetControllerTest {
     void E_PET_16_alreadySelected() {
         data.addPet(new PetState(PetKind.CAT, "나비"));
         data.setActiveKind(PetKind.CAT);
-        pets.select(PetKind.CAT, PetEvents.Via.CHIP);
+        pets.select(PetKind.CAT);
         assertEquals("", app.getBubble().getLine());
         assertEquals(0, saves);
         assertEquals(0, heard);
@@ -221,7 +219,7 @@ class PetControllerTest {
     @Test
     void T_PET_6_selectedTalks() {
         twoPetsThreeTasks();
-        pets.select(PetKind.CAT, PetEvents.Via.CHIP);
+        pets.select(PetKind.CAT);
         assertEquals(PetKind.CAT, data.getActiveKind());
         assertEquals("이제 경험치는 내가 받을게! 오늘 할 일 3개 남았어.", app.getBubble().getLine());
         assertNull(app.getBubble().getRoomLine());
@@ -233,7 +231,7 @@ class PetControllerTest {
     void E_PET_17_recountAfterSelect() {
         twoPetsThreeTasks();
         app.setHomeDay(() -> LocalDate.of(2026, 11, 20)); // 메인에서 다른 날을 골라도 SELECTED는 오늘 목록을 따른다
-        pets.select(PetKind.CAT, PetEvents.Via.CHIP);
+        pets.select(PetKind.CAT);
         int said = app.getBubble().getNewLines();
         app.change("일정 삭제", () -> data.getBook().delete(data.getBook().getTasks().get(0), DeleteScope.ONLY_THIS));
         assertEquals("오늘 할 일 2개 남았어.", app.getBubble().getLine());
@@ -244,7 +242,7 @@ class PetControllerTest {
     void E_PET_18_selectSaveFails() {
         twoPetsThreeTasks();
         failing = true;
-        pets.select(PetKind.CAT, PetEvents.Via.CHIP);
+        pets.select(PetKind.CAT);
         assertEquals(PetKind.DOG, data.getActiveKind());
         assertEquals("", app.getBubble().getLine());
         assertEquals(List.of("고른 펫 바꾸기 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
@@ -361,7 +359,7 @@ class PetControllerTest {
 
     /** 저장된 것에서 입혀 보고 적용한다. */
     private void wear(PetKind kind, Map<Slot, WearId> chosen) {
-        pets.applyWear(kind, data.pet(kind).getWear(), chosen, PetEvents.WearVia.APPLY_BUTTON);
+        pets.applyWear(kind, data.pet(kind).getWear(), chosen);
     }
 
     @Test
@@ -439,7 +437,7 @@ class PetControllerTest {
         oneCat(1600);
         pets.rename(PetKind.DOG, "보리");
         pets.pose(PetKind.DOG, Pose.SLEEP);
-        pets.applyWear(PetKind.DOG, Map.of(), Map.of(Slot.HAT, WearId.CROWN), PetEvents.WearVia.APPLY_BUTTON);
+        pets.applyWear(PetKind.DOG, Map.of(), Map.of(Slot.HAT, WearId.CROWN));
         assertEquals(1, data.getPets().size());
         assertEquals("나비", data.activePet().getName());
         assertEquals("", app.getBubble().getLine());
