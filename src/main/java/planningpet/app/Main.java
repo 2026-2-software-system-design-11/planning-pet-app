@@ -628,10 +628,7 @@ public final class Main {
                 joined(latest, open(latest, next, store, folder, clock, shell, !shown, Motion.swing(latest.isReduceMotion()), home.typed()));
             }
         });
-        app.setQuit(() -> { // 끝내기는 오류가 아니다(docs/porting/tray.md).
-            home.quitting();
-            shell.exit(0);
-        });
+        app.setQuit(() -> shell.exit(0)); // 끝내기는 오류가 아니다(docs/porting/tray.md).
         shell.quitKey(app::quit);
         boolean trayOn = shell.tray(tray);
         shell.main(window.root(), notes, () -> {

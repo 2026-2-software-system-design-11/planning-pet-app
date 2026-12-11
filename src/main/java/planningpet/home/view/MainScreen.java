@@ -7,7 +7,6 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
-import java.awt.event.HierarchyEvent;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -36,7 +35,6 @@ import planningpet.common.view.RoundField;
 import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.home.controller.HomeController;
-import planningpet.home.model.HomeEvents.Outcome;
 import planningpet.home.model.HomeEvents;
 import planningpet.home.model.HomeEvents.By;
 import planningpet.home.model.HomeEvents.Filter;
@@ -83,7 +81,6 @@ public final class MainScreen extends JPanel {
     private final JToggleButton filterDue = filterPill("마감 임박", Filter.DUE_SOON, false);
     /** 빠른 추가 소요 시간 프리셋(기본 30분). */
     private int quickMinutes = 30;
-    private final QuickCompose compose;
     private final JToggleButton preset15 = presetPill(15, false);
     private final JToggleButton preset30 = presetPill(30, true);
     private final JToggleButton preset60 = presetPill(60, false);
@@ -113,13 +110,6 @@ public final class MainScreen extends JPanel {
         rows.gone = () -> onGone.run();
         rows.mouse = () -> rows.isShowing() ? rows.getMousePosition(true) : null;
         pet = new PetCard(data, app.getBubble(), () -> openCharacter.run());
-        compose = new QuickCompose(data, quick);
-        // 다른 화면으로 가면 이 화면이, 창을 숨기면 창만 안 보인다. 처음부터 시작해 버리는 창의 글은 다음 창이 잇는다(D-153).
-        addHierarchyListener(e -> {
-            if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && !isShowing() && !app.over()) {
-                compose.ended(isVisible() ? Outcome.HIDDEN : Outcome.LEFT_SCREEN);
-            }
-        });
 
         Card list = new Card(new BorderLayout(0, 8));
         listTitle.setFont(Theme.heavy(19));
@@ -197,11 +187,6 @@ public final class MainScreen extends JPanel {
 
     public void type(String text) {
         quick.setText(text);
-    }
-
-    /** 앱을 끝낸다. 쓰던 글을 기록한다. */
-    public void quitting() {
-        compose.ended(Outcome.CLOSED);
     }
 
     /** Cmd/Ctrl+K 단축키: 빠른 추가 칸으로 바로 포커스. */
@@ -327,7 +312,6 @@ public final class MainScreen extends JPanel {
                 quickNote.setText(wrong.get(0).message());
                 quickNote.setForeground(Theme.SUNDAY);
             } else if (onQuickAdd.test(draft)) {
-                compose.ended(Outcome.SUBMITTED);
                 quick.setText("");
                 List<Task> all = data.getBook().getTasks();
                 if (!all.isEmpty()) {
@@ -345,7 +329,6 @@ public final class MainScreen extends JPanel {
                 quickButton.setEnabled(!quick.getText().isBlank());
                 quickWrong = false;
                 note();
-                compose.edited();
             }
 
             @Override
