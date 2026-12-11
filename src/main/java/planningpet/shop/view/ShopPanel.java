@@ -213,7 +213,7 @@ public final class ShopPanel extends Card {
             col.add(b);
         }
         col.add(previewToggle);
-        previewToggle.addActionListener(e -> previewToggled());
+        previewToggle.addActionListener(e -> refresh());
         bag.setPreferredSize(new Dimension(130, 40));
         JPanel left = new JPanel(new BorderLayout(0, 8));
         left.add(col, BorderLayout.NORTH);
@@ -390,11 +390,6 @@ public final class ShopPanel extends Card {
         return wrap;
     }
 
-    private void previewToggled() {
-        refresh();
-        data.usage().record(() -> ShopEvents.previewToggled(previewToggle.isSelected()));
-    }
-
     private void page(Action action, int to) {
         int was = first;
         first = to;
@@ -442,7 +437,7 @@ public final class ShopPanel extends Card {
         title.setIconTextGap(6);
         close.addActionListener(e -> {
             previewToggle.setSelected(false);
-            previewToggled();
+            refresh();
         });
         JPanel head = new JPanel(new BorderLayout());
         head.add(title, BorderLayout.WEST);

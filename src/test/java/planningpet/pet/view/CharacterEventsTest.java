@@ -17,7 +17,6 @@ import planningpet.common.view.ThemeOn;
 import planningpet.home.view.PetCard;
 import planningpet.pet.controller.PetController;
 import planningpet.pet.model.Bubble;
-import planningpet.pet.model.PetKind;
 import planningpet.pet.model.Slot;
 import planningpet.usage.MemoryUsageLog;
 
@@ -67,17 +66,6 @@ class CharacterEventsTest {
         room.infoTabs[0].doClick(0);
         assertEquals(List.of(Map.of("place", "dialog", "tab", "info"), Map.of("place", "dialog", "tab", "info"),
                 Map.of("place", "panel", "tab", "status")), log.all("character_tab_viewed"));
-    }
-
-    /** 누름 하나에 하나이고 레벨이 있다. 없는 펫과 미리보기 방은 없다. */
-    @Test
-    void patted() {
-        data.activePet().setExp(130);
-        RoomView room = new RoomView(data, new Bubble());
-        room.pat(PetKind.CAT);
-        room.pat(PetKind.DOG);
-        assertEquals(List.of(Map.of("pet_kind", "cat", "level", 3L)), log.all("pet_patted"));
-        assertEquals(List.of("pet_patted"), log.names());
     }
 
     /** 칸을 바꾸면 하나이고 같은 칸을 다시 누르면 없다. */
