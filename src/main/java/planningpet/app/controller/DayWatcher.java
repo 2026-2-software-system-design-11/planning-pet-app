@@ -26,7 +26,7 @@ public final class DayWatcher {
         }
         lastDay = day;
         if (app.isWindowVisible()) {
-            app.onDayRolled();
+            app.onWindowShown();
         } else {
             data.changed();
         }

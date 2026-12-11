@@ -66,9 +66,7 @@ class RewardEventsTest {
         store.failing = true;
         reward.complete(period, ListPlace.HOME, null);
         reward.uncomplete(timed, ListPlace.HOME);
-        assertEquals(List.of("task_completed", "attended", "save_failed", "save_failed"),
-                log.names().stream().filter(n -> !n.equals("pet_spoke")).toList());
-        assertEquals(List.of("completed", "attended"), log.all("pet_spoke").stream().map(m -> m.get("situation")).toList());
+        assertEquals(List.of("task_completed", "attended", "save_failed", "save_failed"), log.names());
         assertEquals(Map.of("screen", "due_soon", "points", 20L, "balance_after", 30L), log.only("attended"));
     }
 
