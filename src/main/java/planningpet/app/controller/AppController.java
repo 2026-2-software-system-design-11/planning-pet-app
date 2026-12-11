@@ -205,7 +205,6 @@ public final class AppController {
         AppData before = shown();
         LocalDate opened = data.getLastOpenDay();
         Runnable[] kept = new Runnable[1];
-        long from = System.nanoTime();
         try {
             store.change(data, () -> data.usage().inEdit(() -> { // 저장의 잠금을 쥔 동안 부른 기록은 버린다(D-161).
                 read.run();
@@ -225,13 +224,11 @@ public final class AppController {
         } finally {
             opened(opened);
         }
-        long millis = (System.nanoTime() - from) / 1_000_000;
         boolean saved = failure == null;
         if (!saved) {
             IOException cause = failure;
             data.usage().record(() -> SaveEvents.failed(what, cause));
         }
-        data.usage().record(() -> SaveEvents.timed(data, what, saved, millis));
         data.usage().safely(saved ? onSaved : onFailed);
         if (saved && !missed.isEmpty()) {
             told = missed.last();

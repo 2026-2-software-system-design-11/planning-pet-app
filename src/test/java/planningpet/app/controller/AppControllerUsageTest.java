@@ -82,30 +82,6 @@ class AppControllerUsageTest {
         assertEquals(List.of("save_failed", "save_failed"), log.names());
     }
 
-    /** 저장마다 걸린 시간 하나. onSaved와 onFailed 앞이고 잠금을 놓은 뒤다. */
-    @Test
-    void everySaveIsTimed() {
-        List<Object> seen = new ArrayList<>();
-        Runnable look = () -> seen.add(log.all("save_timed").size());
-        app.change("출석", () -> sleep(30), look, look);
-        assertEquals(Map.of("what", "attend", "ok", true, "task_count", 0L), log.without("ms", "save_timed").get(0));
-        assertTrue((long) log.only("save_timed").get("ms") >= 30);
-        failing = true;
-        app.change("출석", () -> { }, look, look);
-        assertEquals(Map.of("what", "attend", "ok", false, "task_count", 0L), log.without("ms", "save_timed").get(1));
-        assertEquals(List.of(1, 2), seen);
-        assertThrows(IllegalStateException.class, () -> app.change("출석", () -> { throw new IllegalStateException(); }));
-        assertEquals(2, log.all("save_timed").size());
-    }
-
-    private static void sleep(long millis) {
-        try {
-            Thread.sleep(millis);
-        } catch (InterruptedException e) {
-            throw new IllegalStateException(e);
-        }
-    }
-
     /** 저장은 되었으나 바뀐 것이 없으면 changed도 failed도 부르지 않는다. */
     @Test
     void changedOnlyWhenSomethingChanged() {
