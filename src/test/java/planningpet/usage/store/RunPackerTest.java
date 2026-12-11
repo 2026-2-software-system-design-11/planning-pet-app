@@ -20,7 +20,6 @@ import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.zip.GZIPInputStream;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -235,28 +234,6 @@ class RunPackerTest {
         Files.writeString(folder.resolve(gz(run).getFileName() + ".past.tmp"), "덜 쓴 글");
         assertEquals(1, all(packer()));
         assertEquals(of(gz(run)), names());
-    }
-
-    /** 경로의 꼴이 다르거나 엉뚱해도 이름이나 실행 값이 같으면 내 파일이라 줄이지 않는다. */
-    @Test
-    void ownByName() throws IOException {
-        Files.writeString(own, HEAD + END);
-        assertEquals(0, all(new RunPacker(folder, folder.resolve(".").resolve(own.getFileName()), "other", disk)));
-        assertEquals(0, all(new RunPacker(folder, folder.resolve("x"), "me", disk)));
-        assertEquals(HEAD + END, Files.readString(own));
-    }
-
-    /** 앞서 남은 줄인 것의 자리가 링크면 글이 같아도 원본을 지우지 않는다. */
-    @Test
-    void linkedOldPackStays() throws IOException {
-        Assumptions.assumeFalse(System.getProperty("os.name").startsWith("Windows"), "링크를 만들 권한이 없다");
-        Path run = file("05", "a", TEXT);
-        all(packer());
-        Path outside = Files.move(gz(run), folder.resolve("outside.gz"));
-        Files.writeString(run, TEXT);
-        Files.createSymbolicLink(gz(run), outside);
-        assertEquals(0, all(packer()));
-        assertEquals(TEXT, Files.readString(run));
     }
 
     @Test

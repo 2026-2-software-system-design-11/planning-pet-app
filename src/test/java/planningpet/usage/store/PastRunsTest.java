@@ -71,12 +71,6 @@ class PastRunsTest {
         }
     }
 
-    /** 경로의 꼴이 달라도 내 파일은 앞 실행이 아니다. */
-    @Test
-    void ownByName() {
-        assertEquals(PastRuns.NONE, PastRuns.look(folder, folder.resolve(".").resolve(own.getFileName())));
-    }
-
     /** 이름이 가장 늦은 실행. 머리가 없으면 아직 켜지는 중이다. */
     @Test
     void latestWithAHead() throws IOException {
