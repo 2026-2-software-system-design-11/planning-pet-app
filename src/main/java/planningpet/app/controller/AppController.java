@@ -204,14 +204,14 @@ public final class AppController {
         LocalDate opened = data.getLastOpenDay();
         Runnable[] kept = new Runnable[1];
         try {
-            store.change(data, () -> data.usage().inEdit(() -> { // 저장의 잠금을 쥔 동안 부른 기록은 버린다(D-161).
+            store.change(data, () -> {
                 read.run();
                 if (!over()) { // 펫의 첫말이 처음 켠 때와 같게 연속 접속을 남기지 않는다(D-153).
                     Visits visits = new Visits(data);
                     missed.forEach(visits::recordMissed);
                 }
                 kept[0] = data.getBook().watchUndo(() -> apply(edit));
-            }));
+            });
         } catch (RuntimeException e) {
             bubble.restore(said);
             data.changed();
@@ -266,11 +266,11 @@ public final class AppController {
         return new Change<>(!saved, saved ? made.get() : null);
     }
 
-    /** edit를 하는 동안 say가 알림을 보내지 않게 한다. */
+    /** edit를 하는 동안 say가 알림을 보내지 않게 하고, 그 안에서 부른 기록은 버린다(D-161). */
     private void apply(Runnable edit) {
         changing = true;
         try {
-            edit.run();
+            data.usage().inEdit(edit);
         } finally {
             changing = false;
         }
