@@ -30,8 +30,6 @@
 | `has_url`, `has_digit` | 참거짓 | 글에 인터넷 주소(`http`, `www.`)나 숫자가 있는가 | 없음 | 1.0.3 다음 |
 | `compose_seconds` | 수 | 쓰기 시작한 뒤의 초. `quick_compose_ended`와 같다 | 쓰기 시작하지 않음. 화면을 떠났다 돌아와 고치지 않고 누름, `blank` | 1.0.3 다음 |
 | `task_ref` | 가명 | 넣은 첫 일정. `task_added`와 같다 | `added`가 아님 | 1.0.3 다음 |
-| `field`, `message_id` | 목록 | 막힌 첫 칸과 그 글의 종류. 화면에 보인 빨간 글이 이것이다. 값은 `form_error_shown`의 것이고, 빠른 추가에 없는 고정 일정, 메모, 정해 둔 시각의 것(`due_fixed`, `start_missing`, `memo_long`, `due_before_placed`, `start_after_placed`)은 나지 않는다 | `invalid`가 아님 | 1.0.3 다음 |
-| `error_count` | 수 | 막힌 칸의 수. 1 이상이고 칸마다 글이 하나다 | `invalid`가 아님 | 1.0.3 다음 |
 
 ## quick_compose_ended
 
@@ -77,7 +75,7 @@
 
 ## form_error_shown
 
-저장을 눌러 빨간 글이 뜬 때. 칸마다 한 건이다. 홈 빠른 추가의 빨간 글은 여기에 남기지 않고 `quick_add_submitted`의 `field`와 `message_id`에 있다. 칸을 고칠 때마다 다시 검사해 보이는 글과 저장 앞에 보이는 마감의 글은 남기지 않는다. 친 글을 받지 않아 저장이 막힌 것은 `typed_value_read`의 `rejected`다.
+저장을 눌러 빨간 글이 뜬 때. 칸마다 한 건이다. 홈 빠른 추가의 빨간 글은 `quick_add_submitted`의 `invalid`이고 여기에 남기지 않는다. 칸을 고칠 때마다 다시 검사해 보이는 글과 저장 앞에 보이는 마감의 글은 남기지 않는다. 친 글을 받지 않아 저장이 막힌 것은 `typed_value_read`의 `rejected`다.
 
 | 속성 | 종류 | 값이나 부호 | 빈 값 | 들어간 앱 버전 |
 |---|---|---|---|---|

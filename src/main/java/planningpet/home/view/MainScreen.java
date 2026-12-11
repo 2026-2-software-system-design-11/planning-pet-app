@@ -329,9 +329,9 @@ public final class MainScreen extends JPanel {
             TaskDraft draft = quickDraft();
             HomeEvents.Typing typing = compose.typing();
             boolean warned = read.parsed().warned(quickDay(), quickMinutes, data.now());
-            List<FieldError> wrong = quick.getText().isBlank() ? List.of() : draft.validate();
             BiConsumer<Result, Task> ended = (result, added) -> data.usage()
-                    .record(() -> HomeEvents.submitted(result, via, read, quickMinutes, draft, warned, typing, added, wrong));
+                    .record(() -> HomeEvents.submitted(result, via, read, quickMinutes, draft, warned, typing, added));
+            List<FieldError> wrong = quick.getText().isBlank() ? List.of() : draft.validate();
             if (!wrong.isEmpty()) {
                 // D-119 Q13: 읽은 값이 검사에 걸리면 넣지 않고 칸 글을 둔 채 빨간 글로 보인다.
                 quickWrong = true;
