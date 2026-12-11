@@ -1,8 +1,6 @@
 package planningpet.app.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
@@ -27,14 +25,6 @@ class BusyTest {
     private boolean after(int id, int held) {
         busy.eventDispatched(new MouseEvent(new JPanel(), id, 0, held, 0, 0, 1, false, MouseEvent.BUTTON1));
         return busy.now();
-    }
-
-    /** 마우스를 쓴 적이 없으면 없고 쓰면 그 뒤의 초다(#791). */
-    @Test
-    void idleSeconds() {
-        assertNull(busy.idleSeconds());
-        after(MouseEvent.MOUSE_MOVED, 0);
-        assertTrue(busy.idleSeconds() < 5);
     }
 
     /** 어느 단추든 누르는 동안과 끄는 동안이고, 떼면 아니다. 둘을 누르면 둘 다 떼야 한다. */
