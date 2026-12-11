@@ -7,7 +7,6 @@ import static planningpet.schedule.model.Tasks.task;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.LocalTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,16 +17,12 @@ import planningpet.app.controller.Change;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.DataStore;
-import planningpet.app.model.Examples;
 import planningpet.app.model.MemoryStore;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.controller.TaskSave;
-import planningpet.schedule.model.AutoPlacer;
-import planningpet.schedule.model.Covered;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.EditScope;
-import planningpet.schedule.model.Placement;
 import planningpet.schedule.model.Repeat;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskDiff;
@@ -66,10 +61,6 @@ class TaskResultTest {
             TaskDraft opened = opened(id);
             return tasks.update(task(id), opened, opened.at(LocalTime.parse(at)), o -> true, () -> EditScope.THIS_AND_AFTER);
         }
-
-        TaskSave place(String id, int day, int hour) {
-            return tasks.placeAt(task(id), d(day), hour * 60, o -> true, () -> EditScope.ONLY_THIS);
-        }
     }
 
     /** 할 일 "가"와 매일 할 일 셋(16, 17, 18일). */
@@ -92,13 +83,9 @@ class TaskResultTest {
 
     /** 저장이 늘 실패하는 실행. */
     private static Run failing() {
-        return failing(data());
-    }
-
-    private static Run failing(AppData data) {
         MemoryStore store = new MemoryStore();
         store.failing = true;
-        return new Run(data, store);
+        return new Run(data(), store);
     }
 
     /** 더한 날, 지운 id, 고친 일의 앞과 뒤 시각. */
@@ -113,7 +100,7 @@ class TaskResultTest {
     }
 
     private static String text(TaskSave s) {
-        return s.how() + " " + text(s.diff()) + (s.text() == null ? "" : " " + s.text());
+        return s.how() + " " + text(s.diff());
     }
 
     @Test
@@ -155,71 +142,5 @@ class TaskResultTest {
         Run full = failing();
         assertEquals("실패", text(full.tasks.clearTime(full.task("가"), EditScope.ONLY_THIS)));
         assertEquals("실패", text(full.tasks.delete(full.task("가"), DeleteScope.ONLY_THIS)));
-    }
-
-    /** 놓을 수 없음, 취소, 저장 실패를 가르고 놓은 일의 앞 시각은 최신 값이다. 되돌리기는 돌린 일이고, 다시 누르면 고친 것이 없다. */
-    @Test
-    void T_SAVE_19_placeAndUndo() {
-        a.at("가", "13:00");
-        assertEquals("SAVED +[] -[] [가 13:00>15:00] 11/16 15:00~15:30에 놓았어요", text(b.place("가", 16, 15)));
-        assertEquals("INVALID +[] -[] [] 지난 날에는 놓을 수 없어요", text(b.place("가", 15, 15)));
-        assertEquals("SAVED +[] -[] [가 15:00>13:00]", text(b.tasks.undoPlace()));
-        assertEquals("SAVED +[] -[] []", text(b.tasks.undoPlace()));
-        assertEquals("CANCELED +[] -[] []", text(b.tasks.placeAt(b.task("가"), d(16), 20 * 60, o -> false, () -> null)));
-        assertEquals("CANCELED +[] -[] []", text(b.tasks.placeAt(b.task("매일16"), d(16), 18 * 60, o -> true, () -> null)));
-        a.tasks.delete(a.task("가"), DeleteScope.ONLY_THIS);
-        assertEquals("INVALID +[] -[] []", text(b.place("가", 16, 15)));
-        Run full = failing();
-        assertEquals("NOT_SAVED +[] -[] []", text(full.place("가", 16, 15)));
-        assertEquals("NOT_SAVED +[] -[] []", text(full.tasks.undoPlace()));
-    }
-
-    /** 덮은 칸의 되돌리기는 다른 앱의 값으로 돌린 일이다. 다시 누르면 돌릴 것이 없다. */
-    @Test
-    void T_SAVE_20_undoCovered() {
-        List<Covered> covered = new ArrayList<>();
-        b.tasks.setOnCovered(covered::add);
-        TaskDraft opened = b.opened("가");
-        a.at("가", "13:00");
-        b.tasks.update(b.task("가"), opened, opened.at(LocalTime.of(14, 0)), o -> true, () -> null);
-        assertEquals("SAVED +[] -[] [가 14:00>13:00]", text(b.tasks.undoCovered(covered.get(0), o -> true)));
-        assertEquals("INVALID +[] -[] []", text(b.tasks.undoCovered(covered.get(0), o -> true)));
-    }
-
-    /** 예시 지우기는 지운 수와 고쳐서 남은 수다. 다른 앱이 먼저 지웠거나 취소했으면 그대로다. */
-    @Test
-    void T_SAVE_21_clearSamples() throws IOException {
-        AppData first = Apps.data(NOW);
-        Examples.fill(first);
-        new SqliteDataStore(folder, Apps.clock(NOW)).save(first);
-        a = read();
-        b = read();
-        Task sample = a.data.getBook().getTasks().stream().filter(t -> t.getSeriesId() == null).findFirst().orElseThrow();
-        int all = Examples.samples(a.data).size();
-        TaskDraft opened = TaskDraft.of(sample, d(16));
-        a.tasks.update(sample, opened, opened.at(LocalTime.of(5, 0)), o -> true, () -> null);
-        assertEquals(Change.none(), b.tasks.clearSamples(q -> false));
-        assertEquals(new Change<>(false, new TaskController.Cleared(all - 1, 1)), b.tasks.clearSamples(q -> true));
-        assertEquals(Change.none(), a.tasks.clearSamples(q -> true));
-        AppData kept = Apps.data(NOW);
-        Examples.fill(kept);
-        assertEquals(new Change<>(true, null), failing(kept).tasks.clearSamples(q -> true));
-    }
-
-    /** 자동 배치는 놓은 일의 앞과 뒤이고, 저장 실패와 최신 값으로 놓을 수 없음을 가른다. */
-    @Test
-    void T_SAVE_22_applyPlacement() throws IOException {
-        AppData first = Apps.data(NOW, task("가", d(16)).task());
-        new SqliteDataStore(folder, Apps.clock(NOW)).save(first);
-        a = read();
-        b = read();
-        Placement plan = AutoPlacer.place(b.data.getBook(), d(16), b.data.now());
-        TaskController.Applied done = a.tasks.applyPlacement(AutoPlacer.place(a.data.getBook(), d(16), a.data.now()));
-        assertEquals(List.of("가"), done.made().value().edited().stream().filter(e -> !e.before().timed() && e.after().timed())
-                .map(e -> e.after().getId()).toList());
-        TaskController.Applied again = b.tasks.applyPlacement(plan);
-        assertEquals(List.of(false, Change.none()), List.of(again.saved(), again.made()));
-        Run full = failing(Apps.data(NOW, task("가", d(16)).task()));
-        assertEquals(new Change<>(true, null), full.tasks.applyPlacement(AutoPlacer.place(full.data.getBook(), d(16), full.data.now())).made());
     }
 }

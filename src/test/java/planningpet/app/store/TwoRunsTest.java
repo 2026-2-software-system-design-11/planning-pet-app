@@ -533,8 +533,8 @@ class TwoRunsTest {
         assertEquals(List.of(0, 1, List.of()), List.of(heard[0], b.data.getBook().getTasks().size(), errors));
     }
 
-    /** 예시 21개를 저장하고 A와 B가 읽는다. B의 물음에 답하는 사이 A가 one을 한다. 돌려주는 값은 B의 결과다. */
-    private Change<TaskController.Cleared> clearWhile(Runnable one) throws IOException {
+    /** 예시 21개를 저장하고 A와 B가 읽는다. B의 물음에 답하는 사이 A가 one을 한다. 돌려주는 값은 B가 지운 수다. */
+    private int clearWhile(Runnable one) throws IOException {
         AppData first = Apps.data(NOW);
         Examples.fill(first);
         start(first);
@@ -550,7 +550,7 @@ class TwoRunsTest {
 
     @Test
     void E_TWO_10_editedSampleStays() throws IOException {
-        assertEquals(new Change<>(false, new TaskController.Cleared(19, 1)), clearWhile(() -> {
+        assertEquals(19, clearWhile(() -> {
             Tasks.Spec opened = task("자소서 초안", d(16)).at("14:00").minutes(90);
             assertTrue(save(a, titled(a, "자소서 초안"), opened, task("내 자소서", d(16)).at("14:00").minutes(90), false, EditScope.ONLY_THIS));
             a.tasks.delete(titled(a, "토익 단어"), DeleteScope.ONLY_THIS);
@@ -563,16 +563,16 @@ class TwoRunsTest {
 
     @Test
     void E_TWO_10_nothingLeft() throws IOException {
-        assertEquals(Change.none(), clearWhile(() -> assertEquals(21, a.tasks.clearSamples(q -> true).value().deleted())));
+        assertEquals(0, clearWhile(() -> assertEquals(21, a.tasks.clearSamples(q -> true))));
         assertEquals(List.of(), new Run().data.getBook().getTasks());
         assertFalse("예시를 지웠어. 수업부터 넣어 볼까?".equals(b.app.getBubble().getLine()));
-        assertEquals(Change.none(), clearWhile(() -> Examples.samples(a.data).forEach(t -> a.tasks.delete(t, DeleteScope.ONLY_THIS))));
+        assertEquals(0, clearWhile(() -> Examples.samples(a.data).forEach(t -> a.tasks.delete(t, DeleteScope.ONLY_THIS))));
         assertEquals(21, new Run().data.getSampleIds().size());
     }
 
     /** B가 held를 day 일 hour시에 끌어 놓는다. 물음은 asked에 적고 answer를 하고 나서 그 결과로 답한다. */
     private String drop(Task held, int day, int hour, List<String> asked, BooleanSupplier answer, Supplier<EditScope> scope) {
-        return b.tasks.placeAt(held, d(day), hour * 60, o -> asked.add(o.question()) && answer.getAsBoolean(), scope).text();
+        return b.tasks.placeAt(held, d(day), hour * 60, o -> asked.add(o.question()) && answer.getAsBoolean(), scope);
     }
 
     private String drop(int hour, List<String> asked, BooleanSupplier answer) {
@@ -728,7 +728,7 @@ class TwoRunsTest {
         start(0, plan().task());
         a.tasks.placeAt(a.task("가"), d(18), 900, o -> true, () -> null);
         one.run();
-        return a.tasks.undoPlace().text();
+        return a.tasks.undoPlace();
     }
 
     @Test
@@ -759,7 +759,7 @@ class TwoRunsTest {
         start(0, plan().task());
         a.tasks.placeAt(a.task("가"), d(18), 1470, o -> true, () -> null);
         assertTrue(window(b, plan().at("00:30").nextDay(), plan().at("00:30")));
-        assertEquals("그 사이 다른 창에서 00:30으로 바꿔서 되돌리지 않았어요", a.tasks.undoPlace().text());
+        assertEquals("그 사이 다른 창에서 00:30으로 바꿔서 되돌리지 않았어요", a.tasks.undoPlace());
     }
 
     /** 다른 앱이 날짜와 시각을 함께 바꿨으면 시각을 알린다. 시각을 뺐으면 글이 없다(S372). */
@@ -788,7 +788,7 @@ class TwoRunsTest {
             assertTrue(move(b, 18, first));
         }
         second.accept(b.task("가19"));
-        return a.tasks.undoPlace().text();
+        return a.tasks.undoPlace();
     }
 
     private static boolean move(Run r, int day, String at) {
@@ -825,7 +825,7 @@ class TwoRunsTest {
         Tasks.Spec own = task("가", d(19)).at("15:00");
         assertTrue(save(a, a.task("가19"), task("가", d(19)).at("14:00"), own, true, EditScope.ONLY_THIS));
         assertTrue(save(b, b.task("가19"), own, task("가", d(19)).at("14:00").minutes(480), true, EditScope.ONLY_THIS));
-        assertEquals("바꾼 날은 그대로 두고 되돌렸어요", a.tasks.undoPlace().text());
+        assertEquals("바꾼 날은 그대로 두고 되돌렸어요", a.tasks.undoPlace());
         assertEquals(List.of("가 기타 18 null 30 ", "가 기타 19 14:00 480 "), plans());
     }
 
@@ -839,7 +839,7 @@ class TwoRunsTest {
             if (mine) {
                 save(a, a.task("가20"), task("가", d(20)).at("20:00"), task("가", d(20)).at("22:00"), true, EditScope.ONLY_THIS);
             }
-            texts.add(a.tasks.undoPlace().text());
+            texts.add(a.tasks.undoPlace());
             assertEquals(List.of("가 기타 18 null 30 ", "가 기타 19 21:00 30 ", "가 기타 20 " + (mine ? "22:00" : null) + " 30 "), plans());
         }
         assertEquals(List.of("다른 창에서 바꾼 날은 그대로 두고 되돌렸어요", "바꾼 날은 그대로 두고 되돌렸어요"), texts);
@@ -1522,7 +1522,7 @@ class TwoRunsTest {
     }
 
     private String drop(String id) {
-        return b.tasks.placeAt(b.task(id), d(19), 600, o -> true, () -> EditScope.ONLY_THIS).text();
+        return b.tasks.placeAt(b.task(id), d(19), 600, o -> true, () -> EditScope.ONLY_THIS);
     }
 
     private void pressOver(Runnable before, Runnable press) throws IOException {

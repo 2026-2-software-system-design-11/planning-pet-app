@@ -47,7 +47,7 @@ else 끌린다
       opt 1h "되돌리기"를 누른다
         사용자 -> TaskRows : "되돌리기" 누르기
         TaskRows -> TaskController : undoPlace()
-        TaskController -> AppController : make(what, edit)
+        TaskController -> AppController : change(what, edit)
         AppController -> TaskController : edit()
         TaskController -> TaskBook : undoPlace()
         ref over TaskController, AppController : 저장과 되돌리기

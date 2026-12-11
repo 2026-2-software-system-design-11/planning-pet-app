@@ -138,6 +138,7 @@ public final class Task {
         rewardPet = null;
     }
 
+    /** 값이 같은 새 일정. TaskBook.restore가 쓴다. */
     /** 저장하는 값이 모두 같은가. */
     boolean sameAs(Task t) {
         return values().equals(t.values());
@@ -148,7 +149,6 @@ public final class Task {
                 repeat, dueDate, startDay, done, doneDay, rewardPoints, rewardExp, rewardDay, rewardPet);
     }
 
-    /** 값이 같은 새 일정. TaskBook.restore가 쓴다. */
     Task copy() {
         return new Task(id, seq, kind, title, date, startTime, durationMinutes, memo, nextDay, category, seriesId,
                 repeat, dueDate, startDay, done, doneDay, rewardPoints, rewardExp, rewardDay, rewardPet);
