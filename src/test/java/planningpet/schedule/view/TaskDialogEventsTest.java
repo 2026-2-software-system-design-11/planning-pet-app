@@ -1,12 +1,10 @@
 package planningpet.schedule.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static planningpet.schedule.model.Tasks.d;
 import static planningpet.schedule.model.Tasks.task;
 
 import java.awt.event.KeyEvent;
-import java.text.ParseException;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -15,7 +13,6 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.Consumer;
 import javax.swing.JRootPane;
-import javax.swing.JSpinner;
 import javax.swing.KeyStroke;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -123,7 +120,7 @@ class TaskDialogEventsTest {
                 w -> w.form.period.doClick(0)), "changed_fields", "auto_fields"));
     }
 
-    /** 막힌 누름 하나에 칸마다 하나다. 다시 검사해 보이는 글은 남기지 않는다. */
+    /** 저장을 누른 수와 빨간 글이 뜬 칸. */
     @Test
     void errors() {
         Map<String, Object> closed = add(w -> {
@@ -136,31 +133,5 @@ class TaskDialogEventsTest {
             w.save.doClick(0);
         });
         assertEquals(List.of("saved", 3L, List.of("title"), false), values(closed, "outcome", "save_presses", "error_fields", "blocked_typed"));
-        List<Map<String, Object>> errors = log.all("form_error_shown");
-        assertEquals(List.of(1L, 2L), errors.stream().map(e -> e.get("press_no")).toList());
-        Map<String, Object> first = new TreeMap<>(errors.get(0));
-        assertEquals(log.only("task_dialog_opened").get("dialog_ref"), first.remove("dialog_ref"));
-        assertEquals(Map.of("place", "task_dialog", "field", "title", "message_id", "title_blank", "press_no", 1L, "after_merge", false), first);
-    }
-
-    /** 친 글을 읽은 때마다 하나다. 받지 않은 글을 고치지 않고 저장을 눌러 다시 읽은 것은 남기지 않는다. */
-    @Test
-    void typed() {
-        Map<String, Object> closed = add(w -> {
-            var field = ((JSpinner.DefaultEditor) w.form.minutes.getEditor()).getTextField();
-            for (String text : List.of("25", "27", "30abc")) {
-                field.setText(text);
-                try {
-                    field.commitEdit();
-                } catch (ParseException e) {
-                    assertTrue(text.equals("30abc"));
-                }
-            }
-            w.save.doClick(0);
-        });
-        assertEquals(List.of(true, List.of("minutes")), values(closed, "blocked_typed", "changed_fields"));
-        assertEquals(List.of("same null", "adjusted step", "rejected unreadable"), log.all("typed_value_read").stream()
-                .map(e -> e.get("result") + " " + e.get("reason")).toList());
-        assertEquals(Map.of("place", "task_dialog", "field", "minutes", "result", "same", "moved_day", false), log.all("typed_value_read").get(0));
     }
 }

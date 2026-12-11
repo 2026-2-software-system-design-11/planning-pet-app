@@ -38,11 +38,9 @@ import planningpet.schedule.controller.TaskController;
 import planningpet.schedule.model.DefaultDates;
 import planningpet.schedule.model.DialogEvents.By;
 import planningpet.schedule.model.DialogEvents.Outcome;
-import planningpet.schedule.model.DialogEvents.Place;
 import planningpet.schedule.model.DialogEvents;
 import planningpet.schedule.model.EditScope;
 import planningpet.schedule.model.FieldError;
-import planningpet.schedule.model.FormField;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.Overlap;
 import planningpet.schedule.model.Task;
@@ -144,8 +142,8 @@ public final class TimeEditor extends LiveWindow {
         typedMinutes = new TypedField(minutes, Typed::minutes, m -> m, () -> relayout.run());
         typedStart = new TypedField(start, x -> Typed.start(x, base, task.period() ? task.getDueDate() : null), Times::value,
                 () -> relayout.run());
-        typedStart.heard = r -> typed(FormField.START, r);
-        typedMinutes.heard = r -> typed(FormField.MINUTES, r);
+        typedStart.heard = r -> typedRejected |= r.rejected();
+        typedMinutes.heard = typedStart.heard;
         typedStart.saveWith(save);
         typedMinutes.saveWith(save);
         // 값이 바뀌면 실제 시각 글을 고치고, 그만큼 칸 묶음 폭이 바뀌니 칸 아래 글을 그 폭으로 다시 접는다(05 시각 고치기 창 1번).
@@ -202,28 +200,8 @@ public final class TimeEditor extends LiveWindow {
      * 프로토타입과 일부러 다름(E-TED-13): 프로토타입은 끝만 보아 5분 단위가 아니거나 범위 밖인 저장 값을 그대로 넘긴다.
      */
     String check() {
-        List<String> problems = problems().stream().map(FieldError::message).toList();
+        List<String> problems = draft().validate().stream().filter(p -> FIELDS.contains(p.field())).map(FieldError::message).toList();
         return problems.isEmpty() ? null : String.join(" / ", problems);
-    }
-
-    private List<FieldError> problems() {
-        return draft().validate().stream().filter(p -> FIELDS.contains(p.field())).toList();
-    }
-
-    /** 뜬 빨간 글을 사용 기록에 남긴다. merged는 다른 앱의 값과 합친 뒤인가. */
-    private void shown(boolean merged) {
-        List<FieldError> problems = problems();
-        errorSeen |= !problems.isEmpty();
-        if (data != null) {
-            errors(data, Place.TIME_EDITOR, problems, merged);
-        }
-    }
-
-    private void typed(FormField field, Typed.Read r) {
-        typedRejected |= r.rejected();
-        if (data != null) {
-            data.usage().record(() -> DialogEvents.typed(Place.TIME_EDITOR, field, r));
-        }
     }
 
     /**
@@ -259,7 +237,7 @@ public final class TimeEditor extends LiveWindow {
         String problem = check();
         if (problem != null) {
             checked = true;
-            shown(false);
+            errorSeen = true;
             error.setText(problem);
         } else if (work(() -> onSave.test(task, draft()))) {
             close(Outcome.SAVED);
@@ -351,7 +329,7 @@ public final class TimeEditor extends LiveWindow {
         }
         checked = true;
         recheck();
-        shown(true);
+        errorSeen |= check() != null;
         relayout.run();
     }
 
