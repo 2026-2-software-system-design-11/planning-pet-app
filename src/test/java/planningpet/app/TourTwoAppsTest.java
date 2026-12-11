@@ -776,8 +776,7 @@ class TourTwoAppsTest {
     /** 앱 A가 빈 폴더에서 바로 시작했다. */
     private void otherStarts(PetKind kind) {
         AppData data = new AppData(clock);
-        assertTrue(new PetController(data, new AppController(data, new SqliteDataStore(folder, clock), calls::add))
-                .choose(kind, "", false).changed());
+        assertTrue(new PetController(data, new AppController(data, new SqliteDataStore(folder, clock), calls::add)).choose(kind, "", false));
     }
 
     /** 다른 앱이 먼저 시작했으면 홈에 짧은 글이 있다. 1초 안에 B가 눌렀어도 같다(S270). */

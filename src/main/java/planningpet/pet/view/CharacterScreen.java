@@ -385,7 +385,7 @@ final class CharacterScreen extends JPanel {
 
     /** 입혀 본 것을 적용한다. 저장했으면 저장된 것에서 다시 시작하고(레벨이 모자라게 된 칸은 저장된 값이다, S306) 참이다. */
     private boolean applyDraft() {
-        if (pets.applyWear(pet().getKind(), worn, new EnumMap<>(draft)).failed()) {
+        if (!pets.applyWear(pet().getKind(), worn, new EnumMap<>(draft))) {
             return false;
         }
         draftKind = null;

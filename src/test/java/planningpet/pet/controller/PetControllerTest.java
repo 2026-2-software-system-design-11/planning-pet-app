@@ -16,7 +16,6 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import planningpet.app.controller.AppController;
-import planningpet.app.controller.Change;
 import planningpet.app.model.AppData;
 import planningpet.app.model.DataStore;
 import planningpet.app.model.LoadResult;
@@ -145,8 +144,8 @@ class PetControllerTest {
     void T_PET_1_adopt() {
         data.addPet(new PetState(PetKind.CAT, "나비"));
         data.setActiveKind(PetKind.CAT);
-        assertEquals(new Change<>(false, PetKind.DOG), pets.adopt(PetKind.DOG, " "));
-        assertEquals(Change.none(), pets.adopt(PetKind.DOG, "x"));
+        assertTrue(pets.adopt(PetKind.DOG, " "));
+        assertFalse(pets.adopt(PetKind.DOG, "x"));
         assertEquals(2, data.getPets().size());
         assertEquals(PetKind.DOG, data.getActiveKind());
         assertEquals("바둑이", data.activePet().getName());
@@ -177,7 +176,7 @@ class PetControllerTest {
         data.addPet(new PetState(PetKind.CAT, "나비"));
         data.setActiveKind(PetKind.CAT);
         failing = true;
-        assertEquals(new Change<>(true, null), pets.adopt(PetKind.DOG, ""));
+        assertFalse(pets.adopt(PetKind.DOG, ""));
         assertEquals(1, data.getPets().size());
         assertEquals(PetKind.CAT, data.getActiveKind());
         assertEquals("", app.getBubble().getLine());

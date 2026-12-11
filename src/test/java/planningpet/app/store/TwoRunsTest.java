@@ -356,7 +356,7 @@ class TwoRunsTest {
         a.pets.adopt(PetKind.DOG, "초코");
         a.reward.complete(a.task("가"));
         a.pets.select(PetKind.CAT);
-        assertEquals(Change.none(), b.pets.adopt(PetKind.DOG, "보리"));
+        assertTrue(b.pets.adopt(PetKind.DOG, "보리"));
         AppData saved = new Run().data;
         assertEquals(List.of("나비", "초코"), saved.getPets().stream().map(PetState::getName).toList());
         assertEquals(10, saved.pet(PetKind.DOG).getExp());
@@ -1501,7 +1501,7 @@ class TwoRunsTest {
         first.setTourDay(d(16));
         start(first);
         assertTrue(new TourController(a.data, a.app).startOver());
-        assertEquals(Change.none(), b.pets.adopt(PetKind.DOG, "보리"));
+        assertFalse(b.pets.adopt(PetKind.DOG, "보리"));
         assertEquals(List.of(), new Run().data.getPets());
     }
 

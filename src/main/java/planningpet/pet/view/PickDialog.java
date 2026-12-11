@@ -122,7 +122,7 @@ public final class PickDialog {
     }
 
     private void pick(PetController pets, AppData data, Consumer<Boolean> picked, boolean withExamples) {
-        boolean made = pets.choose(dog.isSelected() ? PetKind.DOG : PetKind.CAT, name.getText(), withExamples).changed();
+        boolean made = pets.choose(dog.isSelected() ? PetKind.DOG : PetKind.CAT, name.getText(), withExamples);
         closeIfPicked(data, () -> picked.accept(!made));
     }
 

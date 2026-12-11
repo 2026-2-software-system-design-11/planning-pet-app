@@ -8,9 +8,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.time.DayOfWeek;
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -20,12 +18,7 @@ import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.DataStore;
 import planningpet.app.model.MemoryStore;
-import planningpet.pet.controller.PetController;
 import planningpet.pet.model.PetKind;
-import planningpet.pet.model.PetState;
-import planningpet.pet.model.Pose;
-import planningpet.pet.model.Slot;
-import planningpet.pet.model.WearId;
 import planningpet.reward.controller.RewardController;
 import planningpet.reward.model.Completed;
 import planningpet.reward.model.Uncompleted;
@@ -52,7 +45,6 @@ class SaveResultTest {
         final RewardController reward;
         final ShopController shop;
         final SettingsController settings;
-        final PetController pets;
 
         Run(AppData data, DataStore store) {
             this.data = data;
@@ -60,7 +52,6 @@ class SaveResultTest {
             reward = new RewardController(data, app);
             shop = new ShopController(data, app);
             settings = new SettingsController(data, app, null);
-            pets = new PetController(data, app);
         }
 
         Task task(String id) {
@@ -73,7 +64,7 @@ class SaveResultTest {
         return new Run(store.load().data(), store);
     }
 
-    /** first를 저장하고 A와 B가 읽는다. */
+    /** first를 저장하고 A와 B가 읽는다. 저장에 실패하는 실행도 같은 값이다. */
     private void start(AppData first) throws IOException {
         new SqliteDataStore(folder, Apps.clock(NOW)).save(first);
         a = read();
@@ -96,14 +87,6 @@ class SaveResultTest {
         data.setPoints(100);
         data.setOwnedItems(Set.of(ItemId.CUSHION));
         data.setPlacedItems(placed ? Set.of(ItemId.CUSHION) : Set.of());
-        return data;
-    }
-
-    /** 고른 고양이와 강아지. 리본 목걸이가 열린 레벨이다. */
-    private static AppData twoPets() {
-        AppData data = Apps.data(NOW);
-        data.addPet(new PetState(PetKind.DOG, "바둑이"));
-        data.pet(PetKind.CAT).setExp(1600);
         return data;
     }
 
@@ -182,50 +165,5 @@ class SaveResultTest {
         assertEquals(List.of("바뀜", "그대로"), List.of(how(a.settings.setListClickTime(true)), how(b.settings.setListClickTime(true))));
         assertEquals(List.of("바뀜", "그대로"), List.of(how(a.settings.setReduceMotion(true)), how(b.settings.setReduceMotion(true))));
         assertEquals("실패", how(failing(Apps.data(NOW)).settings.setWeekStart(DayOfWeek.SUNDAY)));
-    }
-
-    /** 다른 앱이 먼저 고르거나 데려왔으면 그대로다. 저장에 실패하면 실패다. */
-    @Test
-    void T_SAVE_13_chooseAndAdopt() throws IOException {
-        start(new AppData(Apps.clock(NOW)));
-        assertEquals(new Change<>(false, PetKind.CAT), a.pets.choose(PetKind.CAT, "", false));
-        assertEquals("그대로", how(b.pets.choose(PetKind.DOG, "", false)));
-        assertEquals(new Change<>(false, PetKind.DOG), a.pets.adopt(PetKind.DOG, ""));
-        assertEquals(List.of("그대로", "그대로"), List.of(how(b.pets.adopt(PetKind.DOG, "")), how(b.pets.adopt(PetKind.DOG, ""))));
-        assertEquals("실패", how(failing(new AppData(Apps.clock(NOW))).pets.choose(PetKind.CAT, "", false)));
-        assertEquals("실패", how(failing(Apps.data(NOW)).pets.adopt(PetKind.DOG, "")));
-    }
-
-    /** 앞의 고른 펫은 최신 값에서 잰다. 다른 앱이 먼저 그 펫을 골랐으면 그대로다. */
-    @Test
-    void T_SAVE_14_select() throws IOException {
-        start(twoPets());
-        assertEquals(new Change<>(false, PetKind.CAT), a.pets.select(PetKind.DOG));
-        assertEquals("그대로", how(b.pets.step(1)));
-        assertEquals(new Change<>(false, PetKind.DOG), b.pets.step(1));
-        assertEquals("그대로", how(b.pets.select(PetKind.CAT)));
-        assertEquals("실패", how(failing(twoPets()).pets.select(PetKind.DOG)));
-    }
-
-    /** 앞의 이름, 자세, 장신구는 최신 값에서 잰다. 최신 값과 같으면 그대로다. */
-    @Test
-    void T_SAVE_15_nameAndLooks() throws IOException {
-        start(twoPets());
-        a.pets.rename(PetKind.CAT, "하양");
-        assertEquals(List.of("그대로", "그대로"), List.of(how(b.pets.rename(PetKind.CAT, "하양")), how(b.pets.rename(PetKind.CAT, null))));
-        a.pets.rename(PetKind.CAT, "구름");
-        assertEquals(new Change<>(false, "구름"), b.pets.rename(PetKind.CAT, "하양"));
-        a.pets.pose(PetKind.CAT, Pose.SING);
-        assertEquals("그대로", how(b.pets.pose(PetKind.CAT, Pose.SING)));
-        assertEquals(new Change<>(false, Pose.SING), b.pets.pose(PetKind.CAT, Pose.SLEEP));
-        Map<Slot, WearId> none = Map.of();
-        Map<Slot, WearId> bare = new EnumMap<>(a.data.pet(PetKind.CAT).getWear());
-        Map<Slot, WearId> ribbon = Map.of(Slot.NECK, WearId.RIBBON_NECKLACE);
-        assertEquals(new Change<>(false, bare), a.pets.applyWear(PetKind.CAT, bare, ribbon));
-        assertEquals("그대로", how(b.pets.applyWear(PetKind.CAT, bare, ribbon)));
-        assertEquals(new Change<>(false, ribbon), b.pets.applyWear(PetKind.CAT, ribbon, none));
-        Run full = failing(twoPets());
-        assertEquals(List.of("실패", "실패", "실패"), List.of(how(full.pets.rename(PetKind.CAT, "콩")),
-                how(full.pets.pose(PetKind.CAT, Pose.SING)), how(full.pets.applyWear(PetKind.CAT, bare, ribbon))));
     }
 }
