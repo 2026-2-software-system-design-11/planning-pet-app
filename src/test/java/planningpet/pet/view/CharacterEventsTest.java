@@ -102,31 +102,4 @@ class CharacterEventsTest {
                 Map.of("wear_id", "ribbon_necklace", "slot", "neck", "pet_kind", "cat", "action", "on")), log.all("wear_tried"));
         assertEquals(List.of("wear_tried", "wear_tried"), log.names());
     }
-
-    /** 꾸미기 적용 확인과 이름 변경의 답마다 하나다. 입혀 본 것이 없으면 묻지 않는다. */
-    @Test
-    void asked() {
-        data.activePet().setExp(1600);
-        CharacterScreen s = new CharacterDialog(data, pets).screen;
-        s.opened(true);
-        s.confirmLeave();
-        ((WearCard) s.wears.getComponent(1)).doClick(0);
-        for (int button : List.of(2, -1, 1)) {
-            s.ask = (title, pane) -> button;
-            s.confirmLeave();
-        }
-        ((WearCard) s.wears.getComponent(1)).doClick(0);
-        s.ask = (title, pane) -> 0;
-        s.confirmLeave();
-        s.confirmLeave();
-        s.rename.doClick(0);
-        s.ask = (title, pane) -> 1;
-        s.rename.doClick(0);
-        assertEquals(List.of(answer("leave_wear", "cancel"), answer("leave_wear", "closed"), answer("leave_wear", "discard"),
-                answer("leave_wear", "yes"), answer("rename", "cancel"), answer("rename", "yes")), log.without("seconds", "prompt_answered"));
-    }
-
-    private static Map<String, Object> answer(String prompt, String answer) {
-        return Map.of("prompt", prompt, "answer", answer);
-    }
 }

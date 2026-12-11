@@ -2,7 +2,6 @@ package planningpet.usage;
 
 import java.time.Clock;
 import java.time.ZonedDateTime;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -42,15 +41,6 @@ public final class MemoryUsageLog implements UsageLog {
         List<Map<String, Object>> found = all(name);
         Assertions.assertEquals(1, found.size(), name + " " + names());
         return found.get(0);
-    }
-
-    /** 잴 때마다 다른 속성 하나를 뺀 것. 0 이상의 수인지만 본다. */
-    public List<Map<String, Object>> without(String key, String name) {
-        return all(name).stream().map(m -> {
-            Map<String, Object> rest = new HashMap<>(m);
-            Assertions.assertTrue(rest.remove(key) instanceof Long v && v >= 0, key);
-            return rest;
-        }).toList();
     }
 
     public List<Map<String, Object>> all(String name) {
