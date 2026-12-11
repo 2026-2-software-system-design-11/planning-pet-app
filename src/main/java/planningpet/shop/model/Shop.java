@@ -36,7 +36,7 @@ public final class Shop {
         this.data = data;
     }
 
-    static int price(ItemId id) {
+    private static int price(ItemId id) {
         return ITEMS.get(id.ordinal()).price();
     }
 

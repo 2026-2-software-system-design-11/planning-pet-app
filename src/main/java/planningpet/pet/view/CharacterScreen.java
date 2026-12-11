@@ -265,7 +265,7 @@ final class CharacterScreen extends JPanel {
         apply.setIcon(Icons.icon(Icons.Kind.PAW, 20, Color.WHITE));
         apply.setIconTextGap(8);
         apply.setBorder(BorderFactory.createEmptyBorder(10, 60, 12, 60));
-        apply.addActionListener(e -> applyDraft(PetEvents.WearVia.APPLY_BUTTON));
+        apply.addActionListener(e -> applyDraft());
         JPanel applyRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
         applyRow.add(apply);
         JPanel lower = new JPanel(new BorderLayout(0, 10));
@@ -376,7 +376,7 @@ final class CharacterScreen extends JPanel {
             asking = false;
         }
         if (answer == 0) {
-            return applyDraft(PetEvents.WearVia.LEAVE_PROMPT);
+            return applyDraft();
         }
         if (answer == 1) {
             draft.clear();
@@ -388,8 +388,8 @@ final class CharacterScreen extends JPanel {
     }
 
     /** 입혀 본 것을 적용한다. 저장했으면 저장된 것에서 다시 시작하고(레벨이 모자라게 된 칸은 저장된 값이다, S306) 참이다. */
-    private boolean applyDraft(PetEvents.WearVia via) {
-        if (pets.applyWear(pet().getKind(), worn, new EnumMap<>(draft), via).failed()) {
+    private boolean applyDraft() {
+        if (pets.applyWear(pet().getKind(), worn, new EnumMap<>(draft)).failed()) {
             return false;
         }
         draftKind = null;

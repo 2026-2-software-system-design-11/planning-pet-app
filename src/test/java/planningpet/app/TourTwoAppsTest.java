@@ -505,7 +505,7 @@ class TourTwoAppsTest {
         a.app.change("데려오기", () -> a.data.addPet(new PetState(PetKind.DOG, "바둑이")));
         PetController pets = new PetController(a.data, a.app);
         pets.select(PetKind.DOG, PetEvents.Via.CHIP);
-        pets.applyWear(PetKind.DOG, Map.of(), Map.of(Slot.NECK, WearId.BASIC_NECKLACE), PetEvents.WearVia.APPLY_BUTTON);
+        pets.applyWear(PetKind.DOG, Map.of(), Map.of(Slot.NECK, WearId.BASIC_NECKLACE));
         tick();
         assertTrue(screens().get(1).startsWith("바둑이 Lv. 1"));
         List<JButton> buttons = parts(root, JButton.class);

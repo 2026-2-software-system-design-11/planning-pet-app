@@ -144,21 +144,6 @@ class CharacterEventsTest {
                 Map.of("pet_kind", "dog", "via", "char_tab"), Map.of("pet_kind", "cat", "via", "arrow")), log.all("pet_selected"));
     }
 
-    /** "꾸미기 적용"과 떠날 때의 "적용"은 길이 다르다. */
-    @Test
-    void wearAppliedVia() {
-        data.activePet().setExp(1600);
-        CharacterScreen s = new CharacterDialog(data, pets).screen;
-        s.opened(true);
-        ((WearCard) s.wears.getComponent(1)).doClick(0);
-        s.apply.doClick(0);
-        ((WearCard) s.wears.getComponent(0)).doClick(0);
-        s.ask = (title, pane) -> 0;
-        s.confirmLeave();
-        assertEquals(List.of(Map.of("pet_kind", "cat", "worn", List.of("ribbon_necklace"), "via", "apply_button"),
-                Map.of("pet_kind", "cat", "worn", List.of("basic_necklace"), "via", "leave_prompt")), log.all("wear_applied"));
-    }
-
     private static Map<String, Object> answer(String prompt, String answer) {
         return Map.of("prompt", prompt, "answer", answer);
     }

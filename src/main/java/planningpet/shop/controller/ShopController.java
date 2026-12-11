@@ -9,7 +9,6 @@ import planningpet.pet.model.Situation;
 import planningpet.shop.model.BuyResult;
 import planningpet.shop.model.ItemId;
 import planningpet.shop.model.Shop;
-import planningpet.shop.model.ShopEvents;
 
 /**
  * 상점 controller(06 20번, 07). 미리보기 칸의 구매하기, 방에 놓기와 방에서 치우기, 되팔기를 받아 22번 change로 감싼다
@@ -53,10 +52,6 @@ public final class ShopController {
                 app.sayInRoom(talk.say(Situation.BOUGHT, item));
             }
             return result;
-        }, result -> {
-            if (result.outcome() == BuyResult.Outcome.BOUGHT) {
-                data.usage().record(() -> ShopEvents.bought(data, item));
-            }
         });
         return made.failed() ? new BuyResult(BuyResult.Outcome.NOT_SAVED, 0) : made.value();
     }
@@ -66,7 +61,7 @@ public final class ShopController {
         return app.make(SELL, () -> {
             int got = shop.sell(item);
             return got < 0 ? null : got;
-        }, got -> data.usage().record(() -> ShopEvents.sold(data, item, got)));
+        });
     }
 
     /**
@@ -84,6 +79,6 @@ public final class ShopController {
             }
             room.toggle(item);
             return !placed;
-        }, on -> data.usage().record(() -> ShopEvents.placed(data, item, on)));
+        });
     }
 }

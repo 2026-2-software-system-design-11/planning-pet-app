@@ -1089,12 +1089,12 @@
 | T-BOND-2 (`T-BOND-2 같은 날 두 번`) | 고양이가 11-16에 두 번 받음 | `days`, `percent` | 1, 3 |
 | T-BOND-3 (`T-BOND-3 지워도 친밀도는 그대로(D-19, D-49)`) | 고양이가 오늘 받은 할 일 하나 | 그 일을 지우고 `rewardHistory`로 `days` | 1 |
 
-## 28. `Change<Map<Slot, WearId>> PetController.applyWear(PetKind kind, Map<Slot, WearId> worn, Map<Slot, WearId> chosen, PetEvents.WearVia via)`
+## 28. `Change<Map<Slot, WearId>> PetController.applyWear(PetKind kind, Map<Slot, WearId> worn, Map<Slot, WearId> chosen)`
 
 캐릭터 창의 "꾸미기 적용"으로 입혀 본 장신구를 펫에 저장한다(D-51).
 
 - **쓰는 곳**: UC-22
-- **입력**: 펫 종류, 칸(목걸이, 액세서리, 모자, 의상)마다 입혀 보기 전의 장신구 `worn`과 입혀 본 장신구 `chosen`. 값이 없는 칸은 안 입음이다. `via`는 적용한 길이고 기록에만 쓴다(37번).
+- **입력**: 펫 종류, 칸(목걸이, 액세서리, 모자, 의상)마다 입혀 보기 전의 장신구 `worn`과 입혀 본 장신구 `chosen`. 값이 없는 칸은 안 입음이다.
 - **출력**: 22번 "변경의 결과". 화면은 저장했으면 저장된 장신구에서 다시 시작하고, 아니면 입혀 본 것을 남긴다.
 - **하는 일**: 장신구와 열리는 레벨은 D-51의 표다. 그 펫의 레벨(10번)보다 높은 레벨에서 열리는 장신구와 칸이 맞지 않는 장신구는 빼고, 나머지로 그 펫의 `wear`를 바꾼다. 뺀 칸은 저장된 값이 남는다(입혀 보던 사이 레벨이 모자라게 되어도 같다, S306). `worn`과 `chosen`이 같은 칸은 최신 값 그대로다(D-131). 레벨과 저장된 값은 최신 값으로 본다. 화면은 열리지 않은 카드를 누를 수 없게 하므로 이 거르기는 막이다. 22번으로 감싸 한 번 저장한다. 새로 만든 펫은 기본 목걸이만 입고 있다.
 

@@ -1,8 +1,5 @@
 package planningpet.pet.model;
 
-import java.util.Map;
-import java.util.Objects;
-import java.util.stream.Stream;
 import planningpet.usage.model.Event;
 
 /** 펫과 캐릭터 창의 사용 기록(docs/data/events-e.md). */
@@ -22,9 +19,6 @@ public final class PetEvents {
 
     /** 펫을 고른 길. */
     public enum Via { CHIP, PANEL_TAB, CHAR_TAB, ARROW }
-
-    /** 장신구를 적용한 길. */
-    public enum WearVia { APPLY_BUTTON, LEAVE_PROMPT }
 
     public static Event opened(From from, Tab tab) {
         return Event.of("character_opened").with("from", from).with("tab", tab);
@@ -66,12 +60,6 @@ public final class PetEvents {
     /** from은 파일에 있던 앞의 자세다. */
     public static Event posed(PetKind kind, Pose pose, Pose from) {
         return Event.of("pose_changed").with("pet_kind", kind).with("pose", pose).with("from", from);
-    }
-
-    /** worn은 저장한 뒤 입은 것이다. 칸의 차례로 적는다. */
-    public static Event wearApplied(PetKind kind, Map<Slot, WearId> worn, WearVia via) {
-        return Event.of("wear_applied").with("pet_kind", kind)
-                .with("worn", Stream.of(Slot.values()).map(worn::get).filter(Objects::nonNull).toList()).with("via", via);
     }
 
     /** on이면 입혀 봤고 아니면 벗겨 봤다. */
