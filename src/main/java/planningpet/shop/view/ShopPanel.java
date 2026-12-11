@@ -551,7 +551,7 @@ public final class ShopPanel extends Card {
         AppData opened = data.copy();
         JOptionPane pane = buyPane(item(selected), data.getPoints());
         ItemId wanted = selected;
-        hold.accept(() -> answer[0] = Prompts.ask(data, Prompt.BUY, wanted, null,
+        hold.accept(() -> answer[0] = Prompts.ask(data, Prompt.BUY, wanted,
                 () -> watched(pane, follow(pane, item(wanted), opened)), Answer.CANCEL, Answer.YES));
         if (answer[0] == 1) {
             BuyResult result = controller.buy(selected);

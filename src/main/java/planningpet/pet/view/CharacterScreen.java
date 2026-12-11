@@ -370,8 +370,7 @@ final class CharacterScreen extends JPanel {
         asking = true;
         int answer;
         try {
-            answer = Prompts.ask(data, Prompt.LEAVE_WEAR, null, null, () -> ask.applyAsInt(LEAVE, leavePane()), Answer.YES, Answer.DISCARD,
-                    Answer.CANCEL);
+            answer = Prompts.ask(data, Prompt.LEAVE_WEAR, null, () -> ask.applyAsInt(LEAVE, leavePane()), Answer.YES, Answer.DISCARD, Answer.CANCEL);
         } finally {
             asking = false;
         }
@@ -438,7 +437,7 @@ final class CharacterScreen extends JPanel {
         named = naming.getText();
         int answer;
         try {
-            answer = Prompts.ask(data, Prompt.RENAME, null, null, () -> ask.applyAsInt(RENAME, pane), Answer.CANCEL, Answer.YES);
+            answer = Prompts.ask(data, Prompt.RENAME, null, () -> ask.applyAsInt(RENAME, pane), Answer.CANCEL, Answer.YES);
         } finally {
             naming = null;
         }

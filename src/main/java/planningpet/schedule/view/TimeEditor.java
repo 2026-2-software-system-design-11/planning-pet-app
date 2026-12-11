@@ -104,10 +104,10 @@ public final class TimeEditor extends LiveWindow {
     /** 시각 빼기 함수. 할 일과 범위를 받아 창을 닫아도 되면 참이다. S5f가 TaskController.clearTime을 넣는다(저장 실패는 onSave와 같다). */
     private final BiPredicate<Task, EditScope> onClear;
     /** 반복 사본의 시각 빼기 범위를 묻는다. 취소나 창 닫기는 null이다. 검사는 답을 바꿔 넣는다. */
-    Function<Task, EditScope> askClear = t -> TaskDialog.chooseClear(this.data, ref, panel, t);
+    Function<Task, EditScope> askClear = t -> TaskDialog.chooseClear(panel, t);
     /** of로 연 창의 저장이 묻는 겹침(D-87)과 반복 사본의 범위(D-42). 물음 창은 askClear처럼 창 위에 뜬다. 검사는 답을 바꿔 넣는다. */
-    Predicate<Overlap> askOverlap = o -> TaskDialog.askOverlap(this.data, ref, panel, o);
-    Function<Task, EditScope> askScope = t -> TaskDialog.chooseScope(this.data, ref, panel, t);
+    Predicate<Overlap> askOverlap = o -> TaskDialog.askOverlap(panel, o);
+    Function<Task, EditScope> askScope = t -> TaskDialog.chooseScope(panel, t);
     /** 다른 앱이 저장한 최신 값. 지웠으면 null이다. of가 넣는다. */
     private Supplier<Task> latest = () -> null;
     /** 막혀서 합친 값을 보인 창은 칸을 따라가지 않는다(D-146). */
