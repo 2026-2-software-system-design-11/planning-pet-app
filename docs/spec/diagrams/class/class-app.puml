@@ -134,12 +134,6 @@ package planningpet.app.model {
     + change(data : AppData, edit : Runnable) : void
     + save(data : AppData) : void
   }
-  class SaveFailure {
-    - kind : Kind
-    - waitMillis : long
-    + kind() : Kind
-    + waitMillis() : long
-  }
   class TourState <<record>> {
     + pets : boolean
     + tourDay : LocalDate
@@ -184,7 +178,6 @@ TourController ..> Tour
 SqliteDataStore ..|> DataStore
 SqliteDataStore ..> AppData
 SqliteDataStore ..> Schema
-SqliteDataStore ..> SaveFailure
 AppData *-- "1" planningpet.schedule.model.TaskBook : book
 AppData *-- "0..2" planningpet.pet.model.PetState : pets
 @enduml
