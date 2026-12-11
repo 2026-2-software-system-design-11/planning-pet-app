@@ -29,7 +29,6 @@
 |---|---|---|---|---|
 | `reason` | 목록 | `newer_version`, `not_data_file`, `upgrade_failed`, `read_error`([06 21번](../spec/06-functions.md)) | 없음 | 1.0.3 다음 |
 | `db_version` | 정수 | 파일의 형식 번호 | 번호를 읽지 못함 | 1.0.3 다음 |
-| `os_version`, `arch`, `java_version`, `os_language`, `screen_w`, `screen_h`, `scale_pct`, `tray_ok`, `start_ms` | | `app_started`와 같다 | `app_started`와 같다 | 1.0.3 다음 |
 
 ## instance_check_failed
 
@@ -112,4 +111,4 @@
 |---|---|---|---|---|
 | `source` | 목록 | `usage`(기록하는 코드), `listener`(데이터 변경 알림을 받는 화면, D-128), `uncaught`(잡히지 않은 오류. 저장을 되돌리고 다시 던진 오류도 여기다) | 없음 | 1.0.3 다음 |
 | `error_class` | 코드의 글 | 오류의 클래스 이름 | 없음 | 1.0.3 다음 |
-| `frame` | 코드의 글 | 오류가 난 앱의 클래스와 줄. 이벤트를 만드는 앞(`Event`, `Ref`, `Usage`)은 건너뛴다. 앱의 클래스가 없으면 맨 앞의 클래스와 줄이다. 스택이 비었으면 `none`이고, Java가 자주 난 오류의 스택을 빼면 서로 다른 오류가 한 건으로 묶일 수 있다 | 없음 | 1.0.3 다음 |
+| `frame` | 코드의 글 | 오류가 난 앱의 클래스와 줄. 이벤트를 만드는 앞(`Event`, `Ref`, `Usage`)은 건너뛴다. 앱의 클래스가 없으면 맨 앞의 클래스와 줄이다 | 없음 | 1.0.3 다음 |

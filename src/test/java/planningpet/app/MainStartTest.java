@@ -480,10 +480,6 @@ class MainStartTest {
         }
     }
 
-    /** shell.environment()를 적은 것. */
-    private static final Map<String, Object> ENVIRONMENT = Map.of("start_ms", 812L, "os_version", "14.5", "tray_ok", true, "arch", "aarch64",
-            "java_version", "21.0.9", "os_language", "ko", "screen_w", 1440L, "screen_h", 900L, "scale_pct", 200L);
-
     /** 켤 때마다 app_started 하나다. 창 없이 켜져도 남고, 읽은 데이터의 값을 적는다. */
     @Test
     void startIsRecorded() {
@@ -492,8 +488,8 @@ class MainStartTest {
         trayOn = true;
         Main.start(null, store(LoadResult.loaded(data, 2, true), false), folder, CLOCK, shell, true, new Usage(CLOCK, log));
         Map<String, Object> p = new HashMap<>(Map.of("load_status", "loaded", "autostart", true, "db_version_before", 2L, "db_upgraded", true,
-                "task_count", (long) data.getBook().getTasks().size()));
-        p.putAll(ENVIRONMENT);
+                "task_count", (long) data.getBook().getTasks().size(), "start_ms", 812L, "os_version", "14.5", "tray_ok", true));
+        p.putAll(Map.of("arch", "aarch64", "java_version", "21.0.9", "os_language", "ko", "screen_w", 1440L, "screen_h", 900L, "scale_pct", 200L));
         assertEquals(p, log.only("app_started"));
         MemoryUsageLog first = new MemoryUsageLog();
         Main.start(null, store(LoadResult.firstRun(), false), folder, CLOCK, shell, false, new Usage(CLOCK, first));
@@ -508,9 +504,7 @@ class MainStartTest {
         IOException denied = new AccessDeniedException("planningpet.lock");
         Main.start(denied, store(LoadResult.unreadable(Reason.NEWER_VERSION, 9), false), folder, CLOCK, shell, false, new Usage(CLOCK, log));
         assertEquals(List.of("app_start_failed"), log.names());
-        Map<String, Object> p = new HashMap<>(ENVIRONMENT);
-        p.putAll(Map.of("reason", "newer_version", "db_version", 9L));
-        assertEquals(p, log.only("app_start_failed"));
+        assertEquals(Map.of("reason", "newer_version", "db_version", 9L), log.only("app_start_failed"));
         MemoryUsageLog one = new MemoryUsageLog();
         SwingUtilities.invokeAndWait(() -> Main.start(denied, store(LoadResult.loaded(saved()), false), folder, CLOCK, shell, false, new Usage(CLOCK, one)));
         SwingUtilities.invokeAndWait(() -> { });

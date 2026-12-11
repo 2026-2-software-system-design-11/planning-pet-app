@@ -47,7 +47,7 @@
 | `lock` | `held`, `none`. 자기 파일을 잠갔는가 |
 | `prev_run_id`, `prev_run_end`, `prev_app_version` | 앞 실행. 끝난 꼴은 `quit`(끝내기), `closed`(끝내기가 아닌 바른 끝), `unclean`(갑자기 꺼짐), `running`(아직 켜져 있음), `unknown`(잠그지 못한 파일이라 알 수 없음), `none`(없음) |
 | `other_runs_open` | 켜져 있는 다른 실행의 수 |
-| `reopened` | 켠 채 파일이 지워져 다시 만들었으면 참. 머리를 쓴 뒤 오류가 나 다시 쓰면 머리가 여럿이어도 이 값이 없다. 그때는 첫 머리를 본다 |
+| `reopened` | 켠 채 파일이 지워져 다시 만들었으면 참 |
 
 하드 링크가 없는 파일 시스템에서 첫 실행 둘이 겹치면, 늦게 켜진 쪽이 덜 쓴 `install.json`을 만나 그 실행만의 값(`memory`)을 쓸 수 있다.
 
