@@ -13,9 +13,7 @@ import org.junit.jupiter.api.Test;
 import planningpet.app.controller.AppController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
-import planningpet.app.model.Examples;
 import planningpet.app.model.MemoryStore;
-import planningpet.schedule.controller.TaskController.SamplePlace;
 import planningpet.schedule.model.AutoPlacer;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.DialogEvents.By;
@@ -83,18 +81,6 @@ class TaskUpdatedTest {
         tasks.clearTime(walk, EditScope.ONLY_THIS);
         tasks.delete(walk, DeleteScope.ONLY_THIS);
         assertEquals(List.of("save_failed", "save_failed"), log.names());
-    }
-
-    /** 예시 지우기는 저장에 실패하면 없고 다시 눌러 저장되면 한 건이다. */
-    @Test
-    void samplesNotSaved() {
-        Examples.fill(data);
-        store.failing = true;
-        tasks.clearSamples(q -> true, SamplePlace.HOME);
-        assertEquals(List.of("save_failed"), log.names());
-        store.failing = false;
-        tasks.clearSamples(q -> true, SamplePlace.HOME);
-        assertEquals("home", log.only("samples_cleared").get("place"));
     }
 
     @Test

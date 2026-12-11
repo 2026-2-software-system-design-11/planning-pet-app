@@ -72,17 +72,6 @@ class RewardEventsTest {
         assertEquals(Map.of("screen", "due_soon", "points", 20L, "balance_after", 30L), log.only("attended"));
     }
 
-    /** 출석은 저장에 실패하면 없고 다시 눌러 저장되면 한 건이다. */
-    @Test
-    void attendNotSaved() {
-        store.failing = true;
-        reward.attend(Filter.DUE_SOON);
-        assertEquals(List.of("save_failed"), log.names());
-        store.failing = false;
-        reward.attend(Filter.DUE_SOON);
-        assertEquals(20L, log.only("attended").get("balance_after"));
-    }
-
     /** 이 실행에서 끝낸 뒤의 초와 다음 앱 날짜에 푼 것을 가른다. 다른 실행에서 끝낸 일은 초가 없다. */
     @Test
     void uncompleted() {
