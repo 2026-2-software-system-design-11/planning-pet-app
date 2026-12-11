@@ -119,7 +119,6 @@ public final class Main {
         FileUsageLog log = FileUsageLog.open(folder, clock, runInfo(args, System.getProperty("os.name"), System.getProperty("jpackage.app-path")));
         Runtime.getRuntime().addShutdownHook(new Thread(log::close, "사용 기록 닫기")); // 끝내기와 운영체제의 끝내라는 신호가 지난다
         Usage usage = new Usage(clock, log);
-        Thread.setDefaultUncaughtExceptionHandler(uncaught(usage));
         SwingUtilities.invokeLater(() -> start(one.failure(), new SqliteDataStore(folder, clock), folder, clock, swing, autostart, usage));
     }
 
@@ -400,15 +399,6 @@ public final class Main {
         public void exit(int code) { System.exit(code); }
     }
 
-    /** 잡히지 않은 오류를 적고 Java가 하던 대로 찍는다. */
-    static Thread.UncaughtExceptionHandler uncaught(Usage usage) {
-        return (thread, e) -> {
-            usage.error(Usage.Source.UNCAUGHT, e);
-            System.err.print("Exception in thread \"" + thread.getName() + "\" ");
-            e.printStackTrace(System.err);
-        };
-    }
-
     /** 사용 기록의 머리에 적을 것. installed는 설치된 앱의 자리(D-114)이고 JAR면 null이다. */
     static RunInfo runInfo(String[] args, String os, String installed) {
         String family = os.startsWith("Mac") ? "macos" : os.startsWith("Windows") ? "windows" : os.startsWith("Linux") ? "linux" : "other";
@@ -527,11 +517,7 @@ public final class Main {
      */
     private static ShortNotes open(AppData data, AppController app, DataStore store, Path folder, Clock clock, Shell shell, boolean autostart,
             Motion motion, String typed) {
-        ErrorLog errors = new ErrorLog(folder, clock, SettingsScreen.VERSION);
-        data.onError(e -> { // 오류를 낸 화면만 옛 값이다(D-128)
-            errors.record(e);
-            data.usage().error(Usage.Source.LISTENER, e);
-        });
+        data.onError(new ErrorLog(folder, clock, SettingsScreen.VERSION)::record); // 오류를 낸 화면만 옛 값이다(D-128)
         AppWindow window = new AppWindow(data, app, motion); // 움직임 시계는 앱에 하나(D-122)
         Press.use(window.motion()); // 누름 반응(#720)도 같은 시계를 쓴다
         ShortNotes notes = new ShortNotes();

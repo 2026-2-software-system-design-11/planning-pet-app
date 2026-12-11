@@ -81,23 +81,6 @@ class UsageTest {
         assertEquals(2, log.all("app_error").size());
     }
 
-    /** 받은 오류도 종류와 자리만 적고, 같은 종류와 자리는 한 번이다. 기록이 없거나 던져도 나가지 않는다. */
-    @Test
-    void givenErrorsAreRecordedOncePerSourceAndPlace() {
-        MemoryUsageLog log = new MemoryUsageLog();
-        Usage usage = new Usage(CLOCK, log);
-        Error error = new StackOverflowError("자소서 초안");
-        usage.error(Usage.Source.LISTENER, error);
-        usage.error(Usage.Source.LISTENER, error);
-        usage.error(Usage.Source.UNCAUGHT, error);
-        assertEquals(List.of("listener", "uncaught"), log.all("app_error").stream().map(p -> p.get("source")).toList());
-        assertTrue(log.all("app_error").stream().allMatch(p -> p.get("error_class").equals("java.lang.StackOverflowError") && p.size() == 3));
-        BrokenUsageLog broken = new BrokenUsageLog();
-        new Usage(CLOCK, broken).error(Usage.Source.UNCAUGHT, error);
-        assertEquals(1, broken.tried);
-        Usage.NONE.error(Usage.Source.UNCAUGHT, error);
-    }
-
     /** 저장의 변경 안에서 부른 record는 버리고 알린다. 다른 스레드와 변경이 끝난 뒤는 그대로 적는다. 변경의 오류는 그대로 나간다. */
     @Test
     void recordsInsideAnEditAreDropped() throws Exception {

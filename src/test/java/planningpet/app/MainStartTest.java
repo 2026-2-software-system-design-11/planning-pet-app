@@ -17,11 +17,8 @@ import java.awt.Rectangle;
 import java.awt.SecondaryLoop;
 import java.awt.Toolkit;
 import java.awt.event.MouseEvent;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.PrintStream;
 import java.lang.reflect.Field;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -39,7 +36,6 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -123,7 +119,6 @@ import planningpet.settings.view.SettingsScreen;
 import planningpet.shop.view.ShopPanel;
 import planningpet.stats.model.Rate;
 import planningpet.stats.view.StatsScreen;
-import planningpet.usage.BrokenUsageLog;
 import planningpet.usage.MemoryUsageLog;
 import planningpet.usage.model.Usage;
 import planningpet.usage.store.FileUsageLog;
@@ -1589,46 +1584,6 @@ class MainStartTest {
         String log = Files.readString(folder.resolve(ErrorLog.FILE));
         assertTrue(log.contains("java.lang.IllegalStateException\n  planningpet.app.MainStartTest."), log);
         assertFalse(log.contains("자소서"), log);
-    }
-
-    /** 알림을 받는 화면의 오류는 오류 기록과 사용 기록에 하나씩이다. */
-    @Test
-    void listenerErrorIsRecorded() throws IOException {
-        AppData data = saved();
-        MemoryUsageLog log = new MemoryUsageLog();
-        broken = true;
-        data.onChange(() -> { throw new IllegalStateException("자소서 초안"); });
-        Main.start(null, store(LoadResult.loaded(data), false), folder, CLOCK, shell, false, new Usage(CLOCK, log));
-        data.changed();
-        assertEquals(List.of("listener", "java.lang.IllegalStateException"),
-                List.of(log.only("app_error").get("source"), log.only("app_error").get("error_class")));
-        assertTrue(Files.readString(folder.resolve(ErrorLog.FILE)).contains("IllegalStateException"));
-        assertFalse(log.only("app_error").toString().contains("자소서"));
-    }
-
-    /** 잡히지 않은 오류는 적은 뒤 Java가 하던 대로 찍는다. 기록이 던져도 같다. */
-    @Test
-    void uncaughtErrorIsRecordedAndPrintedAsBefore() {
-        MemoryUsageLog log = new MemoryUsageLog();
-        Throwable error = new IllegalStateException("자소서 초안");
-        PrintStream was = System.err;
-        try {
-            List<String> printed = new ArrayList<>();
-            for (Usage usage : List.of(new Usage(CLOCK, log), new Usage(CLOCK, new BrokenUsageLog()), Usage.NONE)) {
-                ByteArrayOutputStream out = new ByteArrayOutputStream();
-                System.setErr(new PrintStream(out, true, StandardCharsets.UTF_8));
-                Main.uncaught(usage).uncaughtException(Thread.currentThread(), error);
-                printed.add(out.toString(StandardCharsets.UTF_8));
-            }
-            ByteArrayOutputStream java = new ByteArrayOutputStream();
-            System.setErr(new PrintStream(java, true, StandardCharsets.UTF_8));
-            new ThreadGroup("java").uncaughtException(Thread.currentThread(), error);
-            assertEquals(Collections.nCopies(3, java.toString(StandardCharsets.UTF_8)), printed);
-            assertTrue(printed.get(0).startsWith("Exception in thread"));
-        } finally {
-            System.setErr(was);
-        }
-        assertEquals("uncaught", log.only("app_error").get("source"));
     }
 
     /** #721: 홈 펫 카드, 나의 방의 방과 초상, 일정관리 펫, 캐릭터 창 큰 펫이 Main이 넘긴 앱의 Motion(window.motion()) 하나에 걸린다. */
