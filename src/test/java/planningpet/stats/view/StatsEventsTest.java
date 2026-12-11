@@ -19,7 +19,7 @@ class StatsEventsTest {
     private final MemoryUsageLog log = MemoryUsageLog.on(data, new Apps.Moving("2026-11-18T10:00"));
     private final StatsScreen stats = new StatsScreen(data);
 
-    /** 누름 하나에 한 건이고 지난 기간이 음수다. 다시 누름은 기간이 그대로이고 메뉴로 열기는 남기지 않는다. */
+    /** 바뀔 때만이고 지난 기간이 음수다. 다시 누름과 메뉴로 열기는 남기지 않는다. */
     @Test
     void periodChanged() {
         stats.refresh();
@@ -32,8 +32,7 @@ class StatsEventsTest {
         stats.prevButton.doClick(0);
         stats.shown();
         stats.weekButton.doClick(0);
-        assertEquals(List.of(period("week", 0), period("prev", -1), period("prev", -2), period("next", -1), period("month", 0),
-                period("month", 0), period("prev", -1), period("week", 0)),
+        assertEquals(List.of(period("prev", -1), period("prev", -2), period("next", -1), period("month", 0), period("prev", -1)),
                 log.all("stats_period_changed"));
     }
 

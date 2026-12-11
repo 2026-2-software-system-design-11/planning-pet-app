@@ -128,10 +128,12 @@ public final class StatsScreen extends JPanel {
         refresh();
     }
 
-    /** 누름 하나에 한 건이다. 이미 고른 주간이나 월간을 다시 누르면 기간은 그대로다(docs/data/events-f.md). */
     private void press(Action action, Runnable change) {
+        Period was = period;
         change.run();
-        data.usage().record(() -> StatsEvents.periodChanged(action, period, data.today(), data.getWeekStart()));
+        if (!period.equals(was)) {
+            data.usage().record(() -> StatsEvents.periodChanged(action, period, data.today(), data.getWeekStart()));
+        }
     }
 
     /** 고른 기간의 값을 카드 넷에 넣는다. 요약 둘은 고른 기간과 관계없이 이번 주와 이번 달이다(06 29번). */
