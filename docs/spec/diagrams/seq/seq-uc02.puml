@@ -11,7 +11,7 @@ alt 1a 오늘 이미 출석했다
 else 기본 흐름
   사용자 -> AppWindow : 화면 머리 오른쪽 "출석 +20P" 누르기
   AppWindow -> RewardController : attend()
-  RewardController -> AppController : make(what, edit)
+  RewardController -> AppController : change(what, edit)
   AppController -> RewardController : edit()
   RewardController -> Rewards : attend(today)
   note right of Rewards : 20P를 더하고 attendanceDay를 오늘로,\nattendDays에 오늘을 넣는다.\n경험치와 하루 상한 횟수는 그대로

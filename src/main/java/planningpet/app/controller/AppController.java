@@ -10,7 +10,6 @@ import java.util.NavigableSet;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -222,13 +221,6 @@ public final class AppController {
             errors.accept(what + " 저장에 실패해서 바꾸기 전으로 돌렸어요.");
         }
         return saved;
-    }
-
-    /** change와 같고, edit가 최신 값에서 바꾼 것을 결과로 돌려준다. 바꾸지 않았으면 edit가 null을 돌려준다. */
-    public <T> Change<T> make(String what, Supplier<T> edit) {
-        AtomicReference<T> made = new AtomicReference<>();
-        boolean saved = change(what, () -> made.set(edit.get()));
-        return new Change<>(!saved, saved ? made.get() : null);
     }
 
     /** edit를 하는 동안 say가 알림을 보내지 않게 한다. */

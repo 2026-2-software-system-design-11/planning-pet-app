@@ -1,7 +1,6 @@
 package planningpet.shop.controller;
 
 import planningpet.app.controller.AppController;
-import planningpet.app.controller.Change;
 import planningpet.app.model.AppData;
 import planningpet.pet.model.PetTalk;
 import planningpet.pet.model.Room;
@@ -43,42 +42,37 @@ public final class ShopController {
     /**
      * UC-15. 사면 BOUGHT를 나의 방 말풍선에만 한 번 말한다(07 seq-uc15, D-56). 말을 change 안에서 하므로 저장에 실패하면 말도
      * 되돌린다. 모자라거나 이미 가졌어도 change를 거쳐 저장하고 알린다(프로토타입과 같다).
-     * 저장에 실패해 되돌렸으면 NOT_SAVED다.
      */
     public BuyResult buy(ItemId item) {
-        Change<BuyResult> made = app.make(BUY, () -> {
-            BuyResult result = shop.buy(item);
-            if (result.outcome() == BuyResult.Outcome.BOUGHT) {
+        BuyResult[] result = new BuyResult[1];
+        app.change(BUY, () -> {
+            result[0] = shop.buy(item);
+            if (result[0].outcome() == BuyResult.Outcome.BOUGHT) {
                 app.sayInRoom(talk.say(Situation.BOUGHT, item));
             }
-            return result;
         });
-        return made.failed() ? new BuyResult(BuyResult.Outcome.NOT_SAVED, 0) : made.value();
+        return result[0]; // 저장에 실패해 되돌렸을 때 돌려줄 값은 S4 O1을 기다린다(docs/porting/room.md E-SHOPC-9)
     }
 
-    /** UC-16 3a(D-85). 결과는 돌려준 포인트다. 다른 실행이 먼저 되팔아 가지지 않았으면 바뀐 것이 없다(06 22번). */
-    public Change<Integer> sell(ItemId item) {
-        return app.make(SELL, () -> {
-            int got = shop.sell(item);
-            return got < 0 ? null : got;
-        });
+    /** UC-16 3a(D-85). 돌려준 포인트, 가지지 않았으면 -1이다. */
+    public int sell(ItemId item) {
+        int[] got = new int[1];
+        app.change(SELL, () -> got[0] = shop.sell(item));
+        return got[0]; // 저장에 실패해 되돌렸을 때 돌려줄 값은 S4 O1을 기다린다(docs/porting/room.md E-SHOPC-7)
     }
 
     /**
      * UC-16. 사지 않은 아이템이면 Room.toggle의 IllegalStateException을 change가 되돌린 뒤 다시 던진다(E-ROOM-1). 누를 때
-     * 화면에 보이던 쪽(놓기 또는 치우기)으로 맞춘다. 다른 실행이 되판 아이템이거나 이미 그쪽이면 바꾸지 않는다(06 22번). 결과는 놓았으면 참, 치웠으면
-     * 거짓이다.
+     * 화면에 보이던 쪽(놓기 또는 치우기)으로 맞춘다. 다른 실행이 되판 아이템이거나 이미 그쪽이면 바꾸지 않는다(06 22번).
      */
-    public Change<Boolean> toggle(ItemId item) {
+    public void toggle(ItemId item) {
         boolean owned = data.getOwnedItems().contains(item);
         boolean placed = data.getPlacedItems().contains(item);
-        return app.make(TOGGLE, () -> {
+        app.change(TOGGLE, () -> {
             boolean sold = owned && !data.getOwnedItems().contains(item);
-            if (sold || data.getPlacedItems().contains(item) != placed) {
-                return null;
+            if (!sold && data.getPlacedItems().contains(item) == placed) {
+                room.toggle(item);
             }
-            room.toggle(item);
-            return !placed;
         });
     }
 }

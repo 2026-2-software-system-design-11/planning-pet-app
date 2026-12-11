@@ -31,7 +31,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import planningpet.app.controller.AppController;
-import planningpet.app.controller.Change;
 import planningpet.app.controller.TourController;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
@@ -306,7 +305,7 @@ class TwoRunsTest {
         a.shop.sell(ItemId.CUSHION);
         int points = new Run().data.getPoints();
         b.shop.toggle(ItemId.CUSHION);
-        assertEquals(Change.none(), b.shop.sell(ItemId.CUSHION));
+        assertEquals(-1, b.shop.sell(ItemId.CUSHION));
         assertEquals(points, new Run().data.getPoints());
         assertEquals(Set.of(), new Run().data.getPlacedItems());
     }

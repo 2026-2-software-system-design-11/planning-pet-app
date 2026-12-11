@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import planningpet.app.controller.AppController;
-import planningpet.app.controller.Change;
 import planningpet.app.model.AppData;
 import planningpet.app.model.Apps;
 import planningpet.app.model.MemoryStore;
@@ -61,7 +60,7 @@ class ShopControllerTest {
     @Test
     void T_SHOP_11_sell() {
         cushion(100);
-        assertEquals(new Change<>(false, 50), shop.sell(ItemId.CUSHION));
+        assertEquals(50, shop.sell(ItemId.CUSHION));
         assertEquals(150, data.getPoints());
         assertEquals(Set.of(), data.getOwnedItems());
         assertEquals(Set.of(), data.getPlacedItems());
@@ -72,7 +71,7 @@ class ShopControllerTest {
     void T_SAVE_2_buySaveFails() {
         store.failing = true;
         data.setPoints(120);
-        assertEquals(new BuyResult(BuyResult.Outcome.NOT_SAVED, 0), shop.buy(ItemId.CUSHION));
+        shop.buy(ItemId.CUSHION);
         assertEquals(120, data.getPoints());
         assertEquals(Set.of(), data.getOwnedItems());
         assertEquals(Set.of(), data.getPlacedItems());
@@ -132,7 +131,7 @@ class ShopControllerTest {
     @Test
     void E_SHOPC_6_sellNotOwned() {
         cushion(100);
-        assertEquals(Change.none(), shop.sell(ItemId.SOFA));
+        assertEquals(-1, shop.sell(ItemId.SOFA));
         assertEquals(100, data.getPoints());
         assertEquals(Set.of(ItemId.CUSHION), data.getOwnedItems());
         assertEquals(1, store.saves);
@@ -142,7 +141,7 @@ class ShopControllerTest {
     void E_SHOPC_7_sellSaveFails() {
         cushion(100);
         store.failing = true;
-        assertEquals(new Change<>(true, null), shop.sell(ItemId.CUSHION));
+        shop.sell(ItemId.CUSHION);
         assertEquals(100, data.getPoints());
         assertEquals(Set.of(ItemId.CUSHION), data.getOwnedItems());
         assertEquals(Set.of(ItemId.CUSHION), data.getPlacedItems());
