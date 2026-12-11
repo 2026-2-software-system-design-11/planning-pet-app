@@ -14,7 +14,6 @@ import org.junit.jupiter.api.Test;
 import planningpet.app.model.AppData;
 import planningpet.app.model.DataStore;
 import planningpet.app.model.LoadResult;
-import planningpet.app.model.PerfEvents.Op;
 import planningpet.app.model.WindowEvents;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
@@ -190,20 +189,6 @@ class DayWatcherTest {
         assertEquals("오늘은 할 일이 없어. 아래 칸에 하나 적어 볼까?", app.getBubble().getLine());
         assertEquals(d(16), data.getLastOpenDay());
         assertEquals(1, data.getStreak());
-    }
-
-    /** 날이 바뀌면 걸린 시간을 요약할 차례에 넣는다. 같은 날에는 넣지 않는다. */
-    @Test
-    void dayRolledMakesTheSummariesDue() {
-        start(t(16, 23, 0, 0), d(16));
-        MemoryUsageLog log = MemoryUsageLog.on(data, Clock.systemDefaultZone());
-        app.perf().add(Op.STATS, 1);
-        tick(t(17, 3, 59, 59));
-        app.perf().next();
-        assertEquals(List.of(), log.all("perf_summarized"));
-        tick(t(17, 4, 0, 0));
-        app.perf().next();
-        assertEquals("stats", log.only("perf_summarized").get("op"));
     }
 
     /** 날 바뀜의 기록. 브리핑보다 먼저 남고 같은 날에는 남지 않는다. */

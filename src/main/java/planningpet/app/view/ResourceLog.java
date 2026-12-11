@@ -13,8 +13,8 @@ import planningpet.app.model.PerfEvents;
 /** 앱이 쓴 CPU와 메모리와 걸린 시간을 남긴다(docs/data/events-g.md). 스레드를 두지 않고 30초 타이머(Tray)가 tick을 부른다. */
 public final class ResourceLog {
     private static final long MINUTE = 60_000_000_000L;
-    /** 앱 창이 보이는 동안과 숨은 동안의 간격(분). */
-    private static final long SHOWN = 30;
+    /** 앱 창이 보이는 동안과 숨은 동안의 간격(분). 임시로 정했다. */
+    private static final long SHOWN = 10;
     private static final long HIDDEN = 120;
     private final AppData data;
     private final Perf perf;

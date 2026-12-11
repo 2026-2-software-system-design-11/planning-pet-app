@@ -29,7 +29,6 @@ public final class DayWatcher {
         long days = ChronoUnit.DAYS.between(lastDay, day);
         lastDay = day;
         data.usage().record(() -> WindowEvents.dayRolled(days, app.seen()));
-        app.perf().due();
         if (app.isWindowVisible()) {
             app.onDayRolled();
         } else {
