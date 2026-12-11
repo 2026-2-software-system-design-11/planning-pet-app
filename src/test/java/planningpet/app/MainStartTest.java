@@ -533,20 +533,6 @@ class MainStartTest {
         assertEquals("끝내기 0", calls.get(calls.size() - 1));
     }
 
-    /** 창이 보이게 된 길마다 까닭이 다르다. 화면과 떠 있는 창도 적는다. */
-    @Test
-    void shownIsRecordedByEveryWay() {
-        AppData data = saved();
-        MemoryUsageLog log = new MemoryUsageLog();
-        trayOn = true;
-        Main.start(null, store(LoadResult.loaded(data), false), folder, CLOCK, shell, false, new Usage(CLOCK, log));
-        signalled.run();
-        tray.menu().get("열기").run();
-        assertEquals(List.of("launch", "second_instance", "tray_menu"),
-                log.all("window_shown").stream().map(p -> p.get("trigger")).toList());
-        assertTrue(log.all("window_shown").stream().allMatch(p -> p.get("screen").equals("home") && p.get("modal").equals(false)));
-    }
-
     @Test
     void eMain21AutostartStaysInTray() {
         AppData data = saved();

@@ -46,7 +46,6 @@ import planningpet.app.model.PerfEvents.Op;
 import planningpet.app.model.RunEvents;
 import planningpet.app.model.Tour;
 import planningpet.app.model.TourState;
-import planningpet.app.model.WindowEvents.Trigger;
 import planningpet.app.model.WindowEvents;
 import planningpet.app.store.ErrorLog;
 import planningpet.app.store.SqliteDataStore;
@@ -549,7 +548,6 @@ public final class Main {
             data.usage().error(Usage.Source.LISTENER, e);
         });
         AppWindow window = new AppWindow(data, app, motion); // 움직임 시계는 앱에 하나(D-122)
-        app.setView(() -> new WindowEvents.View(window.current(), window.root().getWidth(), window.root().getHeight()));
         Press.use(window.motion()); // 누름 반응(#720)도 같은 시계를 쓴다
         ShortNotes notes = new ShortNotes();
         PetMood mood = new PetMood(data, app.getBubble(), window.motion());
@@ -726,9 +724,9 @@ public final class Main {
         // 트레이가 없으면 창 없이 남지 않는다(페르소나 투표 전 잠정, docs/porting/tray.md). 최소화된 창이 남아 있으면 그대로다(S581).
         if (!autostart || !trayOn && !shell.minimized()) {
             shell.front();
-            app.onWindowShown(Trigger.LAUNCH);
+            app.onWindowShown();
         }
-        shell.signal(() -> app.onWindowShown(Trigger.SECOND_INSTANCE)); // 고르기 창일 때의 신호는 15번을 부르지 않는다(E-ONE-5).
+        shell.signal(app::onWindowShown); // 고르기 창일 때의 신호는 15번을 부르지 않는다(E-ONE-5).
         shell.timer(tray);
         shell.watch(watch::tick);
         return notes;

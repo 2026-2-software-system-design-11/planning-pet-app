@@ -10,21 +10,17 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import planningpet.app.model.AppData;
 import planningpet.app.model.DataStore;
 import planningpet.app.model.LoadResult;
 import planningpet.app.model.Visits;
-import planningpet.app.model.WindowEvents;
 import planningpet.pet.model.PetKind;
 import planningpet.pet.model.PetState;
 import planningpet.schedule.model.Category;
 import planningpet.schedule.model.DeleteScope;
 import planningpet.schedule.model.Kind;
 import planningpet.schedule.model.TaskDraft;
-import planningpet.usage.MemoryUsageLog;
 
 /** 06 15번과 docs/porting/app-window.md 2절의 E-BRF 경계. at은 11월 day일 hour시, 마지막으로 연 날, 연속 접속 일수다. */
 class AppControllerShownTest {
@@ -229,52 +225,5 @@ class AppControllerShownTest {
         shown("오늘은 할 일이 없어. 아래 칸에 하나 적어 볼까?", d(15), 5);
         assertEquals(List.of("연속 접속 저장에 실패해서 바꾸기 전으로 돌렸어요."), errors);
         assertEquals(2, heard);
-    }
-
-    private Map<String, Object> event(WindowEvents.Trigger trigger) {
-        MemoryUsageLog log = MemoryUsageLog.on(data, Clock.systemDefaultZone());
-        app.onWindowShown(trigger);
-        return log.only("window_shown");
-    }
-
-    /** 그날 처음이면 저장한 뒤의 값, 다음은 저장 없이 남는다. */
-    @Test
-    void shownIsRecorded() {
-        at(16, 10, d(7), 5);
-        app.setView(() -> new WindowEvents.View("일정관리", 1200, 800));
-        app.setSeen(() -> new WindowEvents.Seen(true, true, true, true));
-        assertEquals(Map.of("trigger", "launch", "was_visible", false, "first_of_day", true, "days_since_last_open", 9L, "streak", 1L,
-                "situation", "welcome_back", "saved", true, "screen", "schedule", "modal", true), event(WindowEvents.Trigger.LAUNCH));
-        app.setView(() -> null);
-        assertEquals(Map.of("trigger", "tray_icon", "was_visible", true, "first_of_day", false, "days_since_last_open", 0L, "streak", 1L,
-                "situation", "usual", "modal", true), event(WindowEvents.Trigger.TRAY_ICON));
-    }
-
-    /** 저장하지 못하면 되돌린 값이고 saved가 거짓이다. 다시 열면 그날 처음이 다시 참이다. */
-    @Test
-    void shownIsRecordedWhenTheSaveFails() {
-        at(16, 10, d(15), 5);
-        failing = true;
-        assertEquals(Map.of("trigger", "day_roll", "was_visible", false, "first_of_day", true, "days_since_last_open", 1L, "streak", 5L,
-                "situation", "briefing", "saved", false, "modal", false), event(WindowEvents.Trigger.DAY_ROLL));
-        failing = false;
-        assertEquals(List.of(true, true, 6L), Stream.of("first_of_day", "saved", "streak").map(event(WindowEvents.Trigger.LAUNCH)::get).toList());
-        at(16, 10, null, 0);
-        Map<String, Object> first = event(WindowEvents.Trigger.LAUNCH);
-        assertEquals("first_run", first.get("situation"));
-        assertFalse(first.containsKey("days_since_last_open"));
-    }
-
-    /** 다른 앱이 오늘 먼저 열었으면 그날 처음이 아니다. */
-    @Test
-    void shownAfterAnotherAppOpenedToday() {
-        at(16, 10, d(15), 5);
-        other = d(16);
-        app.peek();
-        Map<String, Object> e = event(WindowEvents.Trigger.LAUNCH);
-        assertEquals(List.of(false, 1L, true), List.of(e.get("first_of_day"), e.get("days_since_last_open"), e.get("saved")));
-        at(16, 10, d(15), 5);
-        app.setRead(() -> data.setLastOpenDay(d(16))); // 저장의 잠금 안에서 읽은 최신 값
-        assertEquals(false, event(WindowEvents.Trigger.LAUNCH).get("first_of_day"));
     }
 }
