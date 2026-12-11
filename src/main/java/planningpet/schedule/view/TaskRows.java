@@ -63,8 +63,6 @@ import planningpet.common.view.Ui;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.model.DayPlan;
 import planningpet.schedule.model.Kind;
-import planningpet.schedule.model.ListEvents;
-import planningpet.schedule.model.ListPlace;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.WeekRow;
 
@@ -160,8 +158,6 @@ public final class TaskRows extends JPanel implements Scrollable {
         doneHead.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         doneHead.addActionListener(e -> {
             doneFolded = !doneFolded;
-            int done = drawn.getOrDefault("done", List.of()).size();
-            data.usage().record(() -> ListEvents.folded(doneFolded, done));
             resort.run();
         });
     }
@@ -169,11 +165,6 @@ public final class TaskRows extends JPanel implements Scrollable {
     /** D-88: 머물던 끝낸 줄을 "끝낸 일" 묶음으로 내려보낸다(1.5초가 지난 것과 같다). */
     public void settle() {
         settleTimer.stop();
-        int rows = lingering.size();
-        int others = (int) lingering.stream().filter(theirs::contains).count();
-        if (rows > 0) {
-            data.usage().record(() -> ListEvents.settled(rows, others));
-        }
         if (held()) {
             rows().filter(theirs::contains).forEach(pinned::add);
         }
@@ -209,11 +200,6 @@ public final class TaskRows extends JPanel implements Scrollable {
     /** 지난번에 그린 줄. */
     private Stream<Task> rows() {
         return drawn.values().stream().flatMap(List::stream);
-    }
-
-    /** 지금 보이는 일정 줄의 수. 접은 "끝낸 일"은 세지 않는다. */
-    public int visible() {
-        return drawn.entrySet().stream().filter(e -> !doneFolded || !e.getKey().equals("done")).mapToInt(e -> e.getValue().size()).sum();
     }
 
     private boolean holding() {
@@ -778,8 +764,7 @@ public final class TaskRows extends JPanel implements Scrollable {
             @Override
             public void mousePressed(MouseEvent e) {
                 if (e.isPopupTrigger()) {
-                    ListPlace place = withDate ? ListPlace.SCHEDULE_LIST : ListPlace.HOME;
-                    TaskMenu.of(data, place, onEdit, onDelete, t).show(e.getComponent(), e.getX(), e.getY());
+                    TaskMenu.of(onEdit, onDelete, t).show(e.getComponent(), e.getX(), e.getY());
                 }
             }
 
