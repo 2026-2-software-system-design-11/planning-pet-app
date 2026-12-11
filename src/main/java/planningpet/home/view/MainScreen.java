@@ -41,7 +41,7 @@ import planningpet.home.model.HomeEvents.Filter;
 import planningpet.reward.controller.RewardController;
 import planningpet.schedule.model.DayPlan;
 import planningpet.schedule.model.DefaultDates;
-import planningpet.schedule.model.DialogEvents;
+import planningpet.schedule.model.DialogEvents.By;
 import planningpet.schedule.model.DialogEvents.From;
 import planningpet.schedule.model.FieldError;
 import planningpet.schedule.model.Parsed;
@@ -94,7 +94,7 @@ public final class MainScreen extends JPanel {
     public Runnable clearSamples = () -> { };
     public Runnable openCharacter = () -> { };
     public Predicate<TaskDraft> onQuickAdd = d -> false;
-    public BiConsumer<Task, DialogEvents.By> onEdit = (t, by) -> { };
+    public BiConsumer<Task, By> onEdit = (t, by) -> { };
     public Consumer<Task> onDelete = t -> { };
     /** 다른 앱이 지운 줄을 체크했다(S259). */
     public Runnable onGone = () -> { };
