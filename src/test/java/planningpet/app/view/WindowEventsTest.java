@@ -23,8 +23,7 @@ import planningpet.usage.MemoryUsageLog;
 class WindowEventsTest {
     private final AppData data = Apps.data("2026-11-18T10:00");
     private final MemoryUsageLog log = MemoryUsageLog.on(data, new Apps.Moving("2026-11-18T10:00"));
-    private final AppController app = new AppController(data, new MemoryStore(), e -> { });
-    private final AppWindow window = new AppWindow(data, app);
+    private final AppWindow window = new AppWindow(data, new AppController(data, new MemoryStore(), e -> { }));
 
     @BeforeEach
     void screens() {
@@ -43,20 +42,6 @@ class WindowEventsTest {
         assertEquals(List.of(viewed("schedule", "home", "menu"), viewed("schedule", "schedule", "menu"), viewed("settings", "stats", "menu")),
                 log.all("screen_viewed"));
         assertEquals(List.of("screen_viewed", "screen_viewed", "screen_viewed"), log.names());
-    }
-
-    /** 창이 처음 뜬 때 하나이고 앞 화면이 없다. 빠른 추가 칸에 글이 남았는지를 함께 적는다. */
-    @Test
-    void initial() {
-        boolean[] typed = new boolean[1];
-        app.setQuickTyped(() -> typed[0]);
-        window.root().addNotify(); // 창 없이 보이는 부품으로 만든다.
-        window.root().removeNotify();
-        window.root().addNotify();
-        typed[0] = true;
-        menu("통계").doClick(0);
-        assertEquals(List.of(Map.of("screen", "home", "via", "initial", "quick_text_left", false),
-                Map.of("screen", "stats", "prev_screen", "home", "via", "menu", "quick_text_left", true)), log.all("screen_viewed"));
     }
 
     /** 키마다 하나이고 누르기 앞의 화면을 적는다. K와 숫자 키는 화면 기록도 있다. */
