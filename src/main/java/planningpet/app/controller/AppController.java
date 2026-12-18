@@ -24,6 +24,7 @@ import planningpet.schedule.model.ReminderKey;
 import planningpet.schedule.model.Reminders;
 import planningpet.schedule.model.Task;
 import planningpet.schedule.model.TaskBook;
+import planningpet.usage.controller.UsageLog;
 
 /** 앱 하나의 controller. 도메인 controller의 변경을 저장과 함께 감싼다(06 22번, 07). */
 public final class AppController {
@@ -60,17 +61,26 @@ public final class AppController {
     private LocalDate openedBefore;
     /** 이번 실행에서 보낸 일정 시작 알림. 저장하지 않는다(06 17번). */
     private final Set<ReminderKey> sent = new HashSet<>();
+    /** 사용 로그(docs/research/usage-log.md). 실행에 하나이고 Main이 넘긴다. 포인트는 이 controller의 데이터에서 읽는다. */
+    private final UsageLog usage;
 
     public AppController(AppData data, DataStore store, Consumer<String> errors) {
+        this(data, store, errors, UsageLog.OFF);
+    }
+
+    public AppController(AppData data, DataStore store, Consumer<String> errors, UsageLog usage) {
         this.data = data;
         this.store = store;
         this.errors = errors;
+        this.usage = usage;
+        usage.points(data::getPoints);
         this.talk = new PetTalk(data);
         this.homeDay = data::today;
         told = data.getLastOpenDay();
     }
 
     public Bubble getBubble() { return bubble; }
+    public UsageLog usage() { return usage; }
     public boolean isWindowVisible() { return windowVisible; }
     public void setHomeDay(Supplier<LocalDate> homeDay) { this.homeDay = homeDay; }
     public void setQuit(Runnable quit) { this.quit = quit; }
@@ -187,6 +197,7 @@ public final class AppController {
         AppData before = shown();
         LocalDate opened = data.getLastOpenDay();
         Runnable[] kept = new Runnable[1];
+        int[] points = {data.getPoints()}; // 사용 로그의 바꾸기 전 포인트. 저장소가 최신 값을 읽은 뒤의 값으로 바꾼다.
         try {
             store.change(data, () -> {
                 read.run();
@@ -194,6 +205,7 @@ public final class AppController {
                     Visits visits = new Visits(data);
                     missed.forEach(visits::recordMissed);
                 }
+                points[0] = data.getPoints();
                 kept[0] = data.getBook().watchUndo(() -> apply(edit));
             });
         } catch (RuntimeException e) {
@@ -217,6 +229,7 @@ public final class AppController {
             recount(said.getNewLines(), day, list);
         }
         tell(before);
+        usage.saved(what, points[0], saved); // 사용 로그 2-4. 저장 실패 창보다 먼저 남긴다.
         if (!saved) { // 창이 떠 있는 동안 뒤 화면이 바꾸기 전 모습이게 알린 뒤에 띄운다(D-135).
             errors.accept(what + " 저장에 실패해서 바꾸기 전으로 돌렸어요.");
         }
@@ -342,6 +355,7 @@ public final class AppController {
 
     /** 트레이 메뉴의 끝내기와 macOS Cmd+Q(06 25번). 변경마다 이미 저장했으므로 끝내기만 한다. */
     public void quit() {
+        usage.log(UsageLog.APP, "앱 끝내기", null); // 사용 로그 2-1
         quit.run();
     }
 

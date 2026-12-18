@@ -74,12 +74,20 @@ import planningpet.settings.controller.SettingsController;
 import planningpet.settings.store.OsAutostart;
 import planningpet.settings.view.SettingsScreen;
 import planningpet.stats.view.StatsScreen;
+import planningpet.usage.controller.UsageLog;
+import planningpet.usage.store.UsageFile;
+import planningpet.usage.view.WindowWatch;
 
 /** 진입점. 실행 인자로 데이터 폴더를 정하고 클래스를 만들어 잇는다(07 실행 모드). */
 public final class Main {
     /** 둘러보기 끝내기를 따라가는 사이. 1초 안에 같은 상태가 된다(06 31번, D-153). */
     static final int WATCH_MS = 500;
     static final String NO_DATA_DIR = "--data-dir 뒤에 폴더 경로를 넣어 주세요";
+
+    /** 사용 로그(docs/research/usage-log.md). main이 연다. 검사가 부르는 start는 남기지 않는다. */
+    private static UsageLog usage = UsageLog.OFF;
+    /** 이 실행에서 앱 창이 처음 보였는가. 처음 한 번만 "앱 시작"이고, 처음부터 시작해 다시 만든 앱 창은 아니다. */
+    private static boolean appeared;
 
     private Main() {
     }
@@ -94,7 +102,7 @@ public final class Main {
             return;
         }
         Swing swing = new Swing();
-        SingleInstance one = new SingleInstance(folder, () -> SwingUtilities.invokeLater(swing::signalled));
+        SingleInstance one = new SingleInstance(folder, () -> SwingUtilities.invokeLater(() -> swing.signalled("다시 실행")));
         if (!one.acquire()) {
             System.exit(0); // 06 24번: 실행 중인 앱에 신호를 보냈다.
             return;
@@ -103,6 +111,15 @@ public final class Main {
         Theme.install(); // 부품을 만들기 전에 건다(프로토타입 Main).
         AppIcon.install(PetIcon::draw); // 창 아이콘의 큰 크기, Dock, macOS 알림 그림은 펫 얼굴 그림 파일, 없으면 PetIcon(D-121, D-126)
         Clock clock = Clock.systemDefaultZone();
+        // 사용 로그는 앱 데이터와 따로 usage 폴더에 쓴다. 창 사건 감시는 한 번 달고, 끝날 때 열린 창을 닫힘으로 남긴 뒤 남은 줄을 쓴다.
+        UsageLog log = new UsageLog(UsageFile.installId(folder), clock, UsageFile.open(folder, clock));
+        usage = log;
+        WindowWatch windows = new WindowWatch(log);
+        Toolkit.getDefaultToolkit().addAWTEventListener(windows, WindowWatch.EVENTS);
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            windows.closeAll();
+            log.close();
+        }, "사용 로그 닫기"));
         SwingUtilities.invokeLater(() -> start(one.failure(), new SqliteDataStore(folder, clock), folder, clock, swing, autostart));
     }
 
@@ -270,7 +287,7 @@ public final class Main {
             f.addWindowListener(new WindowAdapter() {
                 @Override
                 public void windowDeiconified(WindowEvent e) {
-                    signalled();
+                    signalled("펼침");
                 }
 
                 @Override
@@ -301,11 +318,12 @@ public final class Main {
             }
         }
 
-        /** 신호를 받으면 Swing 스레드에서 부른다(02 UC-01 1a). */
-        void signalled() {
+        /** 신호를 받으면 Swing 스레드에서 부른다(02 UC-01 1a). cause는 사용 로그의 보인 까닭(다시 실행, 펼침)이다. */
+        void signalled(String cause) {
             if (front != null) {
                 Runnable then = shown; // 숨은 고르기 창은 front가 시작할 때까지 기다린다. 그때의 shown은 새 앱 창의 것이다.
                 front();
+                usage.shown(cause, usage.screen()); // 사용 로그 2-1
                 then.run();
             }
         }
@@ -376,6 +394,8 @@ public final class Main {
      * 켜져 있는지 확인하지 못한 까닭(06 24번)이고, 있으면 앱이 켜지면서 그것을 알리는 창이 함께 뜬다(02 UC-01 1c, D-129).
      */
     static void start(IOException failure, DataStore store, Path folder, Clock clock, Shell shell, boolean autostart) {
+        // 사용 로그 2-1. 데이터를 읽기 전이라 포인트는 비운다. 못 읽거나 펫을 고르지 않고 끝난 실행도 센다.
+        usage.log(UsageLog.APP, "앱 실행", UsageLog.target("실행 방식", autostart ? "컴퓨터 켤 때" : "사용자"));
         LoadResult result = store.load();
         if (failure != null && result.status() != LoadResult.Status.UNREADABLE) {
             // 첫 창을 띄운 뒤에 뜨게 뒤로 넣는다. 고르기 창은 막는 창이라 그 뒤의 문장은 고르기가 끝나야 돈다(07).
@@ -391,9 +411,9 @@ public final class Main {
             case LOADED -> {
                 AppData data = result.data();
                 if (data.getPets().isEmpty()) { // 처음부터 시작한 뒤 첫 화면을 닫은 파일(D-153)
-                    back(data, new AppController(data, store, shell::saveFailed), true, "", store, folder, clock, shell);
+                    back(data, new AppController(data, store, shell::saveFailed, usage), true, "", store, folder, clock, shell);
                 } else {
-                    open(data, new AppController(data, store, shell::saveFailed), store, folder, clock, shell, autostart,
+                    open(data, new AppController(data, store, shell::saveFailed, usage), store, folder, clock, shell, autostart,
                             Motion.swing(data.isReduceMotion()), "");
                 }
             }
@@ -402,7 +422,7 @@ public final class Main {
 
     /** 첫 실행. 빈 AppData이고 고르기 창과 메인 창이 controller 하나를 같이 쓴다(07 seq-uc01, docs/porting/main.md). */
     private static void pick(AppData data, DataStore store, Path folder, Clock clock, Shell shell) {
-        pick(data, new AppController(data, store, shell::saveFailed), true, () -> { }, "", store, folder, clock, shell);
+        pick(data, new AppController(data, store, shell::saveFailed, usage), true, () -> { }, "", store, folder, clock, shell);
     }
 
     /**
@@ -412,6 +432,7 @@ public final class Main {
     private static void back(AppData data, AppController app, boolean shown, String typed, DataStore store, Path folder, Clock clock,
             Shell shell) {
         Tray tray = new Tray(app, clock, shell::front);
+        usage.screen(() -> null); // 앱 창이 없다
         app.setQuit(() -> shell.exit(0));
         shell.quitKey(app::quit);
         boolean trayOn = shell.tray(tray);
@@ -466,6 +487,7 @@ public final class Main {
             Motion motion, String typed) {
         data.onError(new ErrorLog(folder, clock, SettingsScreen.VERSION)::record); // 오류를 낸 화면만 옛 값이다(D-128)
         AppWindow window = new AppWindow(data, app, motion); // 움직임 시계는 앱에 하나(D-122)
+        usage.screen(window::current); // 사용 로그가 그때 보이는 화면을 읽는다
         Press.use(window.motion()); // 누름 반응(#720)도 같은 시계를 쓴다
         ShortNotes notes = new ShortNotes();
         PetMood mood = new PetMood(data, app.getBubble(), window.motion());
@@ -611,7 +633,7 @@ public final class Main {
             tray.stop();
             notes.clear();
             shell.closeMain();
-            AppController next = new AppController(latest, store, shell::saveFailed);
+            AppController next = new AppController(latest, store, shell::saveFailed, usage);
             next.keepSent(app);
             if (latest.getPets().isEmpty()) {
                 back(latest, next, shown, home.typed(), store, folder, clock, shell);
@@ -630,6 +652,10 @@ public final class Main {
         // 트레이가 없으면 창 없이 남지 않는다(페르소나 투표 전 잠정, docs/porting/tray.md). 최소화된 창이 남아 있으면 그대로다(S581).
         if (!autostart || !trayOn && !shell.minimized()) {
             shell.front();
+            if (!appeared) { // 사용 로그 2-1
+                appeared = true;
+                usage.shown("앱 시작", window.current());
+            }
             app.onWindowShown();
         }
         shell.signal(app::onWindowShown); // 고르기 창일 때의 신호는 15번을 부르지 않는다(E-ONE-5).
