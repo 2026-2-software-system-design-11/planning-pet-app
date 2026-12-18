@@ -50,6 +50,7 @@ import planningpet.common.view.Theme;
 import planningpet.common.view.Ui;
 import planningpet.pet.view.PetArt;
 import planningpet.reward.controller.RewardController;
+import planningpet.usage.controller.UsageLog;
 
 /**
  * 앱의 창(05 창 구조): 2030 바쁜 사용자를 위한 클린 워크스페이스 틀.
@@ -147,7 +148,7 @@ public final class AppWindow {
             @Override
             public void actionPerformed(ActionEvent e) {
                 if (screenNames.contains("홈")) {
-                    selectNav("홈");
+                    selectNav("홈", "Cmd/Ctrl+K");
                 }
                 onQuickFocus.run();
             }
@@ -167,7 +168,7 @@ public final class AppWindow {
                 @Override
                 public void actionPerformed(ActionEvent e) {
                     if (idx < screenNames.size()) {
-                        selectNav(screenNames.get(idx));
+                        selectNav(screenNames.get(idx), "Cmd/Ctrl+숫자");
                     }
                 }
             });
@@ -182,9 +183,9 @@ public final class AppWindow {
         }
     }
 
-    private void selectNav(String name) {
+    private void selectNav(String name, String how) {
         onShow.getOrDefault(name, () -> { }).run();
-        show(name);
+        show(name, how);
     }
 
     /** 창 내용(창 바탕). */
@@ -263,7 +264,7 @@ public final class AppWindow {
             ownRight.add(name);
         }
         center.add(screen, name);
-        b.addActionListener(e -> selectNav(name));
+        b.addActionListener(e -> selectNav(name, "사이드바"));
         if (navGroup.getButtonCount() == 1) {
             b.setSelected(true);
             nav.select(b);
@@ -306,6 +307,14 @@ public final class AppWindow {
 
     /** 그 화면과 화면 머리, 오른쪽 카드를 보이고 그 메뉴만 고른다. model을 바꾸지 않아 알림 없이 다시 그린다(D-46). */
     public void show(String name) {
+        show(name, "기타");
+    }
+
+    /** show에 이동 방법 how(사이드바, Cmd/Ctrl+숫자, Cmd/Ctrl+K, 알림 누름)를 더해 사용 로그 2-2를 남긴다. 같은 화면이면 남기지 않는다. */
+    public void show(String name, String how) {
+        if (!name.equals(current)) {
+            app.usage().log(UsageLog.SCREEN, "화면 이동", UsageLog.target("전", current, "후", name, "방법", how));
+        }
         current = name;
         root.art(arts.get(name));
         flip(center, name);
@@ -451,6 +460,7 @@ public final class AppWindow {
             app.quit();
             return;
         }
+        app.usage().log(UsageLog.APP, "앱 창 숨김", null); // 사용 로그 2-1
         hide.run();
         if (action == CloseAction.HIDE_WITH_NOTICE) {
             notice.run();

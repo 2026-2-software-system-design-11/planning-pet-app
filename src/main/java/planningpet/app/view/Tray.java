@@ -103,7 +103,9 @@ public final class Tray {
             return;
         }
         front.run();
-        window.show("홈");
+        // 사용 로그 2-1, 2-2. 앱 창 보임을 화면 이동보다 먼저 남겨, 이동이 이 번의 루트에 들어가게 한다.
+        app.usage().shown("알림 누름", "홈");
+        window.show("홈", "알림 누름");
         home.showDay(day);
         app.onWindowShown();
     }
@@ -181,6 +183,7 @@ public final class Tray {
     private void open() {
         front.run();
         if (watcher != null) {
+            app.usage().shown("트레이 열기", window.current()); // 사용 로그 2-1. 숨기기 전 화면이 그대로 보인다.
             app.onWindowShown();
         }
     }
