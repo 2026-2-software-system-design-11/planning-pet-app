@@ -55,6 +55,7 @@ import planningpet.shop.model.BuyResult;
 import planningpet.shop.model.Item;
 import planningpet.shop.model.ItemId;
 import planningpet.shop.model.Shop;
+import planningpet.usage.controller.UsageLog;
 
 /**
  * 나의 방 아래 칸의 상점(D-53, 05 나의 방 "상점 칸"). 왼쪽 메뉴(꾸미기 상점, 보유한 아이템, 미리보기 스위치, 쇼핑백), 가운데 분류 탭과
@@ -93,6 +94,9 @@ public final class ShopPanel extends Card {
     };
     final Pill[] tabs = new Pill[TABS.size()];
     /** 아이템 검색 칸. 비었을 때만 흐린 "아이템 검색..."을 그린다(초점이 있어도 그린다, 프로토타입과 같다). */
+    /** 검색 칸에 글이 있는가. 사용 로그가 칸이 비었는지 바뀔 때만 남긴다. */
+    private boolean searching;
+    private boolean checking;
     final JTextField search = new JTextField() {
         @Override
         protected void paintComponent(Graphics graphics) {
@@ -191,6 +195,7 @@ public final class ShopPanel extends Card {
             b.addChangeListener(e -> b.setIcon(Icons.icon(k, 20, b.isSelected() ? Theme.ON_PRIMARY : Theme.ICON)));
             b.setIcon(Icons.icon(k, 20, b.isSelected() ? Theme.ON_PRIMARY : Theme.ICON));
             b.addActionListener(e -> {
+                controller.note("왼쪽 메뉴 바꿈", UsageLog.target("메뉴", b.getText()));
                 first = 0;
                 refresh();
             });
@@ -198,7 +203,10 @@ public final class ShopPanel extends Card {
             col.add(b);
         }
         col.add(previewToggle);
-        previewToggle.addActionListener(e -> refresh());
+        previewToggle.addActionListener(e -> {
+            controller.note("미리보기 켜고 끔", UsageLog.target("미리보기", previewToggle.isSelected() ? "켬" : "끔"));
+            refresh();
+        });
         bag.setPreferredSize(new Dimension(130, 40));
         JPanel left = new JPanel(new BorderLayout(0, 8));
         left.add(col, BorderLayout.NORTH);
@@ -215,10 +223,12 @@ public final class ShopPanel extends Card {
         top.add(tabRow(), BorderLayout.CENTER);
         top.add(searchBox(), BorderLayout.EAST);
         prev.addActionListener(e -> {
+            controller.note("화살표", UsageLog.target("쪽", "앞"));
             first = Math.max(0, first - perPage());
             refresh();
         });
         next.addActionListener(e -> {
+            controller.note("화살표", UsageLog.target("쪽", "다음"));
             first += perPage();
             refresh();
         });
@@ -313,6 +323,7 @@ public final class ShopPanel extends Card {
             Pill p = new Pill(name, TAB_ICONS.get(i), 12);
             p.setSelected(i == 0);
             p.addActionListener(e -> {
+                controller.note("분류 탭 바꿈", UsageLog.target("분류", name));
                 category = name;
                 first = 0;
                 refresh();
@@ -332,6 +343,10 @@ public final class ShopPanel extends Card {
                 BorderFactory.createEmptyBorder(6, 30, 6, 10)));
         search.getDocument().addDocumentListener(new DocumentListener() {
             private void changed() {
+                if (!checking) { // 글을 바꾸면 지운 뒤 넣는 두 사건이 오므로 사건이 끝난 뒤 한 번 본다.
+                    checking = true;
+                    SwingUtilities.invokeLater(ShopPanel.this::searched);
+                }
                 first = 0;
                 refresh();
             }
@@ -389,6 +404,7 @@ public final class ShopPanel extends Card {
         title.setFont(Theme.bold(14));
         title.setIconTextGap(6);
         close.addActionListener(e -> {
+            controller.note("미리보기 켜고 끔", UsageLog.target("미리보기", "끔"));
             previewToggle.setSelected(false);
             refresh();
         });
@@ -408,6 +424,7 @@ public final class ShopPanel extends Card {
             b.setBorder(BorderFactory.createEmptyBorder(8, 8, 10, 8));
         }
         cancel.addActionListener(e -> {
+            controller.note("취소 단추", UsageLog.target("아이템", selected == null ? null : selected.name()));
             selected = null;
             refresh();
         });
@@ -457,6 +474,14 @@ public final class ShopPanel extends Card {
      * 투표 전 잠정, README.md 나의 방 절 O5).
      */
     void select(ItemId item) {
+        if (item != null) { // 사용 로그 2-5
+            boolean owned = data.getOwnedItems().contains(item);
+            int price = item(item).price();
+            controller.note("카드 고름과 고르기 풂", item == selected
+                    ? UsageLog.target("아이템", item.name(), "가격", price, "동작", "풂")
+                    : UsageLog.target("아이템", item.name(), "가격", price, "동작", "고름", "살 수 있는지",
+                            !owned && data.getPoints() >= price, "보유", owned));
+        }
         selected = item == null || item == selected ? null : item;
         if (selected != null) {
             previewToggle.setSelected(true);
@@ -464,11 +489,22 @@ public final class ShopPanel extends Card {
         refresh();
     }
 
+    /** 검색어는 남기지 않고 검색 칸이 비었는지 바뀔 때만 남긴다(사용 로그 2-5). */
+    private void searched() {
+        checking = false;
+        boolean typing = !search.getText().isEmpty();
+        if (typing != searching) {
+            searching = typing;
+            controller.note("검색", UsageLog.target("검색 칸", typing ? "글이 생김" : "빔"));
+        }
+    }
+
     /** 동작 단추(05 나의 방 입력 항목 12): 가진 아이템이면 놓거나 치우고, 아니면 구매 확인 창에서 구매하기(1)를 골랐을 때만 산다(D-85). 모자라거나 이미 샀으면 까닭을 보인다(D-149, D-157). */
     private void act() {
         if (selected == null) {
             return;
         }
+        controller.note("동작 단추 누름", UsageLog.target("아이템", selected.name(), "단추", action.getText()));
         if (data.getOwnedItems().contains(selected)) {
             if (selected == offered) { // 붙잡은 "구매하기"를 눌렀다(S262).
                 onNote.accept(Shop.boughtText(selected));
@@ -491,6 +527,10 @@ public final class ShopPanel extends Card {
         AppData opened = data.copy();
         JOptionPane pane = buyPane(item(selected), data.getPoints());
         hold.accept(() -> answer[0] = watched(pane, follow(pane, item(selected), opened)));
+        if (answer[0] != 1) { // 구매하기의 결과는 controller.buy가 남긴다(사용 로그 2-5).
+            controller.note("구매 확인 창의 답과 결과",
+                    UsageLog.target("아이템", selected.name(), "답", answer[0] == 0 ? "취소" : "창 닫기", "결과", null));
+        }
         if (answer[0] == 1) {
             BuyResult result = controller.buy(selected);
             String why = result == null ? null : switch (result.outcome()) {
