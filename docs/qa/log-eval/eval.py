@@ -245,3 +245,79 @@ def mark(k, lo90, lo_strict, hi_strict, delta):
     return "여유 안" if lo90[k] > -delta[k] else "여유를 못 막음"
 
 
+def judge(croot, xroot, broot=None, n_boot=4000, seed=7):
+    """행동 넷(V, P, K, D)과 가드레일(G1~G7)을 하나씩 비교한다. 검사마다 판정 낱말을 담은 dict를 돌려준다."""
+    C = [u for u in (desire_values(ev) for ev in load(croot).values()) if u]
+    X = [u for u in (desire_values(ev) for ev in load(xroot).values()) if u]
+    B = [u for u in (desire_values(ev) for ev in load(broot).values()) if u] if broot else C
+    ref = "기준선" if broot else "대조군"
+    checks = {k: (DESIRE[k], +1) for k in DESIRE}
+    checks.update(GUARDS)
+    # 참는 나빠짐 δ와 표준편차 단위의 자는 기준 군(기준선이 있으면 기준선, 없으면 대조군)에서 낸다
+    base = {k: _mean(u[k] for u in B) for k in checks}
+    delta = {k: (DELTA_RATE if k in RATES else DELTA_SHARE * abs(base[k] or 0.0)) for k in checks}
+    a1 = ALPHA / len(checks)   # 뚜렷함은 검사 수만큼 엄하게 본다
+
+    def diffs(cs, xs):
+        out = {}
+        for k, (_, way) in checks.items():
+            mc, mx = _mean(u[k] for u in cs), _mean(u[k] for u in xs)
+            out[k] = None if mc is None or mx is None else (mx - mc) * way + 0.0   # 좋은 쪽이 +가 되게 맞춘 차이
+        return out
+
+    est = diffs(C, X)
+    # 신뢰구간: 같은 사람의 짝(폴더 번호 끝 두 자리)이 모두 있으면 짝을 함께 뽑고, 아니면 군마다 사용자를 다시 뽑는다
+    key = lambda u: int(u["_dir"][1:]) % 100 if u["_dir"][1:].isdigit() else u["_dir"]
+    cm, xm = {key(u): u for u in C}, {key(u): u for u in X}
+    pairs = sorted(set(cm) & set(xm))
+    paired = len(pairs) == len(C) == len(X)
+    rnd = random.Random(seed)
+    boots = defaultdict(list)
+    for _ in range(n_boot):
+        if paired:
+            pick = [rnd.choice(pairs) for _ in pairs]
+            bc, bx = [cm[p] for p in pick], [xm[p] for p in pick]
+        else:
+            bc, bx = [rnd.choice(C) for _ in C], [rnd.choice(X) for _ in X]
+        for k, d in diffs(bc, bx).items():
+            if d is not None:
+                boots[k].append(d)
+
+    lo90 = {k: _q(v, 0.05) for k, v in boots.items()}
+    hi90 = {k: _q(v, 0.95) for k, v in boots.items()}
+    lo_strict = {k: _q(v, a1) for k, v in boots.items()}
+    hi_strict = {k: _q(v, 1 - a1) for k, v in boots.items()}
+    marks = {k: (mark(k, lo90, lo_strict, hi_strict, delta) if est[k] is not None else "셀 수 없음") for k in checks}
+
+    unit = lambda k: k in RATES
+    f = lambda k, v: "없음" if v is None else (f"{v * 100:.1f}%" if unit(k) else f"{v:.2f}")
+    fd = lambda k, v: "없음" if v is None else (f"{v * 100:+.1f}%p" if unit(k) else f"{v:+.2f}")
+    print(f"센 사용자: 대조군 {len(C)}명, 처치군 {len(X)}명, {'짝 ' + str(len(pairs)) + '쌍' if paired else '짝 없음'}. "
+          f"참는 나빠짐 δ와 표준편차 단위는 {ref} {len(B)}명에서 냈다")
+    print(f"\n넷을 하나로 묶는 지수와 채택 결정은 쓰지 않는다(2026-12-20). 값마다 따로 본다. "
+          f"차이와 신뢰구간은 좋은 쪽이 +가 되게 맞췄다(낮을수록 좋은 G1, G2, G3, G5, G6은 처치군이 낮으면 +). "
+          f"뚜렷한 나빠짐과 뚜렷한 좋아짐은 한쪽 유의수준 {ALPHA}/{len(checks)}에서 신뢰구간 전체가 0의 한쪽에 있는 것이다.")
+    print("\n| 검사 | 이름 | 대조군 | 처치군 | 차이(좋은 쪽 +) | 90% 신뢰구간 | 표준편차 단위 | 참는 나빠짐 δ | 판정 |\n|---|---|---|---|---|---|---|---|---|")
+    for k, (name, way) in checks.items():
+        mc, mx = _mean(u[k] for u in C), _mean(u[k] for u in X)
+        if marks[k] == "셀 수 없음":
+            print(f"| {k} | {name} | {f(k, mc)} | {f(k, mx)} | 없음 | 없음 | 없음 | {fd(k, -delta[k])} | 셀 수 없음 |")
+            continue
+        sd = _sd(u[k] for u in B)
+        z = f"{est[k] / sd:+.2f}" if sd > 0 else "없음"
+        print(f"| {k} | {name} | {f(k, mc)} | {f(k, mx)} | {fd(k, est[k])} | {fd(k, lo90[k])} ~ {fd(k, hi90[k])} | {z} | {fd(k, -delta[k])} | {marks[k]} |")
+    print(f"\n앱이 사용자 대신 고른 카드: 대조군 {sum(u['_auto'] for u in C)}번, 처치군 {sum(u['_auto'] for u in X)}번(P에서 뺐다)")
+    names = sorted({n for u in X for n in u["_exp"]})
+    if names:
+        print("처치가 닿았나(처치군 7일 안 실험 이벤트): " + ", ".join(
+            f"{n} {sum(u['_exp'][n] for u in X)}번(사용자 {sum(1 for u in X if u['_exp'][n])}명)" for n in names))
+    return marks
+
+
+if __name__ == "__main__":
+    if len(sys.argv) >= 3 and sys.argv[1] == "rank":
+        rank(sys.argv[2])
+    elif len(sys.argv) >= 4 and sys.argv[1] == "judge":
+        judge(sys.argv[2], sys.argv[3], sys.argv[4] if len(sys.argv) >= 5 else None)
+    else:
+        print(__doc__)
