@@ -147,3 +147,101 @@ def gained_check(e):
 
 
 
+# ---------------- 4~5절: 행동 넷과 가드레일을 하나씩 본다 ----------------
+# 사고 싶은 마음을 보이는 행동 넷. 사용자마다 첫 포인트 체크부터 7일 값을 낸다.
+# 2026-12-20 사용자가 넷을 하나의 지수로 묶지 않고 따로 보기로 했다. 묶는 식과 채택 결정 규칙은 정하지 않았다.
+DESIRE = {
+    "V": "나의 방을 본 날 수",
+    "P": "스스로 고른 서로 다른 아이템 수",
+    "K": "산 횟수",
+    "D": "순 사용 포인트",
+}
+# 가드레일. 행동 넷과 같은 규칙으로 본다. 방향 +1은 높을수록 좋음, -1은 낮을수록 좋음.
+GUARDS = {
+    "G1": ("미리 체크 비율", -1),
+    "G2": ("체크 취소 비율", -1),
+    "G3": ("상한 도달", -1),
+    "G4": ("체크한 할 일 수", +1),
+    "G5": ("되판 횟수 ÷ 산 횟수", -1),
+    "G6": ("구매 확인 창에서 물러난 비율", -1),
+    "G7": ("앱을 연 날 수", +1),
+}
+RATES = {"G1", "G2", "G3", "G5", "G6"}
+DELTA_SHARE = 0.20   # 참는 나빠짐: 기준 군 평균의 20%
+DELTA_RATE = 0.05    # 비율 가드레일은 평균이 0 가까이라 20%가 뜻이 없어 5%p로 둔다
+ALPHA = 0.05
+
+
+def desire_values(ev):
+    """사용자 한 명의 7일 값. 포인트를 받은 체크가 없으면 None(세지 않는 사용자)."""
+    checks = [e for e in ev if gained_check(e)]
+    if not checks:
+        return None
+    t0 = t(checks[0]["시각"])
+    w = [e for e in ev if t0 <= t(e["시각"]) < t0 + WEEK]
+    # V: 나의 방이 새로 뜬 달력 날짜(자정 기준, 2026-12-20 정함). 띄워 둔 채 날짜만 바뀐 날은 이벤트가 없어 세지 않는다
+    room_days = {t(e["시각"]).date() for e in w
+                 if (e["종류"] == "화면 이동" and e["대상"].get("후") == "나의 방")
+                 or (e["이름"] == "앱 창 보임" and e["대상"].get("화면") == "나의 방")}
+    # P: 아직 안 가진 아이템 카드를 스스로 고른 것만 센다(보유 거짓, 경로 없음)
+    own = {e["대상"].get("아이템") for e in w
+           if e["이름"] == "카드 고름과 고르기 풂" and e["대상"].get("동작") == "고름"
+           and e["대상"].get("보유") is False and not e["대상"].get("경로")}
+    # K: 구매 확인 창에서 구매하기를 눌러 결과가 "샀음"인 횟수
+    bought_ok = [e for e in w if e["이름"] == "구매 확인 창의 답과 결과" and e["대상"].get("결과") == "샀음"]
+    buys = [e for e in w if bought(e)]
+    sells = [e for e in w if e["이름"] == "되팔기" and e["저장"]]
+    spend = sum(e["대상"]["전 포인트"] - e["포인트"] for e in buys)
+    back = sum(e["포인트"] - e["대상"]["전 포인트"] for e in sells)
+    done = [e for e in w if e["이름"] == "할 일 완료" and e["저장"]]
+    undo = [e for e in w if e["이름"] == "할 일 완료 취소" and e["저장"]]
+    answers = [e for e in w if e["이름"] == "구매 확인 창의 답과 결과"]
+    days = {app_day(e["시각"]) for e in w}
+    v = {
+        "V": float(len(room_days)),
+        "P": float(len(own)),
+        "K": float(len(bought_ok)),
+        "D": float(spend - back),
+        "G1": sum(1 for e in done if e["대상"].get("시작 시각 전")) / len(done) if done else None,
+        "G2": len(undo) / len(done) if done else None,
+        "G3": 1.0 if any(e["포인트"] == e["대상"]["전 포인트"] for e in done) else 0.0,
+        "G4": float(len(done)),
+        "G5": len(sells) / len(buys) if buys else None,
+        "G6": sum(1 for e in answers if e["대상"].get("답") in ("취소", "창 닫기")) / len(answers) if answers else None,
+        "G7": float(len(days)),
+    }
+    v["_auto"] = sum(1 for e in w if e["이름"] == "카드 고름과 고르기 풂" and e["대상"].get("경로"))
+    v["_exp"] = defaultdict(int)
+    for e in w:
+        if e["종류"] == "실험":
+            v["_exp"][e["이름"]] += 1
+    v["_dir"] = ev[0]["_dir"]
+    return v
+
+
+def _mean(xs):
+    xs = [x for x in xs if x is not None]
+    return statistics.mean(xs) if xs else None
+
+
+def _sd(xs):
+    xs = [x for x in xs if x is not None]
+    return statistics.stdev(xs) if len(xs) >= 2 else 0.0
+
+
+def _q(xs, p):
+    xs = sorted(xs)
+    return xs[min(len(xs) - 1, max(0, int(p * len(xs))))]
+
+
+def mark(k, lo90, lo_strict, hi_strict, delta):
+    """검사 하나의 판정 낱말. 뚜렷함은 한쪽 유의수준 ALPHA/검사 수로 본다."""
+    if k not in lo90:
+        return "셀 수 없음"
+    if hi_strict[k] < 0:
+        return "뚜렷한 나빠짐"
+    if lo_strict[k] > 0:
+        return "뚜렷한 좋아짐"
+    return "여유 안" if lo90[k] > -delta[k] else "여유를 못 막음"
+
+
