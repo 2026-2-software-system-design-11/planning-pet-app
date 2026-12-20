@@ -1,0 +1,14 @@
+skinparam defaultFontName "Apple SD Gothic Neo"
+skinparam defaultFontSize 12
+skinparam dpi 130
+skinparam shadowing false
+skinparam ArrowColor #4A5568
+skinparam ActivityBackgroundColor #F7F9FC
+skinparam ActivityBorderColor #4A5568
+skinparam ActivityDiamondBackgroundColor #FFFFFF
+skinparam ActivityDiamondBorderColor #4A5568
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #B7791F
+skinparam PartitionBorderColor #A0AEC0
+skinparam TitleFontSize 15
+' 이탈은 붉은 칸, 목적 달성은 초록 칸, 오른쪽 노란 쪽지는 남기는 로그 이벤트다.
